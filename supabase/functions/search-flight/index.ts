@@ -8,6 +8,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SearchError, searchFlight } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
+import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
 import { searchPastFlight } from "../_shared/past-search.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
@@ -48,6 +49,10 @@ Deno.serve(async (req) => {
     const db = serviceClient();
     const limit = user.is_anonymous ? 10 : 30; // anonymous accounts are cheap to create → lower limit
     const deps = buildDeps({ userId: user.id });
+    if (deps.provider.name === "unconfigured") {
+      // Hosted project without real flight data: never show the mock's invented flights.
+      return json({ error: "not_configured", message: NOT_CONFIGURED_MESSAGE }, 503);
+    }
     deps.repo = withSearchQuota(deps.repo, async () => {
       const { data, error: qErr } = await db.rpc("reserve_search_quota", { p_user: user.id, p_limit: limit });
       if (qErr) throw new Error(`reserve_search_quota: ${qErr.message}`);

@@ -6,6 +6,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SearchError } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
+import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { type RouteCacheEntry, type RouteSearchStore, searchRoute } from "../_shared/route-search.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
@@ -72,7 +73,12 @@ Deno.serve(async (req) => {
       },
     };
 
-    const rows = await searchRoute(buildDeps({ userId: user.id }), store, {
+    const deps = buildDeps({ userId: user.id });
+    if (deps.provider.name === "unconfigured") {
+      // Hosted project without real flight data: never show the mock's invented flights.
+      return json({ error: "not_configured", message: NOT_CONFIGURED_MESSAGE }, 503);
+    }
+    const rows = await searchRoute(deps, store, {
       dep: body.dep ?? "",
       arr: body.arr ?? null,
       date: body.date ?? "",

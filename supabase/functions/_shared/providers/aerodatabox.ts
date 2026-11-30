@@ -261,7 +261,11 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     this.onCall?.({ endpoint, status: res.status, units: res.ok ? 1 : 0, durationMs: Date.now() - t0 });
     if (res.status === 204 || res.status === 404) return null; // no such flight
     if (res.status === 429) throw new ProviderError("rate limited / quota", 429, true);
-    if (res.status === 401 || res.status === 403) throw new ProviderError("auth failed — check ADB_API_KEY", res.status, false);
+    if (res.status === 401 || res.status === 403) {
+      // Keep the gateway's own reason (e.g. RapidAPI "You are not subscribed to this API."); it never echoes the key.
+      const why = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 160);
+      throw new ProviderError(`auth failed (${res.status}) — check ADB_API_KEY${why ? `: ${why}` : ""}`, res.status, false);
+    }
     if (!res.ok) throw new ProviderError(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status, res.status >= 500);
     const text = await res.text();
     return text ? JSON.parse(text) : null;
