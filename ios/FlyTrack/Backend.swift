@@ -268,6 +268,12 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
             for row in rows {
                 if let tracking = row.tracking() { LocalCache.save(tracking: tracking, in: stack.context) }
             }
+            // The server list is the truth: drop local rows it no longer has (deleted on another device,
+            // or removed server-side), otherwise they stay on this phone forever.
+            let serverIds = Set(rows.map(\.id))
+            for stale in LocalCache.trackingRows(in: stack.context) where !serverIds.contains(stale.id) {
+                LocalCache.deleteTracking(id: stale.id, in: stack.context)
+            }
             await onCacheChanged?()
             return .success
         } catch is URLError {
