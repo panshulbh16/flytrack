@@ -39,10 +39,25 @@ struct FlightsScreen: View {
                     shell.path.append(Route.radar(.nearMe))
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(String(localized: "Add flight")) { shell.path.append(Route.add(AddFlightPrefill())) }
-                    .buttonStyle(.glassProminent)
-                    .foregroundStyle(FlyColor.paper)
+        }
+        // Add flight floats over the list as a prominent capsule (Android's extended FAB).
+        .overlay(alignment: .bottomTrailing) {
+            if store != nil {
+                Button {
+                    shell.path.append(Route.add(AddFlightPrefill()))
+                } label: {
+                    Label(String(localized: "Add flight"), systemImage: "plus")
+                        .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                }
+                .buttonStyle(.glassProminent)
+                .tint(FlyColor.primary)
+                .foregroundStyle(FlyColor.paper)
+                .controlSize(.large)
+                .hitTarget()
+                .padding(.trailing, 20)
+                .padding(.bottom, 12)
             }
         }
         .task {
@@ -72,11 +87,11 @@ struct FlightsScreen: View {
 
     @ViewBuilder
     private func flights(_ store: FlightsStore) -> some View {
-        if shell.session == .notConfigured {
-            banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
-        }
         if store.state.isEmpty {
             VStack(spacing: 0) {
+                if shell.session == .notConfigured {
+                    banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                }
                 if let gmail, !gmail.state.suggestions.isEmpty {
                     FoundInGmailCard(shell: shell, store: gmail)
                         .padding(.horizontal, 16)
@@ -87,35 +102,38 @@ struct FlightsScreen: View {
                 empty
             }
         } else {
-            List {
-                if let gmail, !gmail.state.suggestions.isEmpty {
-                    Section { FoundInGmailCard(shell: shell, store: gmail) }
-                        .listRowBackground(FlyColor.paperRaised)
-                }
-                if let next = store.state.next {
-                    Section {
-                        NextCard(next: next) { shell.openFlight(next.card.flightId) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if shell.session == .notConfigured {
+                        banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
                     }
-                    .listRowBackground(FlyColor.paperRaised)
-                }
-                if !store.state.upcoming.isEmpty {
-                    Section(String(localized: "Upcoming")) {
+                    if let gmail, !gmail.state.suggestions.isEmpty {
+                        FoundInGmailCard(shell: shell, store: gmail)
+                            .flyCard(padding: 12)
+                    }
+                    if let next = store.state.next {
+                        NextFlightCard(next: next) { shell.openFlight(next.card.flightId) }
+                    }
+                    if !store.state.upcoming.isEmpty {
+                        FlyCaption(text: String(localized: "Upcoming"))
+                            .padding(.top, 12)
                         ForEach(store.state.upcoming, id: \.flightId) { card in
-                            FlightRow(card: card) { shell.openFlight(card.flightId) }
+                            FlightCardView(card: card) { shell.openFlight(card.flightId) }
                         }
                     }
-                    .listRowBackground(FlyColor.paperRaised)
-                }
-                if !store.state.past.isEmpty {
-                    Section(String(localized: "Past")) {
+                    if !store.state.past.isEmpty {
+                        FlyCaption(text: String(localized: "Past"))
+                            .padding(.top, 12)
                         ForEach(store.state.past, id: \.flightId) { card in
-                            FlightRow(card: card) { shell.openFlight(card.flightId) }
+                            FlightCardView(card: card) { shell.openFlight(card.flightId) }
                         }
                     }
-                    .listRowBackground(FlyColor.paperRaised)
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                // Room for the floating Add flight button over the last card.
+                .padding(.bottom, 96)
             }
-            .scrollContentBackground(.hidden)
             .refreshable {
                 await store.refresh(session: shell.session)
                 await gmail?.refresh()
@@ -173,49 +191,7 @@ struct AddFlightScreen: View {
                     if tab == .route, let route {
                         RouteSearchSection(store: route, airports: airports)
                     } else {
-                    Section {
-                        if store.state.canAddPastFlights {
-                            Toggle(String(localized: "Add a past flight (for Passport)"), isOn: Binding(
-                                get: { store.state.pastMode },
-                                set: { store.model.setPastMode($0); store.pull() }
-                            ))
-                            .disabled(store.state.isTracking)
-                            .hitTarget()
-                        }
-                        if let notice = store.state.prefillNotice {
-                            Text(prefillText(notice)).font(FlyFont.serifItalic(18, relativeTo: .headline))
-                        }
-                        TextField(String(localized: "Flight number"), text: Binding(
-                            get: { store.state.flightInput },
-                            set: { store.setFlight($0) }
-                        ))
-                        .textInputAutocapitalization(.characters)
-                        .accessibilityLabel(String(localized: "Flight number"))
-                        if let error = store.state.flightError {
-                            Text(error == .required ? String(localized: "Enter a flight number such as 6E 2341.") : String(localized: "That is not a flight number."))
-                                .foregroundStyle(FlyColor.cancelled)
-                        }
-                        DatePicker(String(localized: "Date"), selection: Binding(
-                            get: { store.state.date.startOfDayUTC() },
-                            set: { store.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
-                        ), in: store.state.firstSelectableDate.startOfDayUTC()...store.state.lastSelectableDate.startOfDayUTC(), displayedComponents: .date)
-                        TextField(String(localized: "Booking reference"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }))
-                        TextField(String(localized: "Seat"), text: Binding(get: { store.state.seatInput }, set: { store.setSeat($0) }))
-                        Button(String(localized: "Search")) { Task { await store.search() } }
-                            .hitTarget()
-                            .disabled(store.state.isSearching)
-                        searchBody(store)
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    if prefill.isEmpty && !store.state.pastMode {
-                        Section {
-                            Button(String(localized: "Find flights in my calendar"), systemImage: "calendar") {
-                                shell.path.append(Route.calendarImport)
-                            }
-                            .hitTarget()
-                        }
-                        .listRowBackground(FlyColor.paperRaised)
-                    }
+                        numberTab(store)
                     }
                 }
                 .scrollContentBackground(.hidden)
@@ -267,37 +243,291 @@ struct AddFlightScreen: View {
         }
     }
 
+    // MARK: flight-number tab
+
     @ViewBuilder
-    private func searchBody(_ store: AddStore) -> some View {
+    private func numberTab(_ store: AddStore) -> some View {
+        Section {
+            Text("Which flight are we \(Text(String(localized: "tracking")).font(FlyFont.serifItalic(32, relativeTo: .largeTitle)).foregroundStyle(FlyColor.accent))?")
+                .font(FlyFont.serif(32, relativeTo: .largeTitle))
+                .foregroundStyle(FlyColor.ink)
+                .accessibilityAddTraits(.isHeader)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+        }
+        Section {
+            if store.state.canAddPastFlights {
+                Toggle(String(localized: "Add a past flight (for Passport)"), isOn: Binding(
+                    get: { store.state.pastMode },
+                    set: { store.model.setPastMode($0); store.pull() }
+                ))
+                .disabled(store.state.isTracking)
+                .hitTarget()
+            }
+            if let notice = store.state.prefillNotice {
+                Text(prefillText(notice)).font(FlyFont.serifItalic(18, relativeTo: .headline))
+            }
+            LabeledInput(
+                label: String(localized: "Flight number"),
+                helper: String(localized: "Airline code and number, as printed on your ticket: 6E 2341 or AI 101."),
+                error: store.state.flightError.map(flightErrorText),
+                confirmation: store.state.normalisedFlight.map { String(localized: "We'll look for \($0).") }
+            ) {
+                TextField(String(localized: "Flight number"), text: Binding(
+                    get: { store.state.flightInput },
+                    set: { store.setFlight($0) }
+                ), prompt: Text(verbatim: "6E 2341"))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .onSubmit { Task { await store.search() } }
+            }
+            dateInput(store)
+        }
+        .listRowBackground(FlyColor.paperRaised)
+        Section {
+            LabeledInput(
+                label: String(localized: "PNR (optional)"),
+                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
+                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
+            ) {
+                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
+                          prompt: Text(verbatim: "QX7RTL"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
+            LabeledInput(
+                label: String(localized: "Seat (optional)"),
+                helper: String(localized: "Like 12A"),
+                error: store.state.seatInvalid ? String(localized: "A seat is at most \(TrackExtras.maxSeatLength) characters.") : nil
+            ) {
+                TextField(String(localized: "Seat (optional)"), text: Binding(get: { store.state.seatInput }, set: { store.setSeat($0) }),
+                          prompt: Text(verbatim: "12A"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
+        } header: {
+            FlyCaption(text: String(localized: "On your ticket"), color: FlyColor.muted)
+        }
+        .listRowBackground(FlyColor.paperRaised)
+        Section {
+            Button {
+                Task { await store.search() }
+            } label: {
+                HStack(spacing: 8) {
+                    if store.state.isSearching {
+                        ProgressView().tint(FlyColor.paper)
+                    } else {
+                        Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    }
+                    Text(store.state.isSearching ? String(localized: "Searching…") : String(localized: "Search flight"))
+                }
+                .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            // 6 pt corners for buttons (docs/design-brief.md "Shapes"), as Android's full-width Search flight.
+            .buttonBorderShape(.roundedRectangle(radius: 6))
+            .controlSize(.large)
+            .foregroundStyle(FlyColor.paper)
+            .disabled(store.state.normalisedFlight == nil || store.state.isSearching || store.state.isTracking)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+        searchResults(store)
+        if prefill.isEmpty && !store.state.pastMode {
+            Section {
+                Button(String(localized: "Find flights in my calendar"), systemImage: "calendar") {
+                    shell.path.append(Route.calendarImport)
+                }
+                .hitTarget()
+            } footer: {
+                Text(String(localized: "Have a PDF ticket or a boarding pass? Use Import a ticket or Scan boarding pass at the top."))
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        }
+    }
+
+    /// "Departure date": the picker, Yesterday / Today / Tomorrow shortcuts and what the date means.
+    private func dateInput(_ store: AddStore) -> some View {
+        let today = store.state.today
+        let shortcuts = [
+            DateShortcut(title: String(localized: "Yesterday"), day: today.adding(days: -1)),
+            DateShortcut(title: String(localized: "Today"), day: today),
+            DateShortcut(title: String(localized: "Tomorrow"), day: today.adding(days: 1)),
+        ].filter { store.state.isSelectable($0.day) }
+        return VStack(alignment: .leading, spacing: 8) {
+            DatePicker(selection: Binding(
+                get: { store.state.date.startOfDayUTC() },
+                set: { store.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
+            ), in: store.state.firstSelectableDate.startOfDayUTC()...store.state.lastSelectableDate.startOfDayUTC(), displayedComponents: .date) {
+                Text(String(localized: "Departure date"))
+                    .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+            }
+            if !shortcuts.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { dateShortcuts(shortcuts, store) }
+                    VStack(alignment: .leading, spacing: 8) { dateShortcuts(shortcuts, store) }
+                }
+            }
+            if store.state.dateRejected {
+                Label(String(localized: "We can't search that date. Pick another day."), systemImage: "exclamationmark.circle")
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.cancelled)
+            } else {
+                Text(String(localized: "The day the flight takes off, in local time at the departure airport."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func dateShortcuts(_ shortcuts: [DateShortcut], _ store: AddStore) -> some View {
+        ForEach(shortcuts, id: \.day) { shortcut in
+            // Bordered, or a tap anywhere in the Form row fires every button in it. The picked day is filled
+            // (Android's selected chip); PaperScreen's ink foreground would otherwise win over the tint.
+            if store.state.date == shortcut.day {
+                Button(shortcut.title) { store.setDate(shortcut.day) }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .foregroundStyle(FlyColor.paper)
+                    .font(FlyFont.sans(15, weight: .semibold, relativeTo: .subheadline))
+                    .disabled(store.state.isTracking)
+                    .accessibilityAddTraits(.isSelected)
+            } else {
+                Button(shortcut.title) { store.setDate(shortcut.day) }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .foregroundStyle(FlyColor.ink)
+                    .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
+                    .disabled(store.state.isTracking)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func searchResults(_ store: AddStore) -> some View {
         switch store.state.search {
-        case .idle: EmptyView()
-        case .searching: ProgressView(String(localized: "Searching…"))
-        case .results(_, let legs):
-            ForEach(legs, id: \.id) { leg in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(leg.designator).font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                    Text("\(leg.depIata) → \(leg.arrIata)").font(FlyFont.numeral(22))
-                    Button(store.state.trackedFlightIds.contains(leg.id) ? String(localized: "Open")
-                        : (store.state.pastMode ? String(localized: "Add to Passport") : String(localized: "Track"))) {
+        case .idle:
+            EmptyView()
+        case .searching(let query):
+            Section {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(String(localized: "Looking up \(query.flight)…"))
+                        .font(FlyFont.sans(15, relativeTo: .body))
+                }
+                .padding(.vertical, 6)
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        case .results(let query, let legs):
+            Section {
+                ForEach(legs, id: \.id) { leg in
+                    let tracked = store.state.trackedFlightIds.contains(leg.id)
+                    SearchResultCard(
+                        leg: leg,
+                        actionTitle: tracked ? String(localized: "Open")
+                            : (store.state.pastMode ? String(localized: "Add to Passport") : String(localized: "Track")),
+                        actionImage: tracked ? "arrow.right" : "plus",
+                        busy: store.state.trackingFlightId == leg.id,
+                        disabled: store.state.isTracking,
+                        problem: store.state.trackNotice?.flightId == leg.id ? trackText(store.state.trackNotice?.problem) : nil
+                    ) {
                         Task {
-                            if store.state.trackedFlightIds.contains(leg.id) { await store.open(leg.id) }
-                            else { await store.track(leg.id) }
+                            if tracked { await store.open(leg.id) } else { await store.track(leg.id) }
                         }
                     }
-                    .hitTarget()
-                    if store.state.trackNotice?.flightId == leg.id {
-                        Text(trackText(store.state.trackNotice?.problem)).foregroundStyle(FlyColor.cancelled)
+                }
+            } header: {
+                VStack(alignment: .leading, spacing: 4) {
+                    FlyCaption(text: "\(query.flight) · \(FlightTimeFormat.weekdayDayMonth(query.date))")
+                    // "Is this *your flight*?" with the key words in terracotta italic, as on Android.
+                    Group {
+                        if legs.count == 1 {
+                            Text("Is this \(Text(String(localized: "your flight")).font(FlyFont.serifItalic(28, relativeTo: .title)).foregroundStyle(FlyColor.accent))?")
+                        } else {
+                            Text(String(localized: "Which one is yours?"))
+                        }
+                    }
+                    .font(FlyFont.serif(28, relativeTo: .title))
+                    .foregroundStyle(FlyColor.ink)
+                    .accessibilityAddTraits(.isHeader)
+                    if legs.count > 1 {
+                        Text(String(localized: "One flight number can cover several hops. Track the one you're on."))
+                            .font(FlyFont.sans(14, relativeTo: .subheadline))
+                            .foregroundStyle(FlyColor.muted)
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .textCase(nil)
+                .padding(.bottom, 4)
+            } footer: {
+                Text(String(localized: "Times are local to each airport."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
             }
-        case .notFound: Text(String(localized: "No flight was found on that date."))
-        case .rateLimited: Text(String(localized: "You've used today's searches. Linking Google raises the limit."))
-        case .providerError: Text(String(localized: "The flight service did not answer. Try again in a moment."))
-        case .offline: Text(String(localized: "You're offline."))
-        case .notConfigured: Text(String(localized: "Backend not configured."))
-        case .rejected: Text(String(localized: "The server rejected that search."))
+            .listRowBackground(FlyColor.paperRaised)
+        case .notFound(let query):
+            noticeSection(
+                String(localized: "No \(query.flight) on \(FlightTimeFormat.weekdayDayMonth(query.date))"),
+                String(localized: "Check the flight number and date on your ticket. The date is the day it takes off."),
+                systemImage: "magnifyingglass"
+            )
+        case .rateLimited:
+            noticeSection(
+                String(localized: "Search limit reached"),
+                store.state.canRaiseSearchLimit
+                    ? String(localized: "You've used today's searches. Linking Google raises the limit.")
+                    : String(localized: "You've used today's searches. Try again tomorrow."),
+                systemImage: "hourglass", color: FlyColor.delayed
+            )
+        case .providerError:
+            noticeSection(
+                String(localized: "Flight data isn't answering"),
+                String(localized: "We couldn't reach our flight-data source just now. Nothing is wrong with your search: try again in a moment.")
+            )
+        case .offline:
+            noticeSection(
+                String(localized: "You're offline."),
+                String(localized: "Connect to the internet, then search again."),
+                systemImage: "wifi.slash", color: FlyColor.muted
+            )
+        case .notConfigured:
+            noticeSection(
+                String(localized: "Live flight data isn't switched on yet"),
+                String(localized: "This build isn't connected to the flight-data service, so searches can't run. Everything else still works."),
+                systemImage: "bolt.horizontal.circle", color: FlyColor.delayed
+            )
+        case .rejected:
+            noticeSection(
+                String(localized: "The server rejected that search."),
+                String(localized: "Check the flight number and date, then try again.")
+            )
         }
+    }
+
+    private func noticeSection(
+        _ title: String, _ message: String, systemImage: String = "exclamationmark.circle", color: Color = FlyColor.cancelled
+    ) -> some View {
+        Section {
+            InlineNotice(title: title, message: message, systemImage: systemImage, color: color)
+        }
+        .listRowBackground(FlyColor.paperRaised)
+    }
+}
+
+/// "Yesterday" / "Today" / "Tomorrow" under the Add flight date picker.
+private struct DateShortcut: Hashable {
+    let title: String
+    let day: LocalDate
+}
+
+private func flightErrorText(_ error: FlightInputError) -> String {
+    switch error {
+    case .required: String(localized: "Enter a flight number such as 6E 2341.")
+    case .notAFlightNumber: String(localized: "That is not a flight number. Use the airline code and the number, like 6E 2341 or AI 101.")
     }
 }
 
@@ -316,7 +546,7 @@ struct DetailScreen: View {
         PaperScreen {
             if let store, let detail = store.state.detail {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 16) {
                         if let message = store.state.message {
                             HStack(alignment: .top) {
                                 Text(detailMessage(message)).font(FlyFont.sans(14, relativeTo: .footnote))
@@ -328,40 +558,29 @@ struct DetailScreen: View {
                             .padding(12)
                             .background(FlyColor.paperRaised, in: .rect(cornerRadius: 12))
                         }
-                        if store.state.proAccess == .trial {
-                            TrialBadge()
-                        }
-                        Text(statusWord(detail.card.statusWord))
-                            .font(FlyFont.serifItalic(32, relativeTo: .largeTitle))
-                            .foregroundStyle(FlyColor.tone(detail.card.tone))
-                            .accessibilityAddTraits(.isHeader)
-                        Text(statusSentence(detail.card.statusLine))
-                            .font(FlyFont.sans(16, relativeTo: .body))
-                        if let progress = detail.card.progress {
-                            FlightProgressLine(
-                                progress: progress, source: detail.card.progressSource,
-                                remaining: detail.card.progressArrival.map { max(0, $0.timeIntervalSince(detail.card.asOf)) }
-                            )
+                        header(detail, trial: store.state.proAccess == .trial)
+                        statusCard(detail)
+                        if let card = store.state.checkin {
+                            CheckinCardView(card: card) { url in openURL(url) }
                         }
                         if let map = store.state.map {
-                            FlightMapCard(model: map)
+                            FlightMapCard(model: map).flyCard(padding: 12)
                         }
-                        endpoint(String(localized: "Departure"), detail.departure)
-                        endpoint(String(localized: "Arrival"), detail.arrival)
+                        LegCard(title: String(localized: "Departure"), end: detail.departure, isDeparture: true)
+                        LegCard(title: String(localized: "Arrival"), end: detail.arrival, isDeparture: false)
+                        Text(String(localized: "Times are local to each airport."))
+                            .font(FlyFont.sans(12, relativeTo: .caption))
+                            .foregroundStyle(FlyColor.muted)
+                            .padding(.top, -8)
                         // P4: terminal maps and ground radar for both airports, planes near the flight.
                         P4AirportLinksView(shell: shell, flightId: flightId, revision: detail.card.asOf)
-                        if let reason = detail.delayReason {
-                            Text(reason).font(FlyFont.sans(14, relativeTo: .footnote))
-                        }
                         if !store.state.airportHealth.isEmpty {
                             AirportHealthCard(
                                 rows: store.state.airportHealth,
                                 showProUpsell: !store.state.proAccess.unlocked && !shell.p3.crewMode
                             ) { shell.path.append(Route.paywall) }
                         }
-                        if let card = store.state.checkin {
-                            CheckinCardView(card: card) { url in openURL(url) }
-                        }
+                        proInsight(detail.proInsight)
                         // P2 wave 2: when to leave, arrival forecast, add to calendar, share with friends.
                         FlightExtrasView(
                             shell: shell, flightId: flightId,
@@ -378,63 +597,19 @@ struct DetailScreen: View {
                             proAccess: store.state.isLoading ? nil : store.state.proAccess,
                             revision: detail.card.asOf
                         )
-                        if case .teaser = detail.proInsight {
-                            Text(String(localized: "Pro can see whether the inbound aircraft is running late."))
-                                .font(FlyFont.serifItalic(18, relativeTo: .headline))
-                            Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                                .hitTarget()
-                        }
-                        if case .details(let flight, let from, _, let landed, let late, let predicted, let reason) = detail.proInsight {
-                            Text(late >= 10 ? String(localized: "Your plane looks about \(late) min late.") : String(localized: "Your inbound plane is on time."))
-                                .font(FlyFont.serifItalic(20, relativeTo: .title3))
-                            if let flight, let from { Text("\(flight) from \(from)") }
-                            if let predicted { Text(String(localized: "Expected departure \(predicted)")) }
-                            if landed { Text(String(localized: "The inbound aircraft has landed.")) }
-                            if let reason { Text(reason) }
-                        }
                         if detail.trackingState == .tracked {
-                            booking(detail.booking, store: store)
-                            Button {
-                                Task { await store.share() }
-                            } label: {
-                                HStack {
-                                    if store.state.isSharing { ProgressView() }
-                                    Label(String(localized: "Share flight"), systemImage: "square.and.arrow.up")
-                                }
+                            BookingCard(
+                                pnr: detail.booking?.pnr, seat: detail.booking?.seat, cabin: detail.booking?.cabin.map(cabinName)
+                            ) {
+                                Task { await store.beginEditing() }
                             }
-                            .disabled(store.state.isSharing)
-                            .hitTarget()
-                            Text(String(localized: "Family can follow this flight live in the browser, no app needed. Your PNR and seat are never shared."))
-                                .font(FlyFont.sans(13, relativeTo: .footnote))
-                                .foregroundStyle(FlyColor.muted)
+                            shareCard(store)
                         } else if let booking = detail.booking, !booking.isEmpty {
-                            Text(bookingSummary(booking)).font(FlyFont.sans(14, relativeTo: .footnote))
+                            Text(bookingSummary(booking))
+                                .font(FlyFont.sans(14, relativeTo: .footnote))
+                                .flyCard()
                         }
-                        ForEach(detail.alerts, id: \.group) { toggle in
-                            Toggle(alertTitle(toggle.group), isOn: Binding(
-                                get: { toggle.enabled },
-                                set: { value in Task { await store.setAlert(toggle.group, value) } }
-                            ))
-                            .disabled(toggle.locked)
-                            .hitTarget()
-                        }
-                        if detail.alerts.contains(where: \.locked) {
-                            Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                                .hitTarget()
-                        }
-                        // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can
-                        // always be removed.
-                        if detail.trackingState == .tracked, let live {
-                            if live || store.state.proAccess.unlocked {
-                                Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
-                                    Task { await toggleLive(live) }
-                                }
-                                .hitTarget()
-                            } else {
-                                Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
-                                    .hitTarget()
-                            }
-                        }
+                        alertsCard(detail, store: store)
                         if detail.trackingState == .tracked {
                             Button(String(localized: "Stop tracking"), role: .destructive) {
                                 Task {
@@ -442,12 +617,16 @@ struct DetailScreen: View {
                                     await store.untrack()
                                 }
                             }
+                            .buttonStyle(.bordered)
                             // PaperScreen's ink foreground would otherwise hide the destructive red.
                             .foregroundStyle(FlyColor.cancelled)
+                            .frame(maxWidth: .infinity)
                             .hitTarget()
+                            .padding(.top, 4)
                         }
                     }
-                    .padding(20)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
             } else if store?.state.isLoading == false {
                 Text(String(localized: "This flight is not on this phone."))
@@ -457,6 +636,8 @@ struct DetailScreen: View {
             }
         }
         .navigationTitle(store?.state.detail?.card.designator ?? String(localized: "Flight"))
+        // The header in the page shows the flight number large; the bar keeps it small for context.
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding(
             get: { store?.state.editor != nil },
             set: { presented in if !presented { store?.cancelEditing() } }
@@ -510,22 +691,178 @@ struct DetailScreen: View {
         .onChange(of: store?.state.isClosed) { _, closed in if closed == true { dismiss() } }
     }
 
+    /// Airline and date, then the route large in serif (Android's detail header; the flight number is in the bar);
+    /// the trial badge and the tracking state under it.
+    private func header(_ detail: FlightDetailModel, trial: Bool) -> some View {
+        let card = detail.card
+        let route = String(localized: "\(card.depCity) to \(card.arrCity)")
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: ([card.airlineName, flightDateText(card.departureDate, card.departureDay)] as [String?]).compactMap { $0 }.joined(separator: " · "))
+                .font(FlyFont.sans(15, relativeTo: .subheadline))
+                .foregroundStyle(FlyColor.muted)
+            Text(route)
+                .font(FlyFont.serif(36, relativeTo: .largeTitle))
+                .foregroundStyle(FlyColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(Text(verbatim: "\(card.designator), \(route)"))
+                .accessibilityAddTraits(.isHeader)
+            if trial {
+                TrialBadge().padding(.top, 6)
+            }
+            switch detail.trackingState {
+            case .tracked: EmptyView()
+            case .archived:
+                trackingNote(String(localized: "This flight is archived. It's hidden from your list and its alerts are off."))
+            case .notTracked:
+                trackingNote(String(localized: "You're not tracking this flight, so you won't get alerts for it."))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func trackingNote(_ text: String) -> some View {
+        Text(text)
+            .font(FlyFont.sans(14, relativeTo: .footnote))
+            .foregroundStyle(FlyColor.muted)
+            .padding(.top, 6)
+    }
+
+    /// The italic serif status word, what it means, the progress while airborne, flight time and distance.
+    private func statusCard(_ detail: FlightDetailModel) -> some View {
+        let card = detail.card
+        return VStack(alignment: .leading, spacing: 12) {
+            FlightStatusBlock(card: card, wordSize: 34)
+            if let reason = detail.delayReason {
+                Text(String(localized: "Reason given: \(reason)"))
+                    .font(FlyFont.sans(14, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+            }
+            if let progress = card.progress {
+                FlightProgressLine(
+                    progress: progress, source: card.progressSource,
+                    remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) }
+                )
+            }
+            if let updatedAt = card.updatedAt {
+                Text(updatedText(updatedAt, asOf: card.asOf))
+                    .font(FlyFont.sans(12, relativeTo: .caption))
+                    .foregroundStyle(FlyColor.muted)
+            }
+            if card.duration != nil || detail.distanceKm != nil {
+                Hairline()
+                HStack(alignment: .top, spacing: 28) {
+                    if let duration = card.duration {
+                        FlightStat(value: durationParts(duration).format(), label: String(localized: "Flight time"))
+                    }
+                    if let km = detail.distanceKm {
+                        FlightStat(value: "\(km.formatted()) km", label: String(localized: "Distance"))
+                    }
+                }
+            }
+        }
+        .flyCard()
+    }
+
+    /// Pro: is the inbound aircraft late? A teaser without Pro.
     @ViewBuilder
-    private func booking(_ booking: BookingModel?, store: DetailStore) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "Booking"))
-                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .textCase(.uppercase)
-                .tracking(1.2)
-            if let booking, !booking.isEmpty {
-                Text(bookingSummary(booking)).font(FlyFont.sans(15, relativeTo: .body))
+    private func proInsight(_ insight: ProInsight) -> some View {
+        switch insight {
+        case .none:
+            EmptyView()
+        case .teaser:
+            VStack(alignment: .leading, spacing: 8) {
+                FlyCaption(text: String(localized: "Inbound aircraft"))
+                Text(String(localized: "Pro can see whether the inbound aircraft is running late."))
+                    .font(FlyFont.serifItalic(18, relativeTo: .headline))
+                Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
+                    .buttonStyle(.bordered)
+                    .hitTarget()
             }
-            Button(booking.map { $0.pnr == nil && $0.seat == nil && $0.cabin == nil } ?? true
-                   ? String(localized: "Add PNR, seat and cabin")
-                   : String(localized: "Edit booking details")) {
-                Task { await store.beginEditing() }
+            .flyCard()
+        case .details(let flight, let from, _, let landed, let late, let predicted, let reason):
+            VStack(alignment: .leading, spacing: 6) {
+                FlyCaption(text: String(localized: "Inbound aircraft"))
+                Text(late >= 10 ? String(localized: "Your plane looks about \(late) min late.") : String(localized: "Your inbound plane is on time."))
+                    .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                    .foregroundStyle(late >= 10 ? FlyColor.delayed : FlyColor.onTime)
+                Group {
+                    if let flight, let from { Text("\(flight) from \(from)") }
+                    if let predicted { Text(String(localized: "Expected departure \(predicted)")) }
+                    if landed { Text(String(localized: "The inbound aircraft has landed.")) }
+                    if let reason { Text(reason).foregroundStyle(FlyColor.muted) }
+                }
+                .font(FlyFont.sans(15, relativeTo: .body))
             }
+            .flyCard()
+        }
+    }
+
+    private func shareCard(_ store: DetailStore) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FlyCaption(text: String(localized: "Share flight"))
+            Text(String(localized: "Family can follow this flight live in the browser, no app needed. Your PNR and seat are never shared."))
+                .font(FlyFont.sans(14, relativeTo: .subheadline))
+                .foregroundStyle(FlyColor.muted)
+            Button {
+                Task { await store.share() }
+            } label: {
+                HStack(spacing: 8) {
+                    if store.state.isSharing { ProgressView().tint(FlyColor.paper) }
+                    Label(String(localized: "Share flight"), systemImage: "square.and.arrow.up")
+                }
+                .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
+            }
+            .buttonStyle(.borderedProminent)
+            .foregroundStyle(FlyColor.paper)
+            .disabled(store.state.isSharing)
             .hitTarget()
+        }
+        .flyCard()
+    }
+
+    /// The alert switches, grouped at the bottom, with the Lock Screen (Live Activity) control.
+    @ViewBuilder
+    private func alertsCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
+        let showsLive = detail.trackingState == .tracked && live != nil
+        if !detail.alerts.isEmpty || showsLive {
+            VStack(alignment: .leading, spacing: 8) {
+                FlyCaption(text: String(localized: "Alerts for this flight"))
+                ForEach(detail.alerts, id: \.group) { toggle in
+                    Toggle(isOn: Binding(
+                        get: { toggle.enabled },
+                        set: { value in Task { await store.setAlert(toggle.group, value) } }
+                    )) {
+                        Text(alertTitle(toggle.group))
+                            .font(FlyFont.sans(16, relativeTo: .body))
+                            .foregroundStyle(toggle.locked ? FlyColor.muted : FlyColor.ink)
+                    }
+                    .disabled(toggle.locked)
+                    .hitTarget()
+                    if toggle.group != detail.alerts.last?.group { Hairline() }
+                }
+                if detail.alerts.contains(where: \.locked) {
+                    Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
+                        .buttonStyle(.bordered)
+                        .hitTarget()
+                }
+                // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
+                // removed.
+                if showsLive, let live {
+                    Hairline().padding(.vertical, 4)
+                    if live || store.state.proAccess.unlocked {
+                        Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
+                            Task { await toggleLive(live) }
+                        }
+                        .buttonStyle(.bordered)
+                        .hitTarget()
+                    } else {
+                        Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
+                            .buttonStyle(.bordered)
+                            .hitTarget()
+                    }
+                }
+            }
+            .flyCard()
         }
     }
 
@@ -535,24 +872,6 @@ struct DetailScreen: View {
             live = false
         } else if let flight = await shell.flights.flight(id: flightId) {
             live = FlightLiveActivities.start(flight, client: shell.stack.client, push: shell.push)
-        }
-    }
-
-    private func endpoint(_ title: String, _ end: EndpointModel) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(FlyFont.sans(12, weight: .medium, relativeTo: .caption)).textCase(.uppercase).tracking(1.2)
-            Text(end.code).font(FlyFont.numeral(36)).accessibilityLabel("\(title) \(end.city)")
-            Text(end.city).font(FlyFont.sans(16, relativeTo: .body))
-            if let time = end.time?.time { Text(time).font(FlyFont.numeral(28)).monospacedDigit() }
-            if let scheduled = end.scheduled, scheduled != end.time?.time {
-                Text(scheduled).strikethrough().font(FlyFont.sans(14, relativeTo: .footnote))
-            }
-            ForEach(end.info.indices, id: \.self) { index in
-                let row = end.info[index]
-                Text("\(fieldName(row.field)): \(row.value ?? String(localized: "Not announced"))")
-                    .font(FlyFont.sans(15, relativeTo: .body))
-                    .accessibilityLabel("\(fieldName(row.field)) \(row.value ?? String(localized: "not announced"))")
-            }
         }
     }
 }
@@ -582,10 +901,7 @@ private struct CheckinCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "Web check-in"))
-                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .textCase(.uppercase)
-                .tracking(1.2)
+            FlyCaption(text: String(localized: "Web check-in"))
             switch card.window {
             case .notOpenYet:
                 Text(String(localized: "Web check-in opens \(card.countdown.map(relative) ?? "")"))
@@ -611,11 +927,18 @@ private struct CheckinCardView: View {
                 if card.canCheckInNow {
                     Button(String(localized: "Check in now →")) { open(url) }
                         .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: 6))
                         .foregroundStyle(FlyColor.paper)
+                        .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
                         .hitTarget()
+                        .padding(.top, 4)
                 } else if case .notOpenYet = card.window {
                     Button(String(localized: "Airline check-in page")) { open(url) }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 6))
+                        .foregroundStyle(FlyColor.primary)
                         .hitTarget()
+                        .padding(.top, 4)
                 }
             }
             if !card.verified {
@@ -624,9 +947,7 @@ private struct CheckinCardView: View {
                     .foregroundStyle(FlyColor.muted)
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 12))
+        .flyCard()
     }
 }
 
@@ -1007,64 +1328,6 @@ struct ImportScreen: View {
 
 // MARK: - rows
 
-private struct NextCard: View {
-    var next: NextFlight
-    var open: () -> Void
-    var body: some View {
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "Next takeoff").uppercased())
-                    .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .tracking(1.2)
-                    .foregroundStyle(FlyColor.accent)
-                Text(next.card.designator).font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                Text("\(next.card.depCode) → \(next.card.arrCode)").font(FlyFont.numeral(28))
-                Text(countdownText(next.countdown)).font(FlyFont.serifItalic(20, relativeTo: .title3))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 8)
-        }
-        .hitTarget()
-        .accessibilityLabel("\(next.card.designator), \(next.card.depCity) to \(next.card.arrCity), \(countdownText(next.countdown))")
-    }
-}
-
-private struct FlightRow: View {
-    var card: FlightCard
-    var open: () -> Void
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 12) {
-                Image(systemName: "airplane")
-                    .frame(width: 44, height: 44)
-                    .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("\(card.depCode) → \(card.arrCode)").font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                    Text(String(localized: "\(card.depCity) to \(card.arrCity)")).font(FlyFont.sans(14, relativeTo: .subheadline))
-                    Text(statusWord(card.statusWord)).font(FlyFont.serifItalic(18, relativeTo: .headline)).foregroundStyle(FlyColor.tone(card.tone))
-                    // Airborne, or estimated airborne while offline (P2 contract section 5).
-                    if let progress = card.progress {
-                        FlightProgressLine(
-                            progress: progress, source: card.progressSource,
-                            remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) }
-                        )
-                        .padding(.top, 4)
-                    }
-                }
-                Spacer()
-                if let time = card.departure?.time {
-                    Text(time).font(FlyFont.numeral(22))
-                }
-            }
-        }
-        .hitTarget()
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.designator), \(card.depCity) to \(card.arrCity), \(statusWord(card.statusWord)), \(statusSentence(card.statusLine))")
-        .accessibilityValue(card.progress.map { String(localized: "\(Int(($0 * 100).rounded())) percent flown") } ?? "")
-    }
-}
-
 private func banner(_ text: String) -> some View {
     Text(text).font(FlyFont.sans(14, relativeTo: .footnote)).padding(.horizontal, 16).padding(.top, 8)
 }
@@ -1191,34 +1454,8 @@ func statusWord(_ word: FlightStatusWord) -> String {
     }
 }
 
-private func statusSentence(_ line: StatusLine) -> String {
-    switch line {
-    case .scheduleOnly: String(localized: "No live updates yet. These are the timetable times.")
-    case .beforeDeparture(.late(let minutes)): String(localized: "Running \(minutes) min late")
-    case .beforeDeparture(.early(let minutes)): String(localized: "Leaving \(minutes) min early")
-    case .beforeDeparture: String(localized: "Leaving on time")
-    case .checkInOpen: String(localized: "Check-in is open")
-    case .boarding(let gate?, _): String(localized: "Boarding now at gate \(gate)")
-    case .boarding: String(localized: "Boarding now")
-    case .gateClosed: String(localized: "The gate has closed.")
-    case .inAir(.late(let minutes), _): String(localized: "Landing about \(minutes) min late")
-    case .inAir: String(localized: "In the air")
-    case .landed(_, true): String(localized: "At the gate")
-    case .landed: String(localized: "Landed")
-    case .cancelled: String(localized: "This flight was cancelled")
-    case .diverted: String(localized: "This flight was diverted")
-    }
-}
-
-private func countdownText(_ countdown: Countdown) -> String {
-    switch countdown {
-    case .departs(let time): String(localized: "Takes off \(relative(time))")
-    case .departsOn(let day): String(localized: "Takes off \(dayText(day))")
-    case .lands(let time): String(localized: "Lands \(relative(time))")
-    }
-}
-
-private func relative(_ time: RelativeTime) -> String {
+/// "in 35 min", "4 min ago", "now". Shared with FlightUI.swift.
+func relative(_ time: RelativeTime) -> String {
     switch time.unit {
     case .now: String(localized: "now")
     case .minutes: time.isPast ? String(localized: "\(time.amount) min ago") : String(localized: "in \(time.amount) min")
@@ -1227,22 +1464,14 @@ private func relative(_ time: RelativeTime) -> String {
     }
 }
 
-private func dayText(_ day: RelativeDay) -> String {
+/// "today", "in 3 days". Shared with FlightUI.swift.
+func dayText(_ day: RelativeDay) -> String {
     switch day {
     case .today: String(localized: "today")
     case .tomorrow: String(localized: "tomorrow")
     case .yesterday: String(localized: "yesterday")
     case .inDays(let days): String(localized: "in \(days) days")
     case .daysAgo(let days): String(localized: "\(days) days ago")
-    }
-}
-
-private func fieldName(_ field: FlightField) -> String {
-    switch field {
-    case .depTerminal, .arrTerminal: String(localized: "Terminal")
-    case .depGate, .arrGate: String(localized: "Gate")
-    case .checkInDesk: String(localized: "Check-in")
-    case .baggageBelt: String(localized: "Belt")
     }
 }
 
