@@ -130,7 +130,7 @@ Deno.test("terminal-maps: postOverpass sends form data with the Airbourne User-A
   assertEquals(seenUrl, "https://overpass.example/api/interpreter");
   assertEquals(seen!.method, "POST");
   assertEquals(seen!.headers["user-agent"], USER_AGENT);
-  assertEquals(USER_AGENT, "Airbourne/1.0");
+  assertEquals(USER_AGENT, "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)");
   assertEquals(seen!.headers["content-type"], "application/x-www-form-urlencoded");
   assertEquals(seen!.body, "data=" + encodeURIComponent("[out:json];"));
   assert(seen!.signal instanceof AbortSignal);
@@ -141,6 +141,8 @@ Deno.test("terminal-maps: postOverpass classifies failures", async () => {
     [async () => jsonResponse({}, 429), true, "HTTP 429"],
     [async () => jsonResponse({}, 504), true, "HTTP 504"],
     [async () => jsonResponse({}, 400), false, "HTTP 400"],
+    [async () => jsonResponse({}, 406), true, "HTTP 406"],
+    [async () => jsonResponse({}, 403), true, "HTTP 403"],
     [
       async () => {
         throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });

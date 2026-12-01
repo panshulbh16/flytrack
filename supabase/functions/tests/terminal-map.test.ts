@@ -4,7 +4,7 @@
 // back-off, ETag 304 and the cron prefetch. The fake store mirrors migration 36's RPC semantics.
 import { assert, assertEquals } from "@std/assert";
 import type { FetchLike, OverpassResponse } from "../_shared/terminal-maps.ts";
-import { ATTRIBUTION, OVERPASS_URLS } from "../_shared/terminal-maps.ts";
+import { ATTRIBUTION, OVERPASS_URLS, USER_AGENT } from "../_shared/terminal-maps.ts";
 import {
   type BuildResult,
   EMPTY_TTL_MS,
@@ -85,7 +85,7 @@ function setup(opts: {
   const airports = opts.airports ?? { COK: "VOCI", DEL: "VIDP", BOM: "VABB", IXX: null };
   const overpass = opts.overpass ?? (async () => ({ ok: true, status: 200, json: async () => WITH_AERODROME }));
   const fetchImpl: FetchLike = (url, init) => {
-    assertEquals(init.headers["user-agent"], "Airbourne/1.0");
+    assertEquals(init.headers["user-agent"], USER_AGENT);
     fetchCalls.push(url);
     return overpass(url, fetchCalls.length);
   };

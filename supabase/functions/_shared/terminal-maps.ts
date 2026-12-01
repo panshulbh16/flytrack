@@ -18,7 +18,9 @@ export const OVERPASS_URLS: readonly string[] = Object.freeze([
   "https://overpass.kumi.systems/api/interpreter",
 ]);
 export const DEFAULT_OVERPASS_URL = OVERPASS_URLS[0];
-export const USER_AGENT = "Airbourne/1.0";
+// overpass-api.de answers 406 to clients that do not identify themselves properly, so the User-Agent names the
+// app and a contact URL (Overpass usage policy).
+export const USER_AGENT = "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)";
 
 export type Position = [number, number]; // [lon, lat]
 
@@ -716,7 +718,7 @@ export async function postOverpass(url: string, query: string, {
   try {
     res = await fetchImpl(url, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": userAgent },
+      headers: { "content-type": "application/x-www-form-urlencoded", "accept": "application/json", "user-agent": userAgent },
       body: "data=" + encodeURIComponent(query),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -725,7 +727,8 @@ export async function postOverpass(url: string, query: string, {
     throw new OverpassError(`Overpass network error: ${code}`, true, null, code, e);
   }
   if (!res.ok) {
-    const retryable = res.status === 429 || res.status >= 500;
+    // 403/406 are one instance refusing this client (policy), not a bad query: let the next instance try.
+    const retryable = res.status === 429 || res.status >= 500 || res.status === 403 || res.status === 406;
     throw new OverpassError(`Overpass HTTP ${res.status}`, retryable, res.status, `HTTP ${res.status}`);
   }
   let body: OverpassResponse;
