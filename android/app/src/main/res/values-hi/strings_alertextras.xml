@@ -28,7 +28,7 @@
     <string name="settings_alert_language_en">English</string>
     <string name="settings_alert_prefs_offline">आप ऑफ़लाइन हैं। ऑनलाइन होते ही अलर्ट सेटिंग्स लोड हो जाएँगी।</string>
     <string name="settings_alert_prefs_failed">अलर्ट सेटिंग्स सेव नहीं हो पाईं। फिर से कोशिश करें।</string>
-    <string name="settings_alert_prefs_unavailable">अलर्ट सेटिंग्स के लिए FlyTrack सर्वर चाहिए, जिससे यह बिल्ड जुड़ा नहीं है।</string>
+    <string name="settings_alert_prefs_unavailable">अलर्ट सेटिंग्स के लिए एयरबॉर्न सर्वर चाहिए, जिससे यह बिल्ड जुड़ा नहीं है।</string>
 
     <!-- Settings: passport entry -->
     <string name="settings_section_travel">आपकी यात्राएँ</string>

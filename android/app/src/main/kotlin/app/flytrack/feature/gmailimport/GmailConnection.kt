@@ -41,7 +41,7 @@ class GmailConnection @Inject constructor(
     }
 
     /**
-     * Disconnect Gmail (Settings) and HeyGate sign-out: [clearLocal] first, so the wipe is immediate and leaving
+     * Disconnect Gmail (Settings) and Airbourne sign-out: [clearLocal] first, so the wipe is immediate and leaving
      * Settings cannot cancel it, then a best-effort revoke of Google's grant, bounded so sign-out (which holds the
      * auth lock) never waits long on the network.
      */

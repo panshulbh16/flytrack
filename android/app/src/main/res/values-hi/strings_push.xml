@@ -7,11 +7,11 @@
     <string name="push_channel_updates_description">रवानगी, लैंडिंग और पहली बार गेट मिलना।</string>
 
     <string name="push_permission_title">गेट बदलने की खबर इसी फ़ोन पर पाएँ</string>
-    <string name="push_permission_message">गेट, बेल्ट या रवानगी का समय बदलने पर FlyTrack आपको अलर्ट करता है। ये अलर्ट दिखाने से पहले Android को अनुमति चाहिए।</string>
+    <string name="push_permission_message">गेट, बेल्ट या रवानगी का समय बदलने पर एयरबॉर्न आपको अलर्ट करता है। ये अलर्ट दिखाने से पहले Android को अनुमति चाहिए।</string>
     <string name="push_permission_allow">अलर्ट की अनुमति दें</string>
     <string name="push_permission_later">अभी नहीं</string>
     <string name="push_permission_blocked_title">अलर्ट बंद हैं</string>
-    <string name="push_permission_blocked_message">सिस्टम सेटिंग्स में FlyTrack की नोटिफ़िकेशन बंद हैं, इसलिए गेट बदलने की खबर नहीं दिखेगी।</string>
+    <string name="push_permission_blocked_message">सिस्टम सेटिंग्स में एयरबॉर्न की नोटिफ़िकेशन बंद हैं, इसलिए गेट बदलने की खबर नहीं दिखेगी।</string>
     <string name="push_permission_open_settings">नोटिफ़िकेशन सेटिंग्स</string>
 
     <!-- Gmail import: channel ticket_suggestions and its notifications. -->

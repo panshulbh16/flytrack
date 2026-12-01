@@ -1,4 +1,4 @@
-// HeyGate public share page. Reads the token from location.hash (never sent to the page's host),
+// Airbourne public share page. Reads the token from location.hash (never sent to the page's host),
 // fetches {SUPABASE_URL}/functions/v1/shared-flight?t=<token> every REFRESH_SECONDS and draws the
 // route on HeyTurbulence's globe. No build step: d3-geo, d3-array and topojson-client are vendored
 // UMD builds (globals `d3`, `topojson`), loaded before this module.
@@ -303,7 +303,7 @@ function ago(iso, now) {
 
 function render(f, now = new Date()) {
   const flightNo = `${f.carrier} ${f.number}`;
-  document.title = `${flightNo} ${f.dep.iata}→${f.arr.iata} · HeyGate`;
+  document.title = `${flightNo} ${f.dep.iata}→${f.arr.iata} · Airbourne`;
   setText("airline", f.airline ?? "");
   setText("title", flightNo);
   setText("route", `${f.dep.city || f.dep.iata} → ${f.arr.city || f.arr.iata}`);
@@ -388,7 +388,7 @@ function boot() {
       last = body.flight;
       render(last);
     } catch {
-      if (!last) showError("Can't reach HeyGate right now", "Check your connection. We'll keep trying.", true);
+      if (!last) showError("Can't reach Airbourne right now", "Check your connection. We'll keep trying.", true);
       else setText("meta", "Couldn't refresh. Showing the last update; trying again soon.");
     }
     if (document.visibilityState !== "hidden") timer = setTimeout(refresh, every);

@@ -23,7 +23,7 @@ final class SupabaseStack {
 @MainActor
 final class LiveAuthRepository: AuthRepository {
     private let stack: SupabaseStack
-    /// Set by AppShell: Gmail revoke and state for the old HeyGate user. Runs before the cache wipe, so the
+    /// Set by AppShell: Gmail revoke and state for the old Airbourne user. Runs before the cache wipe, so the
     /// Gmail account is forgotten before its rows go and a running scan writes nothing back.
     var onUserDataWiped: (@MainActor () async -> Void)?
     init(stack: SupabaseStack) { self.stack = stack }

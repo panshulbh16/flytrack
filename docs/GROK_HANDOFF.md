@@ -4,7 +4,7 @@ Copy everything below the line into Grok.
 
 ---
 
-You are taking over development of **FlyTrack**, an India-first live flight tracker in the style of Flighty. The iOS app is named **HeyGate**. The owner is Panshul Bharadwaj. Talk to him in simple Hinglish or English, ask before big decisions, and never hardcode API keys or secrets.
+You are taking over development of **Airbourne** (store name "Airbourne: Flight Tracker"), an India-first live flight tracker in the style of Flighty, on Android and iOS. Internal code names (`app.flytrack` Kotlin package, `FlyTrack` / `FlyTrackCore` Swift targets) stay as they are. The owner is Panshul Bharadwaj. Talk to him in simple Hinglish or English, ask before big decisions, and never hardcode API keys or secrets.
 
 ## Repo and current state
 * **GitHub:** `github.com/panshulbh16/flytrack`.
@@ -64,7 +64,7 @@ cd ios/FlyTrackCore && swift test
 1. **Compile iOS on a Mac.**
    * Run `xcodegen` in `ios/`, then `swift test` in `ios/FlyTrackCore`, then build every target.
    * Fix compile errors. The code was written without a Swift toolchain, so expect some.
-   * Register the App Groups `group.app.heygate.flytrack` and `group.app.flytrack`, plus the widget and watch bundle ids, in the Apple developer account.
+   * Register the App Group `group.com.voylark.airbourne` and the bundle ids under `com.voylark.airbourne` (app, `.share`, `.activity`, `.widget`, `.watchkitapp`, `.watchkitapp.complication`) in the Apple developer account.
 2. **Deploy P3 + P4 to live Supabase**, after the owner confirms.
    * Apply migrations `20261126000021` … `20261127000035` in one transaction. Rehearse first with `begin; …; rollback;` through the Management API `POST /v1/projects/{ref}/database/query`, or use `supabase db push`.
    * Insert each version into `supabase_migrations.schema_migrations`.
@@ -79,11 +79,11 @@ cd ios/FlyTrackCore && swift test
    * Set `FCM_SERVICE_ACCOUNT_JSON`, then remove `PUSH_DRY_RUN`.
 5. **Billing:**
    * Create these products in Play Console and App Store Connect:
-     * `heygate_pro_yearly` ₹4,999
-     * `heygate_pro_monthly` ₹499
-     * `heygate_trip_pass` ₹99, consumable
-     * `heygate_gift_year` ₹4,999, consumable
-     * `heygate_gift_trip` ₹99, consumable
+     * `airbourne_pro_yearly` ₹4,999
+     * `airbourne_pro_monthly` ₹499
+     * `airbourne_trip_pass` ₹99, consumable
+     * `airbourne_gift_year` ₹4,999, consumable
+     * `airbourne_gift_trip` ₹99, consumable
    * In RevenueCat, create entitlement `pro`. Attach only the yearly and monthly products to it, **not** the trip or gift products. Create offering `default`.
    * Set `REVENUECAT_WEBHOOK_AUTH` (`openssl rand -hex 32`) and `REVENUECAT_SECRET_API_KEY`, and point the webhook at `/functions/v1/revenuecat-webhook`.
    * Put the SDK keys in `android/local.properties` (`REVENUECAT_ANDROID_KEY`) and the iOS xcconfig (`REVENUECAT_IOS_KEY`).
@@ -94,9 +94,9 @@ cd ios/FlyTrackCore && swift test
    * Keep the "© OpenStreetMap contributors (ODbL)" attribution.
 7. **Public web pages:** host `web/share/`, `web/airports/` and `web/report/` (GitHub Pages or Cloudflare Pages).
    * Set `SUPABASE_URL` in each `config.js`.
-   * Set `SHARE_BASE_URL` in both apps (default `https://heygate.app/f/`).
+   * Set `SHARE_BASE_URL` in both apps (default `https://airbourne.voylark.com/f/`).
 8. **Email forwarding:** pick an inbound email provider (Postmark, SendGrid or Cloudflare Email Routing).
-   * Point MX for `in.heygate.app` at it.
+   * Point MX for `in.airbourne.voylark.com` at it.
    * Write the small adapter to the body shape in `P2_WAVE2_CONTRACTS.md` §2, and set `INBOUND_EMAIL_SECRET`.
 9. **Optional integrations:**
    * **TripIt:** register a fixed callback URL in the TripIt developer settings. This closes the residual CSRF risk in `P4_CONTRACTS.md` §8. Then set `TRIPIT_CONSUMER_KEY`/`SECRET`.

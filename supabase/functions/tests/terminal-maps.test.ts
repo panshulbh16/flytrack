@@ -69,7 +69,43 @@ Deno.test("terminal-maps: the size cap holds (simplify harder, then drop kinds)"
   assert(tiny.bytes <= 3_000, `got ${tiny.bytes}`);
 });
 
-Deno.test("terminal-maps: edge query asks Overpass for 60 s", () => {
+Deno.test("terminal-maps: lite query (the Edge Function's fallback after a timeout)", () => {
+  const q = buildQuery("VIDP", { timeoutS: 30, lite: true });
+  assert(q.startsWith("[out:json][timeout:30];"));
+  assert(q.includes('way["aeroway"="aerodrome"]["icao"="VIDP"];'));
+  assert(q.includes(".ap out tags;"), "still tells 'no aerodrome' from 'no terminals'");
+  assert(q.includes('nwr(area.a)["aeroway"~"^(terminal|gate|baggage_claim)$"];'));
+  assert(q.includes('nwr(area.a)["building"="terminal"];'));
+  assert(q.includes('nwr(area.a)["amenity"="baggage_claim"];'));
+  for (const heavy of ["area.ta", '["shop"]', 'nwr(area.ta)["amenity"]', "apron", "taxiway", "runway"]) {
+    assert(!q.includes(heavy), heavy);
+  }
+  assert(q.endsWith("out geom;"));
+  assertEquals(buildQuery("VIDP", { timeoutS: 30, lite: false }), buildQuery("VIDP", { timeoutS: 30 }));
+  // a lite response still converts: terminals + gates, no POIs
+  const liteRaw = {
+    ...WITH_AERODROME,
+    elements: WITH_AERODROME.elements!.filter((e) =>
+      ["aerodrome", "terminal", "gate", "baggage_claim"].includes(e.tags?.aeroway ?? "") ||
+      e.tags?.building === "terminal"
+    ),
+  };
+  const out = buildFromOverpass("COK", "VOCI", liteRaw, NOW);
+  assertEquals(out.status, "ok");
+  assertEquals(out.counts, { terminals: 2, gates: 2, pois: 0 });
+});
+
+Deno.test("terminal-maps: OverpassError.timedOut", () => {
+  assert(new OverpassError("x", true, 504, "HTTP 504").timedOut);
+  assert(new OverpassError("x", true, null, "TimeoutError").timedOut);
+  assert(new OverpassError("x", true, 200, 'runtime error: Query timed out in "query"').timedOut);
+  assert(new OverpassError("x", true, 200, "runtime error: Query run out of memory using about 2048 MB").timedOut);
+  assert(!new OverpassError("x", true, 429, "HTTP 429").timedOut);
+  assert(!new OverpassError("x", true, 406, "HTTP 406").timedOut);
+  assert(!new OverpassError("x", true, null, "ECONNRESET").timedOut);
+});
+
+Deno.test("terminal-maps: query timeout and ICAO validation", () => {
   const q = buildQuery("VIDP", { timeoutS: 60 });
   assert(q.startsWith("[out:json][timeout:60];"));
   assert(buildQuery("VIDP").startsWith("[out:json][timeout:180];"));
@@ -117,7 +153,7 @@ function jsonResponse(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-Deno.test("terminal-maps: postOverpass sends form data with the HeyGate User-Agent", async () => {
+Deno.test("terminal-maps: postOverpass sends form data with the Airbourne User-Agent", async () => {
   let seen: Parameters<FetchLike>[1] | null = null;
   let seenUrl = "";
   const fetchImpl: FetchLike = async (url, init) => {
@@ -130,7 +166,7 @@ Deno.test("terminal-maps: postOverpass sends form data with the HeyGate User-Age
   assertEquals(seenUrl, "https://overpass.example/api/interpreter");
   assertEquals(seen!.method, "POST");
   assertEquals(seen!.headers["user-agent"], USER_AGENT);
-  assertEquals(USER_AGENT, "HeyGate/1.0");
+  assertEquals(USER_AGENT, "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)");
   assertEquals(seen!.headers["content-type"], "application/x-www-form-urlencoded");
   assertEquals(seen!.body, "data=" + encodeURIComponent("[out:json];"));
   assert(seen!.signal instanceof AbortSignal);
@@ -141,6 +177,8 @@ Deno.test("terminal-maps: postOverpass classifies failures", async () => {
     [async () => jsonResponse({}, 429), true, "HTTP 429"],
     [async () => jsonResponse({}, 504), true, "HTTP 504"],
     [async () => jsonResponse({}, 400), false, "HTTP 400"],
+    [async () => jsonResponse({}, 406), true, "HTTP 406"],
+    [async () => jsonResponse({}, 403), true, "HTTP 403"],
     [
       async () => {
         throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });

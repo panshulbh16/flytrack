@@ -62,20 +62,22 @@ Test data left on live: one anonymous test user tracking mock flight 6E 2345 (to
 
 ## To go live (in this order)
 
+First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain, product ids; see `docs/REBRAND_AIRBOURNE.md`). Migrations in the repo now run from 01 to 39.
+
 1. **Flight data:** set `ADB_API_KEY` (RapidAPI, AeroDataBox) and change `FLIGHT_PROVIDER` to `aerodatabox`.
 2. **Push:**
    * Create a Firebase project.
    * Put `google-services.json` in `android/app/` (gitignored).
    * Set the `FCM_SERVICE_ACCOUNT_JSON` secret, then **remove** `PUSH_DRY_RUN`.
 3. **Payments:**
-   * Create the products in Play Console and App Store Connect: `heygate_pro_yearly` (₹4,999), `heygate_pro_monthly` (₹499), `heygate_trip_pass` (₹99, consumable).
+   * Create the products in Play Console and App Store Connect: `airbourne_pro_yearly` (₹4,999), `airbourne_pro_monthly` (₹499), `airbourne_trip_pass` (₹99, consumable).
    * In RevenueCat, set up entitlement `pro` (without the trip pass) and offering `default`.
    * Set the secrets `REVENUECAT_WEBHOOK_AUTH` (`openssl rand -hex 32`) and `REVENUECAT_SECRET_API_KEY`.
    * Point the RevenueCat webhook at `/functions/v1/revenuecat-webhook`.
    * Put `REVENUECAT_ANDROID_KEY` in `local.properties` and `REVENUECAT_IOS_KEY` in the xcconfig.
-4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://heygate.app/f/`). Set `SHARE_BASE_URL` in both apps.
+4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://airbourne.voylark.com/f/`). Set `SHARE_BASE_URL` in both apps.
 5. **Email forwarding:**
-   * Choose an inbound email provider and point MX for `in.heygate.app` at it.
+   * Choose an inbound email provider and point MX for `in.airbourne.voylark.com` at it.
    * Set `INBOUND_EMAIL_SECRET` and write the provider adapter (P2 wave 2 contract, section 2).
 6. **Cloud ticket parsing:** set `ANTHROPIC_API_KEY`.
 7. **Google sign-in:**

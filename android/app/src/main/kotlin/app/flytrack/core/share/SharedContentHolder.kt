@@ -8,7 +8,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * What another app shared with FlyTrack (ACTION_SEND / ACTION_SEND_MULTIPLE).
+ * What another app shared with Airbourne (ACTION_SEND / ACTION_SEND_MULTIPLE).
  * [uris] are content Uri strings (`Uri.parse(it)` to open them); kept as strings so this stays JVM-testable.
  */
 data class SharedContent(

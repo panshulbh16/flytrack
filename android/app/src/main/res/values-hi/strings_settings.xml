@@ -5,7 +5,7 @@
 
     <string name="settings_section_account">खाता</string>
     <string name="settings_account_loading">आपका खाता जाँच रहे हैं…</string>
-    <string name="settings_account_anonymous">आप बिना खाते के FlyTrack इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी अपनी फ़्लाइट्स रखने के लिए Google जोड़ें।</string>
+    <string name="settings_account_anonymous">आप बिना खाते के एयरबॉर्न इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी अपनी फ़्लाइट्स रखने के लिए Google जोड़ें।</string>
     <string name="settings_account_google">Google से साइन इन है</string>
     <string name="settings_account_google_email">%1$s के रूप में साइन इन है</string>
     <string name="settings_account_signed_out">साइन आउट है</string>
@@ -15,7 +15,7 @@
     <string name="settings_action_sign_out">साइन आउट करें</string>
     <string name="settings_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है।</string>
     <string name="settings_google_no_credential">इस फ़ोन पर कोई Google खाता नहीं मिला।</string>
-    <string name="settings_google_in_use">उस Google खाते से पहले से एक FlyTrack यूज़र जुड़ा है। साइन इन करने पर आप उस पर चले जाएँगे और यह बिना नाम वाला खाता पीछे छूट जाएगा।</string>
+    <string name="settings_google_in_use">उस Google खाते से पहले से एक एयरबॉर्न यूज़र जुड़ा है। साइन इन करने पर आप उस पर चले जाएँगे और यह बिना नाम वाला खाता पीछे छूट जाएगा।</string>
     <string name="settings_google_linked">Google खाता जुड़ गया। आपकी फ़्लाइट्स आपके साथ रहेंगी।</string>
     <string name="settings_signed_out">साइन आउट हो गया। एक नया बिना नाम वाला सेशन तैयार है।</string>
     <string name="settings_offline">आप ऑफ़लाइन हैं। इंटरनेट मिलने पर फिर से कोशिश करें।</string>

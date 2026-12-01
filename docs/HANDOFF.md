@@ -1,5 +1,7 @@
 # FlyTrack: handoff after Step 2 (backend)
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 Branch `backend`. Written 2026-11-22. Development continues in another session.
 
 ## 1. Decisions taken (user-approved)

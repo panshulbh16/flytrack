@@ -161,12 +161,12 @@
         }
       }
     },
-    "Track one in HeyGate" : {
+    "Track one in Airbourne" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "HeyGate में कोई फ़्लाइट ट्रैक करें"
+            "value" : "एयरबॉर्न में कोई फ़्लाइट ट्रैक करें"
           }
         }
       }

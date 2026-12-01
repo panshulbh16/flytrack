@@ -28,7 +28,7 @@ final class WidgetSnapshotTests: XCTestCase {
     private let now = t("2026-11-26T06:00:00Z")
 
     func testContractNames() {
-        XCTAssertEqual(WidgetContract.appGroup, "group.app.flytrack")
+        XCTAssertEqual(WidgetContract.appGroup, "group.com.voylark.airbourne")
         XCTAssertEqual(WidgetContract.kind, "FlyTrackWidget")
     }
 

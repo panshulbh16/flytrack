@@ -12,7 +12,7 @@ interface TripItRepository {
     /** The TripIt page to open in a browser / Custom Tab. */
     suspend fun connect(): TripItResult<String>
 
-    /** `tripit-complete` with the code from `heygate://tripit/callback?code=...`, as the signed-in user. */
+    /** `tripit-complete` with the code from `airbourne://tripit/callback?code=...`, as the signed-in user. */
     suspend fun complete(code: String): TripItResult<Unit>
     suspend fun sync(): TripItResult<TripItSyncSummary>
     suspend fun disconnect(): TripItResult<Unit>

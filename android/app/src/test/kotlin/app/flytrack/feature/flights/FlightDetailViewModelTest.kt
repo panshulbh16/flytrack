@@ -558,7 +558,7 @@ class FlightDetailViewModelTest {
 
         vm.share(ShareTarget.WHATSAPP_FIRST)
 
-        val expected = ShareRequest(ShareFlight("6E", "2341", "DEL", "BOM"), "https://heygate.app/f/#tok", ShareTarget.WHATSAPP_FIRST)
+        val expected = ShareRequest(ShareFlight("6E", "2341", "DEL", "BOM"), "https://airbourne.voylark.com/f/#tok", ShareTarget.WHATSAPP_FIRST)
         assertEquals(expected, state().share)
         assertFalse(state().isSharing)
         assertEquals(listOf(TestData.FLIGHT_ID), shares.calls)

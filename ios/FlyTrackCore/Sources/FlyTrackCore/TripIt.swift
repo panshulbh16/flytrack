@@ -1,11 +1,11 @@
 import Foundation
 
 // P4 section 2 (docs/P4_CONTRACTS.md, notes in section 7): TripIt sync, Pro only. The app opens the `authorize_url`
-// from `tripit-connect` in ASWebAuthenticationSession with the callback scheme `heygate`; `tripit-callback` ends at
-// `heygate://tripit/callback?code=...` (or `heygate://tripit/failed?error=...`). TripIt sends no oauth_verifier, so
+// from `tripit-connect` in ASWebAuthenticationSession with the callback scheme `airbourne`; `tripit-callback` ends at
+// `airbourne://tripit/callback?code=...` (or `airbourne://tripit/failed?error=...`). TripIt sends no oauth_verifier, so
 // the callback never connects anything itself (login CSRF fix, migration 35): the app sends the one-time code to
 // `tripit-complete` with the signed-in user's JWT, and the server connects only the account that started the link.
-// `heygate://tripit/connected` is still understood (older server). Settings shows the status, "Sync now" (60 s
+// `airbourne://tripit/connected` is still understood (older server). Settings shows the status, "Sync now" (60 s
 // cooldown) and "Disconnect". Same rules as Android's `feature/tripit`.
 
 public enum TripItContract {
@@ -16,7 +16,7 @@ public enum TripItContract {
     public static let functionComplete = "tripit-complete"
     public static let rpcStatus = "tripit_status"
     /// ASWebAuthenticationSession's `callbackURLScheme`.
-    public static let callbackScheme = "heygate"
+    public static let callbackScheme = "airbourne"
     public static let callbackHost = "tripit"
     /// Only TripIt's own sign-in page is opened.
     public static let authorizeHost = "www.tripit.com"
@@ -99,7 +99,7 @@ public func parseTripItAuthorizeURL(_ data: Data) -> URL? {
 /// Errors of the TripIt functions (body `{ "error": ... }`).
 public enum TripItFailure: Error, Equatable, Sendable {
     case proRequired
-    /// `tripit-complete`: the TripIt link was started from another HeyGate account (nothing was connected).
+    /// `tripit-complete`: the TripIt link was started from another Airbourne account (nothing was connected).
     case notYourLink
     /// `tripit-complete`: the code is unknown, already used or older than 10 minutes.
     case expired
@@ -154,7 +154,7 @@ func cooldownSeconds(_ value: Int?) -> Int {
 
 /// How `tripit-callback` sent the user back.
 public enum TripItCallback: Equatable, Sendable, CustomStringConvertible {
-    /// `heygate://tripit/callback?code=...`: finish with `tripit-complete` as the signed-in user.
+    /// `airbourne://tripit/callback?code=...`: finish with `tripit-complete` as the signed-in user.
     case code(String)
     /// Older server: the callback already connected.
     case connected
@@ -194,8 +194,8 @@ public func tripItCompleteBody(code: String) -> Data {
     (try? JSONSerialization.data(withJSONObject: ["code": code])) ?? Data("{}".utf8)
 }
 
-/// `heygate://tripit/callback?code=<43 base64url chars>`, `heygate://tripit/connected` or
-/// `heygate://tripit/failed?error=denied|expired|tripit_error|not_configured|internal`. Nil for any other URL. An
+/// `airbourne://tripit/callback?code=<43 base64url chars>`, `airbourne://tripit/connected` or
+/// `airbourne://tripit/failed?error=denied|expired|tripit_error|not_configured|internal`. Nil for any other URL. An
 /// unknown error value reads as `internal`; a callback without a well-formed code reads as `failed(internal)`.
 public func parseTripItCallback(_ url: URL) -> TripItCallback? {
     guard url.scheme?.lowercased() == TripItContract.callbackScheme,
@@ -221,14 +221,14 @@ public func parseTripItCallback(_ url: URL) -> TripItCallback? {
 public protocol TripItRepository: AnyObject {
     func status() async -> Result<TripItStatus, TripItFailure>
     func authorizeURL() async -> Result<URL, TripItFailure>
-    /// `tripit-complete` with the code from `heygate://tripit/callback?code=...`, as the signed-in user.
+    /// `tripit-complete` with the code from `airbourne://tripit/callback?code=...`, as the signed-in user.
     func complete(code: String) async -> Result<Void, TripItFailure>
     func sync() async -> Result<TripItSyncSummary, TripItFailure>
     func disconnect() async -> Result<Void, TripItFailure>
 }
 
 /// Opens TripIt's sign-in page and waits for the redirect back to the app (app: ASWebAuthenticationSession with
-/// callback scheme `heygate`, an ephemeral session not needed: TripIt's own cookies help the user).
+/// callback scheme `airbourne`, an ephemeral session not needed: TripIt's own cookies help the user).
 public enum TripItAuthorizationResult: Equatable, Sendable {
     case callback(URL)
     /// The user closed the sheet.
@@ -259,7 +259,7 @@ public enum TripItMessage: Equatable, Sendable {
     case disconnected
     case denied
     case expired
-    /// `not_your_link`: the TripIt link was started from another HeyGate account; nothing was connected.
+    /// `not_your_link`: the TripIt link was started from another Airbourne account; nothing was connected.
     case notYourLink
     /// "Sync now" again within a minute: try again after this many seconds.
     case cooldown(Int)
@@ -349,7 +349,7 @@ public final class TripItModel {
         }
     }
 
-    /// The deep link `heygate://tripit/...`, from the sign-in sheet or opened by the system (a browser that handed
+    /// The deep link `airbourne://tripit/...`, from the sign-in sheet or opened by the system (a browser that handed
     /// the redirect to the app). Returns false for other URLs.
     @discardableResult
     public func handle(_ url: URL) async -> Bool {

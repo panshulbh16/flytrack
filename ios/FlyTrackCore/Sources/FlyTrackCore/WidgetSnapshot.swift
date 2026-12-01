@@ -1,12 +1,12 @@
 import Foundation
 
 // iOS widgets (docs/P3_CONTRACTS.md A4). The app writes a small snapshot of the user's next flights into the App Group
-// `group.app.flytrack` on every sync; the WidgetKit extension `FlyTrackWidget` reads it and never calls the network.
+// `group.com.voylark.airbourne` on every sync; the WidgetKit extension `FlyTrackWidget` reads it and never calls the network.
 // Pure Foundation so the choice of flight, the wording inputs and the refresh times are tested on Linux.
 
 public enum WidgetContract {
     /// Shared container of the app and the widget extension (entitlement `com.apple.security.application-groups`).
-    public static let appGroup = "group.app.flytrack"
+    public static let appGroup = "group.com.voylark.airbourne"
     /// `UserDefaults(suiteName: appGroup)` key holding the encoded `WidgetSnapshot`.
     public static let snapshotKey = "widget_snapshot_v1"
     /// The widget's `kind`, used by `WidgetCenter.reloadTimelines(ofKind:)`.

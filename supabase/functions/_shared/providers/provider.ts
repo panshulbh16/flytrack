@@ -51,9 +51,15 @@ export interface FlightDataProvider {
 
   /**
    * Departures from an airport between two airport-LOCAL times "YYYY-MM-DDTHH:mm" (search by route, B5).
-   * Adapters split long ranges into windows the provider accepts; codeshare duplicates are removed.
+   * Adapters split long ranges into windows the provider accepts (fetched in parallel); codeshare duplicates
+   * are removed. `opts.signal` aborts the in-flight requests (search-route's time budget).
    */
-  getAirportDepartures(iata: string, fromLocal: string, toLocal: string): Promise<FlightSnapshot[]>;
+  getAirportDepartures(
+    iata: string,
+    fromLocal: string,
+    toLocal: string,
+    opts?: { signal?: AbortSignal },
+  ): Promise<FlightSnapshot[]>;
 
   /** Aircraft details by registration (age, type). Null when the provider doesn't know the tail. */
   getAircraft?(reg: string): Promise<AircraftInfo | null>;

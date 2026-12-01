@@ -157,7 +157,7 @@ enum LocalCache {
         return FlyTrackCore.profile(from: object)
     }
 
-    /// Sign-out or a switch to another HeyGate user. Gmail suggestions and seen ids belong to that user too.
+    /// Sign-out or a switch to another Airbourne user. Gmail suggestions and seen ids belong to that user too.
     @MainActor
     static func wipeUserData(in context: ModelContext) {
         wipeGmail(in: context)

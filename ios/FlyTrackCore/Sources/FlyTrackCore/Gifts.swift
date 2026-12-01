@@ -6,8 +6,8 @@ import Foundation
 // Android's `feature/gift`.
 
 public enum GiftContract {
-    public static let productYear = "heygate_gift_year"
-    public static let productTrip = "heygate_gift_trip"
+    public static let productYear = "airbourne_gift_year"
+    public static let productTrip = "airbourne_gift_trip"
     public static let yearDays = 365
     public static let tripDays = 7
     public static let rpcMyGifts = "my_gifts"
@@ -77,7 +77,7 @@ public func giftCodeInput(_ value: String) -> String {
     return formatGiftCode(raw)
 }
 
-/// The code inside a pasted message ("I've gifted you HeyGate Pro! Code: ABCD-EFGH-JKMN"). Only the dashed form is
+/// The code inside a pasted message ("I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKMN"). Only the dashed form is
 /// taken from free text, so ordinary words are never read as a code; a bare 12-character paste also works.
 public func extractGiftCode(_ text: String) -> String? {
     if let whole = normalizeGiftCode(text) { return whole }
@@ -88,10 +88,10 @@ public func extractGiftCode(_ text: String) -> String? {
     return normalizeGiftCode(found.0.substring(with: found.1.range))
 }
 
-/// `heygate://gift?code=ABCD-EFGH-JKMN`: opens "Redeem a gift code" with the code filled in.
-public func giftRedeemLink(code: String) -> String { "heygate://gift?code=\(code)" }
+/// `airbourne://gift?code=ABCD-EFGH-JKMN`: opens "Redeem a gift code" with the code filled in.
+public func giftRedeemLink(code: String) -> String { "airbourne://gift?code=\(code)" }
 
-/// The code of a `heygate://gift?code=...` link, nil for other links or a malformed code.
+/// The code of an `airbourne://gift?code=...` link, nil for other links or a malformed code.
 public func giftCode(fromURL url: URL) -> String? {
     guard url.scheme?.lowercased() == TripItContract.callbackScheme, url.host?.lowercased() == "gift" else { return nil }
     let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value

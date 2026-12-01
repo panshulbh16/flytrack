@@ -20,7 +20,7 @@
   "extract": [
     { "input": "abcd efgh", "expected": "ABCDEFGH" },
     { "input": "WEEKENDS", "expected": "WEEKENDS" },
-    { "input": "Follow my flights on HeyGate. My friend code is ABCD-EFGH", "expected": "ABCDEFGH" },
+    { "input": "Follow my flights on Airbourne. My friend code is ABCD-EFGH", "expected": "ABCDEFGH" },
     { "input": "code: k7mn-p2qr thanks!", "expected": "K7MNP2QR" },
     { "input": "Big WEEKENDS trip, code X7Y8Z9AB", "expected": "X7Y8Z9AB" },
     { "input": "ABCD-EFGH-JKMN", "expected": null },

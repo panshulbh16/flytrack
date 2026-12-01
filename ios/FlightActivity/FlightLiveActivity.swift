@@ -65,7 +65,7 @@ struct FlightLiveActivity: Widget {
 }
 
 private func deepLink(_ flight: FlightActivityAttributes) -> URL? {
-    URL(string: "heygate://flight/\(flight.flightId)")
+    URL(string: "airbourne://flight/\(flight.flightId)")
 }
 
 private struct LockScreenView: View {

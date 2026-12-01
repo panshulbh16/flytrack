@@ -13,7 +13,7 @@
     <string name="tripit_sync_now">अभी सिंक करें</string>
     <string name="tripit_disconnect">डिस्कनेक्ट करें</string>
     <string name="tripit_status_unknown">आपका TripIt कनेक्शन जाँच नहीं पाए।</string>
-    <string name="tripit_pro_note">TripIt सिंक HeyGate Pro का हिस्सा है।</string>
+    <string name="tripit_pro_note">TripIt सिंक एयरबॉर्न Pro का हिस्सा है।</string>
     <string name="tripit_no_browser">TripIt खोलने के लिए कोई ब्राउज़र नहीं मिला।</string>
 
     <string name="tripit_msg_connected">TripIt कनेक्ट हो गया। आपकी ट्रिप्स जोड़ी जा रही हैं।</string>

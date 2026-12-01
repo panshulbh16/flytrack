@@ -216,7 +216,7 @@ async function harness(opts: { pro?: boolean; key?: boolean } = {}) {
 /** tripit-callback for the pending request token: the one-time code from the app deep link. */
 async function callbackCode(h: Awaited<ReturnType<typeof harness>>, token = "req-tok"): Promise<string> {
   const r = await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: token }));
-  const m = /^heygate:\/\/tripit\/callback\?code=([A-Za-z0-9_-]{43})$/.exec(r.redirect);
+  const m = /^airbourne:\/\/tripit\/callback\?code=([A-Za-z0-9_-]{43})$/.exec(r.redirect);
   assert(m, r.redirect);
   return m[1];
 }
@@ -386,8 +386,8 @@ Deno.test("tripit: callback never exchanges; it hands the app a one-time code an
   const h = await harness();
   await connectTripIt(h.deps, U, CALLBACK);
   const r = await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "req-tok", oauth_verifier: "v1" }));
-  const code = new URL(r.redirect.replace("heygate://", "https://")).searchParams.get("code")!;
-  assertMatch(r.redirect, /^heygate:\/\/tripit\/callback\?code=[A-Za-z0-9_-]{43}$/);
+  const code = new URL(r.redirect.replace("airbourne://", "https://")).searchParams.get("code")!;
+  assertMatch(r.redirect, /^airbourne:\/\/tripit\/callback\?code=[A-Za-z0-9_-]{43}$/);
   assertEquals(accessCalls(h), [], "no token exchange in the callback");
   const row = h.store.rows.get(U)!;
   assertEquals(row.callbackCodeHash, await hashCallbackCode(code));
@@ -418,7 +418,7 @@ Deno.test("tripit: complete by the right user exchanges once and connects", asyn
   // and the request token cannot produce a new code
   assertEquals(
     (await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "req-tok" }))).redirect,
-    "heygate://tripit/failed?error=expired",
+    "airbourne://tripit/failed?error=expired",
   );
 });
 
@@ -437,7 +437,7 @@ Deno.test("tripit: login CSRF — complete by another account is 403 and destroy
   assertEquals((await completeTripIt(h.deps, U, code)).body, { error: "expired" });
   assertEquals(
     (await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "req-tok" }))).redirect,
-    "heygate://tripit/failed?error=expired",
+    "airbourne://tripit/failed?error=expired",
   );
   assertEquals(accessCalls(h), []);
   assertEquals((await syncTripIt(h.deps, U)).body, { error: "not_connected" });
@@ -451,7 +451,7 @@ Deno.test("tripit: login CSRF — the link's creator replaying the callback dest
   const victimsCode = await callbackCode(h); // the victim approved; their browser got the code
   assertEquals(
     (await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "req-tok" }))).redirect,
-    "heygate://tripit/failed?error=expired",
+    "airbourne://tripit/failed?error=expired",
   );
   assertEquals(h.store.rows.get(U)!.requestToken, null);
   assertEquals((await completeTripIt(h.deps, U, victimsCode)).body, { error: "expired" });
@@ -477,23 +477,23 @@ Deno.test("tripit: an expired code is rejected and kills the pending link; bad c
 
 Deno.test("tripit: callback failures redirect with a reason", async () => {
   const h = await harness();
-  assertEquals((await callbackTripIt(h.deps, new URLSearchParams())).redirect, "heygate://tripit/failed?error=denied");
+  assertEquals((await callbackTripIt(h.deps, new URLSearchParams())).redirect, "airbourne://tripit/failed?error=denied");
   assertEquals(
     (await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "unknown" }))).redirect,
-    "heygate://tripit/failed?error=expired",
+    "airbourne://tripit/failed?error=expired",
   );
   await connectTripIt(h.deps, U, CALLBACK);
   h.advance(31 * 60_000);
   assertEquals(
     (await callbackTripIt(h.deps, new URLSearchParams({ oauth_token: "req-tok" }))).redirect,
-    "heygate://tripit/failed?error=expired",
+    "airbourne://tripit/failed?error=expired",
   );
   assertEquals(h.store.rows.get(U)!.requestToken, null, "an old request token is forgotten");
   const unconf = await harness();
   unconf.deps.api = null;
   assertEquals(
     (await callbackTripIt(unconf.deps, new URLSearchParams({ oauth_token: "x" }))).redirect,
-    "heygate://tripit/failed?error=not_configured",
+    "airbourne://tripit/failed?error=not_configured",
   );
   assertEquals(accessCalls(h), []);
 });
@@ -528,10 +528,10 @@ Deno.test("tripit: a new connect replaces an unredeemed code; a connected user k
 });
 
 Deno.test("tripit: the callback page carries the deep link as a button, escaped", () => {
-  const ok = callbackPage("heygate://tripit/callback?code=abc_DEF-123");
-  assert(ok.includes('href="heygate://tripit/callback?code=abc_DEF-123"'));
-  assert(ok.includes("Return to the HeyGate app"));
-  const failed = callbackPage('heygate://tripit/failed?error=x"><script>');
+  const ok = callbackPage("airbourne://tripit/callback?code=abc_DEF-123");
+  assert(ok.includes('href="airbourne://tripit/callback?code=abc_DEF-123"'));
+  assert(ok.includes("Return to the Airbourne app"));
+  const failed = callbackPage('airbourne://tripit/failed?error=x"><script>');
   assert(!failed.includes("<script>") && failed.includes("&quot;&gt;&lt;script&gt;"));
   assert(failed.includes("could not be connected"));
 });

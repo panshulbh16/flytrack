@@ -4,7 +4,7 @@
 // ONE implementation, two runtimes:
 //   * the `terminal-map` Edge Function (Deno) builds maps on demand for any airport;
 //   * `scripts/build-terminal-maps.mjs` (Node 22.18+, which strips TypeScript types natively) imports
-//     this file for the bundled DEL/BOM/... maps.
+//     this file for the bundled DEL/BOM/... maps and the GitHub Actions prebuild (terminal_maps_upsert.sql).
 // So this file must stay runtime-neutral: no Deno.*, no Buffer, no imports, and only TypeScript syntax
 // that type stripping can erase (no enums, namespaces or parameter properties).
 //
@@ -16,9 +16,12 @@ export const MAX_BYTES = 400 * 1024;
 export const OVERPASS_URLS: readonly string[] = Object.freeze([
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
 ]);
 export const DEFAULT_OVERPASS_URL = OVERPASS_URLS[0];
-export const USER_AGENT = "HeyGate/1.0";
+// overpass-api.de answers 406 to clients that do not identify themselves properly, so the User-Agent names the
+// app and a contact URL (Overpass usage policy).
+export const USER_AGENT = "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)";
 
 export type Position = [number, number]; // [lon, lat]
 
@@ -143,21 +146,38 @@ export function byteLength(s: string): number {
 
 /**
  * Overpass QL for one airport, identified by its ICAO code. `timeoutS` is the server-side query
- * timeout: 180 for the build script, 60 for the Edge Function (Overpass etiquette: ask for what you need).
+ * timeout: 180 for the build script, 30 for the Edge Function (Overpass etiquette: ask for what you need; a
+ * smaller [timeout:] also gets the query a slot sooner on a busy instance).
+ *
+ * `lite: true` is the fallback when the full query times out: only the aerodrome, terminal outlines, gates and
+ * baggage claim. It skips aprons, taxiways, runways and the expensive second pass over every amenity/shop
+ * inside the terminals, so it is far cheaper; the result is still a usable map (terminals + gates).
  */
-export function buildQuery(icao: string, { timeoutS = 180 }: { timeoutS?: number } = {}): string {
+export function buildQuery(
+  icao: string,
+  { timeoutS = 180, lite = false }: { timeoutS?: number; lite?: boolean } = {},
+): string {
   // Letters and digits only (some ICAO location indicators contain digits), so nothing can break out of the QL string.
   if (!/^[A-Z0-9]{4}$/.test(icao)) throw new Error(`bad ICAO code: ${icao}`);
   if (!Number.isInteger(timeoutS) || timeoutS < 10 || timeoutS > 900) throw new Error(`bad timeout: ${timeoutS}`);
-  const aeroways = AEROWAY_KINDS.join("|");
-  return `[out:json][timeout:${timeoutS}];
+  const head = `[out:json][timeout:${timeoutS}];
 (
   way["aeroway"="aerodrome"]["icao"="${icao}"];
   relation["aeroway"="aerodrome"]["icao"="${icao}"];
 )->.ap;
 .ap out tags;
 .ap map_to_area->.a;
-(
+`;
+  if (lite) {
+    return head + `(
+  nwr(area.a)["aeroway"~"^(${LITE_AEROWAYS.join("|")})$"];
+  nwr(area.a)["building"="terminal"];
+  nwr(area.a)["amenity"="baggage_claim"];
+);
+out geom;`;
+  }
+  const aeroways = AEROWAY_KINDS.join("|");
+  return head + `(
   nwr(area.a)["aeroway"~"^(${aeroways}|baggage_claim)$"];
   nwr(area.a)["building"="terminal"];
 )->.aw;
@@ -175,6 +195,9 @@ export function buildQuery(icao: string, { timeoutS = 180 }: { timeoutS?: number
 (.aw; .pois;);
 out geom;`;
 }
+
+/** The aeroway values the lite query asks for. */
+export const LITE_AEROWAYS: readonly string[] = Object.freeze(["terminal", "gate", "baggage_claim"]);
 
 // ---------------------------------------------------------------------------
 // Tag -> {kind, ref, name, level}
@@ -679,7 +702,8 @@ export function buildFromOverpass(iata: string, icao: string, raw: OverpassRespo
 
 // ---------------------------------------------------------------------------
 // Network: one POST to one Overpass instance. Retry policy is the caller's (the build script retries with
-// backoff; the Edge Function falls back to the second instance within its time budget).
+// backoff across the instances; the Edge Function walks the instances, switching to the lite query after a
+// timeout, within its time budget).
 
 export class OverpassError extends Error {
   /** Worth trying again (network error, 429, 5xx, Overpass runtime error in a 200). */
@@ -693,6 +717,15 @@ export class OverpassError extends Error {
     this.retryable = retryable;
     this.status = status;
     this.detail = detail;
+  }
+
+  /**
+   * The query ran out of time (client abort, gateway 504, or Overpass's own "timed out" / "out of memory"
+   * remark). Worth retrying with the lite query rather than the same heavy one.
+   */
+  get timedOut(): boolean {
+    return this.status === 504 || /^(TimeoutError|AbortError)$/.test(this.detail) ||
+      /timed out|out of memory/i.test(this.detail);
   }
 }
 
@@ -716,7 +749,11 @@ export async function postOverpass(url: string, query: string, {
   try {
     res = await fetchImpl(url, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", "user-agent": userAgent },
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        "accept": "application/json",
+        "user-agent": userAgent,
+      },
       body: "data=" + encodeURIComponent(query),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -725,7 +762,8 @@ export async function postOverpass(url: string, query: string, {
     throw new OverpassError(`Overpass network error: ${code}`, true, null, code, e);
   }
   if (!res.ok) {
-    const retryable = res.status === 429 || res.status >= 500;
+    // 403/406 are one instance refusing this client (policy), not a bad query: let the next instance try.
+    const retryable = res.status === 429 || res.status >= 500 || res.status === 403 || res.status === 406;
     throw new OverpassError(`Overpass HTTP ${res.status}`, retryable, res.status, `HTTP ${res.status}`);
   }
   let body: OverpassResponse;
@@ -739,4 +777,10 @@ export async function postOverpass(url: string, query: string, {
     throw new OverpassError(`Overpass ${remark}`, true, res.status, remark);
   }
   return body;
+}
+
+/** Strong ETag of a stored map: the first 32 hex chars of the SHA-256 of its JSON (Web Crypto: Deno and Node). */
+export async function etagOf(json: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)));
+  return Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
 }

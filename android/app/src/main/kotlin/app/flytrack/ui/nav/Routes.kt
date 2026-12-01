@@ -48,7 +48,7 @@ data object ImportTicket
 @Serializable
 data object GmailImport
 
-/** FlyTrack Pro paywall (plans from Google Play via RevenueCat, restore). Opened through LocalPaywallLauncher. */
+/** Airbourne Pro paywall (plans from Google Play via RevenueCat, restore). Opened through LocalPaywallLauncher. */
 @Serializable
 data object Paywall
 

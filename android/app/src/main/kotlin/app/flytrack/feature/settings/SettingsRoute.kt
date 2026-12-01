@@ -158,7 +158,7 @@ fun SettingsScreen(
     onGmailAutoCheck: (Boolean) -> Unit,
     onReconnectGmail: () -> Unit,
     onDisconnectGmail: () -> Unit,
-    /** FlyTrack Pro block (plan, Go Pro, restore); stateful, so previews leave it empty. */
+    /** Airbourne Pro block (plan, Go Pro, restore); stateful, so previews leave it empty. */
     proSection: @Composable () -> Unit = {},
     /** Passport entry (P2); a navigation row, so previews may leave it empty. */
     travelSection: @Composable () -> Unit = {},

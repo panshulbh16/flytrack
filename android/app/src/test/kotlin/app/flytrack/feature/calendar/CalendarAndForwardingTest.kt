@@ -103,20 +103,20 @@ class CalendarAndForwardingTest {
     // ---- forwarding ------------------------------------------------------------------------------
 
     @Test fun forwardingAddressShape() {
-        assertTrue(isForwardingAddress("trips+ab3kq7mz2x@in.heygate.app"))
-        assertFalse(isForwardingAddress("trips+ab3 kq@in.heygate.app"))
+        assertTrue(isForwardingAddress("trips+ab3kq7mz2x@in.airbourne.voylark.com"))
+        assertFalse(isForwardingAddress("trips+ab3 kq@in.airbourne.voylark.com"))
         assertFalse(isForwardingAddress("no-at-sign"))
         assertFalse(isForwardingAddress("a@localhost"))
     }
 
     @Test fun forwardingScreenOnlyLoadsForPro() = runTest {
-        val api = FakeWave2Api().apply { answers["my_forwarding_address"] = JsonPrimitive("trips+ab3kq7mz2x@in.heygate.app") }
+        val api = FakeWave2Api().apply { answers["my_forwarding_address"] = JsonPrimitive("trips+ab3kq7mz2x@in.airbourne.voylark.com") }
         val vm = EmailForwardingViewModel(SupabaseForwardingRepository(caller(api)))
         vm.setPro(false)
         assertEquals(ForwardingUiState.Locked, vm.uiState.value)
         assertTrue(api.calls.isEmpty())
         vm.setPro(true)
-        assertEquals(ForwardingUiState.Ready("trips+ab3kq7mz2x@in.heygate.app"), vm.uiState.value)
+        assertEquals(ForwardingUiState.Ready("trips+ab3kq7mz2x@in.airbourne.voylark.com"), vm.uiState.value)
         vm.setPro(true) // already loaded
         assertEquals(1, api.calls.size)
     }

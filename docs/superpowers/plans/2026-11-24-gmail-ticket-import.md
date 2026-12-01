@@ -1,5 +1,7 @@
 # Gmail Ticket Import Implementation Plan
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Split "Import a ticket" into a manual option and a read-only Gmail option on Android and iOS, with automatic checks that suggest new bookings in the app and by notification, while keeping every byte of Gmail data on the phone.

@@ -1,5 +1,7 @@
 # P2 contracts, wave 1 (backend ⇄ Android ⇄ iOS)
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 These names are fixed for wave 1. All three sides must match. If one changes, edit this file first.
 
 P1 contracts (`docs/P1_CONTRACTS.md`) still apply.

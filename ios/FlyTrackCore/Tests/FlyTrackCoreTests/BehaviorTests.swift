@@ -79,8 +79,8 @@ final class PushTests: XCTestCase {
     func testLaunchOpensTheFlightFromAPushOrURL() {
         let id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         XCTAssertEqual(resolveLaunch(url: nil, flightId: id, shared: nil), .openFlight(id))
-        XCTAssertEqual(resolveLaunch(url: URL(string: "heygate://flight/\(id)"), flightId: nil, shared: nil), .openFlight(id))
-        XCTAssertNil(resolveLaunch(url: URL(string: "heygate://flight/not-a-uuid"), flightId: nil, shared: nil))
+        XCTAssertEqual(resolveLaunch(url: URL(string: "airbourne://flight/\(id)"), flightId: nil, shared: nil), .openFlight(id))
+        XCTAssertNil(resolveLaunch(url: URL(string: "airbourne://flight/not-a-uuid"), flightId: nil, shared: nil))
         let share = SharedContent(text: "6E 2341")
         XCTAssertEqual(resolveLaunch(url: nil, flightId: nil, shared: share), .importShared(share))
     }

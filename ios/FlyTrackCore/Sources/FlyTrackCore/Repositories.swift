@@ -153,7 +153,7 @@ public func isFlightUUID(_ value: String) -> Bool {
     value.range(of: uuidPattern, options: .regularExpression) != nil
 }
 
-/// A push tap (`flight_id`) or `heygate://flight/<uuid>` opens that flight. A share opens ticket import.
+/// A push tap (`flight_id`) or `airbourne://flight/<uuid>` opens that flight. A share opens ticket import.
 public func resolveLaunch(url: URL?, flightId: String?, shared: SharedContent?) -> LaunchRequest? {
     if let flightId = flightId?.trimmingCharacters(in: .whitespacesAndNewlines), isFlightUUID(flightId) {
         return .openFlight(flightId)
@@ -168,7 +168,7 @@ public func resolveLaunch(url: URL?, flightId: String?, shared: SharedContent?) 
 }
 
 public func flightIdFrom(url: URL) -> String? {
-    guard url.scheme?.lowercased() == "heygate" else { return nil }
+    guard url.scheme?.lowercased() == "airbourne" else { return nil }
     let host = url.host?.lowercased()
     let parts = url.path.split(separator: "/").map(String.init)
     let candidate: String?

@@ -49,7 +49,7 @@
     <string name="passport_co2_note">उड़ी गई दूरी के आधार पर एक इकॉनमी सीट का अनुमान। असली उत्सर्जन विमान, केबिन और फ़्लाइट कितनी भरी थी, इस पर निर्भर करता है।</string>
 
     <string name="passport_pro_title">आपका पूरा इतिहास Pro में है</string>
-    <string name="passport_pro_body">फ़्री में आपके पिछले 12 महीने और इस साल की झलक दिखती है। FlyTrack Pro आपकी अब तक ट्रैक की गई हर फ़्लाइट गिनता है।</string>
+    <string name="passport_pro_body">फ़्री में आपके पिछले 12 महीने और इस साल की झलक दिखती है। एयरबॉर्न Pro आपकी अब तक ट्रैक की गई हर फ़्लाइट गिनता है।</string>
     <string name="passport_pro_action">प्लान देखें</string>
 
     <string name="passport_empty_title">अभी कोई फ़्लाइट नहीं</string>
@@ -64,10 +64,10 @@
     <string name="passport_card_top_route">टॉप रूट</string>
     <string name="passport_card_longest">सबसे लंबी</string>
     <string name="passport_card_airline">सबसे ज़्यादा उड़े</string>
-    <string name="passport_card_footer">FlyTrack से ट्रैक किया गया</string>
+    <string name="passport_card_footer">एयरबॉर्न से ट्रैक किया गया</string>
     <string name="passport_share_action">मेरा साल शेयर करें</string>
     <string name="passport_share_preparing">आपका कार्ड तैयार हो रहा है…</string>
-    <string name="passport_share_text">आसमान में मेरा %1$d: %2$s फ़्लाइट्स, %3$s कि.मी.। FlyTrack से ट्रैक किया गया।</string>
+    <string name="passport_share_text">आसमान में मेरा %1$d: %2$s फ़्लाइट्स, %3$s कि.मी.। एयरबॉर्न से ट्रैक किया गया।</string>
     <string name="passport_share_subject">आसमान में मेरा %1$d</string>
     <string name="passport_share_chooser">अपना साल शेयर करें</string>
     <string name="passport_share_failed">कार्ड शेयर नहीं हो पाया। फिर से कोशिश करें।</string>

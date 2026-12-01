@@ -42,7 +42,7 @@ data class SettingsUiState(
     val push: PushAvailability = PushAvailability.Checking,
     val versionName: String = "",
     val message: SettingsMessage? = null,
-    /** Held so "this Google account already has a FlyTrack user" can offer a real sign-in. */
+    /** Held so "this Google account already has an Airbourne user" can offer a real sign-in. */
     val pendingGoogleToken: String? = null,
     /** Null while Gmail is not connected: the Gmail section is hidden. */
     val gmail: GmailSettingsUi? = null,

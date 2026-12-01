@@ -168,11 +168,11 @@ public func parseJoinedFamily(_ data: Data) -> JoinedFamily? {
 }
 
 /// The link that opens the join screen with `code` filled in.
-public func familyInviteLink(code: String) -> String { "heygate://family?code=\(code)" }
+public func familyInviteLink(code: String) -> String { "airbourne://family?code=\(code)" }
 
-/// The code of a `heygate://family?code=…` link (or a bare code), normalised like friend codes.
+/// The code of an `airbourne://family?code=…` link (or a bare code), normalised like friend codes.
 public func familyInviteCode(fromURL url: URL) -> String? {
-    guard url.scheme?.lowercased() == "heygate", url.host?.lowercased() == "family" else { return nil }
+    guard url.scheme?.lowercased() == "airbourne", url.host?.lowercased() == "family" else { return nil }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
     return normalizeInviteCode(query ?? "")
 }

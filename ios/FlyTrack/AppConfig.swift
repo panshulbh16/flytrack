@@ -2,7 +2,7 @@ import FlyTrackCore
 import Foundation
 
 enum AppConfig {
-    static let appGroup = "group.app.heygate.flytrack"
+    static let appGroup = "group.com.voylark.airbourne"
 
     static var supabaseURL: URL? {
         guard let raw = string("SupabaseURL"), let url = URL(string: raw), let scheme = url.scheme, scheme == "https" else {

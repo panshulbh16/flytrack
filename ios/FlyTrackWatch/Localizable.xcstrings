@@ -181,12 +181,12 @@
         }
       }
     },
-    "Track one in HeyGate on your iPhone." : {
+    "Track one in Airbourne on your iPhone." : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "अपने iPhone पर HeyGate में कोई फ़्लाइट ट्रैक करें।"
+            "value" : "अपने iPhone पर एयरबॉर्न में कोई फ़्लाइट ट्रैक करें।"
           }
         }
       }

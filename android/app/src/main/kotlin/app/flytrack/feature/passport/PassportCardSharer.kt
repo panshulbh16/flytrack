@@ -27,7 +27,7 @@ fun cardFileAuthority(context: Context): String = "${context.packageName}.filepr
 suspend fun writeCardPng(context: Context, bitmap: Bitmap, year: Int): Uri? = withContext(Dispatchers.IO) {
     try {
         val dir = File(context.cacheDir, CARD_DIR).apply { mkdirs() }
-        val file = File(dir, "flytrack-$year-in-review.png")
+        val file = File(dir, "airbourne-$year-in-review.png")
         // A hardware bitmap (from a GraphicsLayer) has no CPU pixels to compress.
         val software = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
         file.outputStream().use { out ->

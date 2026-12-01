@@ -1,5 +1,7 @@
 # FlyTrack: Alert Plan ("alert before airline, and never wrong")
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 Owner: Panshul Bharadwaj · Written 23 Nov 2026 · Companion to `FLYTRACK_RULES.md`
 Scope: fixing the #1 complaint from the research (delay / cancel / gate alerts arriving late or never)
 without creating the Bengaluru problem (a false 1-hour Air India delay pushed by Flighty, AwardWallet and Google).

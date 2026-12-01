@@ -206,6 +206,25 @@ function localString(min: number): string {
  * Splits [from, to] (airport-local, inclusive) into windows of at most 12 h, the largest range the
  * FIDS endpoint accepts. Throws on a malformed or reversed range.
  */
+/** Wait before retrying an airport-departures window that was answered 429 (per-second rate limit). */
+export const ADB_RATE_LIMIT_RETRY_MS = 1_100;
+
+/** setTimeout as a promise that rejects as soon as `signal` aborts. */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason ?? new Error("aborted"));
+    const t = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(signal!.reason ?? new Error("aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export function departureWindows(fromLocal: string, toLocal: string): [string, string][] {
   const a = localMinutes(fromLocal), b = localMinutes(toLocal);
   if (a == null || b == null || b < a) throw new ProviderError("bad local time range", null, false);
@@ -229,6 +248,7 @@ export class AeroDataBoxProvider implements FlightDataProvider {
   constructor(
     private readonly cfg: { apiKey: string; baseUrl: string; keyHeader: string; hostHeader: string | null; webhooks: boolean },
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void> = abortableSleep,
   ) {
     this.supportsWebhooks = cfg.webhooks;
   }
@@ -253,7 +273,9 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     const t0 = Date.now();
     let res: Response;
     try {
-      res = await this.fetchImpl(`${this.cfg.baseUrl}${path}`, { ...init, headers, signal: AbortSignal.timeout(12_000) });
+      const timeout = AbortSignal.timeout(12_000);
+      const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
+      res = await this.fetchImpl(`${this.cfg.baseUrl}${path}`, { ...init, headers, signal });
     } catch (e) {
       this.onCall?.({ endpoint, status: null, units: 0, durationMs: Date.now() - t0 });
       throw new ProviderError(`network: ${String(e)}`, null, true);
@@ -294,17 +316,35 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     return this.toSnapshots(body);
   }
 
-  async getAirportDepartures(iata: string, fromLocal: string, toLocal: string): Promise<FlightSnapshot[]> {
+  async getAirportDepartures(
+    iata: string,
+    fromLocal: string,
+    toLocal: string,
+    opts: { signal?: AbortSignal } = {},
+  ): Promise<FlightSnapshot[]> {
     const code = iata.trim().toUpperCase();
     if (!/^[A-Z0-9]{3}$/.test(code)) throw new ProviderError("bad airport code", null, false);
     const q = "withLeg=true&direction=Departure&withCancelled=true&withCodeshared=false&withCargo=false" +
       "&withPrivate=false&withLocation=false";
+    // The 12-hour windows are fetched in parallel: a whole day costs the same units but half the wall time
+    // (search-route must answer inside the gateway's limit).
+    // Two requests in the same second can trip a per-second rate limit on the smaller plans: a window answered
+    // 429 is retried once, a little later (a 429 is not billed). A second 429 (e.g. the monthly quota is used
+    // up) fails the search as before.
+    const fetchWindow = async (from: string, to: string) => {
+      const path = `/flights/airports/iata/${code}/${from}/${to}?${q}`;
+      const init = opts.signal ? { signal: opts.signal } : {};
+      try {
+        return await this.request("airport_departures", path, init) as { departures?: AdbFlight[] } | null;
+      } catch (e) {
+        if (!(e instanceof ProviderError) || e.status !== 429 || opts.signal?.aborted) throw e;
+        await this.sleep(ADB_RATE_LIMIT_RETRY_MS, opts.signal);
+        return await this.request("airport_departures", path, init) as { departures?: AdbFlight[] } | null;
+      }
+    };
+    const bodies = await Promise.all(departureWindows(fromLocal, toLocal).map(([from, to]) => fetchWindow(from, to)));
     const out = new Map<string, FlightSnapshot>();
-    for (const [from, to] of departureWindows(fromLocal, toLocal)) {
-      const body = await this.request(
-        "airport_departures",
-        `/flights/airports/iata/${code}/${from}/${to}?${q}`,
-      ) as { departures?: AdbFlight[] } | null;
+    for (const body of bodies) {
       const flights = dedupeCodeshares(body?.departures ?? []).filter((f) => !f.isCargo);
       for (const f of flights) {
         const s = mapAdbDeparture(f, code);

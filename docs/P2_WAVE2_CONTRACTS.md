@@ -1,5 +1,7 @@
 # P2 contracts, wave 2 (backend ⇄ Android ⇄ iOS)
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 These names are fixed for wave 2. P1 and P2 wave 1 contracts still apply.
 
 Migrations take numbers 17–20. Never edit migrations 01–16.

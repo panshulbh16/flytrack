@@ -1,4 +1,4 @@
-# FlyTrack (working name), an India-first Android flight tracker
+# Airbourne, an India-first flight tracker for Android and iOS
 
 Monorepo:
 
@@ -6,7 +6,7 @@ Monorepo:
 |---|---|
 | `supabase/` | Postgres schema + Edge Functions (Deno/TypeScript): the only thing that ever calls the flight API |
 | `android/` | Kotlin + Compose app: flights, add-flight, push, settings, ticket import |
-| `ios/` | SwiftUI app (HeyGate). Pure logic is in `ios/FlyTrackCore`, which builds on Linux |
+| `ios/` | SwiftUI app (Airbourne). Pure logic is in `ios/FlyTrackCore`, which builds on Linux |
 | `docs/design-brief.md` | UI tokens matched to HeyTurbulence (Roamly) |
 | `scripts/` | airport import, SQL test runner |
 
@@ -172,7 +172,7 @@ Ticket import reads a PDF or screenshot on the phone (PdfRenderer + ML Kit). Clo
 
 ## iOS app
 
-HeyGate is the SwiftUI app in `ios/`. It targets the iOS 27 SDK (Xcode 27.2) and deploys back to iOS 26, so the iOS 26.5 simulator can run it. Feature behaviour matches the Android app. The logic that can be tested without a Mac lives in `ios/FlyTrackCore` and has no UIKit or SwiftUI imports.
+Airbourne for iOS is the SwiftUI app in `ios/`. It targets the iOS 27 SDK (Xcode 27.2) and deploys back to iOS 26, so the iOS 26.5 simulator can run it. Feature behaviour matches the Android app. The logic that can be tested without a Mac lives in `ios/FlyTrackCore` and has no UIKit or SwiftUI imports.
 
 ```bash
 cd ios/FlyTrackCore && swift test
@@ -204,13 +204,13 @@ Details, the files that were not compiled on Linux, and the TestFlight checklist
 
 ## Gmail ticket import
 
-"Import a ticket" offers two options on both apps (FlyTrack on Android, HeyGate on iOS): **From a file or screenshot** (the import described above, unchanged) and **From Gmail**. From Gmail searches the user's mail for booking emails with the read-only scope `https://www.googleapis.com/auth/gmail.readonly`. It reads each email, or its PDF ticket, with the same on-device parser and lists the flights it finds as suggestions. Nothing is tracked until the user confirms it on Add flight.
+"Import a ticket" offers two options on both apps (Airbourne on Android and iOS): **From a file or screenshot** (the import described above, unchanged) and **From Gmail**. From Gmail searches the user's mail for booking emails with the read-only scope `https://www.googleapis.com/auth/gmail.readonly`. It reads each email, or its PDF ticket, with the same on-device parser and lists the flights it finds as suggestions. Nothing is tracked until the user confirms it on Add flight.
 
-After connecting, new mail is checked automatically: on app open (at most once an hour), every 6 hours on Android (WorkManager), and through background app refresh on iOS (`app.heygate.gmail-check`, whenever iOS allows). Each new find shows on a **Found in Gmail** card on the Flights screen. When the app is not in the foreground it also raises a notification with **Track** and **Not now** (Android channel `ticket_suggestions`). The first scan looks back 180 days (`newer_than:180d`).
+After connecting, new mail is checked automatically: on app open (at most once an hour), every 6 hours on Android (WorkManager), and through background app refresh on iOS (`com.voylark.airbourne.gmail-check`, whenever iOS allows). Each new find shows on a **Found in Gmail** card on the Flights screen. When the app is not in the foreground it also raises a notification with **Track** and **Not now** (Android channel `ticket_suggestions`). The first scan looks back 180 days (`newer_than:180d`).
 
 ### On the phone only
 
-* The app calls the Gmail API directly from the phone. The Google token never reaches a FlyTrack/HeyGate server. Gmail calls use their own HTTP client and send only the Google bearer token.
+* The app calls the Gmail API directly from the phone. The Google token never reaches an Airbourne server. Gmail calls use their own HTTP client and send only the Google bearer token.
 * Nothing from the mailbox reaches the server: no mail, no attachment, no text taken from them. The Gmail path never calls `parse-ticket`, even when cloud reading is allowed. On iOS, PDF tickets are read in memory with `PDFDocument(data:)`.
 * Stored on the phone only: the connected Gmail address, the ids of messages already read, and for each suggestion the flight, date, route, PNR and email subject. Email bodies are never stored, and email content is never logged.
 * The server receives only what the user confirms on Add flight (flight, date, PNR, source `gmail`), the same fields as a manual add.
@@ -232,7 +232,7 @@ Turn it on for release only after you finish every step in `docs/gmail-release-c
 No new keys. Use the Google Cloud project that already holds `GOOGLE_WEB_CLIENT_ID` and `GOOGLE_IOS_CLIENT_ID`.
 
 * Enable the **Gmail API** in that project (APIs & Services → Library).
-* Android uses Google Identity `AuthorizationClient`. Google matches it to the Android OAuth client for package `app.flytrack` and the app's signing-certificate SHA-1. Add the SHA-1 of every key you build with: debug, upload and Play app signing.
+* Android uses Google Identity `AuthorizationClient`. Google matches it to the Android OAuth client for package `com.voylark.airbourne` (the `applicationId`; the Kotlin namespace stays `app.flytrack`) and the app's signing-certificate SHA-1. Add the SHA-1 of every key you build with: debug, upload and Play app signing.
 * iOS uses the existing iOS OAuth client (`GOOGLE_IOS_CLIENT_ID`).
 
 ### Adding test users

@@ -5,9 +5,9 @@ Static pages, no build step (docs/P3_CONTRACTS.md B8 and B11). They reuse `web/s
 world-atlas files. **Deploy the whole `web/` folder as one site** so the `../share/` paths resolve, e.g.
 
 ```
-https://heygate.app/share/      web/share     (the apps' SHARE_BASE_URL can stay /f/ with a rewrite to /share/)
-https://heygate.app/airports/   web/airports
-https://heygate.app/report/     web/report
+https://airbourne.voylark.com/share/      web/share     (the apps' SHARE_BASE_URL can stay /f/ with a rewrite to /share/)
+https://airbourne.voylark.com/airports/   web/airports
+https://airbourne.voylark.com/report/     web/report
 ```
 
 | Page | What | API (public, `verify_jwt = false`, CORS `*`) |

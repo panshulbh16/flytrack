@@ -69,7 +69,7 @@ final class LiveFlightIntel: FlightIntelSource {
     }
 }
 
-/// Writes the widget snapshot into the App Group `group.app.flytrack` and asks WidgetKit to reload, on every sync
+/// Writes the widget snapshot into the App Group `group.com.voylark.airbourne` and asks WidgetKit to reload, on every sync
 /// (`LiveFlightRepository.onCacheChanged`). An unchanged list does not reload the widget (WidgetKit budgets reloads).
 @MainActor
 final class WidgetPublisher {

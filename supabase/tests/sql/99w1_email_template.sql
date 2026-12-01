@@ -7,13 +7,13 @@ insert into auth.users (id) values ('00000000-0000-0000-0000-0000000037a1') on c
 -- ===== no template: unchanged trips+{token}@{inbound_email_domain} =====
 do $$ begin
   assert not exists (select 1 from public.app_config where key = 'inbound_email_template'), 'no row by default';
-  assert public.render_forwarding_address('k7m2pq9xzt') = 'trips+k7m2pq9xzt@in.heygate.app', 'default';
+  assert public.render_forwarding_address('k7m2pq9xzt') = 'trips+k7m2pq9xzt@in.airbourne.voylark.com', 'default';
 end $$;
 update public.app_config set value = 'mail.example.test' where key = 'inbound_email_domain';
 do $$ begin
   assert public.render_forwarding_address('k7m2pq9xzt') = 'trips+k7m2pq9xzt@mail.example.test', 'domain followed';
 end $$;
-update public.app_config set value = 'in.heygate.app' where key = 'inbound_email_domain';
+update public.app_config set value = 'in.airbourne.voylark.com' where key = 'inbound_email_domain';
 
 -- ===== a Postmark template is rendered for the user, token unchanged =====
 insert into public.app_config (key, value)
@@ -33,27 +33,27 @@ do $$ declare a text; t text; begin
 end $$;
 commit;
 -- the same user keeps the same token when the template changes back
-update public.app_config set value = 'trips+{token}@in.heygate.app' where key = 'inbound_email_template';
+update public.app_config set value = 'trips+{token}@in.airbourne.voylark.com' where key = 'inbound_email_template';
 begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000037a1"}';
 do $$ begin
   assert public.my_forwarding_address() =
-    'trips+' || (select inbox_token from public.profiles where id = auth.uid()) || '@in.heygate.app', 'back to default';
+    'trips+' || (select inbox_token from public.profiles where id = auth.uid()) || '@in.airbourne.voylark.com', 'back to default';
 end $$;
 commit;
 
 -- ===== bad templates are refused =====
 do $$ declare bad text; begin
   foreach bad in array array[
-    'trips@in.heygate.app',                 -- no placeholder
-    '{token}@in.heygate.app',               -- token must be a +tag (the function reads it back from there)
-    'trips+{token}+{token}@in.heygate.app', -- twice
+    'trips@in.airbourne.voylark.com',                 -- no placeholder
+    '{token}@in.airbourne.voylark.com',               -- token must be a +tag (the function reads it back from there)
+    'trips+{token}+{token}@in.airbourne.voylark.com', -- twice
     'trips+{token}@localhost',              -- no dot in the domain
-    'trips+{token}@in.heygate.app, x@y.z',  -- two addresses
-    'trips +{token}@in.heygate.app',        -- space
+    'trips+{token}@in.airbourne.voylark.com, x@y.z',  -- two addresses
+    'trips +{token}@in.airbourne.voylark.com',        -- space
     'a+{token}@{token}.com',
-    'a%b+{token}@in.heygate.app',           -- the apps only show [A-Za-z0-9._+-] local parts
+    'a%b+{token}@in.airbourne.voylark.com',           -- the apps only show [A-Za-z0-9._+-] local parts
     ''
   ] loop
     begin
@@ -63,14 +63,14 @@ do $$ declare bad text; begin
   end loop;
 end $$;
 -- other keys are not affected by the template rule
-update public.app_config set value = 'in.heygate.app' where key = 'inbound_email_domain';
+update public.app_config set value = 'in.airbourne.voylark.com' where key = 'inbound_email_domain';
 
 -- ===== a stale invalid row (constraint bypassed) falls back to the default =====
 alter table public.app_config disable trigger all;
 alter table public.app_config drop constraint app_config_inbound_email_template_check;
 update public.app_config set value = '{token}@broken' where key = 'inbound_email_template';
 do $$ begin
-  assert public.render_forwarding_address('k7m2pq9xzt') = 'trips+k7m2pq9xzt@in.heygate.app', 'fallback';
+  assert public.render_forwarding_address('k7m2pq9xzt') = 'trips+k7m2pq9xzt@in.airbourne.voylark.com', 'fallback';
   begin
     perform public.render_forwarding_address('bad token!');
     raise exception 'FAIL: bad token rendered';

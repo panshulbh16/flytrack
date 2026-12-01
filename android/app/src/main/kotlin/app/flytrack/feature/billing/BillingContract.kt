@@ -20,11 +20,11 @@ object BillingContract {
     const val PACKAGE_MONTHLY = "\$rc_monthly"
     const val PACKAGE_TRIP_PASS = "trip_pass"
 
-    const val PRODUCT_ANNUAL = "heygate_pro_yearly"
-    const val PRODUCT_MONTHLY = "heygate_pro_monthly"
+    const val PRODUCT_ANNUAL = "airbourne_pro_yearly"
+    const val PRODUCT_MONTHLY = "airbourne_pro_monthly"
 
     /** Consumable; each purchase grants Pro for [TRIP_PASS_DURATION] from its purchase date. */
-    const val PRODUCT_TRIP_PASS = "heygate_trip_pass"
+    const val PRODUCT_TRIP_PASS = "airbourne_trip_pass"
     val TRIP_PASS_DURATION: Duration = 7.days
 
     /** Edge Function the app calls after a purchase or restore (user JWT, POST). */

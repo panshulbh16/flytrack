@@ -22,9 +22,9 @@ update public.profiles set plan = 'pro', pro_until = null where id = '00000000-0
 update public.profiles set plan = 'pro', pro_until = now() + interval '20 days'
  where id in ('00000000-0000-0000-0000-00000099a4b2', '00000000-0000-0000-0000-00000099a4b3');               -- Y, R
 insert into public.billing_events (id, type, app_user_id, product_id, expires_at, processed_at) values
-  ('fam-y-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b2', 'heygate_pro_monthly', now() + interval '20 days', now()),
-  ('fam-r-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b3', 'heygate_pro_monthly', now() - interval '345 days', now()),
-  ('fam-r-2', 'RENEWAL', '00000000-0000-0000-0000-00000099a4b3', 'heygate_pro_yearly', now() + interval '20 days', now());
+  ('fam-y-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b2', 'airbourne_pro_monthly', now() + interval '20 days', now()),
+  ('fam-r-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b3', 'airbourne_pro_monthly', now() - interval '345 days', now()),
+  ('fam-r-2', 'RENEWAL', '00000000-0000-0000-0000-00000099a4b3', 'airbourne_pro_yearly', now() + interval '20 days', now());
 
 -- M1 tracks a flight (for tracker counts and flight_view masking)
 insert into public.flights (id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, status, sched_dep, sched_arr,
@@ -47,6 +47,18 @@ do $$ begin
   assert (select pro_tracker_count from public.flights where id = '99a4a4a4-0000-0000-0000-000000000001') = 0,
          'M1 free: no Pro tracker yet';
 end $$;
+
+-- A yearly renewal logged before the rename (old heygate_ product id) still makes the owner eligible.
+begin;
+insert into auth.users (id) values ('00000000-0000-0000-0000-00000099a4b5') on conflict (id) do nothing;
+update public.profiles set trial_used = true, plan = 'pro', pro_until = now() + interval '20 days'
+ where id = '00000000-0000-0000-0000-00000099a4b5';
+insert into public.billing_events (id, type, app_user_id, product_id, expires_at, processed_at) values
+  ('fam-legacy-1', 'RENEWAL', '00000000-0000-0000-0000-00000099a4b5', 'heygate_pro_yearly', now() + interval '20 days', now());
+do $$ begin
+  assert public.family_owner_eligible('00000000-0000-0000-0000-00000099a4b5'), 'pre-rename yearly id still eligible';
+end $$;
+rollback;
 
 begin;
 set local role authenticated;

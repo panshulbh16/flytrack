@@ -49,7 +49,7 @@
     <string name="passport_co2_note">Estimate for one economy seat, from the distance flown. Real emissions depend on the aircraft, the cabin and how full the flight was.</string>
 
     <string name="passport_pro_title">Your full history is in Pro</string>
-    <string name="passport_pro_body">Free shows your last 12 months and this year\'s review. FlyTrack Pro counts every flight you have ever tracked.</string>
+    <string name="passport_pro_body">Free shows your last 12 months and this year\'s review. Airbourne Pro counts every flight you have ever tracked.</string>
     <string name="passport_pro_action">See plans</string>
 
     <string name="passport_empty_title">No flights yet</string>
@@ -64,10 +64,10 @@
     <string name="passport_card_top_route">Top route</string>
     <string name="passport_card_longest">Longest</string>
     <string name="passport_card_airline">Flew most with</string>
-    <string name="passport_card_footer">Tracked with FlyTrack</string>
+    <string name="passport_card_footer">Tracked with Airbourne</string>
     <string name="passport_share_action">Share my year</string>
     <string name="passport_share_preparing">Preparing your card…</string>
-    <string name="passport_share_text">My %1$d in the air: %2$s flights, %3$s km. Tracked with FlyTrack.</string>
+    <string name="passport_share_text">My %1$d in the air: %2$s flights, %3$s km. Tracked with Airbourne.</string>
     <string name="passport_share_subject">My %1$d in the air</string>
     <string name="passport_share_chooser">Share your year</string>
     <string name="passport_share_failed">Couldn\'t share the card. Try again.</string>

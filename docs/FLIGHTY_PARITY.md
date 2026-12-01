@@ -1,5 +1,7 @@
 # Flighty parity plan for FlyTrack (HeyGate)
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 *Prepared 2026-11-26. This plan is based on public sources only. Wherever a claim could not be checked, it is marked UNVERIFIED.*
 
 ---

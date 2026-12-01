@@ -22,10 +22,10 @@ class ShareTextTest {
 
     @Test
     fun `the message has the Hinglish line, then the English line with the link`() {
-        val url = shareUrl("https://heygate.app/f/", "tok_abc")
+        val url = shareUrl("https://airbourne.voylark.com/f/", "tok_abc")
         val text = shareMessage(strings.getValue("share_text_hinglish"), strings.getValue("share_text_english"), flight, url)
         assertEquals(
-            "Meri flight live track karo: 6E 2341 DEL→BOM\nTrack my flight 6E 2341 DEL→BOM live: https://heygate.app/f/#tok_abc",
+            "Meri flight live track karo: 6E 2341 DEL→BOM\nTrack my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#tok_abc",
             text,
         )
     }
@@ -38,8 +38,8 @@ class ShareTextTest {
 
     @Test
     fun `the link puts the token in the fragment`() {
-        assertEquals("https://heygate.app/f/#abc", shareUrl("https://heygate.app/f/", "abc"))
-        assertEquals("https://heygate.app/f/#abc", shareUrl("  ", "abc"))
+        assertEquals("https://airbourne.voylark.com/f/#abc", shareUrl("https://airbourne.voylark.com/f/", "abc"))
+        assertEquals("https://airbourne.voylark.com/f/#abc", shareUrl("  ", "abc"))
         assertEquals("https://share.example/f#abc", shareUrl("https://share.example/f#old", " abc "))
         assertEquals(DEFAULT_SHARE_BASE_URL + "#t", shareUrl("", "t"))
     }

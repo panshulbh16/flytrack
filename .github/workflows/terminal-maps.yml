@@ -1,0 +1,89 @@
+# Prebuilds server-side terminal maps (docs/P4_CONTRACTS.md section 4a, "CI prebuild").
+# Overpass times out from Supabase's shared egress IPs, so the maps for the busiest Indian airports are built here
+# with scripts/build-terminal-maps.mjs (the same conversion code as the terminal-map Edge Function) and uploaded
+# as an artifact: one GeoJSON per airport plus terminal_maps_upsert.sql. Applying the SQL is a manual step
+# (psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f terminal_maps_upsert.sql); this workflow needs no secrets and
+# never touches the database.
+name: terminal-maps
+
+on:
+  workflow_dispatch:
+    inputs:
+      airports:
+        description: "IATA codes separated by spaces (empty = every airport in scripts/build-terminal-maps.mjs AIRPORTS)"
+        required: false
+        default: ""
+      gap_seconds:
+        description: "Pause between airports (Overpass etiquette)"
+        required: false
+        default: "20"
+  push:
+    branches: [ci/terminal-maps]
+
+permissions:
+  contents: read
+
+# One run at a time: never two runs querying Overpass in parallel.
+concurrency:
+  group: terminal-maps
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+
+      - name: Check Node (22.18+ strips the TypeScript types of the shared module)
+        run: |
+          node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<18)) { console.error("Node 22.18+ required, got "+process.version); process.exit(1) }'
+          node --version
+
+      - name: Unit tests
+        run: node --test scripts/build-terminal-maps.test.mjs
+
+      - name: Build maps from Overpass
+        id: build
+        env:
+          AIRPORTS: ${{ github.event.inputs.airports }}
+          GAP: ${{ github.event.inputs.gap_seconds || '20' }}
+        run: |
+          mkdir -p out/terminal-maps
+          set +e -f   # -f: no globbing of the airports input
+          # AIRPORTS is split on spaces on purpose. Only bare IATA codes are accepted here, so the input cannot
+          # smuggle in script flags (--out, --emit-sql, --from-dir, ...); parseArgs then rejects unknown codes.
+          for a in $AIRPORTS; do
+            if ! [[ "$a" =~ ^[A-Za-z0-9]{3}$ ]]; then echo "::error::Not an IATA code: $a"; exit 1; fi
+          done
+          if ! [[ "$GAP" =~ ^[0-9]+$ ]]; then echo "::error::gap_seconds must be a whole number"; exit 1; fi
+          node scripts/build-terminal-maps.mjs $AIRPORTS \
+            --out out/terminal-maps --no-copy \
+            --emit-sql out/terminal_maps_upsert.sql \
+            --gap "$GAP" --attempts 5 --max-minutes 140 2>&1 | tee out/build.log
+          code=${PIPESTATUS[0]}
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" != "0" ] && [ "$code" != "2" ]; then exit "$code"; fi
+          if ! grep -q '^select public.terminal_map_save_' out/terminal_maps_upsert.sql; then
+            echo "::error::No airport was built (Overpass unreachable from this runner?). See build.log."
+            exit 1
+          fi
+          if [ "$code" = "2" ]; then
+            echo "::warning::Some airports were not built (see build.log); the SQL covers the others."
+          fi
+
+      - name: Upload maps and SQL
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-maps-${{ github.run_number }}
+          path: |
+            out/terminal-maps/*.geojson
+            out/terminal_maps_upsert.sql
+            out/build.log
+          if-no-files-found: warn
+          retention-days: 30

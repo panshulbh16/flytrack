@@ -13,7 +13,7 @@ func friendDisplayName(_ name: String?) -> String {
 /// The text sent with an invite: the code in its readable form and a link that opens the accept screen.
 func inviteMessage(code: String) -> String {
     let readable = formatInviteCode(code)
-    return String(localized: "Let's follow each other's flights on HeyGate. In the app, open Friends and enter my code \(readable)") + "\n" + inviteLink(code: code)
+    return String(localized: "Let's follow each other's flights on Airbourne. In the app, open Friends and enter my code \(readable)") + "\n" + inviteLink(code: code)
 }
 
 struct FriendsScreen: View {
@@ -344,7 +344,7 @@ func acceptErrorText(_ error: AcceptError) -> String {
     case .invalidCode: String(localized: "That code doesn't work. Check it, or ask for a new one: codes last 7 days.")
     case .ownCode: String(localized: "That's your own code. Send it to a friend instead.")
     case .alreadyFriends: String(localized: "You're already friends.")
-    case .friendLimit: String(localized: "One of you already has 50 friends, the most HeyGate allows.")
+    case .friendLimit: String(localized: "One of you already has 50 friends, the most Airbourne allows.")
     case .offline: String(localized: "You're offline. Try again when you're connected.")
     case .failed: String(localized: "That didn't work. Try again.")
     }

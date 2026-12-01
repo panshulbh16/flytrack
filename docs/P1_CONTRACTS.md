@@ -1,5 +1,7 @@
 # P1 contracts (backend ⇄ Android ⇄ iOS)
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 These names are fixed for P1. Backend, Android and iOS code must match them exactly. If something has to change, change this file first.
 
 Prices (founder decision, 26 Nov 2026): **₹4,999/yr · ₹499/month · ₹99 trip pass**. Prices live in the Play / App Store consoles, never in code.

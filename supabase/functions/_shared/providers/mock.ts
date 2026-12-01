@@ -286,7 +286,12 @@ export class MockProvider implements FlightDataProvider {
     return Promise.resolve(legs);
   }
 
-  getAirportDepartures(iata: string, fromLocal: string, toLocal: string): Promise<FlightSnapshot[]> {
+  getAirportDepartures(
+    iata: string,
+    fromLocal: string,
+    toLocal: string,
+    _opts?: { signal?: AbortSignal },
+  ): Promise<FlightSnapshot[]> {
     this.record("airport_departures");
     const from = parseLocalIst(fromLocal), to = parseLocalIst(toLocal);
     if (from == null || to == null || to < from) {

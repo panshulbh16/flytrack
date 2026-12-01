@@ -30,7 +30,7 @@ class PlayGmailAuth @Inject constructor(
 
     private val client: AuthorizationClient by lazy { Identity.getAuthorizationClient(context) }
 
-    /** Always shows the account picker: the Gmail account need not be the one linked to HeyGate. */
+    /** Always shows the account picker: the Gmail account need not be the one linked to Airbourne. */
     override suspend fun connect(): GmailAuthResult =
         authorize { setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT) }
 

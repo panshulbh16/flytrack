@@ -13,11 +13,11 @@ export const POSTMARK_INDIGO = {
   MessageStream: "inbound",
   From: "ananya.rao@example.com",
   FromFull: { Email: "ananya.rao@example.com", Name: "Ananya Rao", MailboxHash: "" },
-  To: `"HeyGate trips" <${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com>`,
+  To: `"Airbourne trips" <${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com>`,
   ToFull: [
     {
       Email: `${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com`,
-      Name: "HeyGate trips",
+      Name: "Airbourne trips",
       MailboxHash: POSTMARK_TOKEN,
     },
   ],

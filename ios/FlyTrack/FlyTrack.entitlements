@@ -8,8 +8,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.app.heygate.flytrack</string>
-		<string>group.app.flytrack</string>
+		<string>group.com.voylark.airbourne</string>
 	</array>
 </dict>
 </plist>

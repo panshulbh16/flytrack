@@ -24,7 +24,7 @@ final class P4Center: ObservableObject {
     /// Bundled file → saved copy (Application Support/TerminalMaps) → `terminal-map` (section 4a).
     let terminalMaps: TerminalMapRepository
 
-    /// A `heygate://tripit/...` link the system opened (a browser that handed TripIt's redirect to the app). The
+    /// An `airbourne://tripit/...` link the system opened (a browser that handed TripIt's redirect to the app). The
     /// TripIt section in Settings consumes it.
     @Published var pendingTripItCallback: URL?
     /// True while the Settings screen is on top, so a callback link does not push a second Settings screen.
@@ -364,8 +364,8 @@ final class LiveTripIt: TripItRepository {
     }
 }
 
-/// TripIt's sign-in page in ASWebAuthenticationSession; the session catches the `heygate://tripit/...` redirect
-/// itself (`heygate://tripit/callback?code=...`, finished by `TripItModel` with `tripit-complete`). Not ephemeral: a user already signed in to TripIt in Safari only has to tap Allow.
+/// TripIt's sign-in page in ASWebAuthenticationSession; the session catches the `airbourne://tripit/...` redirect
+/// itself (`airbourne://tripit/callback?code=...`, finished by `TripItModel` with `tripit-complete`). Not ephemeral: a user already signed in to TripIt in Safari only has to tap Allow.
 @MainActor
 final class WebTripItAuthorizer: NSObject, TripItAuthorizing, ASWebAuthenticationPresentationContextProviding {
     private var session: ASWebAuthenticationSession?

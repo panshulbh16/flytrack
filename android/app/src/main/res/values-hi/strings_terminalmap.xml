@@ -32,9 +32,9 @@
     <string name="terminalmap_kind_charging">चार्जिंग</string>
     <string name="terminalmap_kind_shop">दुकान</string>
 
-    <string name="terminalmap_pro_title">टर्मिनल मैप HeyGate Pro का हिस्सा हैं</string>
+    <string name="terminalmap_pro_title">टर्मिनल मैप एयरबॉर्न Pro का हिस्सा हैं</string>
     <string name="terminalmap_pro_message">अपना गेट, खाना, टॉयलेट और लाउंज ढूँढें, ऑफ़लाइन भी।</string>
-    <string name="terminalmap_pro_locked_crew">टर्मिनल मैप के लिए HeyGate Pro चाहिए।</string>
+    <string name="terminalmap_pro_locked_crew">टर्मिनल मैप के लिए एयरबॉर्न Pro चाहिए।</string>
 
     <string name="terminalmap_building_title">%1$s का मैप तैयार हो रहा है…</string>
     <string name="terminalmap_building_message">हम इसे OpenStreetMap से बना रहे हैं। सिर्फ़ पहली बार इसमें एक मिनट तक लग सकता है।</string>

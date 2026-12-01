@@ -17,9 +17,9 @@
     <string name="friends_action_copy_code">कोड कॉपी करें</string>
     <string name="friends_action_enter_code">कोड है? यहाँ डालें</string>
     <!-- The invite message. %1$s is the code. Both lines are sent together; the second stays in English for friends who don't read Hindi. -->
-    <string name="friends_invite_text_hinglish">HeyGate पर मुझे जोड़ें और मेरी फ़्लाइट्स लाइव देखें। कोड: %1$s</string>
-    <string name="friends_invite_text_english">Add me on HeyGate to follow my flights: Settings → Friends → Enter a code: %1$s</string>
-    <string name="friends_invite_subject">HeyGate पर मेरी फ़्लाइट्स फ़ॉलो करें</string>
+    <string name="friends_invite_text_hinglish">एयरबॉर्न पर मुझे जोड़ें और मेरी फ़्लाइट्स लाइव देखें। कोड: %1$s</string>
+    <string name="friends_invite_text_english">Add me on Airbourne to follow my flights: Settings → Friends → Enter a code: %1$s</string>
+    <string name="friends_invite_subject">एयरबॉर्न पर मेरी फ़्लाइट्स फ़ॉलो करें</string>
     <string name="friends_invite_chooser">किसी दोस्त को बुलाएँ</string>
 
     <string name="friends_section_list">आपके दोस्त</string>

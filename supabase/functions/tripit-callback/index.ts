@@ -1,8 +1,8 @@
 // GET from TripIt after the user approved (verify_jwt = false): ?oauth_token=<request token>.
 // TripIt sends no oauth_verifier, so this request cannot tell who approved: it NEVER exchanges the token
 // (login CSRF fix, migration 35). It stores sha256 of a one-time code on the pending row and redirects to
-// heygate://tripit/callback?code=<code>; the app finishes with tripit-complete under the signed-in user's JWT.
-// Unknown / expired / already used token → heygate://tripit/failed?error=expired. The 302 carries a small HTML
+// airbourne://tripit/callback?code=<code>; the app finishes with tripit-complete under the signed-in user's JWT.
+// Unknown / expired / already used token → airbourne://tripit/failed?error=expired. The 302 carries a small HTML
 // page with the same deep link as a button, for browsers that do not follow a redirect to a custom scheme.
 import { log } from "../_shared/http.ts";
 import { callbackPage, callbackTripIt } from "../_shared/tripit.ts";
@@ -27,6 +27,6 @@ Deno.serve(async (req) => {
     return redirect(r.redirect);
   } catch (e) {
     log("tripit-callback failed", { error: e instanceof Error ? e.message : String(e) });
-    return redirect("heygate://tripit/failed?error=internal");
+    return redirect("airbourne://tripit/failed?error=internal");
   }
 });

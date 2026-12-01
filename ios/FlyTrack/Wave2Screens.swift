@@ -80,7 +80,7 @@ struct FlightExtrasView: View {
     }
 
     private func calendarEventSpec(_ flight: Flight) -> CalendarEventSpec? {
-        let notes = String(localized: "\(flight.designator), \(flight.depIata) to \(flight.arrIata). Gate, delay and belt updates are live in HeyGate.")
+        let notes = String(localized: "\(flight.designator), \(flight.depIata) to \(flight.arrIata). Gate, delay and belt updates are live in Airbourne.")
         return FlyTrackCore.calendarEvent(
             for: flight,
             terminalLocation: { name, terminal in String(localized: "\(name), Terminal \(terminal)") },
@@ -360,7 +360,7 @@ struct ForwardingScreen: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(String(localized: "Forward your booking emails"))
                         .font(FlyFont.serif(30, relativeTo: .title))
-                    Text(String(localized: "Send airline and travel-site confirmations to your own HeyGate address. We find the flights and start tracking them, and tell you when they're added."))
+                    Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
                         .font(FlyFont.sans(16, relativeTo: .body))
                     switch load {
                     case .loading:
@@ -397,7 +397,7 @@ struct ForwardingScreen: View {
                     }
                     if !shell.pro.state.isPro {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(String(localized: "Email import is part of HeyGate Pro. Emails forwarded without Pro are not read."))
+                            Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
                                 .font(FlyFont.sans(15, relativeTo: .body))
                             Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                                 .hitTarget()

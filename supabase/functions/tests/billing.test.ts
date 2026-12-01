@@ -122,7 +122,7 @@ function ev(type: string, over: Partial<RcEvent> = {}): Partial<RcEvent> {
     id: `evt-${++seq}`,
     type,
     app_user_id: U1,
-    product_id: "heygate_pro_monthly",
+    product_id: "airbourne_pro_monthly",
     entitlement_ids: ["pro"],
     purchased_at_ms: NOW - 1000,
     expiration_at_ms: NOW + 30 * DAY,
@@ -160,13 +160,13 @@ Deno.test("webhook: TEST is a 200 no-op", async () => {
 
 Deno.test("webhook: INITIAL_PURCHASE → Pro until expiration; duplicate delivery is a no-op", async () => {
   const { send, store } = setup();
-  const e = ev("INITIAL_PURCHASE", { product_id: "heygate_pro_yearly:yearly", expiration_at_ms: NOW + 365 * DAY });
+  const e = ev("INITIAL_PURCHASE", { product_id: "airbourne_pro_yearly:yearly", expiration_at_ms: NOW + 365 * DAY });
   const r = await send(e);
   assertEquals(r.body.outcome, "applied");
   assertEquals(store.profile(U1).plan, "pro");
   assertEquals(store.profile(U1).proUntil?.getTime(), NOW + 365 * DAY);
   const row = store.events.get(e.id!)!;
-  assertEquals(row.product_id, "heygate_pro_yearly", "base product id stored");
+  assertEquals(row.product_id, "airbourne_pro_yearly", "base product id stored");
   assert(!("subscriber_attributes" in row.payload), "subscriber attributes (PII) not stored");
 
   store.profiles.set(U1, { plan: "free", proUntil: null, trialFlightId: null }); // changed meanwhile
