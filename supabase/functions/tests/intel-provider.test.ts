@@ -181,6 +181,64 @@ Deno.test("ADB getAirportDepartures: FIDS path per window, codeshares and cargo 
   assertEquals(await empty.getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T01:00"), []);
 });
 
+Deno.test("ADB getAirportDepartures: both windows in flight at once, aborted by the caller's signal", async () => {
+  let started = 0;
+  const signals: AbortSignal[] = [];
+  const hanging = ((_input: string | URL | Request, init?: RequestInit) => {
+    started++;
+    signals.push(init!.signal!);
+    return new Promise<Response>((_res, rej) => init!.signal!.addEventListener("abort", () => rej(new Error("aborted"))));
+  }) as typeof fetch;
+  const p = new AeroDataBoxProvider(cfg, hanging);
+  const ctl = new AbortController();
+  const run = p.getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T23:59", { signal: ctl.signal });
+  await Promise.resolve();
+  assertEquals(started, 2, "the two 12-hour windows are requested in parallel");
+  ctl.abort();
+  await assertRejects(() => run, ProviderError);
+  assert(signals.every((s) => s.aborted), "every in-flight request is cancelled");
+});
+
+Deno.test("ADB getAirportDepartures: a window answered 429 is retried once after a pause; twice → error", async () => {
+  const body = { departures: [adb({ departure: { airport: { iata: "DEL" }, scheduledTime: { utc: "2026-11-28 01:00Z", local: "2026-11-28 06:30+05:30" } } })] };
+  const sleeps: number[] = [];
+  const sleep = (ms: number) => {
+    sleeps.push(ms);
+    return Promise.resolve();
+  };
+  let afternoon = 0;
+  const seen: URL[] = [];
+  const once = new AeroDataBoxProvider(
+    cfg,
+    fakeFetch((u) => {
+      if (u.pathname.includes("T12:00") && afternoon++ === 0) return { status: 429, body: {} };
+      return { status: 200, body };
+    }, seen),
+    sleep,
+  );
+  const r = await once.getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T23:59");
+  assertEquals(r.length, 1);
+  assertEquals(seen.length, 3, "two windows + one retry");
+  assertEquals(sleeps, [1_100]);
+
+  const always = new AeroDataBoxProvider(cfg, fakeFetch(() => ({ status: 429, body: {} })), sleep);
+  const e = await assertRejects(
+    () => always.getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T23:59"),
+    ProviderError,
+  );
+  assertEquals(e.status, 429);
+
+  // an aborted search never waits to retry
+  sleeps.length = 0;
+  const ctl = new AbortController();
+  ctl.abort();
+  await assertRejects(() =>
+    new AeroDataBoxProvider(cfg, fakeFetch(() => ({ status: 429, body: {} })), sleep)
+      .getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T01:00", { signal: ctl.signal })
+  );
+  assertEquals(sleeps, []);
+});
+
 Deno.test("mock getAirportDepartures: departures in the local window, consistent with getFlight", async () => {
   const p = new MockProvider(() => new Date("2026-11-26T00:00:00Z"));
   const r = await p.getAirportDepartures("DEL", "2026-11-28T00:00", "2026-11-28T23:59");
