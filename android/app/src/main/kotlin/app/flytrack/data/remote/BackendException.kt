@@ -30,10 +30,20 @@ object PgErrors {
     const val FOREIGN_KEY_VIOLATION = "23503"
     const val CHECK_VIOLATION = "23514"
     const val TRACKING_LIMIT_MESSAGE = "tracking_limit_reached"
+
+    /** `hint` of [TRACKING_LIMIT_MESSAGE]: the free plan's active-flight limit is reached (Pro lifts it). */
+    const val HINT_FREE_LIMIT = "free_limit"
+
+    /** `hint` of [TRACKING_LIMIT_MESSAGE]: the anti-abuse cap (Pro, 300) is reached. Only archiving helps. */
+    const val HINT_ABUSE_CAP = "abuse_cap"
 }
 
 val BackendException.Http.isTrackingLimit: Boolean
     get() = message?.contains(PgErrors.TRACKING_LIMIT_MESSAGE) == true
+
+/** The tracking limit refusal names the free plan's limit (`hint = 'free_limit'`). */
+val BackendException.Http.isFreeLimit: Boolean
+    get() = isTrackingLimit && hint == PgErrors.HINT_FREE_LIMIT
 
 val BackendException.Http.isUniqueViolation: Boolean get() = code == PgErrors.UNIQUE_VIOLATION
 

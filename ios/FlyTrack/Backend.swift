@@ -194,6 +194,13 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
         }
     }
 
+    /// `tracking_quota()` (migration 40). Nil offline, signed out or on an old server without the RPC.
+    func trackingQuota() async -> TrackingQuota? {
+        guard let client = stack.client, client.auth.currentSession != nil else { return nil }
+        guard let data = try? await client.rpc("tracking_quota").execute().data else { return nil }
+        return parseTrackingQuota(data)
+    }
+
     func untrack(flightId: String) async -> ActionResult {
         guard let tracking = await trackedFlight(flightId: flightId)?.tracking else { return .notFound }
         let result = await command {

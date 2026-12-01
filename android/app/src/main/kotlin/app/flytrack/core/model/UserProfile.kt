@@ -32,13 +32,14 @@ data class UserProfile(
     fun isProForFlight(now: Instant, flightId: String): Boolean = isPro(now) || trialFlightId == flightId
 
     /**
-     * Active tracked flights allowed by `enforce_tracking_limit()`. Since P3 (A1) tracking is unlimited as a
-     * product; this is only the anti-abuse cap (`tracking_cap`), and the apps never sell against it.
+     * Active (upcoming or in-progress, not archived) tracked flights allowed by `enforce_tracking_limit()`
+     * (`tracking_cap`, migration 40): the free plan follows [FREE_TRACKING_LIMIT] at a time, Pro has only the
+     * anti-abuse cap [PRO_TRACKING_LIMIT]. Landed, cancelled and archived flights never use a slot.
      */
     fun trackingLimit(now: Instant): Int = if (isPro(now)) PRO_TRACKING_LIMIT else FREE_TRACKING_LIMIT
 
     companion object {
-        const val FREE_TRACKING_LIMIT = 100
+        const val FREE_TRACKING_LIMIT = 5
         const val PRO_TRACKING_LIMIT = 300
     }
 }

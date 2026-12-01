@@ -50,14 +50,23 @@ struct PaywallScreen: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // Pro tiers (docs/PRO_TIERS.md section 4.5).
+            benefit("list.bullet", String(localized: "Track every trip"),
+                    String(localized: "Free follows \(UserProfile.freeTrackingLimit) flights at a time. Pro follows all of them."))
+            benefit("bolt", String(localized: "Faster updates"),
+                    String(localized: "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner."))
             benefit("airplane.arrival", String(localized: "Where's my plane"),
                     String(localized: "See the aircraft's previous leg and when it really reaches your gate."))
             benefit("bell.badge", String(localized: "Late-aircraft alerts"),
                     String(localized: "A push when the incoming plane will make your flight late, often before the airline says so."))
             benefit("lock.iphone", String(localized: "Live Activity"),
                     String(localized: "Your flight on the Lock Screen, from check-in to the baggage belt."))
+            benefit("chart.line.uptrend.xyaxis", String(localized: "Delay predictions"),
+                    String(localized: "How late your flight is likely to be, and when you will really land."))
             benefit("person.3", String(localized: "Family sharing"),
                     String(localized: "On a yearly plan, share Pro with up to five family members."))
+            benefit("ellipsis.circle", String(localized: "And more"),
+                    String(localized: "When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import."))
         }
     }
 

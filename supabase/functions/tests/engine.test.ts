@@ -102,7 +102,7 @@ Deno.test("cost: free-only flight stays within budget", async () => {
   h.repo.track(row.id, { userId: "f", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-f-xxxxxxxxxxxxxxxxxxxx" }] });
   await runUntil(h, "2026-11-26T06:00:00Z", 0.5, (d) => runPollCycle(d, 5_000));
   console.log(`  on-time flight, free trackers only: ${h.provider.calls} provider calls`);
-  assert(h.provider.calls <= 110, `free flight calls: ${h.provider.calls}`);
+  assert(h.provider.calls <= 25, `free flight calls: ${h.provider.calls}`);
 });
 
 Deno.test("muted alert types are respected per user", async () => {
@@ -193,7 +193,8 @@ Deno.test("review fix: stale webhook (older providerUpdatedAt) cannot overwrite 
   const [row] = await searchFlight(h.deps, "u", { flight: "6E 2345", date: DATE });
   h.repo.track(row.id, { userId: "x", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-x-xxxxxxxxxxxxxxxxxxxx" }] });
   const S = Date.parse(row.sched_dep!);
-  await runUntil(h, new Date(S - 100 * 60_000).toISOString(), 1, (d) => runPollCycle(d, 5_000)); // gate known
+  // lite cadence (free tracker only): the T-90m poll is the first one that sees the gate
+  await runUntil(h, new Date(S - 85 * 60_000).toISOString(), 1, (d) => runPollCycle(d, 5_000)); // gate known
   const old = (await new MockProvider(() => new Date(S - 200 * 60_000)).getFlight({ carrier: "6E", number: "2345", date: DATE }))[0];
   h.deps.provider = { ...h.deps.provider, name: "mock", supportsWebhooks: true, parseWebhook: () => [old] } as FlightDataProvider;
   const before = h.pusher.sent.length;
@@ -214,4 +215,101 @@ Deno.test("review fix: event inserted but never pushed (crash) is delivered by t
   await runPollCycle(h.deps, 5_000);
   assert(h.pusher.sent.some((m) => m.data?.event_type === "GATE_CHANGE"), "swept");
   assert(h.repo.events.every((e) => e.pushed));
+});
+
+// ---------- Pro tiers (docs/PRO_TIERS.md §2): lite cadence for free-only flights ----------
+
+/** One flight, one tracker (free or Pro), polled every 30 s from T-4 days to the end. */
+async function simulateOne(n: number, isPro: boolean) {
+  const h = makeDeps(START);
+  const [row] = await searchFlight(h.deps, "searcher", { flight: `6E ${n}`, date: DATE });
+  const tok = isPro ? "tok-pro-xxxxxxxxxxxxxxxxx" : "tok-free-xxxxxxxxxxxxxxxx";
+  h.repo.track(row.id, { userId: isPro ? "pro" : "free", isPro, prefs: {}, devices: [{ id: "d", token: tok }] });
+  const before = h.provider.calls;
+  await runUntil(h, "2026-11-26T06:00:00Z", 0.5, (d) => runPollCycle(d, 5_000));
+  const alerts = h.pusher.sent.filter((m) => m.token === tok && m.data?.kind === "alert").map((m) => m.data!.event_type);
+  return { calls: h.provider.calls - before, alerts, final: (await h.repo.getFlight(row.id))! };
+}
+
+// Provider calls per flight measured before the tiers with a Pro tracker (full cadence must stay identical).
+const FULL_CALLS: Record<number, number> = {
+  2340: 175, 2341: 178, 2342: 169, 2343: 178, 2344: 181, 2345: 176, 2346: 89, 2347: 199, 2348: 170, 2349: 173,
+};
+
+Deno.test("lite: every mock scenario costs <= 25 provider calls with only a free tracker, same free alerts", async () => {
+  for (let n = 2340; n <= 2349; n++) {
+    const free = await simulateOne(n, false);
+    const both = await simulateFlight(n); // full cadence (a Pro tracker is on the flight)
+    assert(free.calls <= 25, `6E ${n}: lite flight used ${free.calls} calls`);
+    assertEquals(free.alerts, both.free, `6E ${n}: free alerts differ between lite and full cadence`);
+    assertEquals(free.final.next_poll_at, null, `6E ${n}: lite polling stops`);
+    assert(!free.alerts.includes("INBOUND_LATE") && !free.alerts.includes("AIRCRAFT_SWAP"));
+    console.log(`  6E ${n}: lite ${free.calls} calls vs full ${both.calls}`);
+  }
+});
+
+Deno.test("full cadence: a flight with a Pro tracker costs exactly what it did before the tiers", async () => {
+  for (let n = 2340; n <= 2349; n++) {
+    const pro = await simulateOne(n, true);
+    assertEquals(pro.calls, FULL_CALLS[n], `6E ${n}`);
+  }
+});
+
+Deno.test("lite: gate change reaches a free-only flight within one 15-min gate-window poll", async () => {
+  const h = makeDeps(START);
+  const [row] = await searchFlight(h.deps, "u", { flight: "6E 2345", date: DATE });
+  h.repo.track(row.id, { userId: "f", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-f-xxxxxxxxxxxxxxxxxxxx" }] });
+  await runUntil(h, "2026-11-26T06:00:00Z", 0.5, (d) => runPollCycle(d, 5_000));
+  const ev = h.repo.events.find((e) => e.type === "GATE_CHANGE")!;
+  const sched = Date.parse((await h.repo.getFlight(row.id))!.sched_dep!);
+  const latencyMin = (Date.parse(ev.at) - (sched - 50 * 60_000)) / 60_000; // mock changes gate at T-50m
+  assert(latencyMin <= 15.5, `gate change too slow on lite: ${latencyMin} min`);
+});
+
+/** Provider stub with webhook support that records subscriptions. */
+function webhookProvider(h: ReturnType<typeof makeDeps>) {
+  const subs: string[] = [];
+  const unsubs: string[] = [];
+  const real = h.deps.provider;
+  h.deps.config = { ...h.deps.config, webhookCallbackUrl: "https://example.test/hook" };
+  h.deps.provider = {
+    name: "mock", supportsWebhooks: true,
+    getFlight: (k) => real.getFlight(k),
+    getFlightsByRegistration: (r, d) => real.getFlightsByRegistration(r, d),
+    getAirportDepartures: (i, f, t) => real.getAirportDepartures(i, f, t),
+    subscribe: (k) => {
+      subs.push(`${k.carrier}${k.number}`);
+      return Promise.resolve({ id: `sub-${subs.length}`, expiresAt: "2026-11-27T00:00:00Z" });
+    },
+    unsubscribe: (id) => {
+      unsubs.push(id);
+      return Promise.resolve();
+    },
+  } as FlightDataProvider;
+  return { subs, unsubs };
+}
+
+Deno.test("webhooks are Pro: a free-only flight inside 30h never subscribes, a Pro-tracked one does", async () => {
+  const h = makeDeps(START);
+  const w = webhookProvider(h);
+  const [row] = await searchFlight(h.deps, "u", { flight: "6E 2340", date: DATE });
+  h.repo.track(row.id, { userId: "f", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-f-xxxxxxxxxxxxxxxxxxxx" }] });
+  const S = Date.parse(row.sched_dep!);
+  await runUntil(h, new Date(S - 2 * 3600_000).toISOString(), 1, (d) => runPollCycle(d, 5_000));
+  assertEquals(w.subs.length, 0, "free-only flight subscribed to webhooks");
+
+  const h2 = makeDeps(START);
+  const w2 = webhookProvider(h2);
+  const [row2] = await searchFlight(h2.deps, "u", { flight: "6E 2340", date: DATE });
+  h2.repo.track(row2.id, { userId: "p", isPro: true, prefs: {}, devices: [{ id: "d", token: "tok-p-xxxxxxxxxxxxxxxxxxxx" }] });
+  await runUntil(h2, new Date(S - 2 * 3600_000).toISOString(), 1, (d) => runPollCycle(d, 5_000));
+  assertEquals(w2.subs, ["6E2340"]);
+  assert((await h2.repo.getFlight(row2.id))!.webhook_subscription_id);
+
+  // the last Pro tracker goes (e.g. Pro expired): the next poll drops the subscription
+  h2.repo.flights.get(row2.id)!.pro_tracker_count = 0;
+  await runUntil(h2, new Date(S - 60 * 60_000).toISOString(), 1, (d) => runPollCycle(d, 5_000));
+  assertEquals(w2.unsubs, ["sub-1"]);
+  assertEquals((await h2.repo.getFlight(row2.id))!.webhook_subscription_id, null);
+  assertEquals(w2.subs.length, 1, "no re-subscribe without a Pro tracker");
 });

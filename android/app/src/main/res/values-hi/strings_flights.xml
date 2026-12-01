@@ -223,4 +223,10 @@
     <string name="flights_gmail_dismiss">हटाएँ</string>
     <string name="flights_gmail_add_description">%2$s की %1$s जोड़ें</string>
     <string name="flights_gmail_dismiss_description">%2$s की %1$s हटाएँ</string>
+
+    <!-- Pro tiers: restoring or re-tracking hit the free plan's limit. %1$d is the free limit -->
+    <plurals name="flights_message_tracking_limit_free">
+        <item quantity="one">फ़्री प्लान में एक साथ %1$d फ़्लाइट ट्रैक होती है। कोई एक आर्काइव करें या Pro लें।</item>
+        <item quantity="other">फ़्री प्लान में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। कोई एक आर्काइव करें या Pro लें।</item>
+    </plurals>
 </resources>

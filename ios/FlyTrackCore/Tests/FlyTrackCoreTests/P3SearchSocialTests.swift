@@ -399,8 +399,9 @@ final class CalendarImportModelTests: XCTestCase {
 // MARK: - A1, B5 route search, B6 past flights
 
 final class P3LimitsAndWindowsTests: XCTestCase {
-    func testNoProductLimitOnlyTheAntiAbuseCap() {
-        XCTAssertEqual(UserProfile.freeTrackingLimit, 100)
+    func testFreePlanLimitAndProAntiAbuseCap() {
+        // Pro tiers (docs/PRO_TIERS.md): free follows 5 active flights, Pro up to the anti-abuse cap.
+        XCTAssertEqual(UserProfile.freeTrackingLimit, 5)
         XCTAssertEqual(UserProfile.proTrackingLimit, 300)
         XCTAssertEqual(TrackSource.calendar.wire, "calendar")
         XCTAssertEqual(TrackSource.fromWire("calendar"), .calendar)
@@ -523,6 +524,29 @@ final class RouteSearchModelTests: XCTestCase {
         await model.search()
         XCTAssertEqual(model.state.search, .rateLimited)
         XCTAssertEqual(search.routeQueries.last?.airline, "6E")
+    }
+
+    func testTrackingLimitUsesTheSameRulesAsAddFlight() async {
+        let flights = RecordingSourceFlights()
+        flights.trackResult = .trackingLimitReached(TrackingLimitHint.freeLimit)
+        let model = RouteSearchModel(routes: FakeP3Search(), flights: flights, clock: clock, homeTimeZone: "Asia/Kolkata", backendConfigured: true)
+        await model.start()
+        await model.track(flightId: "a")
+        XCTAssertEqual(model.state.trackNotice, TrackNotice(flightId: "a", problem: .limitReached(limit: 5, proLimit: 300)))
+        XCTAssertTrue(model.state.trackNotice?.problem.offersPro == true, "the free plan's limit is an upsell")
+
+        flights.trackResult = .trackingLimitReached(TrackingLimitHint.abuseCap)
+        await model.track(flightId: "a")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
+
+        // No hint (an old server): the profile decides.
+        flights.trackResult = .trackingLimitReached(nil)
+        model.noteProfile(UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: nil))
+        await model.track(flightId: "a")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
+        model.noteProfile(UserProfile(id: "u", displayName: nil, plan: .free, proUntil: nil))
+        await model.track(flightId: "a")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
     }
 
     func testAlreadyTrackedResultOpensWithoutInsert() async {

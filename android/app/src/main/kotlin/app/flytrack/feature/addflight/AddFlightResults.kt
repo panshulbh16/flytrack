@@ -33,6 +33,8 @@ import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.statusTone
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.billing.ui.LocalPaywallLauncher
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.importticket.ScanBoardingPassButton
 import app.flytrack.ui.components.BackendNotConfiguredState
 import app.flytrack.ui.components.ErrorState
@@ -421,8 +423,19 @@ private fun TrackProblemNotice(problem: TrackProblem, onSearchAgain: () -> Unit,
     val colors = MaterialTheme.colorScheme
     when (problem) {
         // Not an error of the app or the user: the accent colour, with a way forward.
-        // P3 A1: tracking is unlimited; this is only the anti-abuse cap, so it never sells Pro.
-        is TrackProblem.LimitReached -> NoticeSurface(
+        // The free plan's limit offers Pro (never in crew mode); the Pro anti-abuse cap only offers archiving.
+        is TrackProblem.LimitReached -> if (problem.canUpgrade && !LocalUpsellsHidden.current) {
+            val paywall = LocalPaywallLauncher.current
+            NoticeSurface(
+                title = pluralStringResource(R.plurals.addflight_limit_free_title, problem.limit, problem.limit),
+                text = pluralStringResource(R.plurals.addflight_limit_free_message, problem.limit, problem.limit),
+                icon = painterResource(R.drawable.ic_archive),
+                container = colors.tertiaryContainer,
+                content = colors.onTertiaryContainer,
+                actionLabel = stringResource(R.string.billing_action_see_plans),
+                onAction = paywall::openPaywall,
+            )
+        } else NoticeSurface(
             title = stringResource(R.string.addflight_limit_title),
             text = pluralStringResource(R.plurals.search_limit_message, problem.limit, problem.limit),
             icon = painterResource(R.drawable.ic_archive),

@@ -232,4 +232,10 @@
     <string name="flights_gmail_dismiss">Dismiss</string>
     <string name="flights_gmail_add_description">Add %1$s on %2$s</string>
     <string name="flights_gmail_dismiss_description">Dismiss %1$s on %2$s</string>
+
+    <!-- Pro tiers: restoring or re-tracking hit the free plan's limit. %1$d is the free limit -->
+    <plurals name="flights_message_tracking_limit_free">
+        <item quantity="one">Free tracks %1$d flight at a time. Archive one or go Pro.</item>
+        <item quantity="other">Free tracks %1$d flights at a time. Archive one or go Pro.</item>
+    </plurals>
 </resources>

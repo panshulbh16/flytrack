@@ -13,6 +13,7 @@ class FakeTravelApi : TravelApi {
     var passportAnswer: (year: Int?) -> JsonObject = { JsonObject(emptyMap()) }
     val healthAnswers = mutableMapOf<String, JsonObject?>()
     var prefsRow: AlertPrefsDto? = AlertPrefsDto()
+    var quotaAnswer: JsonObject = JsonObject(emptyMap())
 
     /** Thrown by every call while non-null. */
     var failure: BackendException? = null
@@ -57,5 +58,10 @@ class FakeTravelApi : TravelApi {
         )
         return prefsRow
     }
-}
 
+    override suspend fun trackingQuota(): JsonObject {
+        calls += "trackingQuota"
+        failure?.let { throw it }
+        return quotaAnswer
+    }
+}
