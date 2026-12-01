@@ -37,4 +37,18 @@
     <string name="terminalmap_pro_title">Terminal maps are part of HeyGate Pro</string>
     <string name="terminalmap_pro_message">Find your gate, food, toilets and lounges, even offline.</string>
     <string name="terminalmap_pro_locked_crew">Terminal maps need HeyGate Pro.</string>
+
+    <!-- On-demand maps (P4 section 4a): any airport, built from OpenStreetMap by the server. -->
+    <string name="terminalmap_building_title">Preparing the map for %1$s…</string>
+    <string name="terminalmap_building_message">We\'re building it from OpenStreetMap. This can take up to a minute, only the first time.</string>
+    <string name="terminalmap_building_slow_title">The map is taking longer than usual</string>
+    <string name="terminalmap_building_slow_message">The map for %1$s is still being prepared. Try again in a minute.</string>
+    <string name="terminalmap_empty_title">No terminal map for this airport yet</string>
+    <string name="terminalmap_empty_message">OpenStreetMap doesn\'t have the terminals at %1$s mapped yet.</string>
+    <string name="terminalmap_offline_title">You\'re offline</string>
+    <string name="terminalmap_offline_message">Connect once to download the map of %1$s. After that it works offline.</string>
+    <string name="terminalmap_unavailable_title">Couldn\'t load the terminal map</string>
+    <string name="terminalmap_unavailable_message">OpenStreetMap isn\'t answering right now. Please try again in a few minutes.</string>
+    <string name="terminalmap_retry">Try again</string>
+    <string name="terminalmap_stale_note">Showing your saved map. It updates the next time you\'re online.</string>
 </resources>

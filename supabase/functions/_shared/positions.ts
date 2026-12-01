@@ -1,5 +1,5 @@
 // Live aircraft positions for radar (docs/P4_CONTRACTS.md section 1).
-// One interface, three adapters chosen by the secret RADAR_FEED: none (default), opensky, adsbx.
+// One interface, four adapters chosen by the secret RADAR_FEED: none (default), opensky, adsbx, aeroapi.
 // Any real feed also needs RADAR_FEED_LICENSED=true, so a free non-commercial feed is never used in the
 // paid app by accident. All network access goes through an injected fetch (tests use recorded fixtures).
 
@@ -270,6 +270,110 @@ export function adsbxFeed(opts: AdsbxOptions): PositionFeed {
   };
 }
 
+// ---------- FlightAware AeroAPI v4 --------------------------------------------------------------
+// GET {base}/flights/search?query=-latlong "MINLAT MINLON MAXLAT MAXLON"&max_pages=N, header x-apikey.
+// Response { flights: [...], links: { next } | null, num_pages }. Each flight has ident / ident_icao /
+// ident_iata / fa_flight_id / aircraft_type (registration only on some endpoints) and last_position
+// { latitude, longitude, altitude (hundreds of ft), altitude_change "C"|"D"|"-", groundspeed (kts),
+// heading, timestamp (ISO), update_type }. /flights/search only returns flights FlightAware considers
+// airborne (taxiing aircraft before departure are not in it). A page holds up to 15 flights; AeroAPI
+// bills per page, so we ask for a bounded number of pages and never follow links.next.
+
+export const AEROAPI_BASE = "https://aeroapi.flightaware.com/aeroapi";
+export const AEROAPI_DEFAULT_PAGES = 1;
+export const AEROAPI_MAX_PAGES = 5;
+/** A slow aircraft this close to the query centre (the airport in ground mode) counts as on the ground. */
+export const AEROAPI_GROUND_NEAR_KM = 8;
+const AEROAPI_GROUND_KTS = 50;
+
+export interface AeroApiOptions {
+  apiKey: string;
+  fetch?: FetchFn;
+  baseUrl?: string;
+  /** Pages per request (15 flights each, each billed). Clamped to 1..AEROAPI_MAX_PAGES. */
+  maxPages?: number;
+}
+
+/** The AeroAPI search query for a bounding box: -latlong "MINLAT MINLON MAXLAT MAXLON". */
+export function aeroApiLatLongQuery(bb: BBox): string {
+  return `-latlong "${bb.lamin} ${bb.lomin} ${bb.lamax} ${bb.lomax}"`;
+}
+
+/** FNV-1a 32-bit, hex: a short stable id for a flight when the feed gives no ICAO 24-bit address. */
+function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+
+const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * Maps /flights/search flights to positions. `center` is the query centre: an aircraft is on the
+ * ground when its altitude is 0 or below, or when it is slower than 50 kts within 8 km of the centre.
+ * AeroAPI has no ICAO 24-bit address here, so icao24 is a stable synthetic id "fa-" + FNV-1a of
+ * fa_flight_id (or of the ident when that is missing).
+ */
+export function parseAeroApiSearch(body: unknown, center: { lat: number; lon: number }): AircraftPosition[] {
+  const b = body as { flights?: unknown[] | null } | null;
+  const out: AircraftPosition[] = [];
+  const seen = new Set<string>();
+  for (const raw of b?.flights ?? []) {
+    const f = raw as Record<string, unknown> | null;
+    if (!f || typeof f !== "object") continue;
+    const p = f.last_position as Record<string, unknown> | null | undefined;
+    if (!p || !finite(p.latitude) || !finite(p.longitude)) continue;
+    const lat = p.latitude, lon = p.longitude;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
+    const callsign = (str(f.ident_icao) || str(f.ident)).replace(/\s+/g, "").toUpperCase();
+    const key = str(f.fa_flight_id) || str(p.fa_flight_id) || callsign;
+    if (!key) continue;
+    const icao24 = `fa-${fnv1a(key)}`;
+    if (seen.has(icao24)) continue;
+    seen.add(icao24);
+    const altHundreds = finite(p.altitude) ? p.altitude : 0;
+    const gs = finite(p.groundspeed) ? Math.max(0, Math.round(p.groundspeed)) : 0;
+    const onGround = altHundreds <= 0 ||
+      (gs < AEROAPI_GROUND_KTS && haversineKm(center.lat, center.lon, lat, lon) <= AEROAPI_GROUND_NEAR_KM);
+    const reg = str(f.registration).toUpperCase();
+    const ts = typeof p.timestamp === "string" ? Date.parse(p.timestamp) : NaN;
+    out.push({
+      icao24,
+      callsign,
+      ...(reg ? { reg } : {}),
+      lat,
+      lon,
+      alt_ft: onGround ? 0 : Math.round(altHundreds * 100),
+      gs_kts: gs,
+      track_deg: finite(p.heading) ? ((Math.round(p.heading) % 360) + 360) % 360 : 0,
+      on_ground: onGround,
+      seen_at: new Date(Number.isNaN(ts) ? 0 : ts).toISOString(),
+    });
+  }
+  return out;
+}
+
+export function aeroApiFeed(opts: AeroApiOptions): PositionFeed {
+  const f = opts.fetch ?? fetch;
+  const base = (opts.baseUrl ?? AEROAPI_BASE).replace(/\/+$/, "");
+  const requested = Math.trunc(finite(opts.maxPages) ? opts.maxPages : AEROAPI_DEFAULT_PAGES);
+  const pages = Math.min(AEROAPI_MAX_PAGES, Math.max(1, requested));
+  return {
+    name: "aeroapi",
+    async nearby(lat, lon, radiusKm) {
+      const query = encodeURIComponent(aeroApiLatLongQuery(boundingBox(lat, lon, radiusKm)));
+      const res = await f(`${base}/flights/search?query=${query}&max_pages=${pages}`, {
+        headers: { "x-apikey": opts.apiKey, accept: "application/json; charset=UTF-8" },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      return withinRadius(parseAeroApiSearch(await readJson(res, "aeroapi"), { lat, lon }), lat, lon, radiusKm);
+    },
+  };
+}
+
 // ---------- selection ----------------------------------------------------------------------------
 
 export type FeedChoice = { ok: true; feed: PositionFeed } | {
@@ -278,13 +382,13 @@ export type FeedChoice = { ok: true; feed: PositionFeed } | {
 };
 
 /**
- * RADAR_FEED: none (default) | opensky | adsbx. Unknown values and missing credentials are
+ * RADAR_FEED: none (default) | opensky | adsbx | aeroapi. Unknown values and missing credentials are
  * `feed_unavailable`; a real feed without RADAR_FEED_LICENSED=true is `feed_unlicensed`.
  */
 export function feedFromEnv(env: EnvGet, fetchFn: FetchFn = fetch): FeedChoice {
   const kind = (env("RADAR_FEED") ?? "none").trim().toLowerCase() || "none";
   if (kind === "none") return { ok: false, error: "feed_unavailable" };
-  if (kind !== "opensky" && kind !== "adsbx") return { ok: false, error: "feed_unavailable" };
+  if (kind !== "opensky" && kind !== "adsbx" && kind !== "aeroapi") return { ok: false, error: "feed_unavailable" };
   if ((env("RADAR_FEED_LICENSED") ?? "").trim().toLowerCase() !== "true") {
     return { ok: false, error: "feed_unlicensed" };
   }
@@ -292,6 +396,20 @@ export function feedFromEnv(env: EnvGet, fetchFn: FetchFn = fetch): FeedChoice {
     const clientId = env("OPENSKY_CLIENT_ID")?.trim(), clientSecret = env("OPENSKY_CLIENT_SECRET")?.trim();
     if (!clientId || !clientSecret) return { ok: false, error: "feed_unavailable" };
     return { ok: true, feed: openSkyFeed({ clientId, clientSecret, fetch: fetchFn }) };
+  }
+  if (kind === "aeroapi") {
+    const apiKey = env("AEROAPI_KEY")?.trim();
+    if (!apiKey) return { ok: false, error: "feed_unavailable" };
+    const pages = Number(env("AEROAPI_MAX_PAGES")?.trim() || AEROAPI_DEFAULT_PAGES);
+    return {
+      ok: true,
+      feed: aeroApiFeed({
+        apiKey,
+        fetch: fetchFn,
+        baseUrl: env("AEROAPI_BASE_URL")?.trim() || undefined,
+        maxPages: Number.isFinite(pages) ? pages : AEROAPI_DEFAULT_PAGES,
+      }),
+    };
   }
   const apiKey = env("ADSBX_API_KEY")?.trim();
   if (!apiKey) return { ok: false, error: "feed_unavailable" };

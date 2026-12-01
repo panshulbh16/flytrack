@@ -420,12 +420,11 @@ struct P4AirportLinksView: View {
 
     @ViewBuilder
     private func links(iata: String, request: TerminalMapRequest) -> some View {
-        if BundledTerminalMaps.hasMap(iata) {
-            Button(String(localized: "Terminal map · \(iata)"), systemImage: "map") {
-                shell.path.append(Route.terminalMap(request))
-            }
-            .hitTarget()
+        // Any airport: maps that are not bundled are built from OpenStreetMap on demand (section 4a).
+        Button(String(localized: "Terminal map · \(iata)"), systemImage: "map") {
+            shell.path.append(Route.terminalMap(request))
         }
+        .hitTarget()
         Button(String(localized: "Ground radar · \(iata)"), systemImage: "airplane.circle") {
             shell.path.append(Route.radar(.airport(iata)))
         }
@@ -1024,9 +1023,11 @@ struct TerminalMapScreen: View {
         }
         .navigationTitle(String(localized: "Terminal map · \(request.iata)"))
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            if store == nil {
-                let model = TerminalMapModel(request: request, loader: shell.p4.terminalMaps)
+        // Only for Pro (the teaser shows otherwise): a free user's open never calls the server (402). Re-runs when the
+        // user becomes Pro on this screen.
+        .task(id: shell.pro.state.isPro) {
+            if store == nil, shell.pro.state.isPro {
+                let model = TerminalMapModel(request: request, source: shell.p4.terminalMaps)
                 store = TerminalMapStore(model: model)
                 await model.load()
             }
@@ -1055,15 +1056,52 @@ struct TerminalMapScreen: View {
         switch state.phase {
         case .loading:
             ProgressView(String(localized: "Loading…")).padding(.top, 40)
-        case .notAvailable:
-            ScrollView {
-                P4Notice(
-                    symbol: "map",
-                    title: String(localized: "Terminal map not available yet"),
-                    message: String(localized: "We don't have a map of \(request.iata) yet. Maps come from OpenStreetMap and more airports are on the way.")
-                )
-                .padding(20)
+        case .building:
+            VStack(spacing: 12) {
+                ProgressView()
+                Text(String(localized: "Preparing the map for \(request.iata)…"))
+                    .font(FlyFont.sans(17, relativeTo: .headline))
+                    .multilineTextAlignment(.center)
+                Text(String(localized: "We're building it from OpenStreetMap. This can take up to a minute, only the first time."))
+                    .font(FlyFont.sans(15, relativeTo: .body))
+                    .foregroundStyle(FlyColor.muted)
+                    .multilineTextAlignment(.center)
             }
+            .padding(24)
+            .padding(.top, 24)
+            .accessibilityElement(children: .combine)
+        case .buildingSlow:
+            notice(
+                title: String(localized: "The map is taking longer than usual"),
+                message: String(localized: "The map for \(request.iata) is still being prepared. Try again in a minute."),
+                retry: store
+            )
+        case .empty:
+            notice(
+                title: String(localized: "No terminal map for this airport yet"),
+                message: String(localized: "OpenStreetMap doesn't have the terminals at \(request.iata) mapped yet.")
+            )
+        case .notAvailable:
+            notice(
+                title: String(localized: "Terminal map not available yet"),
+                message: String(localized: "We don't have a map of \(request.iata) yet. Maps come from OpenStreetMap and more airports are on the way.")
+            )
+        case .offline:
+            notice(
+                symbol: "wifi.slash",
+                title: String(localized: "You're offline"),
+                message: String(localized: "Connect once to download the map of \(request.iata). After that it works offline."),
+                retry: store
+            )
+        case .unavailable:
+            notice(
+                symbol: "exclamationmark.triangle",
+                title: String(localized: "Couldn't load the terminal map"),
+                message: String(localized: "OpenStreetMap isn't answering right now. Please try again in a few minutes."),
+                retry: store
+            )
+        case .proRequired:
+            ScrollView { teaser.padding(20) }
         case .ready:
             VStack(spacing: 0) {
                 if let data = state.geojson {
@@ -1078,6 +1116,22 @@ struct TerminalMapScreen: View {
                 }
                 poiList(store)
             }
+        }
+    }
+
+    /// An empty, offline or error state; `retry` adds "Try again".
+    private func notice(symbol: String = "map", title: String, message: String, retry: TerminalMapStore? = nil) -> some View {
+        ScrollView {
+            P4Notice(symbol: symbol, title: title, message: message) {
+                if let retry {
+                    Button(String(localized: "Try again")) {
+                        Task { await retry.model.retry() }
+                    }
+                    .buttonStyle(.bordered)
+                    .hitTarget()
+                }
+            }
+            .padding(20)
         }
     }
 
@@ -1167,8 +1221,13 @@ struct TerminalMapScreen: View {
             } header: {
                 Text(String(localized: "Places in the terminal"))
             } footer: {
-                Text(String(localized: "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). Works offline."))
-                    .font(FlyFont.sans(12, relativeTo: .caption))
+                VStack(alignment: .leading, spacing: 4) {
+                    if state.stale {
+                        Text(String(localized: "Showing your saved map. It updates the next time you're online."))
+                    }
+                    Text(String(localized: "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). Works offline."))
+                }
+                .font(FlyFont.sans(12, relativeTo: .caption))
             }
             .listRowBackground(FlyColor.paperRaised)
         }

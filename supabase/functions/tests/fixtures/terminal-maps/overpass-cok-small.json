@@ -1,0 +1,274 @@
+{
+ "osm3s": {
+  "timestamp_osm_base": "2026-11-27T00:00:00Z"
+ },
+ "elements": [
+  {
+   "type": "way",
+   "id": 10,
+   "tags": {
+    "aeroway": "terminal",
+    "building": "yes",
+    "name": "Terminal 1",
+    "name:en": "Terminal 1"
+   },
+   "geometry": [
+    {
+     "lat": 10.15,
+     "lon": 76.39
+    },
+    {
+     "lat": 10.15,
+     "lon": 76.392
+    },
+    {
+     "lat": 10.152000000000001,
+     "lon": 76.392
+    },
+    {
+     "lat": 10.152000000000001,
+     "lon": 76.39
+    },
+    {
+     "lat": 10.15,
+     "lon": 76.39
+    }
+   ]
+  },
+  {
+   "type": "relation",
+   "id": 20,
+   "tags": {
+    "type": "multipolygon",
+    "aeroway": "terminal",
+    "name": "Terminal 3"
+   },
+   "members": [
+    {
+     "type": "way",
+     "ref": 1,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 10.15,
+       "lon": 76.4
+      },
+      {
+       "lat": 10.15,
+       "lon": 76.403
+      },
+      {
+       "lat": 10.153,
+       "lon": 76.403
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 2,
+     "role": "outer",
+     "geometry": [
+      {
+       "lat": 10.153,
+       "lon": 76.403
+      },
+      {
+       "lat": 10.153,
+       "lon": 76.4
+      },
+      {
+       "lat": 10.15,
+       "lon": 76.4
+      }
+     ]
+    },
+    {
+     "type": "way",
+     "ref": 3,
+     "role": "inner",
+     "geometry": [
+      {
+       "lat": 10.151,
+       "lon": 76.401
+      },
+      {
+       "lat": 10.151,
+       "lon": 76.4015
+      },
+      {
+       "lat": 10.1515,
+       "lon": 76.4015
+      },
+      {
+       "lat": 10.1515,
+       "lon": 76.401
+      },
+      {
+       "lat": 10.151,
+       "lon": 76.401
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "node",
+   "id": 30,
+   "lat": 10.1505,
+   "lon": 76.3905,
+   "tags": {
+    "aeroway": "gate",
+    "ref": "4A",
+    "level": "1"
+   }
+  },
+  {
+   "type": "node",
+   "id": 31,
+   "lat": 10.1506,
+   "lon": 76.3906,
+   "tags": {
+    "aeroway": "gate",
+    "name": "Gate 12"
+   }
+  },
+  {
+   "type": "way",
+   "id": 40,
+   "tags": {
+    "aeroway": "taxiway",
+    "ref": "B"
+   },
+   "geometry": [
+    {
+     "lat": 10.14,
+     "lon": 76.38
+    },
+    {
+     "lat": 10.1400001,
+     "lon": 76.381
+    },
+    {
+     "lat": 10.14,
+     "lon": 76.382
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 41,
+   "tags": {
+    "aeroway": "apron"
+   },
+   "geometry": [
+    {
+     "lat": 10.13,
+     "lon": 76.37
+    },
+    {
+     "lat": 10.13,
+     "lon": 76.38000000000001
+    },
+    {
+     "lat": 10.14,
+     "lon": 76.38000000000001
+    },
+    {
+     "lat": 10.14,
+     "lon": 76.37
+    },
+    {
+     "lat": 10.13,
+     "lon": 76.37
+    }
+   ]
+  },
+  {
+   "type": "way",
+   "id": 42,
+   "tags": {
+    "aeroway": "runway",
+    "ref": "09/27"
+   },
+   "geometry": [
+    {
+     "lat": 10.12,
+     "lon": 76.36
+    },
+    {
+     "lat": 10.12,
+     "lon": 76.4
+    }
+   ]
+  },
+  {
+   "type": "node",
+   "id": 50,
+   "lat": 10.1507,
+   "lon": 76.3907,
+   "tags": {
+    "amenity": "toilets"
+   }
+  },
+  {
+   "type": "node",
+   "id": 51,
+   "lat": 10.1508,
+   "lon": 76.3908,
+   "tags": {
+    "amenity": "cafe",
+    "name": "Coffee Day",
+    "operator": "x"
+   }
+  },
+  {
+   "type": "way",
+   "id": 52,
+   "tags": {
+    "amenity": "lounge",
+    "name": "Pearl Lounge"
+   },
+   "geometry": [
+    {
+     "lat": 10.151,
+     "lon": 76.391
+    },
+    {
+     "lat": 10.151,
+     "lon": 76.39120000000001
+    },
+    {
+     "lat": 10.1512,
+     "lon": 76.39120000000001
+    },
+    {
+     "lat": 10.1512,
+     "lon": 76.391
+    },
+    {
+     "lat": 10.151,
+     "lon": 76.391
+    }
+   ]
+  },
+  {
+   "type": "node",
+   "id": 53,
+   "lat": 10.1509,
+   "lon": 76.3909,
+   "tags": {
+    "amenity": "parking"
+   }
+  },
+  {
+   "type": "node",
+   "id": 30,
+   "lat": 10.1505,
+   "lon": 76.3905,
+   "tags": {
+    "aeroway": "gate",
+    "ref": "4A"
+   }
+  }
+ ]
+}

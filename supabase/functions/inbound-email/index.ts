@@ -1,7 +1,9 @@
 // Email forwarding import (docs/P2_WAVE2_CONTRACTS.md section 2). verify_jwt = false: called by the
-// inbound-mail provider's adapter, authenticated with the x-inbound-secret header (secret
-// INBOUND_EMAIL_SECRET, compared in constant time).
-// POST { to, from, subject, text, html, attachments: [{ filename, content_type, content_base64 }] }
+// inbound-mail provider, authenticated with the secret INBOUND_EMAIL_SECRET (constant-time) either in the
+// x-inbound-secret header (our own adapters) or as the HTTP Basic auth password (Postmark's inbound
+// webhook URL https://postmark:<secret>@<project>.supabase.co/functions/v1/inbound-email).
+// POST { to, from, subject, text, html, attachments: [{ filename, content_type, content_base64 }] }, or
+// Postmark's inbound JSON as is (detected by its shape; the inbox token is its MailboxHash).
 // Always 200 for a well-formed request (unknown recipient, not Pro and too large are "ignored" / recorded),
 // so the provider never retries an email we have already seen. The email itself is never stored or logged.
 import { buildDeps } from "../_shared/deps.ts";

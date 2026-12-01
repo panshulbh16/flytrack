@@ -80,7 +80,7 @@ data class TerminalPalette(
 }
 
 /**
- * The terminal map's MapLibre style: one GeoJSON source read straight from the bundled asset, drawn with
+ * The terminal map's MapLibre style: one GeoJSON source read straight from the bundled asset or the downloaded file, drawn with
  * fill, line, circle and symbol layers. Offline: no tiles, no glyphs, no sprite. Gate numbers are
  * bitmap images named by [gateImageId] (added by the view), because there are no glyphs for `text-field`.
  *
@@ -117,8 +117,13 @@ object TerminalMapStyle {
 
     fun gateImageId(ref: String): String = GATE_IMAGE_PREFIX + ref
 
-    fun styleJson(iata: String, palette: TerminalPalette, highlightGateRef: String?, highlightBeltId: String?): String =
-        style(TerminalMapContract.assetUrl(iata), palette, highlightGateRef, highlightBeltId).toString()
+    fun styleJson(
+        iata: String,
+        palette: TerminalPalette,
+        highlightGateRef: String?,
+        highlightBeltId: String?,
+        dataUrl: String = TerminalMapContract.assetUrl(iata),
+    ): String = style(dataUrl, palette, highlightGateRef, highlightBeltId).toString()
 
     fun style(dataUrl: String, palette: TerminalPalette, highlightGateRef: String?, highlightBeltId: String?): JsonObject = buildJsonObject {
         put("version", 8)

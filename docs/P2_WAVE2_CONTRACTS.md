@@ -49,12 +49,15 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 
 **Forwarding address**
 * `profiles.inbox_token` (10 chars, unique, created on first request).
-* RPC `my_forwarding_address() returns text` returns `trips+{token}@{INBOUND_EMAIL_DOMAIN}`, with the domain from table `app_config(key, value)` key `inbound_email_domain`, default `in.heygate.app`.
+* RPC `my_forwarding_address() returns text` renders the template in `app_config` key `inbound_email_template` (migration 37), replacing `{token}`. The template must have the form `<local>+{token}@<domain>` (a check constraint refuses anything else), for example `<postmarkhash>+{token}@inbound.postmarkapp.com` to use Postmark's inbound address without a domain of our own. Without the key the address is `trips+{token}@{domain}`, with the domain from `app_config` key `inbound_email_domain`, default `in.heygate.app`. The token never changes when the template does.
 
 **Edge Function `inbound-email`**
-* POST, `verify_jwt = false`, header `x-inbound-secret` must equal the secret `INBOUND_EMAIL_SECRET`.
-* Body (provider-neutral; a small adapter maps Postmark / SendGrid / Cloudflare Email Workers to it):
-  `{ "to": "...", "from": "...", "subject": "...", "text": "...", "html": "...", "attachments": [{ "filename", "content_type", "content_base64" }] }`
+* POST, `verify_jwt = false`. Authenticated by the secret `INBOUND_EMAIL_SECRET`, compared in constant time, given either as the header `x-inbound-secret` or as the password of HTTP Basic auth (`Authorization: Basic`; the user name is not checked). Postmark cannot set custom headers, so its webhook URL carries the credentials: `https://postmark:<secret>@<project>.supabase.co/functions/v1/inbound-email`. The body shape never authenticates.
+* Body, either:
+  * provider-neutral (an adapter maps SendGrid / Cloudflare Email Workers to it):
+    `{ "to": "...", "from": "...", "subject": "...", "text": "...", "html": "...", "attachments": [{ "filename", "content_type", "content_base64" }] }`
+  * or Postmark's inbound JSON as is, detected by its shape (PascalCase keys such as `FromFull`, `ToFull`, `OriginalRecipient`, `MailboxHash`, `TextBody`, `HtmlBody`, `MessageID`, and no `to`). Mapped: `FromFull.Email`/`From` → from, `Subject`, `TextBody` → text (`StrippedTextReply` is ignored: for a forward it drops the itinerary), `HtmlBody` → html, `Attachments[{Name, Content, ContentType}]` → attachments.
+* The inbox token is Postmark's `MailboxHash`, else the `+tag` of `OriginalRecipient`, of `ToFull[].Email` or of `To` (a Gmail auto-forward keeps the user's own address in `To`; the token is then only in `OriginalRecipient`). For provider-neutral bodies it is the `trips+{token}@` recipient, else any `<local>+{token}@` recipient.
 * Processing:
   1. Find the user by token.
   2. Reject (200, ignored) if the user is not Pro (`is_pro`) or the email is over 5 MB.
@@ -171,10 +174,12 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 * Deploy the new functions: `refresh-airport-weather`, `ack-push`, `inbound-email`, `calendar-feed`.
 * Set the secret `INBOUND_EMAIL_SECRET`.
 * Choose an inbound email provider (Postmark / SendGrid / Cloudflare Email Routing). Point MX for `in.heygate.app` at it and write the small adapter to the contract body.
+* **Postmark without a domain (supported directly, migration 37):** create a Postmark server, set its inbound webhook URL to `https://postmark:<INBOUND_EMAIL_SECRET>@<project>.supabase.co/functions/v1/inbound-email` (use a URL-safe secret: letters, digits, `-`, `_`), keep "Include raw email content" off, then set `insert into app_config (key, value) values ('inbound_email_template', '<postmark inbound hash>+{token}@inbound.postmarkapp.com') on conflict (key) do update set value = excluded.value;`. Addresses shown in the apps change at once; the old `trips+…` addresses stop receiving mail unless MX for the old domain still routes to a provider.
 * Make sure the Vault `project_url` is set, because the calendar URL and the weather cron use it.
 
 **Open issues (decide or fix before scale)**
 * **Invite-code guessing is not rate limited.** `accept_friend_invite` raises on a bad code, so failed attempts can't be counted. The code space is 31^8 ≈ 8.5e11, which is fine at today's scale. Before a public launch, put an Edge Function with a per-user and per-IP limiter in front of it.
+* **Gmail automatic forwarding cannot be switched on yet.** Gmail first sends a confirmation email (from `forwarding-noreply@google.com`) to the forwarding address and waits for its code or link. `inbound-email` treats it as an email with no flights (`no_flights`) and never shows it to the user, so only manual forwarding (and providers without such a check) works. Fix later: recognise that email for a known token and push the confirmation code to the user's devices (new en + hi text), without storing it.
 * **Email forwarding addresses are open.** Anyone who knows a user's forwarding address can add flights to that account; the sender is not checked, and Flighty behaves the same way. Each user also has a daily parse limit. Consider requiring the sender to match the account's email, or a confirmation push.
 * **Friends can't open a friend's alert history.** The apps show a read-only friend view instead.
 * **Leave-by reminders are only scheduled** after a Pro user opens that flight's detail screen.

@@ -352,7 +352,8 @@ public struct TerminalMapRequest: Hashable, Sendable {
     }
 }
 
-/// True when this build can have a map for the airport (the file may still be missing until the data step ran).
+/// True when this build bundles a map for the airport (the file may still be missing until the data step ran). Every
+/// other airport is downloaded on demand (TerminalMapRemote.swift), so the screen is offered for any airport.
 public func terminalMapCovers(_ iata: String) -> Bool { TerminalMapContract.airports.contains(iata.uppercased()) }
 
 /// The bundled file (app: `BundledTerminalMaps`). Nil when the airport has no file.
@@ -363,8 +364,20 @@ public protocol TerminalMapLoading: AnyObject {
 
 public enum TerminalMapPhase: Equatable, Sendable {
     case loading
-    /// "Terminal map not available yet".
+    /// The server is building this airport's map from OpenStreetMap: "Preparing the map for DEL…". Retried by itself.
+    case building
+    /// Still building after about a minute of retries: "Try again".
+    case buildingSlow
+    /// OpenStreetMap has no terminals for this airport: "No terminal map for this airport yet".
+    case empty
+    /// "Terminal map not available yet" (unknown airport, no backend, or a file without features).
     case notAvailable
+    /// The server says Pro is needed: the Pro teaser.
+    case proRequired
+    /// No connection and nothing saved.
+    case offline
+    /// OpenStreetMap or the server failed and nothing is saved.
+    case unavailable
     case ready
 }
 
@@ -382,6 +395,10 @@ public struct TerminalMapState: Equatable, Sendable {
     public var category: POICategory?
     /// A POI tapped in the list: the map centres on it.
     public var selectedPOI: String?
+    /// Where the shown map came from (nil until ready).
+    public var origin: TerminalMapOrigin?
+    /// A saved copy past its 30 days that could not be refreshed: shown with a note.
+    public var stale = false
 
     public init(request: TerminalMapRequest) { self.request = request }
 
@@ -405,22 +422,87 @@ public final class TerminalMapModel {
     public private(set) var state: TerminalMapState
     public var onChange: ((TerminalMapState) -> Void)?
 
-    private let loader: TerminalMapLoading
+    private let source: TerminalMapProviding
+    private let sleep: @Sendable (TimeInterval) async -> Void
+    private var generation = 0
 
-    public init(request: TerminalMapRequest, loader: TerminalMapLoading) {
+    /// `source` is bundled → saved → downloaded (`TerminalMapRepository`); `sleep` waits between "building" answers.
+    public init(
+        request: TerminalMapRequest,
+        source: TerminalMapProviding,
+        sleep: @escaping @Sendable (TimeInterval) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+    ) {
         state = TerminalMapState(request: request)
-        self.loader = loader
+        self.source = source
+        self.sleep = sleep
     }
 
+    /// Bundled files only.
+    public convenience init(request: TerminalMapRequest, loader: TerminalMapLoading) {
+        self.init(request: request, source: BundledOnlyTerminalMaps(loader: loader))
+    }
+
+    /// Loads the map; while the server builds it, retries with backoff for about a minute.
     public func load() async {
-        guard let data = await loader.geojson(iata: state.request.iata),
-              let map = parseTerminalMap(data, iata: state.request.iata), !map.features.isEmpty else {
+        generation += 1
+        let mine = generation
+        var attempt = 0
+        var waited: TimeInterval = 0
+        while true {
+            let result = await source.load(iata: state.request.iata)
+            guard mine == generation, !Task.isCancelled else { return }
+            guard case .building(let retryAfter) = result else {
+                apply(result)
+                return
+            }
+            guard let wait = terminalMapBuildingDelay(attempt: attempt, retryAfter: retryAfter, waited: waited) else {
+                state.phase = .buildingSlow
+                publish()
+                return
+            }
+            if state.phase != .building {
+                state.phase = .building
+                publish()
+            }
+            await sleep(wait)
+            guard mine == generation, !Task.isCancelled else { return }
+            waited += wait
+            attempt += 1
+        }
+    }
+
+    /// "Try again" on the offline, unavailable and slow-build states.
+    public func retry() async {
+        state.phase = .loading
+        publish()
+        await load()
+    }
+
+    private func apply(_ result: TerminalMapLoadResult) {
+        switch result {
+        case let .ready(data, origin, stale):
+            show(data, origin: origin, stale: stale)
+            return
+        case .building: state.phase = .building
+        case .empty: state.phase = .empty
+        case .proRequired: state.phase = .proRequired
+        case .notAvailable: state.phase = .notAvailable
+        case .offline: state.phase = .offline
+        case .unavailable: state.phase = .unavailable
+        }
+        publish()
+    }
+
+    private func show(_ data: Data, origin: TerminalMapOrigin, stale: Bool) {
+        guard let map = parseTerminalMap(data, iata: state.request.iata), !map.features.isEmpty else {
             state.phase = .notAvailable
             publish()
             return
         }
         state.map = map
         state.geojson = data
+        state.origin = origin
+        state.stale = stale
         state.terminalFeatures = matchTerminal(state.request.terminal, in: map)
         state.gateFeatures = matchGate(state.request.gate, in: map, within: state.terminalFeatures)
         state.beltFeatures = matchBeltArea(state.request.belt, in: map)

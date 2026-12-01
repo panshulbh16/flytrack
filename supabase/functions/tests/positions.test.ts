@@ -1,6 +1,9 @@
 import { assert, assertAlmostEquals, assertEquals, assertRejects } from "@std/assert";
 import {
   adsbxFeed,
+  AEROAPI_BASE,
+  aeroApiFeed,
+  aeroApiLatLongQuery,
   boundingBox,
   FeedError,
   feedFromEnv,
@@ -9,14 +12,20 @@ import {
   OPENSKY_TOKEN_URL,
   openSkyFeed,
   parseAdsbx,
+  parseAeroApiSearch,
   parseOpenSkyStates,
   roundToCell,
 } from "../_shared/positions.ts";
 
 import openskyDel from "./fixtures/radar/opensky-states-del.json" with { type: "json" };
 import adsbxBom from "./fixtures/radar/adsbx-v2-bom.json" with { type: "json" };
+import aeroapiDel from "./fixtures/radar/aeroapi-search-del.json" with { type: "json" };
 
-const FIXTURES: Record<string, unknown> = { "opensky-states-del.json": openskyDel, "adsbx-v2-bom.json": adsbxBom };
+const FIXTURES: Record<string, unknown> = {
+  "opensky-states-del.json": openskyDel,
+  "adsbx-v2-bom.json": adsbxBom,
+  "aeroapi-search-del.json": aeroapiDel,
+};
 const fixture = (name: string) => structuredClone(FIXTURES[name]);
 const DEL = { lat: 28.5562, lon: 77.1 };
 const BOM = { lat: 19.0896, lon: 72.8656 };
@@ -164,6 +173,84 @@ Deno.test("positions: ADS-B Exchange URL uses nautical miles and the api-auth he
   assertEquals(calls[1].url.endsWith("/dist/3/"), true);
 });
 
+// ---------- FlightAware AeroAPI ----------
+
+Deno.test("positions: AeroAPI /flights/search maps last_position (hundreds of ft, kts, ground rule, ids)", () => {
+  const list = parseAeroApiSearch(fixture("aeroapi-search-del.json"), DEL);
+  assertEquals(list.length, 5, "the flight without last_position is dropped");
+  const [igo, aic, vti, heli, sej] = list;
+  assertEquals(igo.callsign, "IGO2341");
+  assert(/^fa-[0-9a-f]{8}$/.test(igo.icao24), igo.icao24);
+  assertEquals(igo, {
+    icao24: igo.icao24,
+    callsign: "IGO2341",
+    lat: 28.5562,
+    lon: 77.1031,
+    alt_ft: 0,
+    gs_kts: 18,
+    track_deg: 93,
+    on_ground: true,
+    seen_at: "2026-12-01T06:30:05.000Z",
+  });
+  // stable id: the same flight gives the same id on the next poll, different flights differ
+  assertEquals(parseAeroApiSearch(fixture("aeroapi-search-del.json"), DEL)[0].icao24, igo.icao24);
+  assertEquals(new Set(list.map((a) => a.icao24)).size, 5);
+  assertEquals(aic.alt_ft, 3200, "altitude is in hundreds of feet");
+  assertEquals(aic.gs_kts, 161);
+  assertEquals(aic.on_ground, false);
+  assertEquals(aic.vrate_fpm, undefined);
+  // 800 ft reported at DEL (field elevation), 12 kts, 1 km from the airport: on the ground, alt 0
+  assertEquals(vti.on_ground, true);
+  assertEquals(vti.alt_ft, 0);
+  assertEquals(vti.reg, "VT-TNB");
+  assertEquals(vti.track_deg, 273, "negative heading normalised");
+  // a slow helicopter 27 km away is not "near the airport": stays airborne
+  assertEquals(heli.callsign, "VTHMX", "ident used when ident_icao is null");
+  assertEquals(heli.on_ground, false);
+  assertEquals(heli.alt_ft, 1500);
+  assertEquals(sej.alt_ft, 37000);
+  assertEquals(parseAeroApiSearch({ flights: null }, DEL), []);
+  assertEquals(parseAeroApiSearch(null, DEL), []);
+  // duplicates of one fa_flight_id are kept once
+  const dup = fixture("aeroapi-search-del.json") as { flights: unknown[] };
+  dup.flights.push(structuredClone(dup.flights[0]));
+  assertEquals(parseAeroApiSearch(dup, DEL).length, 5);
+});
+
+Deno.test("positions: AeroAPI request is a -latlong bbox search with x-apikey and bounded pages", async () => {
+  const { calls, f } = recorder(() => jsonRes(fixture("aeroapi-search-del.json")));
+  const feed = aeroApiFeed({ apiKey: "fa-key-1", fetch: f });
+  assertEquals(feed.name, "aeroapi");
+  const ground = await feed.nearby(DEL.lat, DEL.lon, 5);
+  assertEquals(ground.map((a) => a.callsign), ["IGO2341", "VTI963"], "within 5 km");
+  const url = new URL(calls[0].url);
+  assertEquals(`${url.origin}${url.pathname}`, `${AEROAPI_BASE}/flights/search`);
+  assertEquals(url.searchParams.get("max_pages"), "1");
+  const bb = boundingBox(DEL.lat, DEL.lon, 5);
+  assertEquals(url.searchParams.get("query"), `-latlong "${bb.lamin} ${bb.lomin} ${bb.lamax} ${bb.lomax}"`);
+  assertEquals(aeroApiLatLongQuery({ lamin: 1, lomin: 2, lamax: 3.5, lomax: 4 }), '-latlong "1 2 3.5 4"');
+  assert(calls[0].url.includes("query=-latlong%20%22"), "spaces and quotes percent-encoded");
+  assertEquals((calls[0].init?.headers as Record<string, string>)["x-apikey"], "fa-key-1");
+  assertEquals(calls.length, 1, "links.next is never followed (each page is billed)");
+
+  const near = await feed.nearby(DEL.lat, DEL.lon, 75);
+  assertEquals(near.map((a) => a.callsign), ["IGO2341", "AIC2805", "VTI963", "VTHMX"], "SEJ8169 is ~100 km out");
+
+  const { calls: c2, f: f2 } = recorder(() => jsonRes({ flights: [], links: null, num_pages: 0 }));
+  await aeroApiFeed({ apiKey: "k", fetch: f2, maxPages: 99, baseUrl: "https://fa.test/aeroapi/" }).nearby(0, 0, 5);
+  assert(c2[0].url.startsWith("https://fa.test/aeroapi/flights/search?"));
+  assertEquals(new URL(c2[0].url).searchParams.get("max_pages"), "5", "clamped");
+});
+
+Deno.test("positions: AeroAPI HTTP errors (401 bad key, 429 rate limit) are feed_error", async () => {
+  for (const status of [401, 429, 500]) {
+    const feed = aeroApiFeed({ apiKey: "k", fetch: recorder(() => jsonRes({ title: "x" }, status)).f });
+    const err = await assertRejects(() => feed.nearby(1, 1, 5), FeedError);
+    assertEquals(err.code, "feed_error");
+    assertEquals(err.status, status);
+  }
+});
+
 // ---------- selection / licence guard ----------
 
 Deno.test("positions: feedFromEnv defaults to none and needs RADAR_FEED_LICENSED for real feeds", async () => {
@@ -193,6 +280,13 @@ Deno.test("positions: feedFromEnv defaults to none and needs RADAR_FEED_LICENSED
   assert(os.ok && os.feed.name === "opensky");
   const ax = feedFromEnv(env({ RADAR_FEED: "adsbx", RADAR_FEED_LICENSED: "true", ADSBX_API_KEY: "k" }));
   assert(ax.ok && ax.feed.name === "adsbx");
+  assertEquals(feedFromEnv(env({ RADAR_FEED: "aeroapi", AEROAPI_KEY: "k" })), { ok: false, error: "feed_unlicensed" });
+  assertEquals(feedFromEnv(env({ RADAR_FEED: "aeroapi", RADAR_FEED_LICENSED: "true" })), {
+    ok: false,
+    error: "feed_unavailable",
+  }, "no AEROAPI_KEY");
+  const fa = feedFromEnv(env({ RADAR_FEED: " AeroAPI ", RADAR_FEED_LICENSED: "true", AEROAPI_KEY: "k" }));
+  assert(fa.ok && fa.feed.name === "aeroapi");
   const err = await assertRejects(() => noneFeed.nearby(0, 0, 1), FeedError);
   assertEquals(err.code, "feed_unavailable");
 });

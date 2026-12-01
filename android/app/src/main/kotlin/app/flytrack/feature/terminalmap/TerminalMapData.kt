@@ -13,17 +13,46 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
 /**
- * Terminal maps (docs/P4_CONTRACTS.md section 4): one simplified OpenStreetMap GeoJSON per airport, bundled
- * at `assets/terminal-maps/{IATA}.geojson` (format in data/terminal-maps/README.md). Pure Kotlin, JVM-tested.
+ * Terminal maps (docs/P4_CONTRACTS.md section 4 + 4a): one simplified OpenStreetMap GeoJSON per airport. A map
+ * bundled at `assets/terminal-maps/{IATA}.geojson` wins; any other airport is downloaded on demand from
+ * `GET /functions/v1/terminal-map?iata=XXX` (Pro) and cached in `filesDir/terminal-maps/`. Pure Kotlin, JVM-tested.
  */
 object TerminalMapContract {
     const val ASSET_DIR = "terminal-maps"
 
+    /** The Edge Function (supabase/functions/terminal-map). */
+    const val FUNCTION = "terminal-map"
+
+    /** Under `filesDir`. */
+    const val CACHE_DIR = "terminal-maps"
+
+    /** A downloaded map is used without asking the server for 30 days (the server's own TTL). */
+    const val CACHE_TTL_MS = 30L * 24 * 3600 * 1000
+
+    /** "OpenStreetMap has no terminals here" is asked again after 7 days (the server re-checks then too). */
+    const val EMPTY_TTL_MS = 7L * 24 * 3600 * 1000
+
+    /** A map the server called stale (it is refreshing it) is asked for again after a day. */
+    const val STALE_RECHECK_MS = 24L * 3600 * 1000
+
+    /** The server waits up to 40 s for a first build before answering 202. */
+    const val REQUEST_TIMEOUT_MS = 65_000L
+
+    /** 202 without retry_after_s. */
+    const val DEFAULT_RETRY_S = 10
+
+    /** The screen keeps retrying a building map for about this long, then offers "Try again". */
+    const val BUILDING_BUDGET_MS = 60_000L
+
     /** Must be visible on every terminal map (ODbL). Also the files' own `attribution` field. */
     const val ATTRIBUTION = "© OpenStreetMap contributors (ODbL)"
 
-    /** The airports the build script covers; others say "not available yet" without a button. */
+    /** The airports the build script bundles (when their files ship). Every other airport is downloaded. */
     val PLANNED_AIRPORTS = setOf("DEL", "BOM", "BLR", "HYD", "MAA", "CCU", "COK", "AMD")
+
+    private val IATA = Regex("^[A-Za-z0-9]{3}$")
+
+    fun isValidIata(iata: String?): Boolean = iata != null && IATA.matches(iata.trim())
 
     fun assetPath(iata: String): String = "$ASSET_DIR/${iata.uppercase()}.geojson"
     fun assetUrl(iata: String): String = "asset://${assetPath(iata)}"
@@ -83,6 +112,8 @@ data class TerminalMapData(
     val pois: List<TerminalPlace>,
     val beltAreas: List<TerminalPlace>,
     val featureCount: Int,
+    /** Where MapLibre reads the GeoJSON: `asset://...` for a bundled map, `file://...` for a downloaded one. */
+    val dataUrl: String = TerminalMapContract.assetUrl(iata),
 )
 
 object TerminalMapParser {

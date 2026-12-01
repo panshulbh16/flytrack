@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertFalse, assertStringIncludes } from "@std/assert";
 import {
+  basicAuthPassword,
   buildImportMessage,
   contentStreamText,
   decodeEntities,
@@ -12,15 +13,19 @@ import {
   handleInboundEmail,
   htmlToText,
   importPushText,
+  inboundAuthorized,
   type InboundDeps,
   type InboundEmail,
   type InboundUser,
+  isPostmarkInbound,
   MAX_EMAIL_BYTES,
   normaliseText,
   parseInboundEmail,
+  parsePostmarkInbound,
   pdfText,
   pickEmailText,
   pickLegs,
+  postmarkToken,
   sendImportPush,
   sha256Hex,
   singlePnr,
@@ -32,6 +37,12 @@ import { makeDeps } from "./helpers.ts";
 import AI_TEXT from "./fixtures/email/airindia-forwarded.ts";
 import INDIGO_HTML from "./fixtures/email/indigo-confirmation.ts";
 import MMT_HTML from "./fixtures/email/makemytrip-roundtrip.ts";
+import {
+  POSTMARK_HASH,
+  POSTMARK_INDIGO,
+  POSTMARK_MMT_AUTOFORWARD,
+  POSTMARK_TOKEN,
+} from "./fixtures/email/postmark-inbound.ts";
 
 const SECRET = "s3cret-inbound-0123456789";
 const TOKEN = "k7m2pq9xzt";
@@ -621,4 +632,197 @@ Deno.test("email: a PNR is kept only when the email names one", () => {
   assertEquals(singlePnr("Airline PNR | K4TZ8P\nAirline PNR | H2MW9C", "K4TZ8P"), null);
   assertEquals(singlePnr("Booking ref ABC123", "ABC123"), "ABC123", "no PNR label: trust the parser");
   assertEquals(singlePnr("PNR Q7XK2M", null), null);
+});
+
+// ---- Postmark inbound + HTTP Basic auth ------------------------------------------------------------------
+
+const basic = (user: string, pass: string) =>
+  `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${user}:${pass}`)))}`;
+
+function postmarkPost(body: unknown, authorization: string | null): Request {
+  return new Request("https://x/functions/v1/inbound-email", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(authorization ? { authorization } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+Deno.test("postmark: inbound JSON is detected by shape and mapped to the internal body", () => {
+  assert(isPostmarkInbound(POSTMARK_INDIGO));
+  assert(isPostmarkInbound(POSTMARK_MMT_AUTOFORWARD));
+  assertFalse(isPostmarkInbound(EMAIL), "the provider-neutral body is not Postmark");
+  assertFalse(isPostmarkInbound({ To: "x", Subject: "y" }), "one stray key is not enough");
+  assertFalse(isPostmarkInbound({ to: "x", TextBody: "a", HtmlBody: "b" }), "a lowercase to wins");
+  assertFalse(isPostmarkInbound([POSTMARK_INDIGO]));
+
+  const e = parseInboundEmail(structuredClone(POSTMARK_INDIGO))!;
+  assertEquals(e.token, POSTMARK_TOKEN);
+  assertEquals(e.from, "ananya.rao@example.com");
+  assertEquals(e.subject, "Fwd: IndiGo Booking Confirmation - PNR Q7XK2M");
+  assertEquals(e.html, INDIGO_HTML);
+  assertStringIncludes(e.text, "Forwarded message", "TextBody, not StrippedTextReply");
+  assertStringIncludes(e.to, `${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com`);
+  assertEquals(e.attachments, [{
+    filename: "notes.txt",
+    content_type: "text/plain",
+    content_base64: "SGVsbG8gZnJvbSBJbmRpR28=",
+  }]);
+  // parsePostmarkInbound directly, and a body with no recipient at all
+  assertEquals(parsePostmarkInbound(POSTMARK_MMT_AUTOFORWARD)?.from, "noreply@makemytrip.com");
+  assertEquals(parsePostmarkInbound({ TextBody: "x", HtmlBody: "", MessageID: "1" }), null);
+  // From without FromFull
+  assertEquals(parsePostmarkInbound({ From: "a@goindigo.in", To: "t@x.in", TextBody: "" })?.from, "a@goindigo.in");
+});
+
+Deno.test("postmark: the inbox token comes from MailboxHash, else the +tag of OriginalRecipient / To", () => {
+  assertEquals(postmarkToken(POSTMARK_INDIGO), POSTMARK_TOKEN, "MailboxHash");
+  assertEquals(postmarkToken(POSTMARK_MMT_AUTOFORWARD), POSTMARK_TOKEN, "+tag of OriginalRecipient, lowercased");
+  const addr = `${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com`;
+  assertEquals(
+    postmarkToken({ MailboxHash: "", OriginalRecipient: "", To: `HeyGate <${addr}>` }),
+    POSTMARK_TOKEN,
+    "To",
+  );
+  assertEquals(
+    postmarkToken({
+      MailboxHash: "",
+      ToFull: [{ Email: "me@x.com", MailboxHash: "" }, { Email: addr, MailboxHash: "" }],
+    }),
+    POSTMARK_TOKEN,
+    "ToFull",
+  );
+  assertEquals(postmarkToken({ MailboxHash: "  K7M2PQ9XZT " }), POSTMARK_TOKEN, "trimmed and lowercased");
+  // a malformed MailboxHash falls back to the addresses
+  assertEquals(postmarkToken({ MailboxHash: "not-a-token", OriginalRecipient: addr }), POSTMARK_TOKEN);
+  assertEquals(postmarkToken({ MailboxHash: "abcdefghil", OriginalRecipient: "x@inbound.postmarkapp.com" }), null);
+  assertEquals(postmarkToken({}), null);
+  // the generic extractor: trips+ first, then any +tag
+  assertEquals(extractInboxToken(addr), POSTMARK_TOKEN);
+  assertEquals(extractInboxToken(`a+zzzzzzzzzz@x.com, trips+${POSTMARK_TOKEN}@in.heygate.app`), POSTMARK_TOKEN);
+  assertEquals(extractInboxToken("me+travel2026@gmail.com"), null, "0 is not in the token alphabet");
+});
+
+Deno.test("postmark: HTTP Basic auth whose password is the secret is accepted, in constant time", () => {
+  assertEquals(basicAuthPassword(basic("postmark", SECRET)), SECRET);
+  assertEquals(basicAuthPassword(basic("", "pa:ss")), "pa:ss", "only the first colon splits");
+  assertEquals(basicAuthPassword(basic("ü", "ключ")), "ключ", "UTF-8");
+  assertEquals(basicAuthPassword("Bearer abc"), null);
+  assertEquals(basicAuthPassword(`Basic ${btoa("nocolon")}`), null);
+  assertEquals(basicAuthPassword("Basic !!!"), null);
+  assertEquals(basicAuthPassword(`Basic ${btoa("\xff\xfe:x")}`), null, "not UTF-8");
+  assertEquals(basicAuthPassword(null), null);
+
+  const ok = (h: Record<string, string>) => inboundAuthorized(new Headers(h), SECRET);
+  assert(ok({ authorization: basic("postmark", SECRET) }));
+  assert(ok({ authorization: basic("anyone", SECRET) }), "the user name is not checked");
+  assert(ok({ "x-inbound-secret": SECRET }));
+  assert(ok({ "x-inbound-secret": "wrong", authorization: basic("u", SECRET) }), "either one is enough");
+  assertFalse(ok({ authorization: basic(SECRET, "wrong") }), "the secret as user name does not count");
+  assertFalse(ok({ authorization: basic("u", SECRET.slice(0, -1)) }));
+  assertFalse(ok({ authorization: basic("u", `${SECRET}x`) }));
+  assertFalse(ok({ authorization: basic("u", "") }));
+  assertFalse(ok({}));
+});
+
+Deno.test("inbound-email: Postmark requests need Basic auth or the header; the body shape alone is not enough", async () => {
+  const h = harness();
+  const challenged = await handleInboundEmail(postmarkPost(POSTMARK_INDIGO, null), h.deps);
+  assertEquals(challenged.status, 401);
+  assertEquals(challenged.headers.get("www-authenticate"), 'Basic realm="inbound-email", charset="UTF-8"');
+  assertEquals(
+    (await handleInboundEmail(postmarkPost(POSTMARK_INDIGO, basic("postmark", "nope")), h.deps)).status,
+    401,
+  );
+  assertEquals(
+    (await handleInboundEmail(postmarkPost(POSTMARK_INDIGO, `Bearer ${SECRET}`), h.deps)).status,
+    401,
+    "a bearer token is not Basic auth",
+  );
+  assertEquals(h.records.length, 0);
+  assertEquals(h.parsed.length, 0);
+  // the secret header still works with a Postmark body
+  const viaHeader = await handleInboundEmail(post(POSTMARK_INDIGO), h.deps);
+  assertEquals(viaHeader.status, 200);
+  assertEquals(h.records.length, 1);
+});
+
+Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are imported end to end", async () => {
+  const h = harness({}, {
+    ticket: { pnr: "Q7XK2M", flights: [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }] },
+  });
+  const r = await handleInboundEmail(postmarkPost(POSTMARK_INDIGO, basic("postmark", SECRET)), h.deps);
+  assertEquals(await r.json(), { ok: true, status: "added", flights_added: 1 });
+  assertStringIncludes(h.parsed[0], "6E 2341 | Thu, 03 Dec 2026 | Delhi (DEL)", "the HTML part wins");
+  assertFalse(h.parsed[0].includes("Please track this"), "StrippedTextReply is not used");
+  assertEquals(h.tracked, [{ userId: "user-pro", flightId: "6E2341-2026-12-03", pnr: "Q7XK2M" }]);
+  assertEquals(h.records[0].fromDomain, "example.com", "the forwarder's domain, never the address");
+  assertEquals(h.records[0].subjectHash, await sha256Hex(POSTMARK_INDIGO.Subject));
+  // DPDP: nothing of the email (addresses, token, hash, PNR, subject) is recorded or logged
+  const stored = JSON.stringify(h.records) + h.logs.join("\n");
+  for (const bit of ["ananya", "Q7XK2M", POSTMARK_TOKEN, POSTMARK_HASH, "IndiGo Booking", "postmarkapp"]) {
+    assertFalse(stored.toLowerCase().includes(bit.toLowerCase()), `${bit} leaked`);
+  }
+
+  // Gmail auto-forward: token only in OriginalRecipient
+  const h2 = harness({}, {
+    ticket: {
+      pnr: null,
+      flights: [
+        { flight: "QP 1342", date: "2026-12-12", from: "BLR", to: "GOX" },
+        { flight: "6E 6814", date: "2026-12-16", from: "GOI", to: "BLR" },
+      ],
+    },
+  });
+  const r2 = await handleInboundEmail(postmarkPost(POSTMARK_MMT_AUTOFORWARD, basic("pm", SECRET)), h2.deps);
+  assertEquals(await r2.json(), { ok: true, status: "added", flights_added: 2 });
+  assertStringIncludes(h2.parsed[0], "QP 1342");
+  assertEquals(h2.records[0].fromDomain, "makemytrip.com");
+
+  // an unknown MailboxHash is ignored (200, no record) so Postmark does not retry
+  const h3 = harness();
+  const r3 = await handleInboundEmail(
+    postmarkPost(
+      { ...POSTMARK_INDIGO, MailboxHash: "zzzzzzzzzz", OriginalRecipient: "", To: "", ToFull: [] },
+      basic("p", SECRET),
+    ),
+    h3.deps,
+  );
+  assertEquals(r3.status, 400, "no recipient at all is a bad body");
+  const r4 = await handleInboundEmail(
+    postmarkPost({
+      ...POSTMARK_INDIGO,
+      MailboxHash: "zzzzzzzzzz",
+      OriginalRecipient: "x+zzzzzzzzzz@inbound.postmarkapp.com",
+      To: "",
+      ToFull: [],
+    }, basic("p", SECRET)),
+    h3.deps,
+  );
+  assertEquals(await r4.json(), { ok: true, status: "ignored", reason: "unknown_recipient" });
+  assertEquals(h3.records.length, 0);
+
+  // Pro only and the 5 MB cap still apply to Postmark bodies
+  const free = harness();
+  const r5 = await handleInboundEmail(
+    postmarkPost({ ...POSTMARK_INDIGO, MailboxHash: "freeuser22" }, basic("p", SECRET)),
+    free.deps,
+  );
+  assertEquals((await r5.json()).status, "not_pro");
+  assertEquals(free.parsed.length, 0);
+  const big = harness();
+  const huge = "A".repeat(Math.ceil((MAX_EMAIL_BYTES + 10) * 4 / 3));
+  await handleInboundEmail(
+    postmarkPost({
+      ...POSTMARK_INDIGO,
+      Attachments: [{
+        Name: "e.pdf",
+        Content: huge,
+        ContentType: "application/pdf",
+        ContentLength: MAX_EMAIL_BYTES + 10,
+      }],
+    }, basic("p", SECRET)),
+    big.deps,
+  );
+  assertEquals([big.records[0].status, big.records[0].error], ["error", "too_large"]);
+  assertEquals(big.parsed.length, 0);
 });

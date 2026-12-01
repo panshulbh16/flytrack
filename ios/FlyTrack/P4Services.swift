@@ -21,7 +21,8 @@ final class P4Center: ObservableObject {
     let tripItAuthorizer: WebTripItAuthorizer
     let gifts: LiveGifts
     let giftStore: GiftStore
-    let terminalMaps: BundledTerminalMaps
+    /// Bundled file → saved copy (Application Support/TerminalMaps) → `terminal-map` (section 4a).
+    let terminalMaps: TerminalMapRepository
 
     /// A `heygate://tripit/...` link the system opened (a browser that handed TripIt's redirect to the app). The
     /// TripIt section in Settings consumes it.
@@ -38,7 +39,30 @@ final class P4Center: ObservableObject {
         tripItAuthorizer = WebTripItAuthorizer()
         gifts = LiveGifts(backend: backend)
         giftStore = makeGiftStore(billing)
-        terminalMaps = BundledTerminalMaps()
+        terminalMaps = TerminalMapRepository(
+            bundled: BundledTerminalMaps(),
+            cache: FileTerminalMapCache(directory: terminalMapCacheDirectory()),
+            fetcher: LiveTerminalMapFetcher(functions: functions)
+        )
+    }
+
+    private var terminalMapPlan: TerminalMapPrefetchPlan = .none
+    private var terminalMapPrefetch: Task<Void, Never>?
+
+    /// P4 4a: keeps the terminal maps of upcoming flights on the phone (Pro). Called after every sync of the flight
+    /// cache; only acts when the set of airports changes. Wi-Fi only unless a flight leaves within a day.
+    func prefetchTerminalMaps(_ tracked: [TrackedFlightDetails], isPro: Bool, now: Date) {
+        let plan = terminalMapPrefetchPlan(tracked, isPro: isPro, now: now)
+        guard plan != terminalMapPlan else { return }
+        terminalMapPlan = plan
+        guard !plan.airports.isEmpty else { return }
+        terminalMapPrefetch?.cancel()
+        let maps = terminalMaps
+        terminalMapPrefetch = Task { @MainActor [weak self] in
+            let building = await maps.prefetch(plan)
+            // Maps still being built are fetched on the next change of plan: forget this one so a later sync retries.
+            if !building.isEmpty, self?.terminalMapPlan == plan { self?.terminalMapPlan = .none }
+        }
     }
 }
 
@@ -67,6 +91,74 @@ final class P4Functions {
     }
 
     func get(_ name: String, query: [URLQueryItem]) async -> Answer { await call(name, method: "GET", query: query) }
+
+    /// Every HTTP status with its body and headers, for answers where a 2xx is not all the same (`terminal-map`: 200,
+    /// 202, 304). `background`: no cellular or Low Data Mode network (a prefetch).
+    enum RawAnswer: Sendable {
+        case response(status: Int, body: Data, headers: [String: String])
+        case offline
+        case notConfigured
+        case failed
+    }
+
+    func getRaw(
+        _ name: String, query: [URLQueryItem], headers: [String: String] = [:], timeout: TimeInterval = 20, background: Bool = false
+    ) async -> RawAnswer {
+        guard stack.client != nil, let base = AppConfig.supabaseURL, let key = AppConfig.anonKey else { return .notConfigured }
+        let token: String
+        switch await accessToken() {
+        case .value(let value): token = value
+        case .failure(let answer): return answer
+        }
+        var components = URLComponents(url: base.appendingPathComponent("functions/v1/\(name)"), resolvingAgainstBaseURL: false)
+        if !query.isEmpty { components?.queryItems = query }
+        guard let url = components?.url else { return .failed }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        request.httpMethod = "GET"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        if background {
+            request.allowsExpensiveNetworkAccess = false
+            request.allowsConstrainedNetworkAccess = false
+        }
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return .failed }
+            var fields: [String: String] = [:]
+            for (field, value) in http.allHeaderFields {
+                if let field = field as? String, let value = value as? String { fields[field.lowercased()] = value }
+            }
+            return .response(status: http.statusCode, body: data, headers: fields)
+        } catch is URLError {
+            return .offline
+        } catch {
+            return .failed
+        }
+    }
+
+    private enum Token {
+        case value(String)
+        case failure(RawAnswer)
+    }
+
+    private func accessToken() async -> Token {
+        guard let client = stack.client else { return .failure(.notConfigured) }
+        switch await auth.ensureSignedIn() {
+        case .success, .googleAccountInUse: break
+        case .notConfigured: return .failure(.notConfigured)
+        case .offline: return .failure(.offline)
+        case .failed: return .failure(.failed)
+        }
+        do {
+            return .value(try await client.auth.session.accessToken)
+        } catch is URLError {
+            return .failure(.offline)
+        } catch {
+            return .failure(.failed)
+        }
+    }
 
     /// POST with a JSON body, an empty object by default (`tripit-connect`, `tripit-sync`, `tripit-disconnect`;
     /// `tripit-complete` sends `{"code": ...}`).
@@ -368,10 +460,45 @@ final class BundledTerminalMaps: TerminalMapLoading {
         return data
     }
 
-    /// True when this build ships a file for the airport (the airport cards only offer the map then).
+    /// True when this build ships a file for the airport. (Every airport is offered now: others are downloaded.)
     nonisolated static func hasMap(_ iata: String) -> Bool {
         Bundle.main.url(
             forResource: iata.uppercased(), withExtension: TerminalMapContract.fileExtension, subdirectory: TerminalMapContract.resourceDirectory
         ) != nil
     }
+}
+
+/// `GET terminal-map?iata=XXX` with the user's JWT. The server may hold the request for up to 40 s while it builds a
+/// first map, hence the long timeout. A prefetch (`background`) stays off cellular and Low Data Mode.
+@MainActor
+final class LiveTerminalMapFetcher: TerminalMapFetching {
+    private let functions: P4Functions
+    init(functions: P4Functions) { self.functions = functions }
+
+    func fetch(iata: String, ifNoneMatch: String?, background: Bool) async -> TerminalMapFetchResult {
+        var headers: [String: String] = [:]
+        if let ifNoneMatch { headers["If-None-Match"] = ifNoneMatch }
+        switch await functions.getRaw(
+            TerminalMapContract.function, query: [URLQueryItem(name: "iata", value: iata)], headers: headers,
+            timeout: TerminalMapContract.requestTimeout, background: background
+        ) {
+        case let .response(status, body, fields):
+            return .http(TerminalMapHTTP(status: status, body: body, etag: fields["etag"], retryAfter: fields["retry-after"].flatMap { Int($0) }))
+        case .offline: return .offline
+        case .notConfigured: return .notConfigured
+        case .failed: return .failed
+        }
+    }
+}
+
+/// Application Support/TerminalMaps, kept out of iCloud backups (the maps are downloaded again on demand).
+func terminalMapCacheDirectory() -> URL {
+    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        ?? URL(fileURLWithPath: NSTemporaryDirectory())
+    var directory = base.appendingPathComponent(TerminalMapContract.cacheDirectory, isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? directory.setResourceValues(values)
+    return directory
 }

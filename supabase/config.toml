@@ -45,7 +45,7 @@ verify_jwt = true # delivery receipts: the caller's own push_log rows only
 verify_jwt = false # public share link: the unguessable ?t= token is the only key; returns public fields only
 
 [functions.inbound-email]
-verify_jwt = false # protected by the x-inbound-secret header (secret INBOUND_EMAIL_SECRET), called by the mail provider's adapter; never stores the email
+verify_jwt = false # protected by INBOUND_EMAIL_SECRET (x-inbound-secret header, or the Basic auth password for Postmark); never stores the email
 
 [functions.calendar-feed]
 verify_jwt = false # calendar apps can't send a JWT: the unguessable ?t= token (profiles.calendar_token) is the only key
@@ -77,3 +77,6 @@ verify_jwt = false # checked in the function: user JWT ("Sync now", Pro) or x-cr
 
 [functions.tripit-disconnect]
 verify_jwt = true # deletes the caller's connection; allowed without Pro
+
+[functions.terminal-map]
+verify_jwt = false # checked in the function: user JWT (GET ?iata=, Pro; &meta=1 free) or x-cron-secret (prefetch every 30 min, migration 36). Calls Overpass (OSM, ODbL)

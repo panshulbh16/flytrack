@@ -362,6 +362,8 @@ final class AppShell: ObservableObject {
         widgets.publish(flights: tracked.map(\.flight), now: clock.now())
         // P3 B9: the Apple Watch gets the same flights.
         p3.watch.publish(flights: tracked.map(\.flight), now: clock.now())
+        // P4 4a: download the terminal maps of upcoming flights ahead of time (Pro, Wi-Fi preferred).
+        p4.prefetchTerminalMaps(tracked, isPro: pro.state.isPro, now: clock.now())
     }
 
     /// Re-plans pending "time to leave" reminders from the cache (P2 wave 2 section 5).
