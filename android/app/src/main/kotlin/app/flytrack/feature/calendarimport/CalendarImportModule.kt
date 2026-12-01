@@ -3,6 +3,8 @@ package app.flytrack.feature.calendarimport
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.flytrack.data.repo.SupabaseTrackingQuotaRepository
+import app.flytrack.data.repo.TrackingQuotaRepository
 import app.flytrack.di.IoDispatcher
 import dagger.Binds
 import dagger.Module
@@ -28,6 +30,9 @@ abstract class CalendarImportModule {
 
     @Binds
     abstract fun bindLogbookRepository(impl: SupabaseLogbookRepository): LogbookRepository
+
+    @Binds
+    abstract fun bindTrackingQuotaRepository(impl: SupabaseTrackingQuotaRepository): TrackingQuotaRepository
 
     companion object {
         /** Its own DataStore file, `calendar_import`: wiped on sign-out without touching the shared settings. */

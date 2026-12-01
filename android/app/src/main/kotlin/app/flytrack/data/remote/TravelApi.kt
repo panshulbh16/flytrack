@@ -50,6 +50,9 @@ interface TravelApi {
      * Returns the row after the update, null when no row matched.
      */
     suspend fun updateAlertPrefs(userId: String, patch: JsonObject): AlertPrefsDto?
+
+    /** `tracking_quota()` RPC (Pro tiers): `{plan, limit, active, remaining, over_limit}` of the caller. */
+    suspend fun trackingQuota(): JsonObject
 }
 
 class SupabaseTravelApi(
@@ -85,6 +88,11 @@ class SupabaseTravelApi(
         json.decodeFromString(ListSerializer(AlertPrefsDto.serializer()), result.data).firstOrNull()
     }
 
+    override suspend fun trackingQuota(): JsonObject = call { client ->
+        val element = json.parseToJsonElement(client.postgrest.rpc(RPC_TRACKING_QUOTA).data)
+        element as? JsonObject ?: throw BackendException.Malformed(IllegalStateException("tracking_quota returned ${element::class.simpleName}"))
+    }
+
     /** Same error conversion as [SupabaseBackendApi]. */
     private suspend fun <T> call(block: suspend (SupabaseClient) -> T): T {
         val client = provider.client ?: throw BackendException.NotConfigured()
@@ -111,6 +119,7 @@ class SupabaseTravelApi(
     private companion object {
         const val RPC_MY_PASSPORT = "my_passport"
         const val RPC_AIRPORT_HEALTH = "get_airport_health"
+        const val RPC_TRACKING_QUOTA = "tracking_quota"
         const val PROFILES = "profiles"
         val ALERT_COLUMNS = listOf("quiet_hours_enabled", "quiet_start", "quiet_end", "quiet_tz", "alert_language")
     }

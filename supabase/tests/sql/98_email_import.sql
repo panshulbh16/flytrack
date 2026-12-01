@@ -148,7 +148,7 @@ do $$ declare r text; begin
            where user_id = '00000000-0000-0000-0000-0000000098a1' and flight_id = '98989898-0000-0000-0000-000000000002'),
          'unarchived, PNR filled in';
 end $$;
--- the tracking limit is reported, not raised (free user a2 with 100 active flights: the P3 cap)
+-- the tracking limit is reported, not raised (free user a2 with 5 active flights: the free limit, migration 40)
 -- flight i has id 98989898-0000-0000-0000-00000001 + 4 digits; i = 0 ends in ...010000, i = 100 in ...010100
 insert into public.flights (id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, sched_dep, sched_arr)
 select ('98989898-0000-0000-0000-00000001' || lpad(i::text, 4, '0'))::uuid, 'SG', (8500 + i)::text, current_date + 5,
@@ -156,7 +156,7 @@ select ('98989898-0000-0000-0000-00000001' || lpad(i::text, 4, '0'))::uuid, 'SG'
   from generate_series(0, 100) i;
 insert into public.user_flights (user_id, flight_id)
 select '00000000-0000-0000-0000-0000000098a2', ('98989898-0000-0000-0000-00000001' || lpad(i::text, 4, '0'))::uuid
-  from generate_series(0, 99) i;
+  from generate_series(0, 4) i;
 do $$ begin
   assert public.import_track_flight('00000000-0000-0000-0000-0000000098a2', '98989898-0000-0000-0000-000000010100', null) = 'limit',
          'limit reported';

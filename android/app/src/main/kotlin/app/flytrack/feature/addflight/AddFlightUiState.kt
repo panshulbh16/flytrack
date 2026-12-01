@@ -136,10 +136,11 @@ sealed interface SearchUiState {
 /** Why tapping "Track" (or "Open") on a leg did not finish. */
 sealed interface TrackProblem {
     /**
-     * The anti-abuse cap of active flights (P3 A1: 100 free, 300 Pro) is reached. Tracking is otherwise
-     * unlimited, so this is never an upsell: the way forward is archiving old flights.
+     * The limit of active flights is reached (free plan 5, Pro anti-abuse cap 300). [canUpgrade]: it is the
+     * free plan's limit, so the notice offers Pro (unless crew mode hides upsells); otherwise the way forward
+     * is archiving old flights.
      */
-    data class LimitReached(val limit: Int) : TrackProblem
+    data class LimitReached(val limit: Int, val canUpgrade: Boolean = false) : TrackProblem
 
     data object Offline : TrackProblem
 

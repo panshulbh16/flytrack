@@ -1,4 +1,4 @@
--- P3 A1 / A3 / B5 (docs/P3_CONTRACTS.md): the anti-abuse tracking cap (100 free / 300 Pro), the 'calendar'
+-- P3 A1 / A3 / B5 (docs/P3_CONTRACTS.md): the tracking cap (5 free since migration 40, docs/PRO_TIERS.md / 300 Pro), the 'calendar'
 -- source, route_search_cache access, and reserve_search_units (route searches cost 2 quota units).
 \set QUIET on
 set client_min_messages = warning;
@@ -14,7 +14,7 @@ update public.profiles set plan = 'pro', pro_until = now() + interval '30 days',
 
 -- ===== tracking cap =====
 do $$ begin
-  assert public.tracking_cap('00000000-0000-0000-0000-00000099a101') = 100, 'free cap 100';
+  assert public.tracking_cap('00000000-0000-0000-0000-00000099a101') = 5, 'free cap 5';
   assert public.tracking_cap('00000000-0000-0000-0000-00000099a102') = 300, 'pro cap 300';
 end $$;
 
@@ -31,15 +31,15 @@ do $$ begin
          'Pro user tracks 101 active flights';
 end $$;
 
--- the free user tracks 100; the 101st fails with the same error the apps already handle
+-- the free user tracks 5; the 6th fails with the same error the apps already handle
 insert into public.user_flights (user_id, flight_id)
 select '00000000-0000-0000-0000-00000099a101', ('99a1a1a1-0000-0000-0000-00000000' || lpad(i::text, 4, '0'))::uuid
-  from generate_series(0, 99) i;
+  from generate_series(0, 4) i;
 do $$ begin
   begin
     insert into public.user_flights (user_id, flight_id)
     values ('00000000-0000-0000-0000-00000099a101', '99a1a1a1-0000-0000-0000-000000000100');
-    raise exception 'FAIL: 101st active flight allowed for a free user';
+    raise exception 'FAIL: 6th active flight allowed for a free user';
   exception when raise_exception then
     assert sqlerrm = 'tracking_limit_reached', sqlerrm;
   end;

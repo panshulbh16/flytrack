@@ -454,14 +454,15 @@ async function maybeManageWebhook(deps: Deps, row: FlightRow) {
   const url = deps.config.webhookCallbackUrl;
   if (!p.supportsWebhooks || !url || !p.subscribe) return;
   const finished = row.next_poll_at == null;
-  if (row.webhook_subscription_id && (finished || row.tracker_count === 0)) {
+  if (row.webhook_subscription_id && (finished || row.pro_tracker_count <= 0)) { // last Pro tracker gone → lite, no webhook
     await p.unsubscribe?.(row.webhook_subscription_id);
     await deps.repo.updateFlight(row.id, { webhook_subscription_id: null, webhook_expires_at: null });
     return;
   }
   const dep = Date.parse(row.est_dep ?? row.sched_dep ?? "");
   const within = !Number.isNaN(dep) && dep - deps.now().getTime() < 30 * 60 * MIN;
-  if (!row.webhook_subscription_id && row.tracker_count > 0 && within && !finished) {
+  // Webhooks are a Pro benefit: free-only flights (lite cadence) poll only (docs/PRO_TIERS.md §2.3).
+  if (!row.webhook_subscription_id && row.pro_tracker_count > 0 && within && !finished) {
     const sub = await p.subscribe({ carrier: row.carrier_iata, number: row.flight_number, date: row.flight_date }, url);
     await deps.repo.updateFlight(row.id, { webhook_subscription_id: sub.id, webhook_expires_at: sub.expiresAt });
   }

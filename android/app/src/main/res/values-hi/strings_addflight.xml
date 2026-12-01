@@ -112,4 +112,14 @@
     <string name="addflight_track_invalid_details">ऊपर PNR और सीट जाँचें, फिर से कोशिश करें।</string>
     <string name="addflight_track_details_not_saved">हम इस फ़्लाइट में PNR और सीट सेव नहीं कर पाए। अपना कनेक्शन जाँचकर फिर से कोशिश करें, या उन्हें मिटाकर फ़्लाइट को वैसे ही खोलें।</string>
     <string name="addflight_track_failed">हम यह फ़्लाइट नहीं जोड़ पाए। कृपया फिर से कोशिश करें।</string>
+
+    <!-- Pro tiers: the free plan's active-flight limit (an upsell, not an error). %1$d is the free limit -->
+    <plurals name="addflight_limit_free_title">
+        <item quantity="one">आप %1$d फ़्लाइट ट्रैक कर रहे हैं</item>
+        <item quantity="other">आप %1$d फ़्लाइट्स ट्रैक कर रहे हैं</item>
+    </plurals>
+    <plurals name="addflight_limit_free_message">
+        <item quantity="one">फ़्री प्लान में एक साथ %1$d आने वाली फ़्लाइट तक ट्रैक होती है। किसी फ़्लाइट के लैंड होने या उसे आर्काइव करने पर जगह खाली हो जाती है। अपनी सभी ट्रिप्स ट्रैक करने के लिए Pro लें।</item>
+        <item quantity="other">फ़्री प्लान में एक साथ %1$d आने वाली फ़्लाइट्स तक ट्रैक होती हैं। किसी फ़्लाइट के लैंड होने या उसे आर्काइव करने पर जगह खाली हो जाती है। अपनी सभी ट्रिप्स ट्रैक करने के लिए Pro लें।</item>
+    </plurals>
 </resources>

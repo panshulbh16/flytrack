@@ -3,9 +3,11 @@ package app.flytrack.feature.calendarimport
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.TrackExtras
 import app.flytrack.core.model.TrackSource
+import app.flytrack.core.model.TrackingQuota
 import app.flytrack.core.result.SearchResult
 import app.flytrack.core.result.TrackResult
 import app.flytrack.data.repo.FlightRepository
+import app.flytrack.data.repo.TrackingQuotaRepository
 import app.flytrack.feature.addflight.HomeTimeZone
 import app.flytrack.feature.airports.AirportCatalog
 import app.flytrack.feature.airports.AirportList
@@ -101,10 +103,26 @@ class CalendarBulkTest {
 
     private fun row(n: Int) = UpcomingRow("r$n", "6E $n", date, "DEL", "BOM")
 
-    private suspend fun run(repo: Scripted, rows: List<UpcomingRow>, stopAfter: Int? = null): Map<String, RowStatus> {
+    /** A scripted `tracking_quota()`: null = unknown (offline, old server). Counts its calls. */
+    private class FixedQuota(private val answer: TrackingQuota?) : TrackingQuotaRepository {
+        var calls = 0
+        override suspend fun quota(): TrackingQuota? {
+            calls++
+            return answer
+        }
+    }
+
+    private fun freeQuota(active: Int) = TrackingQuota("free", 5, active, (5 - active).coerceAtLeast(0), active > 5)
+
+    private suspend fun run(
+        repo: Scripted,
+        rows: List<UpcomingRow>,
+        stopAfter: Int? = null,
+        quota: TrackingQuotaRepository = TrackingQuotaRepository.None,
+    ): Map<String, RowStatus> {
         val statuses = LinkedHashMap<String, RowStatus>()
         var finished = 0
-        CalendarBulkRunner(repo, LogbookRepository.None).trackUpcoming(
+        CalendarBulkRunner(repo, LogbookRepository.None, quota).trackUpcoming(
             rows = rows,
             shouldStop = { stopAfter != null && finished >= stopAfter },
             onStatus = { id, s ->
@@ -180,6 +198,125 @@ class CalendarBulkTest {
     }
 
     @Test
+    fun `free quota with 2 slots left tracks 2 of 4 and marks the rest NEEDS_PRO without searching`() = runTest {
+        val repo = Scripted()
+        (1..4).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        val quota = FixedQuota(freeQuota(active = 3))
+        val statuses = run(repo, (1..4).map(::row), quota = quota)
+        assertEquals(1, quota.calls)
+        assertEquals(listOf("6E 1", "6E 2"), repo.searches)
+        assertEquals(listOf("f1", "f2"), repo.tracks.map { it.first })
+        assertEquals(
+            mapOf("r1" to RowStatus.TRACKED_NOW, "r2" to RowStatus.TRACKED_NOW, "r3" to RowStatus.NEEDS_PRO, "r4" to RowStatus.NEEDS_PRO),
+            statuses,
+        )
+    }
+
+    @Test
+    fun `a grandfathered free user over the limit searches nothing`() = runTest {
+        val repo = Scripted()
+        val statuses = run(repo, (1..3).map(::row), quota = FixedQuota(freeQuota(active = 7)))
+        assertTrue(repo.searches.isEmpty())
+        assertEquals(List(3) { RowStatus.NEEDS_PRO }, statuses.values.toList())
+    }
+
+    @Test
+    fun `a pro quota does not limit the run`() = runTest {
+        val repo = Scripted()
+        (1..3).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        val statuses = run(repo, (1..3).map(::row), quota = FixedQuota(TrackingQuota("pro", 300, 120, 180, false)))
+        assertEquals(3, repo.searches.size)
+        assertEquals(List(3) { RowStatus.TRACKED_NOW }, statuses.values.toList())
+    }
+
+    @Test
+    fun `an unknown quota keeps the old flow`() = runTest {
+        val repo = Scripted()
+        (1..3).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        val quota = FixedQuota(null)
+        val statuses = run(repo, (1..3).map(::row), quota = quota)
+        assertEquals(1, quota.calls)
+        assertEquals(3, repo.searches.size)
+        assertEquals(List(3) { RowStatus.TRACKED_NOW }, statuses.values.toList())
+    }
+
+    @Test
+    fun `the free limit hit during the run (race) stops it with NEEDS_PRO`() = runTest {
+        val repo = Scripted()
+        (1..3).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        repo.trackAnswers["f2"] = TrackResult.TrackingLimitReached("free_limit")
+        val statuses = run(repo, (1..3).map(::row))
+        assertEquals(listOf("6E 1", "6E 2"), repo.searches)
+        assertEquals(listOf(RowStatus.TRACKED_NOW, RowStatus.NEEDS_PRO, RowStatus.NEEDS_PRO), statuses.values.toList())
+    }
+
+    @Test
+    fun `a hintless refusal for a user known to be free is NEEDS_PRO, the abuse cap stays TRACKING_LIMIT`() = runTest {
+        val free = Scripted()
+        free.answer("6E 1", SearchResult.Found(listOf(leg("f1", "6E 1"))))
+        free.trackAnswers["f1"] = TrackResult.TrackingLimitReached()
+        assertEquals(listOf(RowStatus.NEEDS_PRO), run(free, listOf(row(1)), quota = FixedQuota(freeQuota(0))).values.toList())
+
+        val capped = Scripted()
+        capped.answer("6E 1", SearchResult.Found(listOf(leg("f1", "6E 1"))))
+        capped.trackAnswers["f1"] = TrackResult.TrackingLimitReached("abuse_cap")
+        assertEquals(listOf(RowStatus.TRACKING_LIMIT), run(capped, listOf(row(1)), quota = FixedQuota(freeQuota(0))).values.toList())
+    }
+
+    @Test
+    fun `NEEDS_PRO is retryable but not a failure, and has its own finish count`() = runTest {
+        assertTrue(RowStatus.NEEDS_PRO.retry)
+        assertTrue(!RowStatus.NEEDS_PRO.isDone && !RowStatus.NEEDS_PRO.needsPick)
+        val counts = finishCounts(listOf(RowStatus.TRACKED_NOW, RowStatus.NEEDS_PRO, RowStatus.NEEDS_PRO, RowStatus.OFFLINE))
+        assertEquals(FinishCounts(tracked = 1, added = 0, pick = 0, retry = 1, needsPro = 2), counts)
+    }
+
+    @Test
+    fun `rows that fail or are not found use no free slot, so later rows still get tracked`() = runTest {
+        val repo = Scripted()
+        repo.answer("6E 1", SearchResult.ProviderError)
+        repo.answer("6E 2", SearchResult.NotFound)
+        (3..5).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        val statuses = run(repo, (1..5).map(::row), quota = FixedQuota(freeQuota(active = 3)))
+        assertEquals(listOf("6E 1", "6E 2", "6E 3", "6E 4"), repo.searches)
+        assertEquals(
+            mapOf(
+                "r1" to RowStatus.FAILED, "r2" to RowStatus.NOT_FOUND, "r3" to RowStatus.TRACKED_NOW,
+                "r4" to RowStatus.TRACKED_NOW, "r5" to RowStatus.NEEDS_PRO,
+            ),
+            statuses,
+        )
+    }
+
+    @Test
+    fun `an already tracked flight uses no free slot`() = runTest {
+        val repo = Scripted()
+        (1..3).forEach { repo.answer("6E $it", SearchResult.Found(listOf(leg("f$it", "6E $it")))) }
+        repo.trackAnswers["f1"] = TrackResult.AlreadyTracked(TestData.tracking(flightId = "f1"))
+        val statuses = run(repo, (1..3).map(::row), quota = FixedQuota(freeQuota(active = 4)))
+        assertEquals(listOf("6E 1", "6E 2"), repo.searches)
+        assertEquals(listOf(RowStatus.TRACKED_NOW, RowStatus.TRACKED_NOW, RowStatus.NEEDS_PRO), statuses.values.toList())
+    }
+
+    @Test
+    fun `NEEDS_PRO rows do not count toward three failures in a row`() = runTest {
+        val repo = Scripted()
+        repo.answer("6E 1", SearchResult.Found(listOf(leg("f1", "6E 1"))))
+        repo.answer("6E 2", SearchResult.ProviderError)
+        repo.answer("6E 3", SearchResult.ProviderError)
+        repo.answer("6E 4", SearchResult.Found(listOf(leg("f4", "6E 4"))))
+        val statuses = run(repo, (1..6).map(::row), quota = FixedQuota(freeQuota(active = 3)))
+        assertEquals(listOf("6E 1", "6E 2", "6E 3", "6E 4"), repo.searches)
+        assertEquals(
+            listOf(
+                RowStatus.TRACKED_NOW, RowStatus.FAILED, RowStatus.FAILED, RowStatus.TRACKED_NOW,
+                RowStatus.NEEDS_PRO, RowStatus.NEEDS_PRO,
+            ),
+            listOf("r1", "r2", "r3", "r4", "r5", "r6").map { statuses[it] },
+        )
+    }
+
+    @Test
     fun `three provider errors in a row stop the run, a success in between resets the count`() = runTest {
         val repo = Scripted()
         (1..5).forEach { repo.answer("6E $it", SearchResult.ProviderError) }
@@ -237,7 +374,12 @@ class CalendarBulkTest {
         start = EventTime(dateTime = "${day}T06:00:00+05:30"), end = EventTime(dateTime = "${day}T08:00:00+05:30"),
     )
 
-    private fun viewModel(events: List<CalendarEvent>, repo: FlightRepository, logbook: FakeLogbook): CalendarImportViewModel {
+    private fun viewModel(
+        events: List<CalendarEvent>,
+        repo: FlightRepository,
+        logbook: FakeLogbook,
+        quota: TrackingQuotaRepository = TrackingQuotaRepository.None,
+    ): CalendarImportViewModel {
         val clock = FakeClock(Instant.parse("2026-12-01T04:30:00Z"))
         val catalog = object : AirportCatalog {
             override suspend fun load(): AirportList = CalendarFlightParserTest.catalog
@@ -246,7 +388,7 @@ class CalendarBulkTest {
             FakeDeviceCalendar(events), catalog, repo, clock, HomeTimeZone { "Asia/Kolkata" }, UnconfinedTestDispatcher(),
         )
         val passport = FakePassport(parsePassport(Json.parseToJsonElement(passportJson).jsonObject, 2026))
-        return CalendarImportViewModel(scanner, repo, logbook, passport, InMemoryCalendarImportStore(), clock)
+        return CalendarImportViewModel(scanner, repo, logbook, passport, InMemoryCalendarImportStore(), clock, quota)
     }
 
     @Test
@@ -280,6 +422,24 @@ class CalendarBulkTest {
         assertEquals(0, after.selectedPast)
         val tracked = after.upcoming.filter { it.state == FindState.TRACKED }
         assertEquals(after.upcoming.take(20).map { it.id }, tracked.map { it.id })
+    }
+
+    @Test
+    fun `Track all on the free plan stops at the limit with NEEDS_PRO rows and the finish upsell count`() = runTest {
+        val repo = Scripted()
+        val events = (1..4).map { n -> event("u$n", "6E ${100 + n} DEL → BOM", "2026-12-0${n + 2}") }
+        (1..4).forEach { n -> repo.answer("6E ${100 + n}", SearchResult.Found(listOf(leg("f$n", "6E ${100 + n}")))) }
+        val vm = viewModel(events, repo, FakeLogbook(), FixedQuota(freeQuota(active = 3)))
+        vm.start()
+        vm.addSelected()
+
+        assertEquals(2, repo.searches.size)
+        val after = vm.state.value as CalendarImportState.Results
+        val finish = after.finish!!
+        assertEquals(FinishCounts(tracked = 2, added = 0, pick = 0, retry = 0, needsPro = 2), finish.counts)
+        assertTrue("the 2 waiting ones can be reviewed", finish.moreLeft)
+        assertEquals(2, after.selectedUpcoming)
+        assertEquals(2, after.statuses.values.count { it == RowStatus.NEEDS_PRO })
     }
 
     @Test

@@ -10,7 +10,10 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 
 ## A. Partial features → complete
 
-### A1. Unlimited free tracking
+### A1. Unlimited free tracking (SUPERSEDED)
+> **Superseded by `docs/PRO_TIERS.md` and migration 40 (`20261202000040_pro_tiers.sql`):** free tracks up to
+> **5 active** flights, Pro keeps the 300 anti-abuse cap. The text below is kept for history only.
+
 * There is no longer a free *product* limit.
 * `enforce_tracking_limit` keeps an anti-abuse cap of **100 active flights for free, 300 for Pro** (migration 21).
 * The apps show no count-based upsell any more.

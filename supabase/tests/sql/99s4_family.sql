@@ -252,7 +252,7 @@ do $$ begin
   assert not public.is_pro('00000000-0000-0000-0000-00000099a4a1'), 'owner lapsed → member not Pro';
   assert (select pro_tracker_count from public.flights where id = '99a4a4a4-0000-0000-0000-000000000001') = 0,
          'owner plan change recounted the member''s flight';
-  assert public.tracking_cap('00000000-0000-0000-0000-00000099a4a1') = 100, 'free cap again';
+  assert public.tracking_cap('00000000-0000-0000-0000-00000099a4a1') = 5, 'free cap again (5, migration 40)';
 end $$;
 begin;
 set local role authenticated;

@@ -7,10 +7,16 @@ import type { FlightSnapshot } from "./types.ts";
  * Cost thinking (one unique flight, all users together):
  *   far away → almost nothing; "gate window" (T-90m → off-block) and "belt window"
  *   (landing → belt known) are the hot zones where users want INSTANT alerts.
+ *
+ * Two tiers (docs/PRO_TIERS.md §2): a flight with at least one Pro-for-this-flight tracker (plan, family,
+ * trial) or an inbound watch gets the FULL cadence (`CADENCE`). A flight tracked only by free users gets
+ * the LITE cadence (`LITE`): ~20-25 provider calls per flight in total, still catching gate, departure,
+ * landing and belt within minutes.
  */
 export interface ScheduleContext {
   now: Date;
-  hasPro: boolean; // at least one Pro user tracks it (or its dependent flight)
+  /** At least one Pro-for-this-flight tracker (plan, family or trial) or an inbound watch → full cadence; else lite. */
+  hasPro: boolean;
   webhookActive: boolean; // provider will push changes; polling is only a safety net
   changedThisPoll: boolean; // something changed → re-check soon (changes come in bursts)
   errorCount: number;
@@ -23,23 +29,47 @@ const H = 60 * MIN;
 /** Never poll later than this after the last known departure/arrival time. */
 export const MAX_POLL_AFTER_LAST_KNOWN_H = 12;
 
-/** Tunables in one place (minutes). Free vs Pro differ only near departure/arrival. */
+/** FULL cadence (Pro / trial / inbound watch). Tunables in one place (minutes). */
 export const CADENCE = {
   beyond72h: null as null, // no repeated polling; we schedule the first poll at T-72h
+  firstPollBeforeDepH: 72,
   h72to24: 360,
   h24to6: 90,
   h6to3: 20,
-  h3to90m: { pro: 5, free: 10 },
-  gateWindow: { pro: 2, free: 3 }, // T-90m → departed: gate changes, boarding
+  h3to90m: 5,
+  gateWindow: 2, // T-90m → departed: gate changes, boarding
   airborne: 15,
-  approach: { pro: 3, free: 4 }, // last 40 min before ETA
-  beltWindow: { pro: 2, free: 2 }, // landed → belt known: belt alerts
+  approach: 3, // last 40 min before ETA
+  beltWindow: 2, // landed → belt known: belt alerts
   afterBelt: 5, // keep watching for belt changes until arrival+45m
+  beltStopAfterLandMin: 45,
   cancelledRecheck: 30, // a cancellation can be withdrawn (AeroDataBox: CanceledUncertain)
   unknown: 60,
   burst: 2, // after any change
   // Inbound legs: we only need their departure/arrival ETA, not gates or belts.
   inbound: { far: 30, near: 15, nearDep: 10, airborne: 20, approach: 10 },
+} as const;
+
+/** Free flights (no Pro / trial tracker): ~20-25 provider calls per flight in total. Minutes. */
+export const LITE = {
+  firstPollBeforeDepH: 48, // first scheduled poll at T-48h (full: T-72h)
+  h72to24: 1440, // effectively "at T-48h, then at T-24h" (band boundaries still clamp)
+  h24to6: 360, // T-24, T-18, T-12
+  h6to3: 180, // T-6
+  h3to90m: 90, // T-3
+  gateWindow: 15, // T-90m → off-block: T-90,-75,-60,-45,-30,-15,0 (gate, boarding, departure)
+  // More than 1h past the (estimated) departure with no departure in the data (unannounced delay, or a provider
+  // that never reports off-block): every 30 min instead of 15, so such a flight cannot burn ~44 calls on its own.
+  overdueAfterDepMin: 60,
+  overdue: 30,
+  airborne: 120, // still clamped to wake exactly at the approach window
+  approach: 20, // last 40 min before ETA: ETA-40, ETA-20, ETA
+  beltWindow: 8, // landed → belt known
+  afterBelt: 20, // one more look for a belt change / at-gate
+  beltStopAfterLandMin: 30, // stop 30 min after landing (full: 45)
+  cancelledRecheck: 60, // full: 30 (a "reinstated" is still caught)
+  unknown: 180, // full: 60
+  // no burst: a change does NOT shorten the next lite poll (full: re-check in 2 min)
 } as const;
 
 function ms(iso: string | null): number | null {
@@ -48,7 +78,8 @@ function ms(iso: string | null): number | null {
 
 export function nextPollAt(s: FlightSnapshot, ctx: ScheduleContext): Date | null {
   const now = ctx.now.getTime();
-  const tier = ctx.hasPro ? "pro" : "free";
+  const lite = !ctx.hasPro;
+  const C = lite ? LITE : CADENCE;
   const dep = ms(s.actDep) ?? ms(s.estDep) ?? ms(s.schedDep);
   const arr = ms(s.actArr) ?? ms(s.estArr) ?? ms(s.schedArr);
 
@@ -85,31 +116,33 @@ export function nextPollAt(s: FlightSnapshot, ctx: ScheduleContext): Date | null
   if (s.status === "cancelled") {
     // re-check twice within ~1h, then stop (handled by caller via sched time)
     if (dep != null && now > dep + 2 * H) return null;
-    minutes = CADENCE.cancelledRecheck;
+    minutes = C.cancelledRecheck;
   } else if (s.actArr || s.status === "landed" || s.status === "arrived") {
     const landed = ms(s.actArr) ?? now;
-    if (now > landed + 45 * MIN) return null; // done: belt window closed
-    minutes = s.baggageBelt ? CADENCE.afterBelt : CADENCE.beltWindow[tier];
+    if (now > landed + C.beltStopAfterLandMin * MIN) return null; // done: belt window closed
+    minutes = s.baggageBelt ? C.afterBelt : C.beltWindow;
   } else if (s.actDep || ["departed", "en_route", "approaching", "diverted"].includes(s.status)) {
-    if (arr != null && now >= arr - 40 * MIN) minutes = CADENCE.approach[tier];
+    if (arr != null && now >= arr - 40 * MIN) minutes = C.approach;
     else {
-      minutes = CADENCE.airborne;
+      minutes = C.airborne;
       // wake up right at the approach window if it's sooner
       if (arr != null) minutes = Math.min(minutes, Math.max(1, (arr - 40 * MIN - now) / MIN));
     }
     // safety: a flight "airborne" 6h past ETA with no landing data → slow down
-    if (arr != null && now > arr + 6 * H) minutes = CADENCE.unknown;
+    if (arr != null && now > arr + 6 * H) minutes = C.unknown;
   } else if (dep == null) {
-    minutes = CADENCE.unknown;
+    minutes = C.unknown;
   } else {
     const until = dep - now; // ms until (estimated) departure
-    if (until > 72 * H) {
-      return new Date(dep - 72 * H); // first real poll at T-72h
-    } else if (until > 24 * H) minutes = CADENCE.h72to24;
-    else if (until > 6 * H) minutes = CADENCE.h24to6;
-    else if (until > 3 * H) minutes = CADENCE.h6to3;
-    else if (until > 90 * MIN) minutes = CADENCE.h3to90m[tier];
-    else minutes = CADENCE.gateWindow[tier]; // includes "past STD but not yet departed"
+    const first = C.firstPollBeforeDepH * H;
+    if (until > first) {
+      return new Date(dep - first); // first real poll at T-72h (lite: T-48h)
+    } else if (until > 24 * H) minutes = C.h72to24;
+    else if (until > 6 * H) minutes = C.h24to6;
+    else if (until > 3 * H) minutes = C.h6to3;
+    else if (until > 90 * MIN) minutes = C.h3to90m;
+    else if (lite && -until > LITE.overdueAfterDepMin * MIN) minutes = LITE.overdue; // long past STD, not departed
+    else minutes = C.gateWindow; // includes "past STD but not yet departed"
 
     // Don't overshoot the next band boundary (e.g. sleeping 6h at T-25h would skip T-24h band).
     const boundaries = [72 * H, 24 * H, 6 * H, 3 * H, 90 * MIN].map((b) => dep - b).filter((t) => t > now);
@@ -122,7 +155,7 @@ export function nextPollAt(s: FlightSnapshot, ctx: ScheduleContext): Date | null
   }
 
   if (minutes == null) return null;
-  if (ctx.changedThisPoll) minutes = Math.min(minutes, CADENCE.burst);
+  if (ctx.changedThisPoll && !lite) minutes = Math.min(minutes, CADENCE.burst);
   if (ctx.webhookActive && !ctx.changedThisPoll) {
     // Webhooks are best-effort: keep polling, but 2x slower (hot windows max 5 min).
     minutes = minutes <= 5 ? Math.min(minutes * 2, 5) : minutes * 2;

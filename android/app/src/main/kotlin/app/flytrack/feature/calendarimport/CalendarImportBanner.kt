@@ -37,6 +37,9 @@ import androidx.lifecycle.viewModelScope
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.data.repo.FlightRepository
+import app.flytrack.data.repo.TrackingQuotaRepository
+import app.flytrack.feature.billing.ui.LocalPaywallLauncher
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.SecondaryButton
 import app.flytrack.ui.nav.LocalAppNavigator
@@ -77,11 +80,12 @@ class CalendarCardsViewModel @Inject constructor(
     private val scanner: CalendarScanner,
     private val flights: FlightRepository,
     logbook: LogbookRepository,
+    quota: TrackingQuotaRepository = TrackingQuotaRepository.None,
 ) : ViewModel() {
 
     private val permission = MutableStateFlow(scanner.hasPermission)
     private val tracking = MutableStateFlow<String?>(null)
-    private val runner = CalendarBulkRunner(flights, logbook)
+    private val runner = CalendarBulkRunner(flights, logbook, quota)
 
     private val _events = Channel<CalendarCardsEvent>(Channel.BUFFERED)
     val events: Flow<CalendarCardsEvent> = _events.receiveAsFlow()
@@ -147,14 +151,21 @@ fun CalendarFlightsCards(listEmpty: Boolean, onOpen: (FindAction) -> Unit) {
     val navigator = LocalAppNavigator.current
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+    val upsellsHidden = LocalUpsellsHidden.current
+    val paywall = LocalPaywallLauncher.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 is CalendarCardsEvent.Tracked ->
                     Toast.makeText(context, context.getString(R.string.calendarimport_banner_tracked, event.flight), Toast.LENGTH_SHORT).show()
                 is CalendarCardsEvent.Open -> onOpen(event.action)
-                is CalendarCardsEvent.Problem ->
+                // Pro tiers: the free plan is full. Not an error: say so and open the plans (crew mode: no Pro).
+                is CalendarCardsEvent.Problem -> if (event.status == RowStatus.NEEDS_PRO && !upsellsHidden) {
+                    Toast.makeText(context, R.string.calendarimport_status_needs_pro, Toast.LENGTH_LONG).show()
+                    paywall.openPaywall()
+                } else {
                     Toast.makeText(context, problemText(event.status), Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -234,6 +245,6 @@ fun CalendarImportBanner(
 private fun problemText(status: RowStatus): Int = when (status) {
     RowStatus.LIMIT -> R.string.calendarimport_status_limit
     RowStatus.OFFLINE -> R.string.calendarimport_status_offline
-    RowStatus.TRACKING_LIMIT -> R.string.calendarimport_status_tracking_limit
+    RowStatus.TRACKING_LIMIT, RowStatus.NEEDS_PRO -> R.string.calendarimport_status_tracking_limit
     else -> R.string.calendarimport_status_failed
 }

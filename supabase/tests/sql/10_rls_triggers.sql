@@ -90,6 +90,9 @@ do $$ begin
   assert (select pro_tracker_count from public.flights where id = '11111111-1111-1111-1111-111111111111') = 0, 'pro count after downgrade';
 end $$;
 update public.profiles set plan = 'pro' where id = '00000000-0000-0000-0000-00000000000b';
+-- the re-upgrade gives flight 1 its first Pro tracker again → refresh_flight_trackers pulls its poll to now()
+-- (lite → full cadence, migration 40); put it back an hour out for the lease test below.
+update public.flights set next_poll_at = now() + interval '1 hour' where id = '11111111-1111-1111-1111-111111111111';
 
 -- recipients RPC: 2 users x 1 device each
 do $$ begin
@@ -133,9 +136,9 @@ do $$ declare n int; begin
   assert n = 0, 'leased flight must not be claimed again';
 end $$;
 
--- ===== free tracking cap (P3 A1: 100 active, anti-abuse only) =====
+-- ===== free tracking limit (Pro tiers, migration 40: 5 active; C already tracks flight 2) =====
 do $$ declare i int; begin
-  for i in 1..99 loop
+  for i in 1..4 loop
     insert into public.flights (carrier_iata, flight_number, flight_date, dep_iata, arr_iata, sched_arr)
     values ('SG', (100 + i)::text, current_date + 2, 'BOM', 'GOX', now() + interval '2 days');
     insert into public.user_flights (user_id, flight_id)
@@ -146,7 +149,7 @@ do $$ declare i int; begin
     values ('SG', '999', current_date + 2, 'BOM', 'GOX', now() + interval '2 days');
     insert into public.user_flights (user_id, flight_id)
     select '00000000-0000-0000-0000-00000000000c', id from public.flights where carrier_iata = 'SG' and flight_number = '999';
-    raise exception 'FAIL: 101st active flight allowed for free user';
+    raise exception 'FAIL: 6th active flight allowed for free user';
   exception when raise_exception then
     if sqlerrm <> 'tracking_limit_reached' then raise; end if;
   end;

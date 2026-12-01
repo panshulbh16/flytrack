@@ -55,6 +55,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.ui.components.EmptyState
 import app.flytrack.ui.components.ErrorState
@@ -373,6 +374,12 @@ private fun rowNote(f: CalendarFind, status: RowStatus?, action: FindAction): Pa
             RowStatus.OFFLINE -> stringResource(R.string.calendarimport_status_offline) to false
             RowStatus.FAILED -> stringResource(R.string.calendarimport_status_failed) to false
             RowStatus.TRACKING_LIMIT -> stringResource(R.string.calendarimport_status_tracking_limit) to false
+            // Pro tiers: the free plan is full; accent colour, not a failure. Crew mode never mentions Pro.
+            RowStatus.NEEDS_PRO -> if (LocalUpsellsHidden.current) {
+                stringResource(R.string.calendarimport_status_tracking_limit) to false
+            } else {
+                stringResource(R.string.calendarimport_status_needs_pro) to true
+            }
             RowStatus.FAILED_PAST -> stringResource(R.string.calendarimport_status_failed_past) to false
         }
     }

@@ -178,11 +178,45 @@ final class ViewModelTests: XCTestCase {
 
     func testAddFlightLimit() async {
         let repo = FakeFlights()
-        repo.trackResult = .trackingLimitReached("100")
+        repo.trackResult = .trackingLimitReached(TrackingLimitHint.freeLimit)
         let model = makeAdd(repo)
         model.setFlightInput("6E 2341")
         await model.track(flightId: "f1")
-        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 100, proLimit: 300))
+        // Pro tiers: the free plan's limit (5) is an upsell to Pro.
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        XCTAssertTrue(model.state.trackNotice?.problem.offersPro == true)
+    }
+
+    func testAddFlightLimitHintAndProfile() async {
+        let repo = FakeFlights()
+        let model = makeAdd(repo)
+        model.setFlightInput("6E 2341")
+        let free = UserProfile(id: "u", displayName: nil, plan: .free, proUntil: nil)
+        let lifetime = UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: nil)
+
+        // The Pro anti-abuse cap: archive only, never an upsell (also for a family member whose own plan is free).
+        repo.trackResult = .trackingLimitReached(TrackingLimitHint.abuseCap)
+        model.noteProfile(free)
+        await model.track(flightId: "f1")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
+        XCTAssertFalse(model.state.trackNotice?.problem.offersPro == true)
+
+        // No hint (an old server): the profile decides.
+        repo.trackResult = .trackingLimitReached(nil)
+        await model.track(flightId: "f1")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        model.noteProfile(lifetime)
+        await model.track(flightId: "f1")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
+
+        // A stale Pro profile against the server's free_limit: the profile wins only for Pro (archive wording).
+        repo.trackResult = .trackingLimitReached(TrackingLimitHint.freeLimit)
+        await model.track(flightId: "f1")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
+        // An expired trip pass is the free plan again.
+        model.noteProfile(UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: parseInstant("2026-11-01T00:00:00Z")))
+        await model.track(flightId: "f1")
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
     }
 
     func testPrefillSearches() async {
