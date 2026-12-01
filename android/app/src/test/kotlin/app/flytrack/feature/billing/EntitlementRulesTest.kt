@@ -113,11 +113,11 @@ class EntitlementRulesTest {
     }
 
     @Test fun otherOneTimeProductsAreNotTripPasses() {
-        val purchases = listOf(StorePurchase("heygate_tip_jar", now - 1.hours))
+        val purchases = listOf(StorePurchase("airbourne_tip_jar", now - 1.hours))
         assertNull(EntitlementRules.tripPassUntil(purchases, now))
-        assertTrue(EntitlementRules.isTripPass("heygate_trip_pass"))
-        assertTrue(EntitlementRules.isTripPass("heygate_trip_pass:onetime"))
-        assertFalse(EntitlementRules.isTripPass("heygate_trip_pass_2"))
+        assertTrue(EntitlementRules.isTripPass("airbourne_trip_pass"))
+        assertTrue(EntitlementRules.isTripPass("airbourne_trip_pass:onetime"))
+        assertFalse(EntitlementRules.isTripPass("airbourne_trip_pass_2"))
     }
 
     @Test fun laterGrantWins() {

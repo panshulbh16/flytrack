@@ -11,10 +11,10 @@ import { parseFormEncoded, signRequest } from "./oauth1.ts";
 export const TRIPIT_API_BASE = "https://api.tripit.com";
 export const TRIPIT_AUTHORIZE_URL = "https://www.tripit.com/oauth/authorize";
 export const TRIPIT_LIST_PATH = "/v1/list/trip/traveler/true/past/false/include_objects/true/format/json";
-export const APP_CONNECTED_URL = "heygate://tripit/connected";
-export const APP_FAILED_URL = "heygate://tripit/failed";
+export const APP_CONNECTED_URL = "airbourne://tripit/connected";
+export const APP_FAILED_URL = "airbourne://tripit/failed";
 /** tripit-callback hands the one-time code to the app here; the app finishes with tripit-complete. */
-export const APP_CALLBACK_URL = "heygate://tripit/callback";
+export const APP_CALLBACK_URL = "airbourne://tripit/callback";
 
 /** A request token older than this can no longer be exchanged. */
 export const REQUEST_TOKEN_TTL_MS = 30 * 60_000;
@@ -402,7 +402,7 @@ export async function hashCallbackCode(code: string): Promise<string> {
 /**
  * tripit-callback (public GET from the browser TripIt redirected). It NEVER exchanges the request token: TripIt
  * sends no oauth_verifier, so this request proves nothing about who approved. It issues a one-time code for the
- * pending row and sends the browser to the app (heygate://tripit/callback?code=...), where the signed-in user
+ * pending row and sends the browser to the app (airbourne://tripit/callback?code=...), where the signed-in user
  * finishes with tripit-complete. A second callback for the same request token destroys the pending link (the
  * token is in the authorize URL, so its creator could otherwise fetch a code after someone else approved).
  */
@@ -484,15 +484,15 @@ function escapeHtml(s: string): string {
 
 /** The body of tripit-callback's 302: the same deep link as a button. */
 export function callbackPage(to: string): string {
-  const ok = to.startsWith("heygate://tripit/callback");
+  const ok = to.startsWith("airbourne://tripit/callback");
   const href = escapeHtml(to);
   const text = ok
-    ? "Return to the HeyGate app to finish connecting TripIt."
-    : "TripIt could not be connected. Return to the HeyGate app and try again.";
+    ? "Return to the Airbourne app to finish connecting TripIt."
+    : "TripIt could not be connected. Return to the Airbourne app and try again.";
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<title>HeyGate</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 16px">` +
+    `<title>Airbourne</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:48px 16px">` +
     `<p>${text}</p><p><a href="${href}" style="display:inline-block;padding:12px 20px;border-radius:8px;` +
-    `background:#1a56db;color:#fff;text-decoration:none">Open HeyGate</a></p></body></html>`;
+    `background:#1a56db;color:#fff;text-decoration:none">Open Airbourne</a></p></body></html>`;
 }
 
 export async function disconnectTripIt(deps: TripItDeps, userId: string): Promise<HttpResult<{ ok: true }>> {

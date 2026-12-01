@@ -1,5 +1,5 @@
 // POST {code} (Authorization: Bearer <user JWT>). docs/P4_CONTRACTS.md section 2.
-// Redeems the one-time code tripit-callback put in heygate://tripit/callback?code=...: the code is single use and
+// Redeems the one-time code tripit-callback put in airbourne://tripit/callback?code=...: the code is single use and
 // destroys the pending request token whoever sends it; only the user who started tripit-connect gets the token
 // exchange. Then a first sync starts in the background.
 // 200 {connected: true}. Errors: unauthorized 401, bad_request 400, expired 410 (unknown, used or expired code),

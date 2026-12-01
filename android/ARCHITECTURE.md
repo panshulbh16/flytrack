@@ -1,4 +1,8 @@
-# FlyTrack Android: architecture and contracts
+# Airbourne Android: architecture and contracts
+
+The product is **Airbourne** (renamed 2026-12-01): `applicationId` `com.voylark.airbourne` for `:app` and `:wear`,
+URL scheme `airbourne://`, web domain `https://airbourne.voylark.com`, store products `airbourne_*`. The Kotlin
+package and `namespace` stay `app.flytrack` (internal code name, not user-visible).
 
 Read this first. It lists every public contract the foundation provides, so a feature can be built
 without reading the foundation's code. Signatures here are copied from the sources; when in doubt
@@ -825,7 +829,7 @@ Contracts other features can rely on (docs/P3_CONTRACTS.md A1, A3, B5, B6, B10, 
 
 ## 22. P3 Wear OS (android-wear, contract B9)
 
-* **Module `:wear`** (`android/wear`, Kotlin package `app.flytrack.wear`, minSdk 30). The `applicationId` is `app.flytrack`, the same as the phone: the Wearable Data Layer only connects apps with the same package name and signing key, and Play pairs the watch build with the phone listing by package. Watch `versionCode`s live in the `1xxxxx` range so they never collide with the phone's.
+* **Module `:wear`** (`android/wear`, Kotlin package `app.flytrack.wear`, minSdk 30). The `applicationId` is `com.voylark.airbourne`, the same as the phone: the Wearable Data Layer only connects apps with the same package name and signing key, and Play pairs the watch build with the phone listing by package. Watch `versionCode`s live in the `1xxxxx` range so they never collide with the phone's.
 * **Phone side:** `feature/wear/WearNextFlight` (the payload: the sync push's compact keys plus `dtz`/`atz`, the widget's status word `sw`, delay `dm`, `tone`, `est`) and `NextFlightPublisher` (`DataLayerNextFlightPublisher`, Hilt-bound). `LiveCoordinator.apply` calls it after the widget, so Room changes, FCM syncs and the tick all reach the watch. The flight is the widget's (`LiveFlightSelector.selectWidget`); `WearPublishGate` writes only when the payload changes, and an empty state deletes the item. The logic lives in `WearNextFlightSync` over a `WearDataWriter` (Play services: `DataLayerWearWriter`), unit-tested with a fake: every write is bounded with `withTimeoutOrNull` (10 s) because a `withTimeout` failure is a `CancellationException` and, rethrown, would silently end `LiveCoordinator`'s Room collector; failures are logged and retried on the next update.
 * **Watch side:** `data/NextFlightRepository` reads `/next_flight` from the local Data Layer store; `ui/WatchFlightFormatter` (pure, tested) builds what is drawn and drops a stale flight with the phone's own relevance rule; `tile/NextFlightTileService` (protolayout Material 3), `complication/NextFlightComplicationService` (SHORT_TEXT, LONG_TEXT), `sync/NextFlightListenerService` (redraw requests on change) and `NextFlightActivity` (plain views).
 * The payload's JSON is pinned on both sides by the same golden string (`WearNextFlightTest.GOLDEN_JSON`, `NextFlightPayloadTest.PHONE_JSON`): change both together.
@@ -845,10 +849,10 @@ Contracts other features can rely on (docs/P3_CONTRACTS.md A1, A3, B5, B6, B10, 
   (`MapLabelBitmaps`): the offline styles have no glyphs, so `text-field` cannot render; use `icon-image` with images.
 * **TripIt (`feature/tripit`).** `TripItSettingsSection()` in Settings → travel section. Connect opens `authorize_url` (only https
   `*.tripit.com`) in a Custom Tab built by hand (`openInCustomTab`; androidx.browser is not in the dependency set).
-  The manifest routes `heygate://tripit/*` to MainActivity, which calls `TripItDeepLinks.offer(intent.dataString)`; the NavHost
+  The manifest routes `airbourne://tripit/*` to MainActivity, which calls `TripItDeepLinks.offer(intent.dataString)`; the NavHost
   then opens Settings and the section consumes the link (Connected → status refresh, flights refreshed after the server's
   first background sync). Hidden on `not_configured`. Flights added by the server have `TrackSource.TRIPIT`.
-* **Gift Pro (`feature/gift`).** `GiftStore` (`RevenueCatGiftStore` fetches `heygate_gift_year`/`heygate_gift_trip` by product id,
+* **Gift Pro (`feature/gift`).** `GiftStore` (`RevenueCatGiftStore` fetches `airbourne_gift_year`/`airbourne_gift_trip` by product id,
   INAPP, after logging RevenueCat in as the Supabase user; `NoopGiftStore` without a key). The paywall shows a "Get Pro | Gift Pro"
   tab row (`PaywallScreen(giftTab = …)`, hidden in crew mode; `GiftTabRequest.request()` opens it on the gift tab). After a
   purchase `GiftRepository.awaitNewCode` polls `my_gifts()` (~25 s) for the webhook's code, then `GiftCodeCard` offers

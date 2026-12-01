@@ -8,7 +8,7 @@ public enum GmailNotice {
     public static let keySuggestionId = "suggestion_id"
     /// Groups several finds from one check into one stack.
     public static let threadId = "gmail_suggestions"
-    public static let backgroundTaskId = "app.heygate.gmail-check"
+    public static let backgroundTaskId = "com.voylark.airbourne.gmail-check"
     public static let appOpenThrottleSeconds: Int64 = 3600
 
     /// "Track 6E 2341 on 3 Dec, DEL→BOM? Found in your Gmail.", or without a known route

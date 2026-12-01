@@ -198,7 +198,7 @@ private fun HowTo() {
 @Preview(showBackground = true)
 @Composable
 private fun EmailForwardingPreview() {
-    FlyTrackTheme { EmailForwardingScreen(ForwardingUiState.Ready("trips+ab3kq7mz2x@in.heygate.app"), onBack = {}, onRetry = {}) }
+    FlyTrackTheme { EmailForwardingScreen(ForwardingUiState.Ready("trips+ab3kq7mz2x@in.airbourne.voylark.com"), onBack = {}, onRetry = {}) }
 }
 
 @Preview(showBackground = true)

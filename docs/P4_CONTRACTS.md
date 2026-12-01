@@ -1,5 +1,7 @@
 # P4 contracts: the last Flighty features
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 P4 builds four features: radar, TripIt sync, Gift Pro and terminal maps. Android Auto and CarPlay stay out: both stores only accept certain app types (navigation, media, messaging, parking/charging, weather) and would reject a flight tracker. Alerts already reach the car screen through the phone.
 
 Migrations are **31–34**. Event types and earlier contracts are unchanged unless listed here.

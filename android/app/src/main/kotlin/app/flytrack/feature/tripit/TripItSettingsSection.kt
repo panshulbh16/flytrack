@@ -46,7 +46,7 @@ import kotlin.time.Clock
 
 /**
  * Settings → TripIt: connect (Custom Tab), status, "Sync now", "Disconnect". The deep link
- * `heygate://tripit/connected` (see [TripItDeepLinks]) and every return to the screen refresh the status.
+ * `airbourne://tripit/connected` (see [TripItDeepLinks]) and every return to the screen refresh the status.
  * Hidden while the server has no TripIt key. Draws its own trailing hairline.
  */
 @Composable

@@ -7,9 +7,9 @@
     <string name="gmail_chooser_gmail">Gmail से</string>
     <string name="gmail_chooser_gmail_detail">अपने ईमेल में बुकिंग ढूँढें</string>
     <string name="gmail_title">Gmail से इंपोर्ट करें</string>
-    <string name="gmail_disclosure">इंपोर्ट करने के लिए टिकट ढूँढने के लिए FlyTrack आपके बुकिंग ईमेल पढ़ता है (Gmail का सिर्फ़ पढ़ने वाला एक्सेस)। यह उन्हें सिर्फ़ इसी फ़ोन पर पढ़ता है। आपके मेल से कुछ भी FlyTrack को नहीं भेजा जाता।</string>
+    <string name="gmail_disclosure">इंपोर्ट करने के लिए टिकट ढूँढने के लिए एयरबॉर्न आपके बुकिंग ईमेल पढ़ता है (Gmail का सिर्फ़ पढ़ने वाला एक्सेस)। यह उन्हें सिर्फ़ इसी फ़ोन पर पढ़ता है। आपके मेल से कुछ भी एयरबॉर्न को नहीं भेजा जाता।</string>
     <string name="gmail_action_connect">Gmail कनेक्ट करें</string>
-    <string name="gmail_reconnect_title">FlyTrack अब आपका Gmail नहीं पढ़ सकता</string>
+    <string name="gmail_reconnect_title">एयरबॉर्न अब आपका Gmail नहीं पढ़ सकता</string>
     <string name="gmail_action_reconnect">Gmail फिर से कनेक्ट करें</string>
     <string name="gmail_scanning">बुकिंग ईमेल ढूँढ रहे हैं…</string>
     <string name="gmail_results_title">आपके ईमेल में मिली</string>

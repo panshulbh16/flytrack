@@ -18,7 +18,7 @@ export const OVERPASS_URLS: readonly string[] = Object.freeze([
   "https://overpass.kumi.systems/api/interpreter",
 ]);
 export const DEFAULT_OVERPASS_URL = OVERPASS_URLS[0];
-export const USER_AGENT = "HeyGate/1.0";
+export const USER_AGENT = "Airbourne/1.0";
 
 export type Position = [number, number]; // [lon, lat]
 

@@ -11,7 +11,7 @@ data class ShareFlight(
 )
 
 /** Default of `SHARE_BASE_URL` (P1 contract, section 2). */
-const val DEFAULT_SHARE_BASE_URL = "https://heygate.app/f/"
+const val DEFAULT_SHARE_BASE_URL = "https://airbourne.voylark.com/f/"
 
 /**
  * The public link `{SHARE_BASE_URL}#<token>`. The token sits in the fragment so it never reaches

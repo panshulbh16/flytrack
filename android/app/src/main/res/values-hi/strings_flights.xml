@@ -6,7 +6,7 @@
     <string name="flights_section_upcoming">आने वाली</string>
     <string name="flights_section_past">पिछली</string>
     <string name="flights_empty_title">अभी कोई फ़्लाइट नहीं</string>
-    <string name="flights_empty_message">अपना फ़्लाइट नंबर जोड़ें, FlyTrack आपके लिए गेट, देरी और बैगेज बेल्ट पर नज़र रखेगा।</string>
+    <string name="flights_empty_message">अपना फ़्लाइट नंबर जोड़ें, एयरबॉर्न आपके लिए गेट, देरी और बैगेज बेल्ट पर नज़र रखेगा।</string>
     <string name="flights_action_import_ticket">टिकट इंपोर्ट करें</string>
     <string name="flights_action_open_details">फ़्लाइट की जानकारी खोलें</string>
     <!-- %s is a flight such as "6E 2341" -->
@@ -161,7 +161,7 @@
     <!-- "Where's my plane" (Pro) -->
     <string name="flights_pro_badge">Pro</string>
     <string name="flights_pro_title">मेरा प्लेन कहाँ है?</string>
-    <string name="flights_pro_teaser">FlyTrack Pro उस विमान को फ़ॉलो कर रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। Pro मेंबर देख सकते हैं कि वह प्लेन कहाँ है और यह फ़्लाइट असल में कब निकल सकती है।</string>
+    <string name="flights_pro_teaser">एयरबॉर्न Pro उस विमान को फ़ॉलो कर रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। Pro मेंबर देख सकते हैं कि वह प्लेन कहाँ है और यह फ़्लाइट असल में कब निकल सकती है।</string>
     <!-- %1$s flight such as "6E 2032", %2$s airport code such as "BLR" -->
     <string name="flights_pro_inbound">आपका प्लेन %2$s से %1$s के रूप में आ रहा है।</string>
     <string name="flights_pro_inbound_unknown">हम उस विमान को फ़ॉलो कर रहे हैं जो इस रूट पर उड़ेगा।</string>
@@ -197,7 +197,7 @@
     <string name="flights_alerts_title">इस फ़्लाइट के अलर्ट</string>
     <string name="flights_alerts_state_on">चालू</string>
     <string name="flights_alerts_state_off">बंद</string>
-    <string name="flights_alerts_state_pro">FlyTrack Pro का हिस्सा</string>
+    <string name="flights_alerts_state_pro">एयरबॉर्न Pro का हिस्सा</string>
     <string name="flights_alert_delays">देरी और नया समय</string>
     <string name="flights_alert_delays_description">जब रवानगी का समय बदले, या देरी कम हो</string>
     <string name="flights_alert_gate">गेट और टर्मिनल</string>

@@ -10,10 +10,10 @@
     <string name="radar_cd_map">%1$d विमानों वाला रडार मैप</string>
 
     <string name="radar_location_title">अपने आसपास के विमान देखें</string>
-    <string name="radar_location_message">HeyGate सिर्फ़ आपकी अनुमानित लोकेशन इस्तेमाल करता है, लगभग 5 कि.मी. तक राउंड करके, और सिर्फ़ तब तक जब तक यह स्क्रीन खुली है।</string>
+    <string name="radar_location_message">एयरबॉर्न सिर्फ़ आपकी अनुमानित लोकेशन इस्तेमाल करता है, लगभग 5 कि.मी. तक राउंड करके, और सिर्फ़ तब तक जब तक यह स्क्रीन खुली है।</string>
     <string name="radar_location_action">मेरी लोकेशन इस्तेमाल करें</string>
     <string name="radar_location_denied_title">लोकेशन की अनुमति नहीं है</string>
-    <string name="radar_location_denied_message">अपने पास के विमान देखने के लिए फ़ोन की सेटिंग्स में HeyGate को अनुमानित लोकेशन की अनुमति दें।</string>
+    <string name="radar_location_denied_message">अपने पास के विमान देखने के लिए फ़ोन की सेटिंग्स में एयरबॉर्न को अनुमानित लोकेशन की अनुमति दें।</string>
     <string name="radar_location_open_settings">सेटिंग्स खोलें</string>
     <string name="radar_location_off_title">लोकेशन बंद है</string>
     <string name="radar_location_off_message">फ़ोन की क्विक सेटिंग्स में लोकेशन चालू करें, फिर से कोशिश करें।</string>
@@ -29,9 +29,9 @@
     <string name="radar_failed_title">रडार लोड नहीं हुआ</string>
     <string name="radar_failed_message">हमारी तरफ़ से कुछ गड़बड़ हो गई। थोड़ी देर में फिर से कोशिश करें।</string>
 
-    <string name="radar_pro_title">रडार HeyGate Pro का हिस्सा है</string>
+    <string name="radar_pro_title">रडार एयरबॉर्न Pro का हिस्सा है</string>
     <string name="radar_pro_message">अपने एयरपोर्ट पर टैक्सी करते विमान और अपने ऊपर से उड़ते प्लेन लाइव देखें।</string>
-    <string name="radar_pro_locked_crew">रडार के लिए HeyGate Pro चाहिए।</string>
+    <string name="radar_pro_locked_crew">रडार के लिए एयरबॉर्न Pro चाहिए।</string>
 
     <plurals name="radar_count_ground">
         <item quantity="one">ज़मीन पर %1$d विमान</item>

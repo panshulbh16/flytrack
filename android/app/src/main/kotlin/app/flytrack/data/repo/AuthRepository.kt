@@ -55,7 +55,7 @@ interface AuthRepository {
      * Attaches the Google account behind [idToken] (from Credential Manager) to the current
      * anonymous user, keeping the user id and all tracked flights.
      * Returns [AuthResult.GoogleAccountInUse] when that Google account already owns another
-     * FlyTrack user; offer [signInWithGoogle] then.
+     * Airbourne user; offer [signInWithGoogle] then.
      */
     suspend fun linkGoogle(idToken: String, nonce: String? = null): AuthResult
 

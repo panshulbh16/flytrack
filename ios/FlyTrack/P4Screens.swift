@@ -210,7 +210,7 @@ struct RadarScreen: View {
                 P4Notice(
                     symbol: "location.circle",
                     title: String(localized: "Planes near you"),
-                    message: String(localized: "See the planes within 75 km of you. HeyGate uses your approximate location, only while this screen is open, and never stores it.")
+                    message: String(localized: "See the planes within 75 km of you. Airbourne uses your approximate location, only while this screen is open, and never stores it.")
                 ) {
                     Button(String(localized: "Show planes near me")) { Task { await store.model.useMyLocation() } }
                         .buttonStyle(.borderedProminent)
@@ -233,7 +233,7 @@ struct RadarScreen: View {
             ScrollView {
                 if shell.p3.crewMode {
                     P4Notice(symbol: "airplane", title: String(localized: "Radar is part of Pro"),
-                             message: String(localized: "Live planes around airports and near you come with HeyGate Pro."))
+                             message: String(localized: "Live planes around airports and near you come with Airbourne Pro."))
                         .padding(20)
                 } else {
                     P4Notice(symbol: "airplane", title: String(localized: "Radar is part of Pro"),
@@ -250,8 +250,8 @@ struct RadarScreen: View {
             ScrollView {
                 P4Notice(
                     symbol: "location.slash",
-                    title: String(localized: "Location is off for HeyGate"),
-                    message: String(localized: "To see planes near you, allow HeyGate to use your location while the app is open. Approximate location is enough.")
+                    title: String(localized: "Location is off for Airbourne"),
+                    message: String(localized: "To see planes near you, allow Airbourne to use your location while the app is open. Approximate location is enough.")
                 ) {
                     Button(String(localized: "Open Settings")) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -465,7 +465,7 @@ struct P4SettingsSection: View {
     }
 }
 
-/// P4 section 2: Connect TripIt (ASWebAuthenticationSession, callback scheme `heygate`), status, Sync now, Disconnect.
+/// P4 section 2: Connect TripIt (ASWebAuthenticationSession, callback scheme `airbourne`), status, Sync now, Disconnect.
 private struct TripItRows: View {
     @ObservedObject var shell: AppShell
     @State private var store: TripItStore?
@@ -522,7 +522,7 @@ private struct TripItRows: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "Connect TripIt (Pro)"))
-                        Text(String(localized: "Flights in your TripIt trips are added to HeyGate by themselves."))
+                        Text(String(localized: "Flights in your TripIt trips are added to Airbourne by themselves."))
                             .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                     }
                 }
@@ -537,7 +537,7 @@ private struct TripItRows: View {
                         Text(String(localized: "Connect TripIt"))
                         if state.busy { ProgressView() }
                     }
-                    Text(String(localized: "Flights in your TripIt trips are added to HeyGate by themselves, every hour."))
+                    Text(String(localized: "Flights in your TripIt trips are added to Airbourne by themselves, every hour."))
                         .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                 }
             }
@@ -617,7 +617,7 @@ enum PaywallTab: Hashable {
     case forMe, gift
 }
 
-/// The paywall's "Gift Pro" tab: buy `heygate_gift_year` or `heygate_gift_trip`, then show the code with Share /
+/// The paywall's "Gift Pro" tab: buy `airbourne_gift_year` or `airbourne_gift_trip`, then show the code with Share /
 /// WhatsApp. Buying a gift never changes the buyer's own plan.
 struct GiftProTab: View {
     @ObservedObject var shell: AppShell
@@ -628,7 +628,7 @@ struct GiftProTab: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(String(localized: "Give someone HeyGate Pro"))
+            Text(String(localized: "Give someone Airbourne Pro"))
                 .font(FlyFont.serifItalic(22, relativeTo: .title3))
                 .accessibilityAddTraits(.isHeader)
             Text(String(localized: "Pay once and send them a code. A gift never renews and doesn't change your own plan."))
@@ -783,7 +783,7 @@ func giftProductTitle(_ product: GiftProduct?) -> String {
     switch product {
     case .year?: String(localized: "1 year of Pro")
     case .trip?: String(localized: "Pro for a trip (7 days)")
-    case nil: String(localized: "HeyGate Pro gift")
+    case nil: String(localized: "Airbourne Pro gift")
     }
 }
 
@@ -794,9 +794,9 @@ func giftDaysText(_ days: Int) -> String {
 /// Hinglish line, then the English line, then how to redeem (bilingual like the flight share text).
 func giftShareMessage(_ gift: Gift) -> String {
     shareMessage(lines: [
-        String(localized: "Maine aapko HeyGate Pro gift kiya hai! Code: \(gift.code)"),
-        String(localized: "I've gifted you HeyGate Pro! Code: \(gift.code)"),
-        String(localized: "Redeem it in HeyGate: Settings → Redeem a gift code. \(giftRedeemLink(code: gift.code))"),
+        String(localized: "Maine aapko Airbourne Pro gift kiya hai! Code: \(gift.code)"),
+        String(localized: "I've gifted you Airbourne Pro! Code: \(gift.code)"),
+        String(localized: "Redeem it in Airbourne: Settings → Redeem a gift code. \(giftRedeemLink(code: gift.code))"),
     ])
 }
 

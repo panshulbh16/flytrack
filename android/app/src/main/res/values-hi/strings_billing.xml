@@ -2,7 +2,7 @@
 <!-- Hindi translation of values/strings_billing.xml. Prices come from Google Play, never from here. -->
 <resources>
     <!-- Paywall -->
-    <string name="billing_paywall_title">FlyTrack Pro</string>
+    <string name="billing_paywall_title">Airbourne Pro</string>
     <string name="billing_paywall_subtitle">एयरलाइन के बताने से पहले जानें।</string>
     <string name="billing_paywall_close">बंद करें</string>
 
@@ -36,7 +36,7 @@
     <string name="billing_legal">सब्सक्रिप्शन अपने-आप रिन्यू होते रहते हैं, जब तक आप उन्हें Google Play में रद्द नहीं करते। ट्रिप पास एक बार की खरीदारी है।</string>
 
     <string name="billing_coming_soon_title">Pro जल्द आ रहा है</string>
-    <string name="billing_coming_soon_message">इस वर्ज़न में अभी Pro नहीं खरीदा जा सकता। FlyTrack की बाकी सभी सुविधाएँ चलती रहेंगी।</string>
+    <string name="billing_coming_soon_message">इस वर्ज़न में अभी Pro नहीं खरीदा जा सकता। एयरबॉर्न की बाकी सभी सुविधाएँ चलती रहेंगी।</string>
     <string name="billing_load_failed_title">प्लान लोड नहीं हो पाए</string>
     <string name="billing_load_failed_message">Google Play ने जवाब नहीं दिया। कृपया थोड़ी देर में फिर से कोशिश करें।</string>
 
@@ -44,7 +44,7 @@
     <string name="billing_pro_until">%1$s तक Pro</string>
     <string name="billing_trip_until">%1$s तक ट्रिप पास</string>
     <string name="billing_pro_no_end">Pro, बिना किसी अंतिम तारीख के</string>
-    <string name="billing_pro_confirming">FlyTrack से आपकी खरीदारी की पुष्टि हो रही है…</string>
+    <string name="billing_pro_confirming">एयरबॉर्न से आपकी खरीदारी की पुष्टि हो रही है…</string>
 
     <string name="billing_msg_purchased">Pro में आपका स्वागत है!</string>
     <string name="billing_msg_pending">पेमेंट बाकी है। Google Play से पुष्टि होते ही Pro शुरू हो जाएगा।</string>
@@ -60,10 +60,10 @@
     <string name="billing_badge_pro">Pro</string>
     <string name="billing_badge_trial">इस फ़्लाइट के लिए Pro फ़्री</string>
     <string name="billing_teaser_title">मेरा प्लेन कहाँ है?</string>
-    <string name="billing_teaser_body">FlyTrack Pro उस विमान को फ़ॉलो कर रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। वह प्लेन कहाँ है और यह फ़्लाइट असल में कब निकल सकती है, यह देखने के लिए Pro लें।</string>
+    <string name="billing_teaser_body">एयरबॉर्न Pro उस विमान को फ़ॉलो कर रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। वह प्लेन कहाँ है और यह फ़्लाइट असल में कब निकल सकती है, यह देखने के लिए Pro लें।</string>
 
     <!-- Settings -->
-    <string name="billing_settings_section">FlyTrack Pro</string>
+    <string name="billing_settings_section">Airbourne Pro</string>
     <string name="billing_settings_go_pro">Pro लें</string>
     <!-- P3 A1: tracking is unlimited for everyone, so the free plan is described by what Pro adds, never by a count. -->
     <string name="billing_settings_free_unlimited">फ़्री प्लान: जितनी चाहें उतनी फ़्लाइट्स ट्रैक करें। Pro में आने वाले विमान का अनुमान, लेट विमान के अलर्ट और लाइव नोटिफ़िकेशन भी मिलते हैं।</string>

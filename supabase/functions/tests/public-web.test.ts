@@ -85,9 +85,9 @@ Deno.test("report page: year, numbers, rankings, share text", () => {
       airlines: { most_punctual: [{ carrier: "6E", name: "IndiGo" }] },
       fog: { airport: "DEL", fog_days: 21 },
     }),
-    "2026 in flights on HeyGate · 52,000 flights tracked · most punctual: IndiGo · 21 fog days at DEL",
+    "2026 in flights on Airbourne · 52,000 flights tracked · most punctual: IndiGo · 21 fog days at DEL",
   );
-  assertEquals(shareText({ year: 2026, totals: {}, airlines: {}, fog: { fog_days: 0 } }), "2026 in flights on HeyGate");
+  assertEquals(shareText({ year: 2026, totals: {}, airlines: {}, fog: { fog_days: 0 } }), "2026 in flights on Airbourne");
 });
 
 Deno.test("report page: route ends use the report's coordinates, then the built-in table", () => {

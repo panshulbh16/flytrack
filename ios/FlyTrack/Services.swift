@@ -37,7 +37,7 @@ final class DeviceSettings: SettingsStore, DefaultAlertPreferences {
     }
 }
 
-/// Gmail import settings. On this phone only; `clearGmail()` removes them on disconnect or HeyGate sign-out.
+/// Gmail import settings. On this phone only; `clearGmail()` removes them on disconnect or Airbourne sign-out.
 extension DeviceSettings: GmailSettingsStoring {
     private static let gmailKeys = [
         "gmail_account_email", "gmail_auto_check", "gmail_last_check", "gmail_needs_reconnect", "gmail_last_app_open_check",

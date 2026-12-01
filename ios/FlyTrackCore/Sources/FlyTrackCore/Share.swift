@@ -3,7 +3,7 @@ import Foundation
 /// Names from docs/P1_CONTRACTS.md section 2.
 public enum ShareContract {
     /// Default of `SHARE_BASE_URL`. The token goes after `#`, so it never reaches the web server's logs.
-    public static let defaultBaseURL = "https://heygate.app/f/"
+    public static let defaultBaseURL = "https://airbourne.voylark.com/f/"
     public static let rpcCreate = "create_flight_share"
     /// iOS URL scheme; `LSApplicationQueriesSchemes` must list it for `canOpenURL`.
     public static let whatsAppScheme = "whatsapp"

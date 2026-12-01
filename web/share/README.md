@@ -4,7 +4,7 @@ The page a "Share flight" link opens (docs/P1_CONTRACTS.md section 2). Static fi
 Deploy the folder as-is to GitHub Pages, Cloudflare Pages or any static host.
 
 ```
-{SHARE_BASE_URL}#<token>        e.g. https://heygate.app/f/#q0x3VQb2Tn6c1bq6l8gYw0n5vHk2c3d4e5f6g7h8i9j
+{SHARE_BASE_URL}#<token>        e.g. https://airbourne.voylark.com/f/#q0x3VQb2Tn6c1bq6l8gYw0n5vHk2c3d4e5f6g7h8i9j
 ```
 
 * The token sits after `#`, so browsers never send it to the page's host, and `Referrer-Policy: no-referrer`
@@ -30,7 +30,7 @@ Deploy the folder as-is to GitHub Pages, Cloudflare Pages or any static host.
 2. If the API is not on `*.supabase.co` (custom domain), add its origin to `connect-src` in the CSP in
    `index.html`.
 3. Deploy the function: `supabase functions deploy shared-flight`.
-4. Serve this folder at `SHARE_BASE_URL` (the apps default to `https://heygate.app/f/`).
+4. Serve this folder at `SHARE_BASE_URL` (the apps default to `https://airbourne.voylark.com/f/`).
 
 Local check: `supabase start`, set `SUPABASE_URL` to `http://127.0.0.1:54321` (already allowed by the CSP),
 then `python3 -m http.server -d web/share 8080` and open `http://localhost:8080/#<token>`.

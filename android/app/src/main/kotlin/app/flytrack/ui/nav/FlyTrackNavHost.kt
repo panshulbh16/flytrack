@@ -176,7 +176,7 @@ fun FlyTrackNavHost(
     navController: NavHostController = rememberNavController(),
     navigator: NavControllerNavigator = remember(navController) { NavControllerNavigator(navController) },
 ) {
-    // P4: a TripIt redirect (heygate://tripit/...) shows Settings, where the TripIt section reads it.
+    // P4: a TripIt redirect (airbourne://tripit/...) shows Settings, where the TripIt section reads it.
     LaunchedEffect(navigator) {
         TripItDeepLinks.pending.filterNotNull().collect { navigator.openSettings() }
     }

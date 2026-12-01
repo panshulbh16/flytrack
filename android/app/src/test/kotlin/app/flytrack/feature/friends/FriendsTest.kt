@@ -38,8 +38,8 @@ class FriendsTest {
     }
 
     @Test fun findsTheCodeInAPastedMessage() {
-        val message = "HeyGate pe mujhe add karo, meri flights live dekho. Code: WXYZ-7K9P\n" +
-            "Add me on HeyGate to follow my flights: Settings → Friends → Enter a code: WXYZ-7K9P"
+        val message = "Airbourne pe mujhe add karo, meri flights live dekho. Code: WXYZ-7K9P\n" +
+            "Add me on Airbourne to follow my flights: Settings → Friends → Enter a code: WXYZ-7K9P"
         assertEquals("WXYZ7K9P", extractInviteCode(message))
         assertEquals("WXYZ7K9P", extractInviteCode("my code is wxyz7k9p ok"))
         assertEquals("QRSTUVWX", extractInviteCode("qrst-uvwx"))
@@ -231,7 +231,7 @@ class FriendsTest {
         val api = FakeWave2Api().apply { answers["accept_friend_invite"] = BackendException.Http(400, "22023", "own_code") }
         val vm = AcceptInviteViewModel(SupabaseFriendsRepository(caller(api)))
         assertFalse(vm.uiState.value.canSubmit)
-        vm.onInput("Code: wxyz-7k9p\nAdd me on HeyGate")
+        vm.onInput("Code: wxyz-7k9p\nAdd me on Airbourne")
         assertEquals("WXYZ-7K9P", vm.uiState.value.input)
         assertTrue(vm.uiState.value.canSubmit)
         vm.submit()

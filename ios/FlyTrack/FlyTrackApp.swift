@@ -251,7 +251,7 @@ final class AppShell: ObservableObject {
         )
     }
 
-    /// HeyGate sign-out or a user switch ends here (Settings' "Disconnect Gmail" uses GmailImportModel.disconnect()).
+    /// Airbourne sign-out or a user switch ends here (Settings' "Disconnect Gmail" uses GmailImportModel.disconnect()).
     /// Wipes everything Gmail-derived at once, then revokes in an unstructured Task so the cache wipe that follows
     /// this hook does not wait on Google. The revoke runs only while GoogleSignIn still holds the captured account.
     func clearGmail() async {
@@ -302,17 +302,17 @@ final class AppShell: ObservableObject {
     }
 
     func open(_ url: URL) {
-        // heygate://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
+        // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))
             return
         }
-        // heygate://family?code=ABCDEFGH from a family invite (P3 B13).
+        // airbourne://family?code=ABCDEFGH from a family invite (P3 B13).
         if url.host?.lowercased() == "family" {
             path.append(Route.family(familyInviteCode(fromURL: url)))
             return
         }
-        // heygate://tripit/callback?code=... (or /connected, /failed?error=...) when a browser handed TripIt's
+        // airbourne://tripit/callback?code=... (or /connected, /failed?error=...) when a browser handed TripIt's
         // redirect to the app (P4 section 2); ASWebAuthenticationSession normally catches it itself. Settings holds
         // the TripIt row, whose model finishes a code with tripit-complete as the signed-in user.
         if parseTripItCallback(url) != nil {
@@ -320,7 +320,7 @@ final class AppShell: ObservableObject {
             if !p4.settingsVisible { path.append(Route.settings) }
             return
         }
-        // heygate://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).
+        // airbourne://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).
         if url.host?.lowercased() == "gift" {
             path.append(Route.redeemGift(giftCode(fromURL: url)))
             return

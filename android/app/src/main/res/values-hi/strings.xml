@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hindi (हिंदी) translation of values/strings.xml. Keep names and placeholders in sync with the English file. -->
 <resources>
-    <string name="app_name">FlyTrack</string>
+    <string name="app_name">Airbourne</string>
 
     <!-- Common actions -->
     <string name="action_back">वापस</string>

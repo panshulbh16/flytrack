@@ -10,7 +10,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault">
 
-        <!-- Not standalone: every flight comes from the FlyTrack phone app over the Data Layer. -->
+        <!-- Not standalone: every flight comes from the Airbourne phone app over the Data Layer. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
             android:value="false" />

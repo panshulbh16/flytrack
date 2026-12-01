@@ -1,10 +1,10 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Copies a shared PDF, image or text into the app group, then opens HeyGate.
+/// Copies a shared PDF, image or text into the app group, then opens Airbourne.
 /// The share extension cannot read the main app's database, so the host app picks the files up from the group.
 final class ShareViewController: UIViewController {
-    private let group = "group.app.heygate.flytrack"
+    private let group = "group.com.voylark.airbourne"
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -34,7 +34,7 @@ final class ShareViewController: UIViewController {
             }
         }
         writeManifest(files: files, text: text, mime: mime)
-        if let url = URL(string: "heygate://import") {
+        if let url = URL(string: "airbourne://import") {
             extensionContext?.open(url) { _ in self.finish() }
         } else {
             finish()

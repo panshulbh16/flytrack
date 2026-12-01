@@ -154,7 +154,7 @@ struct PassportScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "Your full history is in Pro"))
                     .font(FlyFont.serifItalic(20, relativeTo: .title3))
-                Text(String(localized: "Free shows your last 12 months and this year's review. HeyGate Pro counts every flight you have ever tracked."))
+                Text(String(localized: "Free shows your last 12 months and this year's review. Airbourne Pro counts every flight you have ever tracked."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                 Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
                     .hitTarget()
@@ -375,7 +375,7 @@ struct ShareCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(verbatim: "HEYGATE")
+                Text(verbatim: "AIRBOURNE")
                     .font(.custom("DM Sans", fixedSize: 9).weight(.medium))
                     .tracking(1.4)
                     .foregroundStyle(palette.ink)
@@ -423,7 +423,7 @@ struct ShareCardView: View {
             Spacer().frame(height: 10)
             Rectangle().fill(palette.hairline).frame(height: 1)
             Spacer().frame(height: 8)
-            Text(String(localized: "Tracked with HeyGate"))
+            Text(String(localized: "Tracked with Airbourne"))
                 .font(.custom("DM Sans", fixedSize: 8.5))
                 .foregroundStyle(palette.muted)
         }
@@ -532,9 +532,9 @@ private func shareText(_ model: YearInReviewCardModel) -> String {
     let flights = model.flights.formatted()
     let km = model.distanceKm.formatted()
     switch model.scope {
-    case .year: return String(localized: "My \(String(model.year)) in the air: \(flights) flights, \(km) km. Tracked with HeyGate.")
-    case .all: return String(localized: "My HeyGate passport: \(flights) flights, \(km) km.")
-    case .last12: return String(localized: "My last 12 months in the air: \(flights) flights, \(km) km. Tracked with HeyGate.")
+    case .year: return String(localized: "My \(String(model.year)) in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
+    case .all: return String(localized: "My Airbourne passport: \(flights) flights, \(km) km.")
+    case .last12: return String(localized: "My last 12 months in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
     }
 }
 

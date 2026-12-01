@@ -6,9 +6,9 @@
     <string name="gmail_chooser_gmail">From Gmail</string>
     <string name="gmail_chooser_gmail_detail">Find bookings in your email</string>
     <string name="gmail_title">Import from Gmail</string>
-    <string name="gmail_disclosure">FlyTrack reads your booking emails (read-only Gmail access) to find tickets to import. It reads them on this phone only. Nothing from your mail is sent to FlyTrack.</string>
+    <string name="gmail_disclosure">Airbourne reads your booking emails (read-only Gmail access) to find tickets to import. It reads them on this phone only. Nothing from your mail is sent to Airbourne.</string>
     <string name="gmail_action_connect">Connect Gmail</string>
-    <string name="gmail_reconnect_title">FlyTrack can no longer read your Gmail</string>
+    <string name="gmail_reconnect_title">Airbourne can no longer read your Gmail</string>
     <string name="gmail_action_reconnect">Reconnect Gmail</string>
     <string name="gmail_scanning">Looking for booking emails…</string>
     <string name="gmail_results_title">Found in your email</string>

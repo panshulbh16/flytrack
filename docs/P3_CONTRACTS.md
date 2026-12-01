@@ -1,5 +1,7 @@
 # P3 contracts: finish every remaining Flighty feature
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 This step finishes the 5 partial features and builds the 13 missing ones. Six items stay skipped on purpose: ground and proximity radar, Android Auto/CarPlay, TripIt, gift cards, and full terminal maps (reasons in `docs/FLIGHTY_PARITY.md` §4).
 
 All earlier contracts (P1, P2 wave 1 and 2) still apply.

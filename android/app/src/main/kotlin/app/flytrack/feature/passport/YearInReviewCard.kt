@@ -107,7 +107,7 @@ fun YearInReviewCard(model: YearInReviewCardModel, palette: CardPalette, modifie
         Column(Modifier.fillMaxSize().padding(horizontal = d(24f), vertical = d(22f))) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "FLYTRACK",
+                    "AIRBOURNE",
                     style = sans.copy(fontSize = s(9f), fontWeight = FontWeight.Medium, letterSpacing = s(1.4f)),
                     color = palette.ink,
                     modifier = Modifier.weight(1f),

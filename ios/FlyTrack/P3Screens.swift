@@ -122,7 +122,7 @@ struct FriendCompareScreen: View {
                 }
             }
             if state.limited {
-                Text(String(localized: "Showing the last 12 months. HeyGate Pro compares all time."))
+                Text(String(localized: "Showing the last 12 months. Airbourne Pro compares all time."))
                     .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
         }
@@ -341,7 +341,7 @@ struct FamilyScreen: View {
 
     private func createSection(_ store: FamilyStore) -> some View {
         Section {
-            Text(String(localized: "Share HeyGate Pro with your family"))
+            Text(String(localized: "Share Airbourne Pro with your family"))
                 .font(FlyFont.serif(24, relativeTo: .title2))
             Text(String(localized: "On a yearly Pro plan you can add up to five people. They get Pro for as long as your plan runs."))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -436,7 +436,7 @@ struct FamilyScreen: View {
     }
 
     private func familyInviteMessage(_ code: String) -> String {
-        String(localized: "Join my HeyGate family to get Pro: open \(familyInviteLink(code: code)) or enter the code \(formatInviteCode(code)) in Settings → Family sharing.")
+        String(localized: "Join my Airbourne family to get Pro: open \(familyInviteLink(code: code)) or enter the code \(formatInviteCode(code)) in Settings → Family sharing.")
     }
 
     private func familyProblemText(_ problem: FamilyProblem) -> String {

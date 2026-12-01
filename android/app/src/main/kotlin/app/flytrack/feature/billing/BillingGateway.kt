@@ -40,7 +40,7 @@ sealed interface PurchaseOutcome {
     /** Slow payment (UPI collect, cash): Play finishes it later and RevenueCat's webhook updates the profile. */
     data object Pending : PurchaseOutcome
 
-    /** The Play account already owns this subscription (maybe under another HeyGate user): offer restore. */
+    /** The Play account already owns this subscription (maybe under another Airbourne user): offer restore. */
     data object AlreadyOwned : PurchaseOutcome
     data object NotAvailable : PurchaseOutcome
     data object Offline : PurchaseOutcome

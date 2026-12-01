@@ -85,7 +85,7 @@ function setup(opts: {
   const airports = opts.airports ?? { COK: "VOCI", DEL: "VIDP", BOM: "VABB", IXX: null };
   const overpass = opts.overpass ?? (async () => ({ ok: true, status: 200, json: async () => WITH_AERODROME }));
   const fetchImpl: FetchLike = (url, init) => {
-    assertEquals(init.headers["user-agent"], "HeyGate/1.0");
+    assertEquals(init.headers["user-agent"], "Airbourne/1.0");
     fetchCalls.push(url);
     return overpass(url, fetchCalls.length);
   };

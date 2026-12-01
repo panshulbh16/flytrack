@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Paywall. Prices are never written here: they come from Google Play through RevenueCat. -->
-    <string name="billing_paywall_title">FlyTrack Pro</string>
+    <string name="billing_paywall_title">Airbourne Pro</string>
     <string name="billing_paywall_subtitle">Know before the airline tells you.</string>
     <string name="billing_paywall_close">Close</string>
 
@@ -35,12 +35,12 @@
     <string name="billing_legal">Subscriptions renew automatically until you cancel them in Google Play. The trip pass is a one-time purchase.</string>
 
     <!-- Placeholder pages until the legal pages are published. -->
-    <string name="billing_terms_url" translatable="false">https://heygate.app/terms</string>
-    <string name="billing_privacy_url" translatable="false">https://heygate.app/privacy</string>
+    <string name="billing_terms_url" translatable="false">https://airbourne.voylark.com/terms</string>
+    <string name="billing_privacy_url" translatable="false">https://airbourne.voylark.com/privacy</string>
     <string name="billing_manage_url" translatable="false">https://play.google.com/store/account/subscriptions</string>
 
     <string name="billing_coming_soon_title">Pro coming soon</string>
-    <string name="billing_coming_soon_message">You can\'t buy Pro in this version yet. Everything else in FlyTrack keeps working.</string>
+    <string name="billing_coming_soon_message">You can\'t buy Pro in this version yet. Everything else in Airbourne keeps working.</string>
     <string name="billing_load_failed_title">Couldn\'t load the plans</string>
     <string name="billing_load_failed_message">Google Play didn\'t answer. Please try again in a moment.</string>
 
@@ -48,7 +48,7 @@
     <string name="billing_pro_until">Pro until %1$s</string>
     <string name="billing_trip_until">Trip pass until %1$s</string>
     <string name="billing_pro_no_end">Pro, with no end date</string>
-    <string name="billing_pro_confirming">Confirming your purchase with FlyTrack…</string>
+    <string name="billing_pro_confirming">Confirming your purchase with Airbourne…</string>
 
     <string name="billing_msg_purchased">Welcome to Pro!</string>
     <string name="billing_msg_pending">Payment pending. Pro starts as soon as Google Play confirms it.</string>
@@ -64,10 +64,10 @@
     <string name="billing_badge_pro">Pro</string>
     <string name="billing_badge_trial">Pro free for this flight</string>
     <string name="billing_teaser_title">Where\'s my plane?</string>
-    <string name="billing_teaser_body">FlyTrack Pro is following the aircraft that will fly this route and has an early warning for this flight. Go Pro to see where that plane is and when this flight can really leave.</string>
+    <string name="billing_teaser_body">Airbourne Pro is following the aircraft that will fly this route and has an early warning for this flight. Go Pro to see where that plane is and when this flight can really leave.</string>
 
     <!-- Settings -->
-    <string name="billing_settings_section">FlyTrack Pro</string>
+    <string name="billing_settings_section">Airbourne Pro</string>
     <string name="billing_settings_go_pro">Go Pro</string>
     <!-- P3 A1: tracking is unlimited for everyone, so the free plan is described by what Pro adds, never by a count. -->
     <string name="billing_settings_free_unlimited">Free plan: track as many flights as you like. Pro adds inbound-aircraft predictions, late-aircraft alerts and the live notification.</string>

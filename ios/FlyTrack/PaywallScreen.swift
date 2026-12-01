@@ -1,7 +1,7 @@
 import FlyTrackCore
 import SwiftUI
 
-/// HeyGate Pro. Prices are the App Store's own strings from the RevenueCat `default` offering. Without a RevenueCat
+/// Airbourne Pro. Prices are the App Store's own strings from the RevenueCat `default` offering. Without a RevenueCat
 /// key (or with no products yet) the screen says "Pro coming soon" and the rest of the app keeps working.
 struct PaywallScreen: View {
     @ObservedObject var shell: AppShell
@@ -15,7 +15,7 @@ struct PaywallScreen: View {
         PaperScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text(String(localized: "HeyGate Pro"))
+                    Text(String(localized: "Airbourne Pro"))
                         .font(FlyFont.serif(34, relativeTo: .largeTitle))
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "Know before the airline tells you."))
@@ -82,7 +82,7 @@ struct PaywallScreen: View {
             ProgressView()
         case .comingSoon:
             notice(String(localized: "Pro coming soon"),
-                   String(localized: "You can't buy Pro in this version yet. Everything else in HeyGate keeps working."))
+                   String(localized: "You can't buy Pro in this version yet. Everything else in Airbourne keeps working."))
         case .loadFailed, .offline:
             notice(String(localized: "Couldn't load the plans"),
                    store.state.phase == .offline
@@ -159,8 +159,8 @@ struct PaywallScreen: View {
                 .font(FlyFont.sans(12, relativeTo: .caption))
                 .foregroundStyle(FlyColor.muted)
             HStack(spacing: 16) {
-                Link(String(localized: "Terms of use"), destination: URL(string: "https://heygate.app/terms")!)
-                Link(String(localized: "Privacy policy"), destination: URL(string: "https://heygate.app/privacy")!)
+                Link(String(localized: "Terms of use"), destination: URL(string: "https://airbourne.voylark.com/terms")!)
+                Link(String(localized: "Privacy policy"), destination: URL(string: "https://airbourne.voylark.com/privacy")!)
             }
             .font(FlyFont.sans(13, relativeTo: .footnote))
         }
@@ -218,7 +218,7 @@ struct ProStatusView: View {
             Text(String(localized: "You're on Pro")).font(FlyFont.serifItalic(22, relativeTo: .title3))
             Text(proUntilText(state)).font(FlyFont.sans(15, relativeTo: .body))
             if !state.confirmedByServer {
-                Text(String(localized: "Confirming your purchase with HeyGate…"))
+                Text(String(localized: "Confirming your purchase with Airbourne…"))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
             }

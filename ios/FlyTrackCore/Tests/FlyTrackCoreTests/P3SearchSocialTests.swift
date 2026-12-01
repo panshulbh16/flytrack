@@ -808,8 +808,8 @@ final class FamilyTests: XCTestCase {
         XCTAssertEqual(familyError(code: "23505", message: "duplicate"), .alreadyInFamily)
         XCTAssertEqual(familyError(code: "22023", message: nil), .ownCode)
         XCTAssertNil(familyError(code: "42501", message: "permission denied"), "42501 alone is ambiguous")
-        XCTAssertEqual(familyInviteCode(fromURL: URL(string: "heygate://family?code=abcd-2345")!), "ABCD2345")
-        XCTAssertNil(familyInviteCode(fromURL: URL(string: "heygate://friend?code=ABCD2345")!))
+        XCTAssertEqual(familyInviteCode(fromURL: URL(string: "airbourne://family?code=abcd-2345")!), "ABCD2345")
+        XCTAssertNil(familyInviteCode(fromURL: URL(string: "airbourne://friend?code=ABCD2345")!))
     }
 
     func testJoinReloadsEntitlementsAndFamily() async throws {

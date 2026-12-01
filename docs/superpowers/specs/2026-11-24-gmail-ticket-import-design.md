@@ -1,5 +1,7 @@
 # Gmail ticket import — design
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 Date: 2026-11-24. Status: approved in conversation, awaiting spec review. Base: `origin/main` at 6c934b6 (PRs #4–#8 merged).
 
 ## Goal

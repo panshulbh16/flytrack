@@ -2,7 +2,7 @@
 <!-- Hindi translation of values/strings_import.xml. -->
 <resources>
     <string name="import_title">टिकट इंपोर्ट करें</string>
-    <string name="import_intro">टिकट PDF या स्क्रीनशॉट चुनें। FlyTrack इसे इसी फ़ोन पर पढ़ता है और टेक्स्ट तभी भेजता है जब आप क्लाउड से पढ़ने की अनुमति दें।</string>
+    <string name="import_intro">टिकट PDF या स्क्रीनशॉट चुनें। एयरबॉर्न इसे इसी फ़ोन पर पढ़ता है और टेक्स्ट तभी भेजता है जब आप क्लाउड से पढ़ने की अनुमति दें।</string>
     <string name="import_action_file">PDF या फ़ाइल चुनें</string>
     <string name="import_action_image">स्क्रीनशॉट चुनें</string>
     <string name="import_reading">टिकट पढ़ रहे हैं…</string>

@@ -223,7 +223,7 @@ struct FlightsScreen: View {
         VStack(spacing: 16) {
             Text(String(localized: "No flights yet"))
                 .font(FlyFont.serif(28, relativeTo: .title))
-            Text(String(localized: "Add a flight number, or import a ticket, and HeyGate will watch the gate, delays and baggage belt."))
+            Text(String(localized: "Add a flight number, or import a ticket, and Airbourne will watch the gate, delays and baggage belt."))
                 .font(FlyFont.sans(16, relativeTo: .body))
                 .multilineTextAlignment(.center)
             // Calendar import v2 section 7.1: "Find my flights" (free; asks for calendar access only on the next tap).
@@ -1211,12 +1211,12 @@ private func detailMessage(_ message: FlightDetailMessage) -> String {
     }
 }
 
-/// HeyGate Pro in Settings: the current plan, or a way to Pro.
+/// Airbourne Pro in Settings: the current plan, or a way to Pro.
 private struct ProSettingsSection: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
-        Section(String(localized: "HeyGate Pro")) {
+        Section(String(localized: "Airbourne Pro")) {
             let state = shell.pro.state
             if state.isPro {
                 // "Pro via {owner}'s family" for family members (P3 B13) comes from the Pro state itself.
@@ -1345,14 +1345,14 @@ struct SettingsScreen: View {
                         if let testAlertText { Text(testAlertText) }
                     }
                     .listRowBackground(FlyColor.paperRaised)
-                    Section { Text(String(localized: "HeyGate \(store.state.versionName)")) }
+                    Section { Text(String(localized: "Airbourne \(store.state.versionName)")) }
                     .listRowBackground(FlyColor.paperRaised)
                 }
             }
             .scrollContentBackground(.hidden)
         }
         .navigationTitle(String(localized: "Settings"))
-        // P4 section 2: a `heygate://tripit/...` link while Settings is on top refreshes it in place.
+        // P4 section 2: an `airbourne://tripit/...` link while Settings is on top refreshes it in place.
         .onAppear { shell.p4.settingsVisible = true }
         .onDisappear { shell.p4.settingsVisible = false }
         .task {
@@ -1665,7 +1665,7 @@ private func settingsMessage(_ message: SettingsMessage) -> String {
     switch message {
     case .noGoogleCredential: String(localized: "No Google account was chosen.")
     case .googleNotConfigured: String(localized: "Google sign-in is not configured in this build.")
-    case .googleInUse: String(localized: "That Google account already belongs to another HeyGate user.")
+    case .googleInUse: String(localized: "That Google account already belongs to another Airbourne user.")
     case .linked: String(localized: "Google account linked.")
     case .offline: String(localized: "You're offline.")
     case .failed: String(localized: "That didn't work. Try again.")

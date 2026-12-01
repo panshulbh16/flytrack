@@ -53,16 +53,16 @@ class TripItParserTest {
 
     @Test
     fun deepLinks() {
-        assertEquals(TripItLink.Connected, TripItParser.link("heygate://tripit/connected"))
-        assertEquals(TripItLink.Connected, TripItParser.link("HEYGATE://tripit/connected/"))
-        assertEquals(TripItLink.Failed(TripItLinkError.DENIED), TripItParser.link("heygate://tripit/failed?error=denied"))
-        assertEquals(TripItLink.Failed(TripItLinkError.EXPIRED), TripItParser.link("heygate://tripit/failed?x=1&error=expired"))
-        assertEquals(TripItLink.Failed(TripItLinkError.TRIPIT_ERROR), TripItParser.link("heygate://tripit/failed?error=tripit_error"))
-        assertEquals(TripItLink.Failed(TripItLinkError.NOT_CONFIGURED), TripItParser.link("heygate://tripit/failed?error=not_configured"))
-        assertEquals(TripItLink.Failed(TripItLinkError.INTERNAL), TripItParser.link("heygate://tripit/failed"))
-        assertNull(TripItParser.link("heygate://family/join?code=X"))
+        assertEquals(TripItLink.Connected, TripItParser.link("airbourne://tripit/connected"))
+        assertEquals(TripItLink.Connected, TripItParser.link("AIRBOURNE://tripit/connected/"))
+        assertEquals(TripItLink.Failed(TripItLinkError.DENIED), TripItParser.link("airbourne://tripit/failed?error=denied"))
+        assertEquals(TripItLink.Failed(TripItLinkError.EXPIRED), TripItParser.link("airbourne://tripit/failed?x=1&error=expired"))
+        assertEquals(TripItLink.Failed(TripItLinkError.TRIPIT_ERROR), TripItParser.link("airbourne://tripit/failed?error=tripit_error"))
+        assertEquals(TripItLink.Failed(TripItLinkError.NOT_CONFIGURED), TripItParser.link("airbourne://tripit/failed?error=not_configured"))
+        assertEquals(TripItLink.Failed(TripItLinkError.INTERNAL), TripItParser.link("airbourne://tripit/failed"))
+        assertNull(TripItParser.link("airbourne://family/join?code=X"))
         assertNull(TripItParser.link("https://tripit.com/connected"))
-        assertNull(TripItParser.link("heygate://tripit/other"))
+        assertNull(TripItParser.link("airbourne://tripit/other"))
         assertNull(TripItParser.link(null))
     }
 
@@ -70,14 +70,14 @@ class TripItParserTest {
     fun callbackCodeDeepLinks() {
         val code = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde"
         assertEquals(43, code.length)
-        assertEquals(TripItLink.Code(code), TripItParser.link("heygate://tripit/callback?code=$code"))
-        assertEquals(TripItLink.Code(code), TripItParser.link("HEYGATE://TripIt/callback/?x=1&code=$code"))
+        assertEquals(TripItLink.Code(code), TripItParser.link("airbourne://tripit/callback?code=$code"))
+        assertEquals(TripItLink.Code(code), TripItParser.link("AIRBOURNE://TripIt/callback/?x=1&code=$code"))
         // missing, short, long or non-base64url codes are a failed connect, never a call to the server
         for (bad in listOf("", "?code=", "?code=abc", "?code=${code}x", "?code=${code.dropLast(1)}%2B", "?other=$code")) {
-            assertEquals(bad, TripItLink.Failed(TripItLinkError.INTERNAL), TripItParser.link("heygate://tripit/callback$bad"))
+            assertEquals(bad, TripItLink.Failed(TripItLinkError.INTERNAL), TripItParser.link("airbourne://tripit/callback$bad"))
         }
         assertNull(TripItParser.link("https://evil.example/tripit/callback?code=$code"))
-        assertNull(TripItParser.link("heygate://family/callback?code=$code"))
+        assertNull(TripItParser.link("airbourne://family/callback?code=$code"))
         assertFalse(TripItLink.Code(code).toString().contains(code))
         assertEquals("""{"code":"$code"}""", TripItParser.completeBody(code))
     }
@@ -121,7 +121,7 @@ class TripItParserTest {
     fun deepLinkHolder() {
         val links = TripItLinkStore()
         assertFalse(links.offer("https://example.com"))
-        assertTrue(links.offer("heygate://tripit/connected"))
+        assertTrue(links.offer("airbourne://tripit/connected"))
         assertEquals(TripItLink.Connected, links.pending.value)
         assertEquals(TripItLink.Connected, links.consume())
         assertNull(links.pending.value)
@@ -283,7 +283,7 @@ class TripItViewModelTest {
         runCurrent()
         val before = repo.statusCalls
         repo.status = TripItResult.Ok(TripItStatus(true, null, null))
-        links.offer("heygate://tripit/connected")
+        links.offer("airbourne://tripit/connected")
         runCurrent()
         assertEquals(TripItMessage.CONNECTED, vm.uiState.value.message)
         assertTrue(vm.uiState.value.row is TripItRowState.Connected)
@@ -301,7 +301,7 @@ class TripItViewModelTest {
         vm.firstSyncWait = 6.seconds
         runCurrent()
         repo.status = TripItResult.Ok(TripItStatus(true, null, null))
-        links.offer("heygate://tripit/callback?code=$CODE")
+        links.offer("airbourne://tripit/callback?code=$CODE")
         runCurrent()
         assertEquals(listOf(CODE), repo.completed)
         assertEquals(TripItMessage.CONNECTED, vm.uiState.value.message)
@@ -318,7 +318,7 @@ class TripItViewModelTest {
         val vm = TripItViewModel(repo, flights, links)
         runCurrent()
         repo.complete = TripItResult.NotYourLink
-        links.offer("heygate://tripit/callback?code=$CODE")
+        links.offer("airbourne://tripit/callback?code=$CODE")
         runCurrent()
         assertEquals(TripItMessage.NOT_YOUR_LINK, vm.uiState.value.message)
         assertEquals(TripItRowState.Disconnected, vm.uiState.value.row)
@@ -326,7 +326,7 @@ class TripItViewModelTest {
         assertEquals(0, flights.refreshCalls)
 
         repo.complete = TripItResult.Expired
-        links.offer("heygate://tripit/callback?code=$CODE")
+        links.offer("airbourne://tripit/callback?code=$CODE")
         runCurrent()
         assertEquals(TripItMessage.CONNECT_EXPIRED, vm.uiState.value.message)
     }
@@ -335,7 +335,7 @@ class TripItViewModelTest {
     fun malformedCallbackIsNotSentToTheServer() = runTest(main.dispatcher) {
         val vm = TripItViewModel(repo, flights, links)
         runCurrent()
-        links.offer("heygate://tripit/callback?code=nope")
+        links.offer("airbourne://tripit/callback?code=nope")
         runCurrent()
         assertTrue(repo.completed.isEmpty())
         assertEquals(TripItMessage.CONNECT_FAILED, vm.uiState.value.message)
@@ -361,7 +361,7 @@ class TripItViewModelTest {
     fun failedDeepLink() = runTest(main.dispatcher) {
         val vm = TripItViewModel(repo, flights, links)
         runCurrent()
-        links.offer("heygate://tripit/failed?error=denied")
+        links.offer("airbourne://tripit/failed?error=denied")
         runCurrent()
         assertEquals(TripItMessage.CONNECT_DENIED, vm.uiState.value.message)
     }

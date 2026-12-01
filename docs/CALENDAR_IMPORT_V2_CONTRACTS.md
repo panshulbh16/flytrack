@@ -1,5 +1,7 @@
 # Calendar import v2: contracts
 
+Renamed to Airbourne on 2026-12-01; old names below are historical.
+
 This upgrades P3 A3 (device calendar import) into "Find my flights". Three builders work from this file at the same time and do not talk to each other: **backend**, **Android** and **iOS**. If something here looks wrong, follow it anyway and write the doubt in your summary. Do not change this file.
 
 All earlier contracts (P1, P2, P3, P4) still apply unless this file says otherwise. Where this file and `docs/P3_CONTRACTS.md` A3 disagree, this file wins.

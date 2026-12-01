@@ -15,8 +15,9 @@ android {
     defaultConfig {
         // The Data Layer only connects apps with the same package name and the same signing key, and
         // Google Play pairs a phone app with its watch app by package name. So the watch app ships as
-        // "app.flytrack" (same listing, Wear OS form factor), not "app.flytrack.wear".
-        applicationId = "app.flytrack"
+        // "com.voylark.airbourne" (same listing, Wear OS form factor), not a ".wear" id. The Kotlin
+        // namespace stays "app.flytrack.wear"; only the applicationId follows the phone app.
+        applicationId = "com.voylark.airbourne"
         // Wear OS 3+ (API 30): every current watch, and what Tiles and the Data Layer need today.
         minSdk = 30
         targetSdk = 36

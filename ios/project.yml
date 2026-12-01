@@ -1,6 +1,6 @@
 name: FlyTrack
 options:
-  bundleIdPrefix: app.heygate
+  bundleIdPrefix: com.voylark
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -87,7 +87,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: HeyGate
+        INFOPLIST_KEY_CFBundleDisplayName: Airbourne
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrack/FlyTrack.entitlements
@@ -96,7 +96,7 @@ targets:
     info:
       path: FlyTrack/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         # English and Hindi. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/{en,hi}.lproj/InfoPlist.strings.
         CFBundleLocalizations:
           - en
@@ -104,17 +104,17 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: HeyGate reads the barcode on your boarding pass to add the flight.
+        NSCameraUsageDescription: Airbourne reads the barcode on your boarding pass to add the flight.
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
-        NSCalendarsFullAccessUsageDescription: HeyGate looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
+        NSCalendarsFullAccessUsageDescription: Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: HeyGate uses your approximate location only while the radar screen is open, to show the planes near you. It is never stored.
+        NSLocationWhenInUseUsageDescription: Airbourne uses your approximate location only while the radar screen is open, to show the planes near you. It is never stored.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
-          - app.heygate.gmail-check
+          - com.voylark.airbourne.gmail-check
         NSSupportsLiveActivities: true
         UIAppFonts:
           - InstrumentSerif-Regular.ttf
@@ -122,9 +122,9 @@ targets:
           - DMSans.ttf
           - DMSans-Italic.ttf
         CFBundleURLTypes:
-          - CFBundleURLName: app.heygate.flytrack
+          - CFBundleURLName: com.voylark.airbourne
             CFBundleURLSchemes:
-              - heygate
+              - airbourne
           - CFBundleURLName: google-sign-in
             CFBundleURLSchemes:
               - $(REVERSED_GOOGLE_CLIENT_ID)
@@ -145,9 +145,8 @@ targets:
         aps-environment: development
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups:
-          - group.app.heygate.flytrack
-          # P3 A4: the widget snapshot (WidgetContract.appGroup), shared with FlyTrackWidget.
-          - group.app.flytrack
+          # One group for the share-extension inbox and the widget / watch snapshot (WidgetContract.appGroup).
+          - group.com.voylark.airbourne
   ShareExtension:
     type: app-extension
     platform: iOS
@@ -169,7 +168,7 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -184,7 +183,7 @@ targets:
       path: ShareExtension/Share.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.app.heygate.flytrack
+          - group.com.voylark.airbourne
   FlightActivity:
     type: app-extension
     platform: iOS
@@ -203,13 +202,13 @@ targets:
     info:
       path: FlightActivity/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   # P3 A4: Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets. Reads the snapshot the app
-  # writes into the App Group group.app.flytrack; no network. Theme.swift and the fonts are shared with the app.
+  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift and the fonts are shared with the app.
   FlyTrackWidget:
     type: app-extension
     platform: iOS
@@ -238,7 +237,7 @@ targets:
     info:
       path: FlyTrackWidget/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -255,7 +254,7 @@ targets:
       path: FlyTrackWidget/FlyTrackWidget.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.app.flytrack
+          - group.com.voylark.airbourne
   # P3 B9: Apple Watch app (next flight over WatchConnectivity) and its WidgetKit complication.
   FlyTrackWatch:
     type: application
@@ -280,7 +279,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: HeyGate
+        INFOPLIST_KEY_CFBundleDisplayName: Airbourne
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatch/FlyTrackWatch.entitlements
@@ -288,7 +287,7 @@ targets:
     info:
       path: FlyTrackWatch/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -300,7 +299,7 @@ targets:
       path: FlyTrackWatch/FlyTrackWatch.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.app.flytrack
+          - group.com.voylark.airbourne
   FlyTrackWatchComplication:
     type: app-extension
     platform: watchOS
@@ -328,7 +327,7 @@ targets:
     info:
       path: FlyTrackWatchComplication/Info.plist
       properties:
-        CFBundleDisplayName: HeyGate
+        CFBundleDisplayName: Airbourne
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -340,7 +339,7 @@ targets:
       path: FlyTrackWatchComplication/FlyTrackWatchComplication.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.app.flytrack
+          - group.com.voylark.airbourne
 schemes:
   FlyTrack:
     build:
@@ -352,7 +351,7 @@ schemes:
     run:
       config: Debug
       # Launch the app itself. Without this, Xcode can pick an extension (e.g. the Live Activity widget) and fail with
-      # "Failed to show Widget 'app.heygate.flytrack.activity'".
+      # "Failed to show Widget 'com.voylark.airbourne.activity'".
       executable: FlyTrack
     test:
       config: Debug

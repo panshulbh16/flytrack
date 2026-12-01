@@ -137,7 +137,7 @@ function setup(rc: RcSubscriber | null = null) {
 const giftPurchase = (over: Partial<RcEvent> = {}): Partial<RcEvent> => ({
   type: "NON_RENEWING_PURCHASE",
   app_user_id: BUYER,
-  product_id: "heygate_gift_year",
+  product_id: "airbourne_gift_year",
   transaction_id: "GPA.3300-1111-2222-33333",
   purchased_at_ms: NOW,
   entitlement_ids: null,
@@ -145,10 +145,10 @@ const giftPurchase = (over: Partial<RcEvent> = {}): Partial<RcEvent> => ({
 });
 
 Deno.test("gifts: product table and transaction ids", () => {
-  assertEquals(giftDays("heygate_gift_year"), 365);
-  assertEquals(giftDays("heygate_gift_trip"), 7);
-  assertEquals(giftDays("heygate_gift_trip:base"), 7);
-  assertEquals(giftDays("heygate_trip_pass"), null);
+  assertEquals(giftDays("airbourne_gift_year"), 365);
+  assertEquals(giftDays("airbourne_gift_trip"), 7);
+  assertEquals(giftDays("airbourne_gift_trip:base"), 7);
+  assertEquals(giftDays("airbourne_trip_pass"), null);
   assertEquals(giftDays(null), null);
   assertEquals(giftTransactionId({ id: "e1", type: "X", transaction_id: " T1 " }), "T1");
   assertEquals(giftTransactionId({ id: "e1", type: "X", transaction_id: "", original_transaction_id: "O1" }), "O1");
@@ -170,7 +170,7 @@ Deno.test("gifts: a gift purchase creates exactly one code and does not give the
   assertEquals(again.body.outcome, "gift_exists");
   assertEquals(store.gifts.length, 1);
   // a second purchase is a second code
-  await send(giftPurchase({ transaction_id: "GPA.second", product_id: "heygate_gift_trip" }));
+  await send(giftPurchase({ transaction_id: "GPA.second", product_id: "airbourne_gift_trip" }));
   assertEquals(store.gifts.map((g) => g.days), [365, 7]);
   assert(!JSON.stringify(logs).includes("ABCD-"), "codes are never logged");
 });
@@ -203,7 +203,7 @@ Deno.test("gifts: a refund voids an unused code; a redeemed one is kept and logg
     send({
       type: "CANCELLATION",
       app_user_id: BUYER,
-      product_id: "heygate_gift_year",
+      product_id: "airbourne_gift_year",
       transaction_id: txn,
       cancel_reason: "CUSTOMER_SUPPORT",
     });
@@ -222,11 +222,11 @@ Deno.test("gifts: a refund voids an unused code; a redeemed one is kept and logg
 Deno.test("gifts: other event types for gift products are ignored", async () => {
   const { deps } = setup();
   assertEquals(
-    await applyGiftEvent(deps, { id: "x", type: "EXPIRATION", product_id: "heygate_gift_trip" }),
+    await applyGiftEvent(deps, { id: "x", type: "EXPIRATION", product_id: "airbourne_gift_trip" }),
     "gift_ignored",
   );
   assertEquals(
-    await applyGiftEvent(deps, { id: "x", type: "NON_RENEWING_PURCHASE", product_id: "heygate_pro_yearly" }),
+    await applyGiftEvent(deps, { id: "x", type: "NON_RENEWING_PURCHASE", product_id: "airbourne_pro_yearly" }),
     "not_gift",
   );
 });
@@ -243,7 +243,7 @@ Deno.test("gifts: redeemed gift time survives the recipient's subscription expir
   const r = await send({
     type: "EXPIRATION",
     app_user_id: FRIEND,
-    product_id: "heygate_pro_monthly",
+    product_id: "airbourne_pro_monthly",
     entitlement_ids: ["pro"],
     expiration_at_ms: NOW + 5 * DAY,
   });
@@ -254,7 +254,7 @@ Deno.test("gifts: redeemed gift time survives the recipient's subscription expir
   await send({
     type: "CANCELLATION",
     app_user_id: FRIEND,
-    product_id: "heygate_pro_monthly",
+    product_id: "airbourne_pro_monthly",
     entitlement_ids: ["pro"],
     cancel_reason: "CUSTOMER_SUPPORT",
   });
@@ -264,7 +264,7 @@ Deno.test("gifts: redeemed gift time survives the recipient's subscription expir
   await send({
     type: "RENEWAL",
     app_user_id: FRIEND,
-    product_id: "heygate_pro_yearly",
+    product_id: "airbourne_pro_yearly",
     entitlement_ids: ["pro"],
     expiration_at_ms: NOW + 400 * DAY,
   });
@@ -275,7 +275,7 @@ Deno.test("gifts: redeemed gift time survives a RevenueCat refresh that has no e
   const { store, send } = setup({ entitlements: {} });
   await send(giftPurchase({ transaction_id: "T1" }));
   store.redeem(store.gifts[0].code, FRIEND);
-  const r = await send({ type: "EXPIRATION", app_user_id: FRIEND, product_id: "heygate_pro_monthly" });
+  const r = await send({ type: "EXPIRATION", app_user_id: FRIEND, product_id: "airbourne_pro_monthly" });
   assertEquals(r.body.outcome, "unchanged");
   assertEquals(store.profiles.get(FRIEND)!.proUntil!.getTime(), NOW + 365 * DAY);
 });
@@ -283,14 +283,14 @@ Deno.test("gifts: redeemed gift time survives a RevenueCat refresh that has no e
 Deno.test("gifts: decideFromEvent folds giftEnd in like a trip pass", () => {
   const cur: Entitlement = { plan: "pro", proUntil: new Date(NOW + 30 * DAY) };
   const d = decideFromEvent(
-    { id: "e", type: "EXPIRATION", product_id: "heygate_pro_monthly", entitlement_ids: ["pro"], expiration_at_ms: NOW },
+    { id: "e", type: "EXPIRATION", product_id: "airbourne_pro_monthly", entitlement_ids: ["pro"], expiration_at_ms: NOW },
     cur,
     { tripEnd: NOW + 2 * DAY, subExpiry: null, gifts: [{ redeemedAt: NOW - DAY, startsAt: NOW - DAY, days: 31 }] },
     new Date(NOW),
   );
   assertEquals(d, { kind: "set", grant: NOW + 30 * DAY, reason: "expired" });
   const past = decideFromEvent(
-    { id: "e", type: "EXPIRATION", product_id: "heygate_pro_monthly", entitlement_ids: ["pro"], expiration_at_ms: NOW },
+    { id: "e", type: "EXPIRATION", product_id: "airbourne_pro_monthly", entitlement_ids: ["pro"], expiration_at_ms: NOW },
     cur,
     { tripEnd: null, subExpiry: null, gifts: [{ redeemedAt: NOW - 8 * DAY, startsAt: NOW - 8 * DAY, days: 7 }] },
     new Date(NOW),
@@ -300,7 +300,7 @@ Deno.test("gifts: decideFromEvent folds giftEnd in like a trip pass", () => {
 
 Deno.test("gifts: TRANSFER moves store Pro but leaves redeemed gift time with the account", async () => {
   const { store, send } = setup();
-  await send(giftPurchase({ transaction_id: "T1", product_id: "heygate_gift_trip" }));
+  await send(giftPurchase({ transaction_id: "T1", product_id: "airbourne_gift_trip" }));
   store.profiles.set(FRIEND, { plan: "pro", proUntil: new Date(NOW + 100 * DAY), trialFlightId: null });
   store.redeem(store.gifts[0].code, FRIEND); // gift until NOW + 107 days
   await send({ type: "TRANSFER", transferred_from: [FRIEND], transferred_to: [BUYER] });
@@ -326,7 +326,7 @@ Deno.test("gifts: giftEnd lays gifts after the store Pro that really ran", () =>
 
 Deno.test("gifts: a refunded subscription does not survive behind a cheap gift (refund abuse)", async () => {
   const { store, send } = setup();
-  await send(giftPurchase({ transaction_id: "T1", product_id: "heygate_gift_trip" }));
+  await send(giftPurchase({ transaction_id: "T1", product_id: "airbourne_gift_trip" }));
   // FRIEND buys a year, redeems a 7-day gift on top (until year + 7 days), then gets the year refunded
   store.profiles.set(FRIEND, { plan: "pro", proUntil: new Date(NOW + 365 * DAY), trialFlightId: null });
   store.redeem(store.gifts[0].code, FRIEND);
@@ -334,7 +334,7 @@ Deno.test("gifts: a refunded subscription does not survive behind a cheap gift (
   await send({
     type: "CANCELLATION",
     app_user_id: FRIEND,
-    product_id: "heygate_pro_yearly",
+    product_id: "airbourne_pro_yearly",
     entitlement_ids: ["pro"],
     cancel_reason: "CUSTOMER_SUPPORT",
     event_timestamp_ms: NOW,
@@ -344,7 +344,7 @@ Deno.test("gifts: a refunded subscription does not survive behind a cheap gift (
   await send({
     type: "EXPIRATION",
     app_user_id: FRIEND,
-    product_id: "heygate_pro_yearly",
+    product_id: "airbourne_pro_yearly",
     entitlement_ids: ["pro"],
     expiration_at_ms: NOW,
   });
@@ -354,16 +354,16 @@ Deno.test("gifts: a refunded subscription does not survive behind a cheap gift (
 Deno.test("gifts: RevenueCat refresh after a refund keeps only the gift's own days", async () => {
   const refundedAt = new Date(NOW).toISOString();
   const { store, send } = setup({ entitlements: { pro: { expires_date: refundedAt } } });
-  await send(giftPurchase({ transaction_id: "T1", product_id: "heygate_gift_trip" }));
+  await send(giftPurchase({ transaction_id: "T1", product_id: "airbourne_gift_trip" }));
   store.profiles.set(FRIEND, { plan: "pro", proUntil: new Date(NOW + 365 * DAY), trialFlightId: null });
   store.redeem(store.gifts[0].code, FRIEND, NOW - DAY);
-  await send({ type: "CANCELLATION", app_user_id: FRIEND, product_id: "heygate_pro_yearly", entitlement_ids: ["pro"] });
+  await send({ type: "CANCELLATION", app_user_id: FRIEND, product_id: "airbourne_pro_yearly", entitlement_ids: ["pro"] });
   assertEquals(store.profiles.get(FRIEND)!.proUntil!.getTime(), NOW + 7 * DAY);
 });
 
 Deno.test("gifts: TRANSFER with recorded store events moves only the subscription, not the gift", async () => {
   const { store, send } = setup();
-  await send(giftPurchase({ transaction_id: "T1", product_id: "heygate_gift_trip" }));
+  await send(giftPurchase({ transaction_id: "T1", product_id: "airbourne_gift_trip" }));
   store.profiles.set(FRIEND, { plan: "pro", proUntil: new Date(NOW + 100 * DAY), trialFlightId: null });
   store.subExpiry = NOW + 100 * DAY;
   store.redeem(store.gifts[0].code, FRIEND); // stacked: until NOW + 107 days

@@ -262,7 +262,7 @@ class GmailScannerTest {
             textMessage("m2", "Booking", ticket("AI-102")),
         )
         api.onCall = {
-            // Disconnect Gmail (or HeyGate sign-out) lands while m2 is being fetched. The fakes never suspend.
+            // Disconnect Gmail (or Airbourne sign-out) lands while m2 is being fetched. The fakes never suspend.
             if (api.messageCalls == listOf("m1", "m2")) {
                 runBlocking {
                     store.clear()
