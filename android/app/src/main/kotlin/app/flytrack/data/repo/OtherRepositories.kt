@@ -1,5 +1,7 @@
 package app.flytrack.data.repo
 
+import app.flytrack.feature.calendarimport.CalendarImportStore
+import app.flytrack.feature.calendarimport.InMemoryCalendarImportStore
 import app.flytrack.core.model.Airport
 import app.flytrack.core.model.UserProfile
 import app.flytrack.core.result.ActionResult
@@ -215,6 +217,8 @@ class RoomLocalUserData @Inject constructor(
     private val transactions: TransactionRunner,
     // Lazy: a build with Gmail import off never needs its HTTP client until someone signs out.
     private val gmail: dagger.Lazy<GmailConnection>,
+    // Calendar import v2: the auto-pickup store (seen, dismissed, pending finds, promo, switch) is per user.
+    private val calendarImport: CalendarImportStore = InMemoryCalendarImportStore(),
 ) : LocalUserData {
     override suspend fun clear() {
         transactions.inTransaction {
@@ -227,5 +231,6 @@ class RoomLocalUserData @Inject constructor(
         // Gmail access was granted by the user who is leaving: revoke it, and drop suggestions, seen ids,
         // Gmail settings, the background check and its notifications.
         gmail.get().disconnect()
+        calendarImport.clear()
     }
 }

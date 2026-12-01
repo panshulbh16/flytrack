@@ -24,6 +24,8 @@ data class AddFlightPrefill(
     val routeFrom: String? = null,
     /** Arrival airport (IATA) of that suggestion, when the calendar named one. */
     val routeTo: String? = null,
+    /** Calendar import v2: a past calendar flight opens with "Add a past flight" switched on (P3 B6). */
+    val past: Boolean = false,
 ) {
     val isEmpty: Boolean get() = flight.isNullOrBlank() && date.isNullOrBlank() && pnr.isNullOrBlank()
 

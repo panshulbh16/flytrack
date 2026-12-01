@@ -61,7 +61,7 @@
 		<string>whatsapp</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>HeyGate looks through your calendar for flights so you can add them in one tap. Nothing is uploaded or changed.</string>
+	<string>HeyGate looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>HeyGate reads the barcode on your boarding pass to add the flight.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>

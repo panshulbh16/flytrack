@@ -156,4 +156,34 @@ class PassportTest {
         assertNull(MonthCount("2026-13", 1).monthNumber)
         assertEquals(3, MonthCount("2026-03", 1).monthNumber)
     }
+
+    // ---- calendar import v2 -----------------------------------------------------------------------
+
+    @Test
+    fun `sources default to all tracked and are read when sent`() {
+        assertEquals(PassportSources(tracked = 14, calendar = 0), pro.sources)
+        val withSources = parsePassport(
+            Json.parseToJsonElement("""{"scope":"all","flights":5,"sources":{"tracked":2,"calendar":3}}""").jsonObject,
+            fallbackYear = 2026,
+        )
+        assertEquals(PassportSources(tracked = 2, calendar = 3), withSources.sources)
+    }
+
+    @Test
+    fun `a longest flight from an unnumbered calendar leg is kept with its route`() {
+        val p = parsePassport(
+            Json.parseToJsonElement(
+                """{"scope":"all","flights":1,"longest":{"flight_id":null,"logbook_id":"9f1c","carrier":"","number":"","dep":"BLR","arr":"COK","distance_km":351}}""",
+            ).jsonObject,
+            fallbackYear = 2026,
+        )
+        val longest = p.longest!!
+        assertNull(longest.flightId)
+        assertEquals("9f1c", longest.logbookId)
+        assertEquals("", longest.carrier)
+        assertFalse(longest.hasNumber)
+        assertEquals("BLR", longest.dep)
+        assertEquals(351, longest.distanceKm)
+        assertTrue(pro.longest!!.hasNumber)
+    }
 }

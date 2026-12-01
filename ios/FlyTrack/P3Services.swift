@@ -377,13 +377,16 @@ struct P3UnexpectedAnswer: Error {}
 
 // MARK: - device calendar (A3)
 
-/// Read-only EventKit access. Full access is asked only when the user taps "Scan my calendar" (contract A3); the
-/// Info.plist reason is `NSCalendarsFullAccessUsageDescription`.
+/// Read-only EventKit access. Full access is asked only when the user taps "Find my flights" or "Allow calendar
+/// access" (calendar import v2); the Info.plist reason is `NSCalendarsFullAccessUsageDescription`.
 @MainActor
 final class DeviceCalendar: DeviceCalendarReading {
-    /// A busy calendar has a few thousand events a year; more than this is cut (the screen says so).
-    static let maxEvents = 5_000
+    /// Two years of a busy calendar; more than this is cut (the screen says so).
+    static let maxEvents = 10_000
     private var store = EKEventStore()
+    /// The store was made while full access was granted. A store made before (access turned on later in iOS
+    /// Settings, not through our prompt) does not see events, so `events` replaces it once.
+    private var storeHasAccess = EKEventStore.authorizationStatus(for: .event) == .fullAccess
 
     func authorization() -> CalendarAuthorization {
         switch EKEventStore.authorizationStatus(for: .event) {
@@ -400,7 +403,10 @@ final class DeviceCalendar: DeviceCalendarReading {
         do {
             let granted = try await store.requestFullAccessToEvents()
             // A store created before access was granted does not see events; start from a fresh one.
-            if granted { store = EKEventStore() }
+            if granted {
+                store = EKEventStore()
+                storeHasAccess = true
+            }
             return granted
         } catch {
             return false
@@ -409,12 +415,25 @@ final class DeviceCalendar: DeviceCalendarReading {
 
     func events(from: Date, to: Date) async -> DeviceCalendarRead {
         guard authorization() == .fullAccess else { return .noPermission }
+        if !storeHasAccess {
+            store = EKEventStore()
+            storeHasAccess = true
+        }
         let calendars = store.calendars(for: .event)
         if calendars.isEmpty { return .events([], truncated: false) }
         let predicate = store.predicateForEvents(withStart: from, end: to, calendars: calendars)
         let found = store.events(matching: predicate)
         let truncated = found.count > Self.maxEvents
-        let events = found.prefix(Self.maxEvents).map(Self.calendarEvent)
+        var kept = found
+        if truncated {
+            // As on Android: the cap drops the oldest past events, never the upcoming ones. Ahead soonest first,
+            // then the past newest first.
+            let now = Date()
+            let ahead = found.filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }
+            let back = found.filter { $0.endDate <= now }.sorted { $0.startDate > $1.startDate }
+            kept = ahead + back
+        }
+        let events = kept.prefix(Self.maxEvents).map(Self.calendarEvent)
         return .events(Array(events), truncated: truncated)
     }
 

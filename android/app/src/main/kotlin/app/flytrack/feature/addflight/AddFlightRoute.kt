@@ -64,6 +64,7 @@ fun AddFlightRoute(
     prefillGmailSuggestionId: String? = null,
     prefillFrom: String? = null,
     prefillTo: String? = null,
+    prefillPast: Boolean = false,
 ) {
     val prefill = AddFlightPrefill(
         flight = prefillFlight,
@@ -74,6 +75,7 @@ fun AddFlightRoute(
         gmailSuggestionId = prefillGmailSuggestionId,
         routeFrom = prefillFrom,
         routeTo = prefillTo,
+        past = prefillPast,
     )
     val viewModel = hiltViewModel<AddFlightViewModel, AddFlightViewModel.Factory>(
         creationCallback = { factory -> factory.create(prefill) },

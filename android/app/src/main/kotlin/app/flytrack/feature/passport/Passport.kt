@@ -24,7 +24,24 @@ enum class PassportScope(val wire: String) {
 data class CountedAirport(val iata: String, val count: Int)
 data class CountedAirline(val carrier: String, val name: String?, val count: Int)
 data class CountedAircraft(val model: String, val count: Int)
-data class LongestFlight(val flightId: String?, val carrier: String, val number: String, val dep: String, val arr: String, val distanceKm: Int)
+/**
+ * [carrier] and [number] are empty for an unnumbered calendar leg. [flightId] is null for a logbook leg (then
+ * [logbookId] is set): such a longest flight is not tappable.
+ */
+data class LongestFlight(
+    val flightId: String?,
+    val carrier: String,
+    val number: String,
+    val dep: String,
+    val arr: String,
+    val distanceKm: Int,
+    val logbookId: String? = null,
+) {
+    val hasNumber: Boolean get() = carrier.isNotEmpty() && number.isNotEmpty()
+}
+
+/** Where the counted flights came from: tracked `user_flights` or calendar logbook legs. */
+data class PassportSources(val tracked: Int, val calendar: Int)
 data class TopRoute(val dep: String, val arr: String, val count: Int)
 data class WorstDelay(val carrier: String, val number: String, val depDelayMin: Int)
 data class DelayStats(val totalMin: Int, val onTimePct: Int?, val worst: WorstDelay?)
@@ -60,6 +77,8 @@ data class Passport(
     val firstFlightDate: String?,
     /** P3 B12: off-block to on-block minutes (crew mode shows block hours); 0 when the server has none. */
     val blockMinutes: Int = 0,
+    /** Calendar import v2: tracked vs calendar flights. Defaults to all tracked when the server sends none. */
+    val sources: PassportSources = PassportSources(tracked = flights, calendar = 0),
 ) {
     val isEmpty: Boolean get() = flights == 0
 }
@@ -86,7 +105,10 @@ private data class PassportDto(
     @SerialName("by_month") val byMonth: List<MonthDto>? = null,
     @SerialName("first_flight_date") val firstFlightDate: String? = null,
     @SerialName("block_minutes") val blockMinutes: Int = 0,
+    val sources: SourcesDto? = null,
 )
+
+@Serializable private data class SourcesDto(val tracked: Int? = null, val calendar: Int? = null)
 
 @Serializable private data class AirportCountDto(val iata: String? = null, val count: Int = 0)
 @Serializable private data class AirlineCountDto(val carrier: String? = null, val name: String? = null, val count: Int = 0)
@@ -95,6 +117,7 @@ private data class PassportDto(
 @Serializable
 private data class LongestDto(
     @SerialName("flight_id") val flightId: String? = null,
+    @SerialName("logbook_id") val logbookId: String? = null,
     val carrier: String? = null,
     val number: String? = null,
     val dep: String? = null,
@@ -146,10 +169,11 @@ fun parsePassport(json: JsonObject, fallbackYear: Int): Passport {
         },
         aircraft = dto.aircraft.orEmpty().mapNotNull { a -> a.model?.takeIf { it.isNotBlank() }?.let { CountedAircraft(it, a.count) } },
         longest = dto.longest?.let { l ->
-            if (l.carrier == null || l.number == null || l.dep == null || l.arr == null || l.distanceKm == null) {
+            // A calendar leg without a number has "" carrier and number: kept, shown by its route only.
+            if (l.dep.isNullOrBlank() || l.arr.isNullOrBlank() || l.distanceKm == null) {
                 null
             } else {
-                LongestFlight(l.flightId, l.carrier, l.number, l.dep, l.arr, l.distanceKm)
+                LongestFlight(l.flightId, l.carrier.orEmpty(), l.number.orEmpty(), l.dep, l.arr, l.distanceKm, l.logbookId)
             }
         },
         topRoute = dto.topRoute?.let { r -> if (r.dep == null || r.arr == null) null else TopRoute(r.dep, r.arr, r.count) },
@@ -165,6 +189,10 @@ fun parsePassport(json: JsonObject, fallbackYear: Int): Passport {
         byMonth = dto.byMonth.orEmpty().mapNotNull { m -> m.month?.let { MonthCount(it, m.flights) } },
         firstFlightDate = dto.firstFlightDate,
         blockMinutes = dto.blockMinutes.coerceAtLeast(0),
+        sources = PassportSources(
+            tracked = (dto.sources?.tracked ?: dto.flights).coerceAtLeast(0),
+            calendar = (dto.sources?.calendar ?: 0).coerceAtLeast(0),
+        ),
     )
 }
 

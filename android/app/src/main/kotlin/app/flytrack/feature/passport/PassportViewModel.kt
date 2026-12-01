@@ -2,6 +2,10 @@ package app.flytrack.feature.passport
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.flytrack.core.result.ActionResult
+import app.flytrack.feature.calendarimport.LogbookLeg
+import app.flytrack.feature.calendarimport.LogbookRepository
+import app.flytrack.feature.calendarimport.LogbookResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,15 +35,22 @@ data class PassportUiState(
     val refreshing: Boolean = false,
     /** The overview tab's label: "All time" once the server said so, else "Last 12 months" (free). */
     val overviewIsAllTime: Boolean = false,
+    /** Calendar import v2: the legs added from the calendar (`my_logbook`), newest first. */
+    val logbook: List<LogbookLeg> = emptyList(),
+    /** One-off feedback of a removal, shown as a snackbar. */
+    val logbookMessage: LogbookMessage? = null,
 ) {
     val yearCard: YearInReviewCardModel?
         get() = (content as? PassportContent.Loaded)?.passport?.toYearInReviewCard(today)
 }
 
+enum class LogbookMessage { REMOVED, REMOVE_FAILED }
+
 @HiltViewModel
 class PassportViewModel @Inject constructor(
     private val repository: PassportRepository,
     clock: Clock,
+    private val logbook: LogbookRepository = LogbookRepository.None,
 ) : ViewModel() {
 
     private val today = passportToday(clock.now())
@@ -51,6 +62,7 @@ class PassportViewModel @Inject constructor(
 
     init {
         load(PassportTab.OVERVIEW, force = false)
+        loadLogbook()
     }
 
     fun selectTab(tab: PassportTab) {
@@ -58,7 +70,37 @@ class PassportViewModel @Inject constructor(
         load(tab, force = false)
     }
 
-    fun refresh() = load(_uiState.value.tab, force = true)
+    fun refresh() {
+        load(_uiState.value.tab, force = true)
+        loadLogbook()
+    }
+
+    /** "Remove from Passport" on a calendar leg (after the confirm dialog). */
+    fun removeLogbookLeg(id: String) {
+        viewModelScope.launch {
+            val result = logbook.deleteLeg(id)
+            // NotFound: it is gone already (another device), which is what the user wanted.
+            val ok = result == ActionResult.Success || result == ActionResult.NotFound
+            _uiState.update { it.copy(logbookMessage = if (ok) LogbookMessage.REMOVED else LogbookMessage.REMOVE_FAILED) }
+            if (ok) {
+                loaded.clear()
+                load(_uiState.value.tab, force = true)
+                loadLogbook()
+            }
+        }
+    }
+
+    fun logbookMessageShown() {
+        _uiState.update { it.copy(logbookMessage = null) }
+    }
+
+    private fun loadLogbook() {
+        viewModelScope.launch {
+            // A failure keeps what is shown; the section is extra, the Passport works without it.
+            val result = logbook.myLogbook() as? LogbookResult.Loaded ?: return@launch
+            _uiState.update { it.copy(logbook = result.logbook.legs) }
+        }
+    }
 
     private fun load(tab: PassportTab, force: Boolean) {
         val cached = loaded[tab]

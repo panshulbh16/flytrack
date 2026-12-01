@@ -251,16 +251,21 @@ final class CalendarSuggestionTests: XCTestCase {
             event("b", "Flight from Bengaluru to Kochi", start: "2026-11-29T09:00:00+05:30", end: "2026-11-29T10:10:00+05:30"),
             event("c", "Flight to Singapore", start: nil, end: nil),
         ].flatMap(parser.candidates)
-        let list = buildCalendarSuggestions(candidates, tracked: [], today: today)
-        XCTAssertEqual(list.count, 3)
+        let finds = buildCalendarFinds(candidates, trackedUpcoming: [], known: .empty, today: today)
+        let list = finds.upcoming
+        XCTAssertEqual(list.count, 2, "no date: the find is dropped")
+        XCTAssertTrue(finds.past.isEmpty)
         XCTAssertEqual(list[0].action, .byNumber(flight: "6E 2341", date: LocalDate(year: 2026, month: 11, day: 28)))
+        XCTAssertEqual(list[0].confidence, .confident)
+        XCTAssertTrue(list[0].selected)
         XCTAssertEqual(list[0].departTime, "06:00")
-        XCTAssertEqual(list[0].prefill, AddFlightPrefill(flight: "6E 2341", date: "2026-11-28", source: .calendar))
+        XCTAssertEqual(list[0].action.prefill, AddFlightPrefill(flight: "6E 2341", date: "2026-11-28", source: .calendar))
         XCTAssertEqual(list[1].action, .byRoute(from: "BLR", to: "COK", date: LocalDate(year: 2026, month: 11, day: 29)))
-        XCTAssertEqual(list[1].prefill?.routeFrom, "BLR")
-        XCTAssertEqual(list[1].prefill?.isRoute, true)
-        XCTAssertEqual(list[2].action, .needsDetails, "no date: nothing to search")
-        XCTAssertNil(list[2].prefill)
+        XCTAssertEqual(list[1].confidence, .needsDetails)
+        XCTAssertFalse(list[1].selected)
+        XCTAssertEqual(list[1].action.prefill?.routeFrom, "BLR")
+        XCTAssertEqual(list[1].action.prefill?.isRoute, true)
+        XCTAssertFalse(list.contains { $0.id == "device:c" })
     }
 
     func testPastDuplicatesAndTrackedFlights() {
@@ -271,10 +276,12 @@ final class CalendarSuggestionTests: XCTestCase {
             event("r", "Flight DEL → BOM", start: "2026-11-28T09:00:00+05:30", end: "2026-11-28T11:00:00+05:30"),
         ].flatMap(parser.candidates)
         let tracked = [p3Flight(id: "x", number: "2341", date: "2026-11-28")]
-        let list = buildCalendarSuggestions(candidates, tracked: tracked, today: today)
-        XCTAssertEqual(list.map(\.id), ["device:a", "device:r"], "past dropped, same number and date once")
-        XCTAssertTrue(list[0].alreadyTracked)
-        XCTAssertTrue(list[1].alreadyTracked, "route match: same departure airport, arrival and date")
+        let finds = buildCalendarFinds(candidates, trackedUpcoming: tracked, known: .empty, today: today)
+        XCTAssertEqual(finds.past.map(\.id), ["device:old"], "past finds are kept now")
+        // Same number and date once; the unnumbered DEL → BOM on the same day is the same flight (rule 1.1).
+        XCTAssertEqual(finds.upcoming.map(\.id), ["device:a"])
+        XCTAssertEqual(finds.upcoming[0].state, .tracked)
+        XCTAssertFalse(finds.upcoming[0].selected)
     }
 
     func testCandidateDateUsesStatedTimeThenAllDayThenStart() throws {
@@ -315,7 +322,9 @@ final class CalendarImportModelTests: XCTestCase {
     private let clock = ManualClock(parseInstant("2026-11-26T04:00:00Z")!)
 
     private func model(_ device: FakeDeviceCalendar, _ flights: FakeFlights = FakeFlights()) -> CalendarImportModel {
-        CalendarImportModel(calendar: device, airports: FixedCatalog(), flights: flights, clock: clock, homeTimeZone: "Asia/Kolkata")
+        CalendarImportModel(
+            calendar: device, airports: FixedCatalog(), flights: flights, logbook: FakeLogbook(), clock: clock, homeTimeZone: "Asia/Kolkata"
+        )
     }
 
     func testNoPromptBeforeTheTap() async {
@@ -326,7 +335,7 @@ final class CalendarImportModelTests: XCTestCase {
         XCTAssertEqual(device.requests, 0)
     }
 
-    func testTapAsksThenScansTheNextYear() async throws {
+    func testTapAsksThenScansTwoYears() async throws {
         let device = FakeDeviceCalendar()
         device.read = .events([CalendarEvent(
             id: "e1", summary: "Flight 6E 2341 DEL → BOM",
@@ -335,12 +344,14 @@ final class CalendarImportModelTests: XCTestCase {
         let m = model(device)
         await m.scanTapped()
         XCTAssertEqual(device.requests, 1)
-        guard case .results(let suggestions, let read, let truncated) = m.state else { return XCTFail("\(m.state)") }
-        XCTAssertEqual(read, 2)
-        XCTAssertFalse(truncated)
-        XCTAssertEqual(suggestions.map(\.flight), ["6E 2341"])
+        guard case .results(let results) = m.state else { return XCTFail("\(m.state)") }
+        XCTAssertEqual(results.eventsRead, 2)
+        XCTAssertFalse(results.truncated)
+        XCTAssertEqual(results.finds.upcoming.map(\.flight), ["6E 2341"])
+        XCTAssertTrue(results.finds.past.isEmpty)
         let range = try XCTUnwrap(device.ranges.first)
-        XCTAssertEqual(range.1.timeIntervalSince(range.0), 366 * 86_400, accuracy: 1)
+        XCTAssertEqual(range.1.timeIntervalSince(range.0), 732 * 86_400, accuracy: 1)
+        XCTAssertEqual(range.0, clock.now().addingTimeInterval(-366 * 86_400))
     }
 
     func testRefusalAndRestriction() async {
@@ -367,12 +378,12 @@ final class CalendarImportModelTests: XCTestCase {
         let flights = FakeFlights()
         let m = model(device, flights)
         await m.start()
-        guard case .results(let before, _, true) = m.state else { return XCTFail("\(m.state)") }
-        XCTAssertEqual(before.first?.alreadyTracked, false)
+        guard case .results(let before) = m.state, before.truncated else { return XCTFail("\(m.state)") }
+        XCTAssertEqual(before.finds.upcoming.first?.state, .new)
         flights.tracked = [details(p3Flight(id: "x"))]
         await m.refreshTracked()
-        guard case .results(let after, _, _) = m.state else { return XCTFail("\(m.state)") }
-        XCTAssertEqual(after.first?.alreadyTracked, true)
+        guard case .results(let after) = m.state else { return XCTFail("\(m.state)") }
+        XCTAssertEqual(after.finds.upcoming.first?.state, .tracked)
     }
 
     func testUnavailableCalendar() async {

@@ -195,7 +195,11 @@ class OtherRepositoriesTest {
         settings.setGmailAccountEmail("me@gmail.com")
         gmailStore.insert(listOf(GmailFixtures.suggestion()))
 
-        RoomLocalUserData(db.flightDao, db.trackedDao, db.profileDao, settings, db.transactions, { gmail }).clear()
+        val calendarImport = app.flytrack.feature.calendarimport.InMemoryCalendarImportStore(
+            app.flytrack.feature.calendarimport.CalendarPickupState(autoPickup = false, promoDone = true, lastScanAt = 5),
+        )
+
+        RoomLocalUserData(db.flightDao, db.trackedDao, db.profileDao, settings, db.transactions, { gmail }, calendarImport).clear()
 
         assertTrue(db.flights.value.isEmpty())
         assertTrue(db.tracked.value.isEmpty())
@@ -208,5 +212,7 @@ class OtherRepositoriesTest {
         assertNull(settings.gmailAccountEmail.first())
         assertEquals(1, gmailWork.cancelled)
         assertEquals(1, gmailNotifier.cancelAllCalls)
+        // Calendar import v2: the auto-pickup store is per user and goes back to its defaults.
+        assertEquals(app.flytrack.feature.calendarimport.CalendarPickupState(), calendarImport.current)
     }
 }
