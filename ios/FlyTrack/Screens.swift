@@ -77,6 +77,7 @@ struct FlightsScreen: View {
                 if gmail == nil { gmail = GmailImportStore(model: shell.gmailModel()) }
                 await gmail?.refresh()
             }
+            await shell.calendarImport.refreshBanner()
             await askForNotifications()
             // The progress line and its offline estimate move with the clock: re-render from the cache each minute.
             while !Task.isCancelled {
@@ -106,6 +107,13 @@ struct FlightsScreen: View {
                         .padding(.horizontal, 24)
                         .padding(.top, 16)
                 }
+                // Calendar import v2: new flights found by the quiet re-scan, under the Gmail card.
+                if !shell.calendarImport.bannerEntries.isEmpty {
+                    calendarBanner(store)
+                        .flyCard(padding: 12)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 16)
+                }
                 empty
             }
         } else {
@@ -117,6 +125,23 @@ struct FlightsScreen: View {
                     if let gmail, !gmail.state.suggestions.isEmpty {
                         FoundInGmailCard(shell: shell, store: gmail)
                             .flyCard(padding: 12)
+                    }
+                    // Calendar import v2: the banner of new calendar flights, then the one-time card (the empty
+                    // state has its own button, so the card shows only with flights in the list).
+                    if !shell.calendarImport.bannerEntries.isEmpty {
+                        calendarBanner(store)
+                            .flyCard(padding: 12)
+                    }
+                    if showsCalendarPromo {
+                        CalendarPromoCard(
+                            find: {
+                                shell.calendarImport.setPromoDone()
+                                shell.path.append(Route.calendarImport)
+                            },
+                            notNow: { shell.calendarImport.setPromoDone() }
+                        )
+                        .flyCard(padding: 12)
+                        .transition(.opacity)
                     }
                     if showsSkeleton(store.state) {
                         // First load: placeholder cards with a light sweep instead of a spinner.
@@ -150,12 +175,31 @@ struct FlightsScreen: View {
                 .padding(.bottom, 96)
                 // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
                 .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
+                .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
+                .motionAnimation(FlyMotion.standard, value: showsCalendarPromo)
             }
             .refreshable {
                 await store.refresh(session: shell.session)
                 await gmail?.refresh()
+                await shell.calendarImport.refreshBanner()
             }
         }
+    }
+
+    /// Calendar import v2 section 7.1: once, while the calendar is not shared and the list has flights.
+    private var showsCalendarPromo: Bool {
+        let center = shell.calendarImport
+        return !center.pickup.promoDone && !center.hasAccess
+    }
+
+    /// Calendar import v2 section 6.4: Track one, Review many, or Dismiss.
+    private func calendarBanner(_ store: FlightsStore) -> some View {
+        CalendarPickupBanner(
+            center: shell.calendarImport,
+            openAdd: { prefill in shell.path.append(Route.add(prefill)) },
+            review: { shell.path.append(Route.calendarImport) },
+            tracked: { Task { await store.reload(session: shell.session) } }
+        )
     }
 
     /// A flight card in the list: zooms into its detail, and fades a little at the scroll edges.
@@ -182,9 +226,26 @@ struct FlightsScreen: View {
             Text(String(localized: "Add a flight number, or import a ticket, and HeyGate will watch the gate, delays and baggage belt."))
                 .font(FlyFont.sans(16, relativeTo: .body))
                 .multilineTextAlignment(.center)
+            // Calendar import v2 section 7.1: "Find my flights" (free; asks for calendar access only on the next tap).
+            Text(String(localized: "Already booked? We can find it in your calendar."))
+                .font(FlyFont.sans(15, relativeTo: .subheadline))
+                .foregroundStyle(FlyColor.muted)
+                .multilineTextAlignment(.center)
+                .padding(.top, 8)
+            Button {
+                shell.path.append(Route.calendarImport)
+            } label: {
+                Label(String(localized: "Find my flights"), systemImage: "calendar")
+                    .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .foregroundStyle(FlyColor.paper)
+            .hitTarget()
             ImportTicketButton(shell: shell)
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(FlyColor.paper)
+                .buttonStyle(.bordered)
                 .hitTarget()
             Button(String(localized: "Scan boarding pass")) { shell.path.append(Route.scanBoardingPass) }
                 .buttonStyle(.bordered)
@@ -1244,7 +1305,10 @@ struct SettingsScreen: View {
                         .listRowBackground(FlyColor.paperRaised)
                     CalendarSettingsSection(shell: shell)
                         .listRowBackground(FlyColor.paperRaised)
-                    // P3: crew mode, Passport sharing, family, calendar import.
+                    // Calendar import v2 section 7.6: auto-pickup, access and Scan again.
+                    CalendarImportSettingsSection(shell: shell, center: shell.calendarImport)
+                        .listRowBackground(FlyColor.paperRaised)
+                    // P3: crew mode, Passport sharing, family.
                     P3SettingsSection(shell: shell)
                         .listRowBackground(FlyColor.paperRaised)
                     // P4: planes near me, TripIt, gift codes.

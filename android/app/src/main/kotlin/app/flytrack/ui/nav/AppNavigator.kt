@@ -40,8 +40,14 @@ interface AppNavigator {
     /** P3 A3: calendar import. */
     fun openCalendarImport() = Unit
 
-    /** P3 A3: add-flight filled in from a calendar suggestion (flight number, or route without one), source calendar. */
-    fun openAddFlightFromCalendar(flight: String?, date: String, from: String?, to: String?) = Unit
+    /**
+     * Calendar import: add-flight filled in from a find (flight number, or route without one), source calendar.
+     * [past] opens it with "Add a past flight" on.
+     */
+    fun openAddFlightFromCalendar(flight: String?, date: String, from: String?, to: String?, past: Boolean = false) = Unit
+
+    /** Back to the Flights list (the finish state's "Done"). */
+    fun openFlightsList() = back()
 
     /** P3 B10: compare Passports with a friend. */
     fun openFriendPassport(friendId: String, friendName: String?) = Unit

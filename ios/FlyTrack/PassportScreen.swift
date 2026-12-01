@@ -11,6 +11,9 @@ struct PassportScreen: View {
     @State private var palette = CardPalette.light
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
+    /// Calendar import v2 section 7.7: legs added from the calendar (`my_logbook()`), loaded with the passport.
+    @State private var logbookLegs: [LogbookLeg] = []
+    @State private var logbookMessage: String?
 
     var body: some View {
         PaperScreen {
@@ -32,6 +35,24 @@ struct PassportScreen: View {
                 store = PassportStore(model: PassportModel(source: shell.passport, clock: shell.clock, tab: initialTab))
             }
             await store?.load()
+            await loadLogbook()
+        }
+    }
+
+    private func loadLogbook() async {
+        // Offline or not configured: keep what is on screen.
+        if case .ok(let book) = await shell.calendarImport.logbook.myLogbook() { logbookLegs = book.legs }
+    }
+
+    /// "Remove from Passport": deletes the leg, then reloads both the passport and the logbook.
+    private func removeLeg(_ leg: LogbookLeg, store: PassportStore) async {
+        if case .ok(true) = await shell.calendarImport.logbook.deleteLeg(id: leg.id) {
+            logbookMessage = String(localized: "Removed from your Passport")
+            logbookLegs.removeAll { $0.id == leg.id }
+            await store.refresh()
+            await loadLogbook()
+        } else {
+            logbookMessage = String(localized: "Couldn't remove it. Try again.")
         }
     }
 
@@ -56,10 +77,19 @@ struct PassportScreen: View {
                 } else if let problem = state.problem {
                     problemView(problem, store: store)
                 }
+                LogbookSection(legs: logbookLegs) { leg in Task { await removeLeg(leg, store: store) } }
+                if let logbookMessage {
+                    Text(logbookMessage)
+                        .font(FlyFont.sans(14, relativeTo: .subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
             }
             .padding(20)
         }
-        .refreshable { await store.refresh() }
+        .refreshable {
+            await store.refresh()
+            await loadLogbook()
+        }
     }
 
     private func overviewTabTitle(_ state: PassportState) -> String {
@@ -169,8 +199,8 @@ struct PassportScreen: View {
                 highlightRow(String(localized: "Block hours"), String(localized: "\(blockHours(minutes: passport.blockMinutes)) h"))
             }
             if let longest = passport.longest {
-                highlightRow(String(localized: "Longest flight"),
-                             "\(longest.carrier) \(longest.number) · \(longest.dep) → \(longest.arr) · \(longest.distanceKm.formatted()) km")
+                // A calendar leg without a number shows the route only (calendar import v2).
+                highlightRow(String(localized: "Longest flight"), "\(longest.routeLabel) · \(longest.distanceKm.formatted()) km")
             }
             if let route = passport.topRoute {
                 highlightRow(String(localized: "Most flown route"), String(localized: "\(route.dep) → \(route.arr), \(route.count) times"))

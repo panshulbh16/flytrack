@@ -93,9 +93,11 @@ class AddFlightViewModel @AssistedInject constructor(
 
     init {
         val today = clock.today(homeTimeZone.id)
-        val selectable = selectableDates(today, clock.now())
-        upcomingDates = selectable
+        upcomingDates = selectableDates(today, clock.now())
         pastDates = pastSelectableDates(today, clock.now())
+        // A past prefill (calendar import v2) opens with the past-flight toggle on and the past date range.
+        val pastPrefill = prefill.past && !prefill.isRoutePrefill
+        val selectable = if (pastPrefill) pastDates else upcomingDates
         val routeDates = routeSelectableDates(today, clock.now())
         val routePrefill = prefill.isRoutePrefill
         val resolved = if (routePrefill) {
@@ -120,6 +122,7 @@ class AddFlightViewModel @AssistedInject constructor(
                 prefillNotice = resolved.notice,
                 isFromTicket = !prefill.isEmpty,
                 mode = if (routePrefill) AddFlightMode.ROUTE else AddFlightMode.FLIGHT_NUMBER,
+                pastFlight = pastPrefill,
                 route = RouteForm(date = routeDate, firstSelectableDate = routeDates.start, lastSelectableDate = routeDates.endInclusive),
             ).withFlightInput(resolved.flightInput),
         )

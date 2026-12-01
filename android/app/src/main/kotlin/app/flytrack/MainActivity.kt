@@ -34,6 +34,7 @@ import app.flytrack.data.repo.SessionState
 import app.flytrack.data.repo.SettingsStore
 import app.flytrack.feature.checkin.KEY_CHECKIN_URL
 import app.flytrack.feature.checkin.openCheckinPageFromPush
+import app.flytrack.feature.calendarimport.CalendarAutoPickup
 import app.flytrack.feature.gmailimport.GmailAppOpenCheck
 import app.flytrack.feature.tripit.TripItDeepLinks
 import app.flytrack.ui.components.BackendNotConfiguredBanner
@@ -57,6 +58,9 @@ class MainActivity : ComponentActivity() {
 
     // Lazy: a build with Gmail import off never builds the scanner or its HTTP client.
     @Inject lateinit var gmailAppOpenCheck: dagger.Lazy<GmailAppOpenCheck>
+
+    // Calendar import v2: quiet re-scan of the calendar (12-hour throttle, only with the permission already granted).
+    @Inject lateinit var calendarAutoPickup: dagger.Lazy<CalendarAutoPickup>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,6 +128,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (BuildConfig.GMAIL_IMPORT_ENABLED) gmailAppOpenCheck.get().onForeground()
+        calendarAutoPickup.get().onForeground()
     }
 
     private fun Intent.toIncomingIntent(): IncomingIntent {

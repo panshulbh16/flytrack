@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -26,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.feature.billing.ui.LocalCrewMode
+import app.flytrack.feature.calendarimport.LogbookSection
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.billing.ui.LocalProState
@@ -88,6 +92,8 @@ fun PassportRoute(onBack: () -> Unit, viewModel: PassportViewModel = hiltViewMod
         onTab = viewModel::selectTab,
         onRefresh = viewModel::refresh,
         onUpgrade = paywall::openPaywall,
+        onRemoveLogbookLeg = viewModel::removeLogbookLeg,
+        onLogbookMessageShown = viewModel::logbookMessageShown,
     )
 }
 
@@ -100,8 +106,25 @@ fun PassportScreen(
     onTab: (PassportTab) -> Unit,
     onRefresh: () -> Unit,
     onUpgrade: () -> Unit,
+    onRemoveLogbookLeg: (String) -> Unit = {},
+    onLogbookMessageShown: () -> Unit = {},
 ) {
-    Scaffold(topBar = { FlyTrackTopBar(title = stringResource(R.string.passport_title), onBack = onBack) }) { padding ->
+    val snackbars = remember { SnackbarHostState() }
+    val message = state.logbookMessage
+    val messageText = when (message) {
+        null -> null
+        LogbookMessage.REMOVED -> stringResource(R.string.calendarimport_passport_removed)
+        LogbookMessage.REMOVE_FAILED -> stringResource(R.string.calendarimport_passport_remove_failed)
+    }
+    LaunchedEffect(message) {
+        if (messageText == null) return@LaunchedEffect
+        snackbars.showSnackbar(messageText)
+        onLogbookMessageShown()
+    }
+    Scaffold(
+        topBar = { FlyTrackTopBar(title = stringResource(R.string.passport_title), onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbars) },
+    ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(state, overviewAllTime, onTab)
             val content = state.content
@@ -134,7 +157,7 @@ fun PassportScreen(
                             )
                         }
                     } else {
-                        PassportContentView(passport, state, onUpgrade)
+                        PassportContentView(passport, state, onUpgrade, onRemoveLogbookLeg)
                     }
                 }
             }
@@ -160,7 +183,7 @@ private fun TabRow(state: PassportUiState, overviewAllTime: Boolean, onTab: (Pas
 }
 
 @Composable
-private fun PassportContentView(passport: Passport, state: PassportUiState, onUpgrade: () -> Unit) {
+private fun PassportContentView(passport: Passport, state: PassportUiState, onUpgrade: () -> Unit, onRemoveLogbookLeg: (String) -> Unit) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
     Column(
         Modifier
@@ -237,6 +260,10 @@ private fun PassportContentView(passport: Passport, state: PassportUiState, onUp
             }
         }
         Section { Co2Block(passport, numbers) }
+        // Calendar import v2: legs added from the calendar, with "Remove from Passport".
+        if (state.logbook.isNotEmpty()) {
+            Section { LogbookSection(state.logbook, onRemoveLogbookLeg) }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -332,7 +359,12 @@ private fun Highlights(passport: Passport, numbers: NumberFormat) {
     passport.longest?.let {
         Highlight(
             stringResource(R.string.passport_longest),
-            stringResource(R.string.passport_longest_value, it.carrier, it.number, it.dep, it.arr, numbers.format(it.distanceKm)),
+            if (it.hasNumber) {
+                stringResource(R.string.passport_longest_value, it.carrier, it.number, it.dep, it.arr, numbers.format(it.distanceKm))
+            } else {
+                // An unnumbered calendar leg: the route alone.
+                "${it.dep} → ${it.arr} · " + stringResource(R.string.calendarimport_stat_km, numbers.format(it.distanceKm))
+            },
         )
     }
     passport.topRoute?.let {

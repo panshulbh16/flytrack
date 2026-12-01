@@ -34,12 +34,40 @@ public struct CountedAircraft: Hashable, Sendable {
 }
 
 public struct LongestFlight: Hashable, Sendable {
+    /// Nil for a calendar logbook leg (not tappable).
     public var flightId: String?
+    /// Empty for an unnumbered calendar leg (calendar import v2).
     public var carrier: String
     public var number: String
     public var dep: String
     public var arr: String
     public var distanceKm: Int
+    /// Set when the longest flight is a calendar logbook leg (`my_passport` only).
+    public var logbookId: String? = nil
+
+    /// "6E 2341", nil for an unnumbered calendar leg.
+    public var flightLabel: String? {
+        carrier.isEmpty || number.isEmpty ? nil : "\(carrier) \(number)"
+    }
+
+    /// "AI 101 · DEL → JFK", or just "DEL → JFK" without a number.
+    public var routeLabel: String {
+        let route = "\(dep) → \(arr)"
+        return flightLabel.map { "\($0) · \(route)" } ?? route
+    }
+}
+
+/// Where the counted flights come from (calendar import v2, section 4.5).
+public struct PassportSources: Hashable, Sendable {
+    /// Flights from `user_flights`.
+    public var tracked: Int
+    /// Legs from the calendar logbook.
+    public var calendar: Int
+
+    public init(tracked: Int, calendar: Int) {
+        self.tracked = tracked
+        self.calendar = calendar
+    }
 }
 
 public struct TopRoute: Hashable, Sendable {
@@ -119,8 +147,13 @@ public struct Passport: Hashable, Sendable {
     public var firstFlightDate: LocalDate?
     /// P3 B12: off-block to on-block minutes (crew mode shows block hours). 0 from servers before migration 28.
     public var blockMinutes: Int = 0
+    /// Calendar import v2: the `sources` object; nil from servers before migration 38.
+    public var sources: PassportSources? = nil
 
     public var isEmpty: Bool { flights == 0 }
+
+    /// `sources`, or every flight tracked when the server sent none.
+    public var flightSources: PassportSources { sources ?? PassportSources(tracked: flights, calendar: 0) }
 }
 
 /// `co2_method` of the distance-band estimate in the contract.
@@ -153,9 +186,15 @@ public func parsePassport(_ o: [String: Any], fallbackYear: Int) -> Passport {
         },
         aircraft: list("aircraft").compactMap { a in text(a["model"]).map { CountedAircraft(model: $0, count: JSON.int(a["count"]) ?? 0) } },
         longest: longest.flatMap { l in
-            guard let carrier = text(l["carrier"]), let number = text(l["number"]), let dep = text(l["dep"]),
-                  let arr = text(l["arr"]), let km = JSON.int(l["distance_km"]) else { return nil }
-            return LongestFlight(flightId: text(l["flight_id"]), carrier: carrier, number: number, dep: dep, arr: arr, distanceKm: km)
+            // A calendar leg without a number sends "" for carrier and number: keep it and show the route only.
+            guard let dep = text(l["dep"]), let arr = text(l["arr"]), let km = JSON.int(l["distance_km"]) else { return nil }
+            let carrier = text(l["carrier"]) ?? ""
+            let number = text(l["number"]) ?? ""
+            let numbered = !carrier.isEmpty && !number.isEmpty
+            return LongestFlight(
+                flightId: text(l["flight_id"]), carrier: numbered ? carrier : "", number: numbered ? number : "",
+                dep: dep, arr: arr, distanceKm: km, logbookId: text(l["logbook_id"])
+            )
         },
         topRoute: top.flatMap { r in
             guard let dep = text(r["dep"]), let arr = text(r["arr"]) else { return nil }
@@ -175,7 +214,10 @@ public func parsePassport(_ o: [String: Any], fallbackYear: Int) -> Passport {
         co2Method: text(o["co2_method"]) ?? co2MethodV1,
         byMonth: list("by_month").compactMap { m in text(m["month"]).map { MonthCount(month: $0, flights: JSON.int(m["flights"]) ?? 0) } },
         firstFlightDate: text(o["first_flight_date"]).flatMap(LocalDate.parse),
-        blockMinutes: max(0, JSON.int(o["block_minutes"]) ?? 0)
+        blockMinutes: max(0, JSON.int(o["block_minutes"]) ?? 0),
+        sources: JSON.object(o["sources"]).map { src in
+            PassportSources(tracked: max(0, JSON.int(src["tracked"]) ?? 0), calendar: max(0, JSON.int(src["calendar"]) ?? 0))
+        }
     )
 }
 

@@ -1,0 +1,897 @@
+import FlyTrackCore
+import SwiftUI
+import UIKit
+
+// Calendar import v2 ("Find my flights", docs/CALENDAR_IMPORT_V2_CONTRACTS.md section 7) on iOS: the import screen
+// (explainer, results with upcoming and past lists, the bulk run and the finish), the Flights banner and one-time
+// card, the Settings section and the Passport "Added from your calendar" section. Free for everyone. Logic lives in
+// FlyTrackCore (CalendarFinds / CalendarBulk / CalendarImport / CalendarPickup / CalendarLogbook).
+
+@MainActor
+@Observable
+final class CalendarImportStore {
+    var state: CalendarImportState
+    let model: CalendarImportModel
+    init(model: CalendarImportModel) {
+        self.model = model
+        state = model.state
+        model.onChange = { [weak self] in self?.state = $0 }
+    }
+}
+
+// MARK: - the import screen
+
+struct CalendarImportScreen: View {
+    @ObservedObject var shell: AppShell
+    @State private var store: CalendarImportStore?
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        PaperScreen {
+            if let store {
+                content(store)
+            } else {
+                ProgressView(String(localized: "Looking for flights…"))
+                    .padding(.top, 40)
+            }
+        }
+        // Back from iOS Settings with calendar access turned on: scan instead of still saying access is off.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let store else { return }
+            Task {
+                await store.model.recheckAccess()
+                shell.calendarImport.reload()
+            }
+        }
+        .navigationTitle(String(localized: "From your calendar"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if store == nil {
+                let model = shell.calendarImport.importModel(passport: shell.passport)
+                store = CalendarImportStore(model: model)
+                await model.start()
+                shell.calendarImport.reload()
+                await shell.calendarImport.refreshBanner()
+            } else {
+                // Back from Add flight: mark what was just added.
+                await store?.model.refreshTracked()
+            }
+        }
+        .onDisappear {
+            Task {
+                shell.calendarImport.reload()
+                await shell.calendarImport.refreshBanner()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ store: CalendarImportStore) -> some View {
+        switch store.state {
+        case .intro:
+            CalendarExplainer { Task { await store.model.scanTapped() } }
+        case .permissionDenied(let restricted):
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(String(localized: "Calendar access is off"))
+                        .font(FlyFont.serif(28, relativeTo: .title))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(restricted
+                         ? String(localized: "Calendar access is restricted on this iPhone.")
+                         : String(localized: "HeyGate needs full access to your calendar to find flights. You can allow it in Settings."))
+                        .font(FlyFont.sans(16, relativeTo: .body))
+                    if !restricted {
+                        Button(String(localized: "Open Settings")) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(FlyColor.paper)
+                        .hitTarget()
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        case .scanning:
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Label(String(localized: "Looking for flights…"), systemImage: "calendar")
+                        .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
+                        .foregroundStyle(FlyColor.muted)
+                    FlightListSkeleton()
+                }
+                .padding(16)
+            }
+            .scrollDisabled(true)
+        case .unavailable:
+            VStack(spacing: 16) {
+                InlineNotice(title: String(localized: "The calendar could not be read. Try again later."))
+                Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
+                    .hitTarget()
+            }
+            .padding(24)
+        case .results(let results):
+            if let finish = results.finish {
+                CalendarFinishView(
+                    finish: finish,
+                    openPassport: { shell.path.append(Route.passport) },
+                    done: { shell.path = NavigationPath() },
+                    reviewRest: { store.model.reviewRest() }
+                )
+            } else {
+                CalendarResultsView(shell: shell, store: store, results: results)
+            }
+        }
+    }
+}
+
+/// "Find your flights": what happens, the privacy line, and the one button that asks for access.
+private struct CalendarExplainer: View {
+    let find: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Image(systemName: "calendar.badge.clock")
+                    .font(.system(size: 40))
+                    .foregroundStyle(FlyColor.accent)
+                    .frame(width: 72, height: 72)
+                    .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1))
+                    .accessibilityHidden(true)
+                Text(String(localized: "Find your flights"))
+                    .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "We look through your phone's calendar, one year back and one year ahead, and list the flights we find. You choose what to add."))
+                    .font(FlyFont.sans(17, relativeTo: .body))
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "lock.shield")
+                        .font(.system(size: 20))
+                        .foregroundStyle(FlyColor.onTime)
+                        .accessibilityHidden(true)
+                    Text(String(localized: "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to HeyGate."))
+                        .font(FlyFont.sans(15, relativeTo: .subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .flyCard(padding: 14)
+                Button(action: find) {
+                    Label(String(localized: "Find my flights"), systemImage: "calendar")
+                        .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 6))
+                .controlSize(.large)
+                .foregroundStyle(FlyColor.paper)
+                .hitTarget()
+            }
+            .padding(24)
+        }
+    }
+}
+
+// MARK: - results
+
+private struct CalendarResultsView: View {
+    @ObservedObject var shell: AppShell
+    let store: CalendarImportStore
+    let results: CalendarResults
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                summary
+                if results.finds.isEmpty {
+                    InlineNotice(
+                        title: String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."),
+                        systemImage: "calendar",
+                        color: FlyColor.muted
+                    )
+                    .flyCard(padding: 12)
+                } else {
+                    if !results.finds.upcoming.isEmpty {
+                        section(.upcoming, String(localized: "Upcoming"), results.finds.upcoming)
+                    }
+                    if !results.finds.past.isEmpty {
+                        section(.past, String(localized: "Past · for your Passport"), results.finds.past)
+                    }
+                }
+                Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
+                    .disabled(results.isRunning)
+                    .hitTarget()
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !results.finds.isEmpty { bottomBar }
+        }
+        // Rows change status live during a run (instant with Reduce Motion).
+        .motionAnimation(FlyMotion.standard, value: results.statuses)
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        let up = results.finds.upcoming.count
+        let past = results.finds.past.count
+        VStack(alignment: .leading, spacing: 6) {
+            if up > 0 || past > 0 {
+                Text(summaryText(upcoming: up, past: past))
+                    .font(FlyFont.serif(30, relativeTo: .title))
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if results.truncated {
+                Text(String(localized: "Your calendar is very full, so only the first 10,000 events were read."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+            }
+        }
+        .padding(.bottom, 4)
+    }
+
+    private func summaryText(upcoming: Int, past: Int) -> String {
+        if upcoming > 0 && past > 0 {
+            let u = String(localized: "\(upcoming) upcoming flights")
+            let p = String(localized: "\(past) past flights")
+            return String(localized: "We found \(u) and \(p)")
+        }
+        if upcoming > 0 { return String(localized: "We found \(upcoming) upcoming flights") }
+        return String(localized: "We found \(past) past flights")
+    }
+
+    @ViewBuilder
+    private func section(_ kind: CalendarFindKind, _ title: String, _ finds: [CalendarFind]) -> some View {
+        let selectable = finds.filter { results.isSelectable($0) }
+        HStack(alignment: .firstTextBaseline) {
+            FlyCaption(text: title)
+            Spacer()
+            if !selectable.isEmpty {
+                let allOn = selectable.allSatisfy(\.selected)
+                Button(allOn ? String(localized: "Select none") : String(localized: "Select all")) {
+                    store.model.setAll(kind, selected: !allOn)
+                }
+                .font(FlyFont.sans(14, weight: .medium, relativeTo: .subheadline))
+                .disabled(results.isRunning)
+                .hitTarget()
+            }
+        }
+        .padding(.top, 12)
+        ForEach(finds) { find in
+            CalendarFindRow(
+                find: find,
+                status: results.statuses[find.id],
+                selectable: results.isSelectable(find),
+                prefill: results.tapPrefill(find),
+                running: results.isRunning,
+                toggle: { store.model.toggle(find.id) },
+                openAdd: { prefill in shell.path.append(Route.add(prefill)) }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let run = results.run {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(run.stage == .past
+                         ? String(localized: "Adding past flights to your Passport…")
+                         : String(localized: "Adding your flights…"))
+                        .font(FlyFont.sans(15, weight: .medium, relativeTo: .headline))
+                    Spacer()
+                    if run.stage == .upcoming {
+                        Text(String(localized: "\(run.done) of \(run.total)"))
+                            .font(FlyFont.sans(15, relativeTo: .body))
+                            .monospacedDigit()
+                            .rollingDigits(value: run.done)
+                    }
+                }
+                if run.stage == .upcoming {
+                    ProgressView(value: run.fraction)
+                        .tint(FlyColor.accent)
+                        .motionAnimation(FlyMotion.standard, value: run.done)
+                    Button(String(localized: "Stop")) { store.model.stop() }
+                        .disabled(results.stopping)
+                        .hitTarget()
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            } else {
+                if results.showsCapNote {
+                    Text(String(localized: "We track up to \(calendarMaxTrackPerRun) flights at a time. Tap again for the rest."))
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                Button {
+                    Task { await store.model.addSelected() }
+                } label: {
+                    Text(primaryTitle(results.primaryAction))
+                        .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .contentTransition(.numericText())
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 6))
+                .controlSize(.large)
+                .foregroundStyle(FlyColor.paper)
+                .disabled(results.primaryAction == .nothingSelected)
+                .motionAnimation(FlyMotion.standard, value: results.primaryAction)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func primaryTitle(_ action: CalendarPrimaryAction) -> String {
+        switch action {
+        case .trackAll(let n): String(localized: "Track all (\(n))")
+        case .addPast(let n): String(localized: "Add \(n) past flights to Passport")
+        case .addAll(let n): String(localized: "Add all (\(n))")
+        case .nothingSelected: String(localized: "Choose flights to add")
+        }
+    }
+}
+
+/// One find: a check circle when it can be ticked, the flight, the route and date, and what is going on with it.
+private struct CalendarFindRow: View {
+    let find: CalendarFind
+    let status: CalendarRowStatus?
+    let selectable: Bool
+    let prefill: AddFlightPrefill?
+    let running: Bool
+    let toggle: () -> Void
+    let openAdd: (AddFlightPrefill) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            leading
+            Button {
+                if let prefill { openAdd(prefill) } else if selectable { toggle() }
+            } label: {
+                details
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(running || (prefill == nil && !selectable))
+        }
+        .flyCard(padding: 12)
+        .opacity(find.state == .new ? 1 : 0.8)
+    }
+
+    @ViewBuilder
+    private var leading: some View {
+        if find.state == .tracked || find.state == .inPassport || status?.isDone == true {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 24))
+                .foregroundStyle(FlyColor.onTime)
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+        } else if status == .searching {
+            ProgressView()
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+        } else if selectable {
+            Button(action: toggle) {
+                Image(systemName: find.selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 24))
+                    .foregroundStyle(find.selected ? FlyColor.accent : FlyColor.outline)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(running)
+            .sensoryFeedback(.selection, trigger: find.selected)
+            .accessibilityLabel(Text(verbatim: title))
+            .accessibilityValue(find.selected ? String(localized: "Selected") : String(localized: "Not selected"))
+            .accessibilityAddTraits(find.selected ? [.isSelected] : [])
+        } else {
+            Image(systemName: prefill != nil ? "square.and.pencil" : "minus.circle")
+                .font(.system(size: 22))
+                .foregroundStyle(FlyColor.muted)
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private var title: String {
+        if let flight = find.flight { return flight }
+        if let from = find.from, let to = find.to, from.iata != to.iata { return "\(from.iata) → \(to.iata)" }
+        if let to = find.to { return String(localized: "Flight to \(to.city)") }
+        if let from = find.from { return String(localized: "Flight from \(from.city)") }
+        return String(localized: "Flight")
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let leg = find.leg, let count = find.legCount {
+                Text(String(localized: "Leg \(leg) of \(count)").uppercased())
+                    .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
+                    .tracking(1.2)
+                    .foregroundStyle(FlyColor.muted)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: title)
+                    .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                Spacer(minLength: 8)
+                Text(verbatim: FlightTimeFormat.weekdayDayMonth(find.date) + (find.departTime.map { " · \($0)" } ?? ""))
+                    .font(FlyFont.sans(14, relativeTo: .subheadline))
+                    .foregroundStyle(FlyColor.muted)
+                    .monospacedDigit()
+            }
+            if find.flight != nil || find.from != nil || find.to != nil {
+                Text(verbatim: "\(find.from?.iata ?? "?") → \(find.to?.iata ?? "?")")
+                    .font(FlyFont.numeral(20))
+                if let from = find.from, let to = find.to {
+                    Text(verbatim: "\(from.city) – \(to.city)")
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                }
+            }
+            if let issue = shownIssue {
+                Text(calendarIssueText(issue))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.delayed)
+            }
+            stateLine
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One issue line; the missing-airport ones are said by the state line already.
+    private var shownIssue: CalendarReviewIssue? {
+        let hidden: [CalendarReviewIssue] = find.confidence == .needsDetails ? [.noFrom, .noTo, .multiLeg] : []
+        return find.issues.first { !hidden.contains($0) }
+    }
+
+    @ViewBuilder
+    private var stateLine: some View {
+        if find.state == .tracked {
+            line(String(localized: "Already tracked"), "checkmark.circle", FlyColor.onTime)
+        } else if find.state == .inPassport {
+            line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
+        } else if let status {
+            statusLine(status)
+        } else if find.confidence == .unsure {
+            line(String(localized: "Check the details before adding"), "exclamationmark.circle", FlyColor.delayed)
+        } else if find.confidence == .needsDetails {
+            if prefill != nil {
+                line(String(localized: "Needs details · tap to add"), "hand.tap", FlyColor.accent)
+            } else {
+                line(String(localized: "Not enough details to add"), "info.circle", FlyColor.muted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func statusLine(_ status: CalendarRowStatus) -> some View {
+        switch status {
+        case .searching: line(String(localized: "Looking it up…"), "magnifyingglass", FlyColor.muted)
+        case .trackedNow: line(String(localized: "Now tracking"), "checkmark.circle.fill", FlyColor.onTime)
+        case .added: line(String(localized: "Added to Passport"), "checkmark.seal.fill", FlyColor.onTime)
+        case .inPassport: line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
+        case .pickOne: line(String(localized: "Pick one · tap to choose"), "hand.tap", FlyColor.accent)
+        case .notFound: line(String(localized: "Not found for this date · tap to check"), "questionmark.circle", FlyColor.delayed)
+        case .limit: line(String(localized: "Daily search limit reached. Try again tomorrow."), "clock", FlyColor.delayed)
+        case .offline: line(String(localized: "You're offline. Try again."), "wifi.slash", FlyColor.delayed)
+        case .failed: line(String(localized: "Couldn't check this one. Try again."), "exclamationmark.circle", FlyColor.cancelled)
+        case .trackingLimit: line(String(localized: "You're tracking the most flights allowed. Archive some first."), "exclamationmark.circle", FlyColor.cancelled)
+        case .failedPast: line(String(localized: "Couldn't add: check the airports"), "exclamationmark.circle", FlyColor.cancelled)
+        }
+    }
+
+    private func line(_ text: String, _ symbol: String, _ color: Color) -> some View {
+        Label(text, systemImage: symbol)
+            .font(FlyFont.sans(14, weight: .medium, relativeTo: .subheadline))
+            .foregroundStyle(color)
+            .contentTransition(.opacity)
+    }
+}
+
+/// The parser's review notes (v1 wording).
+func calendarIssueText(_ issue: CalendarReviewIssue) -> String {
+    switch issue {
+    case .noFrom: String(localized: "Departure airport not found: check it before adding.")
+    case .noTo: String(localized: "Arrival airport not found: check it before adding.")
+    case .sameAirport: String(localized: "The event names the same airport twice.")
+    case .untimed: String(localized: "No departure time in the event.")
+    case .conflict: String(localized: "The event mentions different routes.")
+    case .multiLeg: String(localized: "This event covers several flights.")
+    case .statedTimes: String(localized: "Times in the event are shown for checking only.")
+    }
+}
+
+// MARK: - finish
+
+/// "You're all set!": the counts, a Passport teaser that counts up, and where to go next. One success haptic; the
+/// check scales in (300 ms) and the numbers count up (600 ms), both off with Reduce Motion.
+private struct CalendarFinishView: View {
+    let finish: CalendarFinish
+    let openPassport: () -> Void
+    let done: () -> Void
+    let reviewRest: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var appeared = false
+    @State private var celebrate = false
+    @State private var countStart: Date?
+    @State private var countDone = false
+
+    private var counts: CalendarFinishCounts { finish.counts }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Image(systemName: counts.anything ? "checkmark.circle.fill" : "checkmark.circle")
+                    .font(.system(size: 64))
+                    .foregroundStyle(counts.anything ? FlyColor.onTime : FlyColor.muted)
+                    .scaleEffect(appeared || reduceMotion ? 1 : 0.3)
+                    .opacity(appeared || reduceMotion ? 1 : 0)
+                    .accessibilityHidden(true)
+                Text(counts.anything ? String(localized: "You're all set!") : String(localized: "Nothing new to add"))
+                    .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 8) {
+                    if counts.tracked > 0 {
+                        finishLine(String(localized: "Tracking \(counts.tracked) new flights"), "airplane", FlyColor.onTime)
+                    }
+                    if counts.added > 0 {
+                        finishLine(String(localized: "\(counts.added) flights added to your Passport"), "globe.asia.australia", FlyColor.onTime)
+                    }
+                    if counts.pick > 0 {
+                        finishLine(String(localized: "\(counts.pick) flights need a quick pick"), "hand.tap", FlyColor.accent)
+                    }
+                    if counts.retry > 0 {
+                        finishLine(String(localized: "\(counts.retry) flights couldn't be added yet"), "arrow.clockwise", FlyColor.delayed)
+                    }
+                }
+                if let teaser = finish.teaser {
+                    teaserCard(teaser)
+                        .transition(.opacity)
+                }
+                VStack(spacing: 12) {
+                    Button(action: openPassport) {
+                        Text(String(localized: "See my Passport"))
+                            .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: 6))
+                    .controlSize(.large)
+                    .foregroundStyle(FlyColor.paper)
+                    Button(action: done) {
+                        Text(String(localized: "Done"))
+                            .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.roundedRectangle(radius: 6))
+                    .controlSize(.large)
+                    if counts.hasRest {
+                        Button(String(localized: "Review the rest"), action: reviewRest)
+                            .hitTarget()
+                    }
+                }
+                .padding(.top, 8)
+            }
+            .padding(24)
+            .motionAnimation(FlyMotion.standard, value: finish.teaser)
+        }
+        // The haptic is not motion: it plays with Reduce Motion too.
+        .sensoryFeedback(.success, trigger: celebrate)
+        .onAppear {
+            if counts.anything { celebrate = true }
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.spring(duration: 0.3, bounce: 0.35)) { appeared = true }
+            }
+        }
+        .onChange(of: finish.teaser) { _, teaser in
+            if teaser != nil && countStart == nil { countStart = Date() }
+        }
+        .task(id: countStart) {
+            guard countStart != nil else { return }
+            try? await Task.sleep(for: .milliseconds(650))
+            countDone = true
+        }
+    }
+
+    private func finishLine(_ text: String, _ symbol: String, _ color: Color) -> some View {
+        Label {
+            Text(text).font(FlyFont.sans(17, relativeTo: .body))
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(color)
+        }
+    }
+
+    private func teaserCard(_ teaser: CalendarPassportTeaser) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            FlyCaption(text: String(localized: "Your Passport"))
+            if reduceMotion || countStart == nil || countDone {
+                Text(teaserLine(teaser, fraction: 1))
+                    .font(FlyFont.sans(20, weight: .medium, relativeTo: .title3))
+                    .monospacedDigit()
+            } else {
+                // Counts up over 600 ms; then the static text above takes over.
+                TimelineView(.animation) { context in
+                    Text(teaserLine(teaser, fraction: countProgress(context.date)))
+                        .font(FlyFont.sans(20, weight: .medium, relativeTo: .title3))
+                        .monospacedDigit()
+                }
+                .accessibilityLabel(Text(teaserLine(teaser, fraction: 1)))
+            }
+        }
+        .flyCard(padding: 14)
+    }
+
+    /// 0...1 over 600 ms, eased out.
+    private func countProgress(_ now: Date) -> Double {
+        guard let countStart else { return 1 }
+        let t = min(1, max(0, now.timeIntervalSince(countStart) / 0.6))
+        return 1 - pow(1 - t, 3)
+    }
+
+    /// "47 flights · 82,000 km · 19 airports"; numbers in the locale's grouping.
+    private func teaserLine(_ teaser: CalendarPassportTeaser, fraction: Double) -> String {
+        func part(_ value: Int) -> Int { Int((Double(value) * fraction).rounded()) }
+        let flights = part(teaser.flights)
+        let km = part(teaser.distanceKm)
+        let airports = part(teaser.airports)
+        return [
+            String(localized: "\(flights) flights"),
+            String(localized: "\(km) km"),
+            String(localized: "\(airports) airports"),
+        ].joined(separator: " · ")
+    }
+}
+
+// MARK: - Flights screen: banner and one-time card
+
+/// "New flight found: 6E 2341 on 12 Dec" with Track and Dismiss, or "3 new flights found in your calendar" with
+/// Review and Dismiss (section 6.4). Placed under the Gmail card.
+struct CalendarPickupBanner: View {
+    @ObservedObject var center: CalendarImportCenter
+    let openAdd: (AddFlightPrefill) -> Void
+    let review: () -> Void
+    let tracked: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "calendar.badge.plus")
+                    .font(.system(size: 22))
+                    .foregroundStyle(FlyColor.accent)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 16) {
+                if center.bannerEntries.count == 1, let entry = center.bannerEntries.first {
+                    Button {
+                        Task {
+                            if let prefill = await center.track(entry) {
+                                openAdd(prefill)
+                            } else {
+                                tracked()
+                            }
+                        }
+                    } label: {
+                        ZStack {
+                            if center.trackingBannerId == entry.id {
+                                ProgressView().tint(FlyColor.paper)
+                            } else {
+                                Text(String(localized: "Track"))
+                            }
+                        }
+                        .frame(minWidth: 64)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(FlyColor.paper)
+                    .disabled(center.trackingBannerId != nil)
+                    .hitTarget()
+                } else {
+                    Button(String(localized: "Review"), action: review)
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(FlyColor.paper)
+                        .hitTarget()
+                }
+                Button(String(localized: "Dismiss")) { center.dismiss(center.bannerEntries) }
+                    .buttonStyle(.borderless)
+                    .disabled(center.trackingBannerId != nil)
+                    .hitTarget()
+            }
+            if let message = center.bannerMessage {
+                Text(message)
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .transition(.opacity)
+            }
+        }
+        .motionAnimation(FlyMotion.standard, value: center.bannerMessage)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var title: String {
+        if center.bannerEntries.count == 1, let entry = center.bannerEntries.first {
+            return String(localized: "New flight found: \(entry.flight) on \(FlightTimeFormat.dayMonth(entry.date))")
+        }
+        return String(localized: "\(center.bannerEntries.count) new flights found in your calendar")
+    }
+}
+
+/// The one-time "Find your flights in your calendar" card (section 7.1, there is no onboarding flow).
+struct CalendarPromoCard: View {
+    let find: () -> Void
+    let notNow: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "calendar.badge.clock")
+                    .font(.system(size: 24))
+                    .foregroundStyle(FlyColor.accent)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "Find your flights in your calendar"))
+                        .font(FlyFont.serif(22, relativeTo: .title3))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(String(localized: "One tap and we list the flights in your calendar, past and upcoming. Your calendar stays on your phone."))
+                        .font(FlyFont.sans(14, relativeTo: .subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 16) {
+                Button(action: find) {
+                    Label(String(localized: "Find my flights"), systemImage: "calendar")
+                }
+                .buttonStyle(.borderedProminent)
+                .foregroundStyle(FlyColor.paper)
+                .hitTarget()
+                Button(String(localized: "Not now"), action: notNow)
+                    .buttonStyle(.borderless)
+                    .hitTarget()
+            }
+        }
+    }
+}
+
+// MARK: - Settings
+
+/// Settings → "Calendar import" (section 7.6): auto-pickup, when it last looked, access, and Scan again.
+struct CalendarImportSettingsSection: View {
+    @ObservedObject var shell: AppShell
+    @ObservedObject var center: CalendarImportCenter
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "Check my calendar for new flights"))
+                    Text(String(localized: "About twice a day, on this phone only. New flights show up on your Flights screen."))
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                }
+            }
+            if center.hasAccess {
+                Text(lastChecked)
+                    .font(FlyFont.sans(14, relativeTo: .subheadline))
+                    .foregroundStyle(FlyColor.muted)
+            } else {
+                Text(String(localized: "Calendar access is off"))
+                    .font(FlyFont.sans(14, relativeTo: .subheadline))
+                    .foregroundStyle(FlyColor.muted)
+                Button(String(localized: "Allow calendar access")) {
+                    Task {
+                        if center.authorization == .notDetermined {
+                            _ = await center.requestAccess()
+                        } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                            // iOS asks only once; after a refusal only Settings can change it.
+                            openURL(url)
+                        }
+                    }
+                }
+                .hitTarget()
+            }
+            Button(String(localized: "Scan again"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
+                .hitTarget()
+        } header: {
+            Text(String(localized: "Calendar import"))
+        }
+        .onAppear { center.reload() }
+    }
+
+    private var lastChecked: String {
+        guard let last = center.pickup.lastScanAt else { return String(localized: "Not checked yet") }
+        let when = Date(timeIntervalSince1970: TimeInterval(last)).formatted(.relative(presentation: .named))
+        return String(localized: "Last checked \(when)")
+    }
+}
+
+// MARK: - Passport: "Added from your calendar"
+
+/// The calendar legs in the logbook (section 7.7): the first 20, "Show all (N)", a "From calendar" chip, and
+/// "Remove from Passport" from the row's menu.
+struct LogbookSection: View {
+    let legs: [LogbookLeg]
+    let remove: (LogbookLeg) -> Void
+    @State private var showAll = false
+    @State private var pendingRemoval: LogbookLeg?
+
+    private static let firstRows = 20
+
+    var body: some View {
+        if !legs.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(String(localized: "Added from your calendar"))
+                    .font(FlyFont.serifItalic(22, relativeTo: .title3))
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(showAll ? legs : Array(legs.prefix(Self.firstRows))) { leg in
+                    row(leg)
+                }
+                if !showAll && legs.count > Self.firstRows {
+                    Button(String(localized: "Show all (\(legs.count))")) { showAll = true }
+                        .hitTarget()
+                }
+                Text(String(localized: "Distances are worked out from the airports. Times and delays are not known for these flights."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+            }
+            .confirmationDialog(
+                String(localized: "Remove this flight from your Passport?"),
+                isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
+                titleVisibility: .visible,
+                presenting: pendingRemoval
+            ) { leg in
+                Button(String(localized: "Remove"), role: .destructive) { remove(leg) }
+                Button(String(localized: "Cancel"), role: .cancel) {}
+            }
+        }
+    }
+
+    private func row(_ leg: LogbookLeg) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: leg.title)
+                    .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
+                HStack(spacing: 8) {
+                    Text(verbatim: "\(FlightTimeFormat.fullDate(leg.date)) · \(leg.distanceKm.formatted()) km")
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                        .monospacedDigit()
+                    Text(String(localized: "From calendar"))
+                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
+                        .foregroundStyle(FlyColor.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .overlay(Capsule().stroke(FlyColor.accentLine, lineWidth: 1))
+                }
+            }
+            Spacer(minLength: 8)
+            Menu {
+                Button(String(localized: "Remove from Passport"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(FlyColor.muted)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel(String(localized: "Remove from Passport"))
+        }
+        .flyCard(padding: 12)
+        .contextMenu {
+            Button(String(localized: "Remove from Passport"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
+        }
+    }
+}

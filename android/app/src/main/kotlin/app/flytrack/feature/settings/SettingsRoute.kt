@@ -44,6 +44,7 @@ import app.flytrack.core.push.PushContract
 import app.flytrack.data.repo.Appearance
 import app.flytrack.feature.billing.ui.ProSettingsSection
 import app.flytrack.feature.calendar.CalendarSettingsSection
+import app.flytrack.feature.calendarimport.CalendarImportSettingsSection
 import app.flytrack.feature.gift.GiftSettingsRows
 import app.flytrack.feature.radar.PlanesNearMeRow
 import app.flytrack.feature.tripit.TripItSettingsSection
@@ -115,6 +116,11 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
             HairlineDivider()
             Spacer(Modifier.height(16.dp))
             CalendarSettingsSection()
+            // Calendar import v2: auto-pickup, last check, "Scan again".
+            Spacer(Modifier.height(12.dp))
+            HairlineDivider()
+            Spacer(Modifier.height(16.dp))
+            CalendarImportSettingsSection()
             // P4: TripIt sync, planes near me, gift codes.
             Spacer(Modifier.height(12.dp))
             HairlineDivider()
