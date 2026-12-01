@@ -4,7 +4,7 @@
 // publishable/anon key here only if your gateway asks for an `apikey` header.
 // If you host the page on another Supabase project or a custom domain, also update connect-src in index.html.
 window.HEYGATE_SHARE_CONFIG = {
-  SUPABASE_URL: "https://YOUR-PROJECT-REF.supabase.co",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "https://ovilmvrxgqdaapafqqix.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_lk5Ft_H4kQsJstKsLFtDmA_W-Mc-1vx",
   REFRESH_SECONDS: 60,
 };

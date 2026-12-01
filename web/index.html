@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Airbourne: Flight Tracker for India · by Voylark</title>
+  <meta name="description" content="Airbourne is an India-first live flight tracker for iPhone and Android. Instant alerts for delays, gate changes, cancellations and your baggage belt. Coming soon to the App Store and Google Play.">
+  <meta name="theme-color" content="#F7F4EE" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1117" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <link rel="canonical" href="https://airbourne.voylark.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Airbourne">
+  <meta property="og:title" content="Airbourne: Flight Tracker for India">
+  <meta property="og:description" content="Delays, gate changes and your baggage belt, the moment they change. Coming soon to iPhone and Android.">
+  <meta property="og:url" content="https://airbourne.voylark.com/">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Noto+Sans+Devanagari:wght@400;500&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-plane" viewBox="0 0 24 24"><path fill="currentColor" d="M21 15.2v-1.6l-7.6-4.7V3.7a1.4 1.4 0 0 0-2.8 0v5.2L3 13.6v1.6l7.6-2.4v5.1l-2 1.5V21l3.4-1 3.4 1v-1.2l-2-1.5v-5.1z"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></symbol>
+      <symbol id="i-dash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 12h8"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></g></symbol>
+      <symbol id="i-scan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></g></symbol>
+      <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></g></symbol>
+      <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></g></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></g></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></symbol>
+      <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path stroke-linecap="round" d="M10.5 5.5h3"/></g></symbol>
+      <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4.5h6V7M9 11v5M15 11v5"/></g></symbol>
+    </defs>
+  </svg>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="Airbourne home">
+        <img src="assets/icon.svg" alt="" width="28" height="28">
+        <span>Airbourne <span class="by">by Voylark</span></span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a class="hide-sm" href="#alerts">Features</a>
+        <a class="hide-sm" href="#pricing">Pricing</a>
+        <a class="hide-sm" href="#faq">FAQ</a>
+        <a href="#hindi" lang="hi">हिन्दी</a>
+        <a class="btn btn-primary btn-sm" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Early access</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap split">
+        <div class="stack">
+          <p class="eyebrow">Flight tracker for India</p>
+          <h1 class="display" id="hero-title">Every gate, delay and belt. <em>The moment it changes.</em></h1>
+          <p class="lede">Airbourne follows your flight so you don't have to refresh the airline app. Instant alerts on iPhone and Android, in English, Hindi or Hinglish.</p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access</a>
+            <a class="btn btn-ghost" href="#belt">See it land</a>
+          </div>
+          <div class="badges" role="group" aria-label="Availability">
+            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
+            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>Google Play</strong></span></span>
+          </div>
+          <p class="hero-note">Launching early 2027. Your first flight gets Pro, free.</p>
+        </div>
+
+        <div class="stage">
+          <div class="phone float" role="img" aria-label="Airbourne app showing flight 6E 2341 from Delhi to Mumbai, boarding at gate 42B, with a timeline of check-in, boarding, departure and landing.">
+            <div class="screen" aria-hidden="true">
+              <div class="island"></div>
+              <div class="statusbar"><span>05:42</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
+              <p class="app-title">My flights</p>
+              <div class="card">
+                <p class="kicker">Departs in 28 min</p>
+                <p class="route-title">Delhi to Mumbai</p>
+                <p class="sub">6E 2341 · IndiGo · Tue, 15 Dec</p>
+                <p class="mt-s"><span class="pill tone-dusk pulse">Boarding · Gate 42B</span></p>
+                <div class="times">
+                  <div><p class="code">DEL</p><p class="t">06:10</p></div>
+                  <div class="mid"><span>2h 10m</span></div>
+                  <div class="right"><p class="code">BOM</p><p class="t">08:20</p></div>
+                </div>
+                <div class="chips"><span class="chip">T1</span><span class="chip">Gate 42B</span><span class="chip">Seat 14C</span></div>
+                <ol class="timeline">
+                  <li class="done"><span>Check-in closed</span><span>05:10</span></li>
+                  <li class="now"><span>Boarding</span><span>05:40</span></li>
+                  <li><span>Departs</span><span>06:10</span></li>
+                  <li><span>Lands · belt shown here</span><span>08:20</span></li>
+                </ol>
+              </div>
+              <div class="card mini">
+                <div><p class="rt">BLR → LKO</p><p class="sub">6E 6182 · Sat, 19 Dec</p></div>
+                <span class="pill tone-amber">Fog watch</span>
+              </div>
+              <div class="card mini">
+                <div><p class="rt">BOM → DEL</p><p class="sub">AI 2652 · Sun, 20 Dec</p></div>
+                <span class="pill tone-sage">On time</span>
+              </div>
+              <div class="screen-foot"><span class="fab">+ Add flight</span></div>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Belt 7 -->
+    <section class="section" id="belt" aria-labelledby="belt-title">
+      <div class="wrap split reverse">
+        <div>
+          <p class="eyebrow">The landing moment</p>
+          <h2 class="h2 mt-m" id="belt-title">Wheels down. Belt 7. Before the seatbelt sign is off.</h2>
+          <p class="lede mt-l">The moment you land, Airbourne puts your baggage belt on screen, big enough to read while you walk to it. No hunting for the arrivals board.</p>
+          <div class="belt-points">
+            <div><span class="n">01</span><p><strong>Belt first.</strong> <span class="muted">The belt number is the biggest thing on screen after landing, with terminal and arrival time underneath.</span></p></div>
+            <div><span class="n">02</span><p><strong>Family told.</strong> <span class="muted">People you share with get “Mom has landed” style updates without you typing a word.</span></p></div>
+            <div><span class="n">03</span><p><strong>On your lock screen.</strong> <span class="muted">Live Activity and Dynamic Island on iPhone, a live notification on Android.</span></p></div>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="phone" role="img" aria-label="Airbourne after landing: flight 6E 2341 landed in Mumbai, baggage on belt 7, terminal 2, arrived 08:14, six minutes early.">
+            <div class="screen landed" aria-hidden="true">
+              <div class="island"></div>
+              <div class="statusbar"><span>08:15</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
+              <div class="notif">
+                <span class="ic"><svg><use href="#i-bag"/></svg></span>
+                <div><b>Airbourne <span>now</span></b><p>Landed in Mumbai. Bags on belt 7.</p></div>
+              </div>
+              <div class="belt-hero">
+                <p class="kicker">6E 2341 · DEL → BOM</p>
+                <p class="mt-s"><span class="pill tone-sage">Landed · 6 min early</span></p>
+                <p class="belt-label">Baggage belt</p>
+                <p class="belt-num">7</p>
+                <p class="belt-meta">Terminal 2 · Arrived 08:14</p>
+              </div>
+              <div class="card mini">
+                <div><p class="rt">Shared with Mom</p><p class="sub">She was told you landed at 08:14</p></div>
+                <span class="pill tone-sage">Sent</span>
+              </div>
+              <div class="card">
+                <p class="kicker">Flight summary</p>
+                <div class="sum">
+                  <div><p class="sub">Took off</p><p class="sv">06:12</p></div>
+                  <div><p class="sub">Landed</p><p class="sv">08:14</p></div>
+                  <div><p class="sub">In the air</p><p class="sv">2h 02m</p></div>
+                </div>
+              </div>
+              <div class="home-ind"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section class="section" id="alerts" aria-labelledby="alerts-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Instant alerts</p>
+          <h2 class="h2" id="alerts-title">The changes that matter, as they happen.</h2>
+          <p class="lede">Airbourne watches your flight on our servers and pushes to your phone, even when the app is closed and the screen is off.</p>
+        </div>
+        <div class="alerts">
+          <article class="alert-card">
+            <h3>Delays</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>6E 2341 delayed <span>05:02</span></b><p>Now departs 06:45 (was 06:10). Boarding around 06:15.</p></div></div>
+            <p class="muted">New times the moment the airline moves them, with the old time alongside.</p>
+          </article>
+          <article class="alert-card">
+            <h3>Gate changes</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>Gate change <span>05:21</span></b><p>AI 805 now boards from gate 34, not 29.</p></div></div>
+            <p class="muted">Know before the announcement you can't quite hear.</p>
+          </article>
+          <article class="alert-card">
+            <h3>Cancellations</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>QP 1104 cancelled <span>21:40</span></b><p>Your flight to Goa won't operate. Check the airline app for rebooking.</p></div></div>
+            <p class="muted">Straight away, so you can rebook before the queue forms.</p>
+          </article>
+          <article class="alert-card">
+            <h3>Diversions</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>6E 2112 diverted <span>07:55</span></b><p>Heading to Jaipur instead of Delhi.</p></div></div>
+            <p class="muted">For you on board, and for whoever is waiting at arrivals.</p>
+          </article>
+          <article class="alert-card">
+            <h3>Baggage belt</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-bag"/></svg></span><div><b>Belt 7 <span>08:15</span></b><p>Landed in Mumbai, T2. Bags on belt 7.</p></div></div>
+            <p class="muted">The one number you need when you land.</p>
+          </article>
+          <article class="alert-card">
+            <h3>Check-in reminders</h3>
+            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Check-in closes soon <span>16:10</span></b><p>Air India AI 505 web check-in closes in 1 hour.</p></div></div>
+            <p class="muted">When check-in opens and before it closes, for IndiGo, Air India and more.</p>
+          </article>
+        </div>
+        <div class="live-strip">
+          <div class="island-demo" role="img" aria-label="Live Activity in the Dynamic Island: 6E 2341, gate 42B, boards 05:40.">
+            <div aria-hidden="true"><p class="l">6E 2341 · DEL → BOM</p><p class="v">Gate 42B</p></div>
+            <div aria-hidden="true" class="r"><p class="l">Boards</p><p class="v">05:40</p><div class="bar"></div></div>
+          </div>
+          <p class="muted"><strong class="ink">Live on your lock screen.</strong> Gate, boarding time and progress in the Dynamic Island and Live Activity on iPhone, and as a live notification on Android. Pro gets the fastest alerts.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Imports -->
+    <section class="section" id="imports" aria-labelledby="imports-title">
+      <div class="wrap split">
+        <div>
+          <div class="section-head tight">
+            <p class="eyebrow">Find my flights</p>
+            <h2 class="h2" id="imports-title">Your flights, already added.</h2>
+            <p class="lede">No typing flight numbers. Bring them in from wherever your booking already lives.</p>
+          </div>
+          <ul class="ways">
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><div><h3>Ticket PDF or screenshot</h3><p>Pick the e-ticket or a screenshot of it. Airbourne reads the flights out.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-scan"/></svg></span><div><h3>Boarding pass scan</h3><p>Point the camera at the barcode on a paper or phone boarding pass.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-share"/></svg></span><div><h3>Share sheet</h3><p>Share a booking from your mail or airline app straight to Airbourne.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-cal"/></svg></span><div><h3>Calendar import</h3><p>“Find my flights” spots flights in your calendar. The event text stays on your phone.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-mail"/></svg></span><div><h3>Booking emails <span class="pill tone-dusk inline">Pro</span></h3><p>Forward confirmations to your private Airbourne address and they appear on their own.</p></div></li>
+          </ul>
+        </div>
+        <div class="finder" role="img" aria-label="Find my flights: three flights found in the calendar, one already added, two ready to add.">
+          <div aria-hidden="true">
+            <header><p class="ft">Find my flights</p><p class="sub">From your calendar</p></header>
+            <ul>
+              <li><p class="rt">DEL → BOM · 6E 2341</p><p class="sub">Tue, 15 Dec · 06:10</p><span class="add done">Added</span></li>
+              <li><p class="rt">BLR → LKO · 6E 6182</p><p class="sub">Sat, 19 Dec · 10:20</p><span class="add">Add</span></li>
+              <li><p class="rt">LKO → BLR · AI 2797</p><p class="sub">Sun, 3 Jan · 18:45</p><span class="add">Add</span></li>
+            </ul>
+            <p class="note"><svg><use href="#i-lock"/></svg><span>Read on this phone. Only the flight number and date are sent to look up status.</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- India-first -->
+    <section class="section" id="india" aria-labelledby="india-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Built for India</p>
+          <h2 class="h2" id="india-title">Made for how India flies.</h2>
+          <p class="lede">Winter fog, web check-in windows and a family group waiting for “pahunch gaya”. Airbourne knows.</p>
+        </div>
+        <div class="trio">
+          <article class="feature">
+            <p class="big">Fog alerts</p>
+            <p>When winter fog is likely to hit your departure or arrival, you hear about it early, so you can plan the drive and the call home.</p>
+            <div class="sample cities" aria-label="Fog-watch cities">
+              <span class="chip">Delhi</span><span class="chip">Lucknow</span><span class="chip">Jaipur</span><span class="chip">Varanasi</span><span class="chip">Amritsar</span>
+            </div>
+          </article>
+          <article class="feature">
+            <p class="big">Hindi &amp; Hinglish</p>
+            <p>Use the app and get alerts in English, Hindi or Hinglish. Whatever your parents are most comfortable reading.</p>
+            <div class="sample lang-sample">
+              <p lang="hi"><span>Hindi</span>आपकी फ़्लाइट लैंड हो गई है। सामान बेल्ट 7 पर।</p>
+              <p><span>Hinglish</span>Flight land ho gayi. Bags belt 7 pe.</p>
+            </div>
+          </article>
+          <article class="feature">
+            <p class="big">Check-in, on time</p>
+            <p>Reminders when web check-in opens and before it closes, with the airline's own windows for IndiGo, Air India and others.</p>
+            <div class="sample"><span class="pill tone-amber">Check-in closes in 1 hour</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Friends & sharing -->
+    <section class="section" id="friends" aria-labelledby="friends-title">
+      <div class="wrap split reverse">
+        <div>
+          <p class="eyebrow">Friends &amp; sharing</p>
+          <h2 class="h2 mt-m" id="friends-title">“Mom has landed.”</h2>
+          <p class="lede mt-l">Send a live link on WhatsApp. It opens in any browser, no app or sign-up needed, and shows the status, gate, belt and where the plane is.</p>
+          <ul class="list-check">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>One link, always current.</strong> Delays and gate changes show up on the shared page by themselves.</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Follow friends.</strong> Add family on Airbourne and get told when they take off and land.</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Nothing private.</strong> Shared pages never show your PNR or seat, and you can turn a link off any time.</span></li>
+          </ul>
+        </div>
+        <div class="share-demo" role="img" aria-label="A chat where a flight link is shared and a reply says the flight has landed.">
+          <div class="bubble me" aria-hidden="true">
+            <p>Meri flight live track karo ✈︎</p>
+            <div class="link-card"><b>6E 2341 · Delhi → Mumbai</b><span>airbourne.voylark.com/f/#…</span></div>
+          </div>
+          <div class="bubble" aria-hidden="true">
+            <span class="who">Mom</span>
+            <p>Dekh liya, belt 7 pe aa jaana. Gaadi bahar hai.</p>
+          </div>
+          <div class="notif narrow" aria-hidden="true">
+            <span class="ic"><svg><use href="#i-plane"/></svg></span>
+            <div><b>Airbourne <span>now</span></b><p>Riya has landed in Mumbai. Belt 7.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Passport -->
+    <section class="section" id="passport" aria-labelledby="passport-title">
+      <div class="wrap split">
+        <div>
+          <p class="eyebrow">Passport</p>
+          <h2 class="h2 mt-m" id="passport-title">Every flight you've taken, adding up.</h2>
+          <p class="lede mt-l">Passport keeps your stats for the last 12 months: flights, distance, hours in the air, airports and airlines. Pro keeps your full history, flight by flight.</p>
+        </div>
+        <div class="passport" role="img" aria-label="Example Passport: 42 flights, 51,380 kilometres, 96 hours in the air, 18 airports.">
+          <div aria-hidden="true">
+            <p class="kicker">Passport · Example</p>
+            <p class="pt">Since 2019</p>
+            <dl class="stats">
+              <div><dt>Flights</dt><dd>42</dd></div>
+              <div><dt>Distance</dt><dd>51,380 <small>km</small></dd></div>
+              <div><dt>In the air</dt><dd>96 <small>h</small></dd></div>
+              <div><dt>Airports</dt><dd>18</dd></div>
+            </dl>
+            <p class="foot">Most flown · DEL → BOM · 11 times</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="section" id="pricing" aria-labelledby="pricing-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Pricing</p>
+          <h2 class="h2" id="pricing-title">Free for every trip. Pro for frequent ones.</h2>
+          <p class="lede">The alerts that matter are free. Your first flight gets Pro free, so you can try everything once.</p>
+        </div>
+        <div class="plans">
+          <article class="plan">
+            <p class="name">Free</p>
+            <p class="price">₹0</p>
+            <p class="alt">Forever</p>
+            <p class="desc">Delay, gate, cancellation, diversion and belt alerts for up to 5 active flights.</p>
+          </article>
+          <article class="plan featured">
+            <p class="name">Pro <span class="tag">Best value yearly</span></p>
+            <p class="price tabular">₹499<small> /month</small></p>
+            <p class="alt">or ₹4,999 a year</p>
+            <p class="desc">Faster alerts, Live Activity, where's my plane, delay predictions, when to leave, and booking emails added for you.</p>
+          </article>
+          <article class="plan">
+            <p class="name">Trip Pass</p>
+            <p class="price">₹99</p>
+            <p class="alt">One trip</p>
+            <p class="desc">Everything in Pro for a single trip. Good for the once-a-year family holiday.</p>
+          </article>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare">
+            <caption>Free vs Pro</caption>
+            <thead>
+              <tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr>
+            </thead>
+            <tbody>
+                            <tr><th scope="row">Delay, gate, cancellation, diversion and belt alerts</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Faster</span></td></tr>
+              <tr><th scope="row">Flight card, timeline and belt on landing</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Import from PDF, screenshot, boarding pass, calendar</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Fog alerts and check-in reminders</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Share links and friends</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Passport</th><td class="yes">Last 12 months</td><td class="yes">Full history</td></tr>
+              <tr><th scope="row">Live Activity and Dynamic Island</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Where's my plane (inbound aircraft)</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Delay predictions and arrival forecast</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">When to leave for the airport</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Booking emails imported automatically</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Family plan</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Available</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fine">Prices in Indian rupees. Subscriptions are billed and managed by the App Store or Google Play. Prices may change before launch.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap split top">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 class="h2" id="faq-title">Questions, answered.</h2>
+          <p class="lede">Anything else? Write to <a href="mailto:hello@voylark.com">hello@voylark.com</a>. A real person reads every email.</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>When can I download Airbourne?</summary>
+            <div class="a"><p>Airbourne is coming to the App Store and Google Play in early 2027. <a href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Email us for early access</a> and we'll let you know the day it's out.</p></div>
+          </details>
+          <details>
+            <summary>Do I need to make an account?</summary>
+            <div class="a"><p>No. The app creates an anonymous account on your phone. There's no email, phone number or password to sign up with.</p></div>
+          </details>
+          <details>
+            <summary>Will alerts arrive when my phone is locked?</summary>
+            <div class="a"><p>Yes. Your flight is watched on our servers, and alerts are pushed to your phone, so they arrive even when the app is closed. On some Android phones (Xiaomi, Oppo, Vivo, Samsung and others) you may need to allow Airbourne in battery settings. <a href="support/#notifications">Here's how.</a></p></div>
+          </details>
+          <details>
+            <summary>Where does the flight data come from?</summary>
+            <div class="a"><p>From commercial aviation data providers, the same kind of feeds airports and travel apps use. Airbourne always shows when a flight was last updated. Airlines have the final word, so check the airport screens and announcements too.</p></div>
+          </details>
+          <details>
+            <summary>Does Airbourne read my calendar or email?</summary>
+            <div class="a"><p>Only if you ask it to. “Find my flights” reads your calendar on your phone, and the event text never leaves it; only flight numbers and dates are used to look up status. Email import works only with booking emails you forward to your private Airbourne address.</p></div>
+          </details>
+          <details>
+            <summary>What is a Trip Pass?</summary>
+            <div class="a"><p>Pro for one trip, for ₹99. Handy if you fly once or twice a year and want live activities, delay predictions and when-to-leave for that trip only.</p></div>
+          </details>
+          <details>
+            <summary>Can my family see my flight without the app?</summary>
+            <div class="a"><p>Yes. Share a link, on WhatsApp or anywhere. It opens in any browser and stays live until the flight is over or you turn it off.</p></div>
+          </details>
+          <details>
+            <summary>How do I delete my data?</summary>
+            <div class="a"><p>Email <a href="mailto:hello@voylark.com?subject=Delete%20my%20Airbourne%20data">hello@voylark.com</a> and we'll delete it. The <a href="privacy/">privacy policy</a> has the details.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hindi -->
+    <section class="section hindi" id="hindi" lang="hi" aria-labelledby="hindi-title">
+      <div class="wrap">
+        <div class="hindi-box stack">
+          <p class="eyebrow">हिन्दी में</p>
+          <h2 class="h2" id="hindi-title">एयरबॉर्न: भारत के लिए फ़्लाइट ट्रैकर</h2>
+          <p>एयरबॉर्न आपकी फ़्लाइट पर नज़र रखता है। देरी, गेट बदलने, फ़्लाइट रद्द होने, डायवर्ज़न और बैगेज बेल्ट की सूचना तुरंत आपके फ़ोन पर आती है, चाहे ऐप बंद हो। टिकट की PDF या स्क्रीनशॉट से फ़्लाइट जोड़ें, परिवार के साथ WhatsApp पर लाइव लिंक शेयर करें, और सर्दियों में कोहरे की चेतावनी पाएं। पूरा ऐप हिंदी और हिंग्लिश में भी चलता है।</p>
+          <p>App Store और Google Play पर 2027 की शुरुआत में आ रहा है। जल्दी पाने के लिए <a href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">hello@voylark.com</a> पर लिखें।</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing -->
+    <section class="section closing" aria-labelledby="closing-title">
+      <div class="wrap stack">
+        <h2 class="h2" id="closing-title">Your next flight, without the refresh.</h2>
+        <p class="lede">Be among the first to fly with Airbourne when it lands on the App Store and Google Play.</p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access</a>
+        </div>
+        <div class="badges" role="group" aria-label="Availability">
+          <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
+          <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>Google Play</strong></span></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="row">
+        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>Airbourne <span class="by">by Voylark</span></span></a>
+        <nav aria-label="Footer">
+          <a href="privacy/">Privacy</a>
+          <a href="terms/">Terms</a>
+          <a href="support/">Support</a>
+          <a href="airports/">Airport delays</a>
+          <a href="mailto:hello@voylark.com">hello@voylark.com</a>
+        </nav>
+      </div>
+      <div class="row">
+        <small>© 2026 Voylark</small>
+        <small>Flight data © respective providers; maps © OpenStreetMap contributors.</small>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
