@@ -351,6 +351,9 @@ schemes:
         FlyTrackWidget: all
     run:
       config: Debug
+      # Launch the app itself. Without this, Xcode can pick an extension (e.g. the Live Activity widget) and fail with
+      # "Failed to show Widget 'app.heygate.flytrack.activity'".
+      executable: FlyTrack
     test:
       config: Debug
       targets:
@@ -365,5 +368,6 @@ schemes:
         FlyTrackWatchComplication: all
     run:
       config: Debug
+      executable: FlyTrackWatch
     archive:
       config: Release
