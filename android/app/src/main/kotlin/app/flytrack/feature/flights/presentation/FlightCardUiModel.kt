@@ -15,7 +15,7 @@ import kotlin.time.Instant
 // composables in feature.flights.ui turn these into localised strings, so the decisions here can
 // be unit-tested on the JVM.
 
-/** The one key word of a flight, shown in italic serif. */
+/** The one key word of a flight, shown in the statusWord style (bold system font, coloured by tone). */
 enum class FlightStatusWord {
     /** Status unknown to the provider: only the timetable is known. */
     SCHEDULE_ONLY,

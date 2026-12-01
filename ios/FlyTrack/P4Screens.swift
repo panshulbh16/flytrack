@@ -102,7 +102,7 @@ private struct P4Notice<Actions: View>: View {
                 .font(.system(size: 28))
                 .foregroundStyle(FlyColor.accentLine)
                 .accessibilityHidden(true)
-            Text(title).font(FlyFont.serifItalic(24, relativeTo: .title2)).accessibilityAddTraits(.isHeader)
+            Text(title).font(FlyFont.text(.title2, weight: .semibold)).accessibilityAddTraits(.isHeader)
             Text(message).font(FlyFont.sans(15, relativeTo: .body)).foregroundStyle(FlyColor.ink)
             actions()
         }
@@ -112,11 +112,6 @@ private struct P4Notice<Actions: View>: View {
     }
 }
 
-private extension P4Notice where Actions == EmptyView {
-    init(symbol: String, title: String, message: String) {
-        self.init(symbol: symbol, title: title, message: message) { EmptyView() }
-    }
-}
 
 private func coordinate(_ point: GeoPoint) -> CLLocationCoordinate2D {
     CLLocationCoordinate2D(latitude: point.lat, longitude: point.lon)
@@ -151,7 +146,7 @@ struct RadarScreen: View {
             if let store {
                 content(store)
             } else {
-                ProgressView(String(localized: "Loading…")).padding(.top, 40)
+                ProgressView(String(localized: "Looking for planes…")).padding(.top, 40)
             }
         }
         .navigationTitle(title)
@@ -188,7 +183,7 @@ struct RadarScreen: View {
 
     private var title: String {
         switch target {
-        case .airport(let iata): String(localized: "Ground radar · \(iata)")
+        case .airport(let iata): String(localized: "Planes at \(iata)")
         case .nearMe: String(localized: "Planes near me")
         case .point: String(localized: "Planes nearby")
         }
@@ -227,14 +222,16 @@ struct RadarScreen: View {
             notice(P4Notice(
                 symbol: "dot.radiowaves.left.and.right",
                 title: String(localized: "Radar is coming soon"),
-                message: String(localized: "Live plane positions need a licensed data feed. We're setting it up, so check back soon.")
-            ))
+                message: String(localized: "Live plane positions aren't ready yet. We're setting them up, so check back soon.")
+            ) { backToFlights })
         case .proRequired:
             ScrollView {
                 if shell.p3.crewMode {
                     P4Notice(symbol: "airplane", title: String(localized: "Radar is part of Pro"),
-                             message: String(localized: "Live planes around airports and near you come with Airbourne Pro."))
-                        .padding(20)
+                             message: String(localized: "Live planes around airports and near you come with Airbourne Pro.")) {
+                        backToFlights
+                    }
+                    .padding(20)
                 } else {
                     P4Notice(symbol: "airplane", title: String(localized: "Radar is part of Pro"),
                              message: String(localized: "See the planes on the ground at your airport and in the sky near you, updated every 10 seconds.")) {
@@ -274,21 +271,38 @@ struct RadarScreen: View {
             }
         case .unknownAirport:
             notice(P4Notice(symbol: "mappin.slash", title: String(localized: "Airport not found"),
-                            message: String(localized: "We don't have this airport's position yet.")))
+                            message: String(localized: "We don't have this airport's position yet.")) { backToFlights })
         case .offline:
             notice(P4Notice(symbol: "wifi.slash", title: String(localized: "You're offline"),
-                            message: String(localized: "Radar needs a connection. It comes back by itself when you're online.")))
+                            message: String(localized: "Radar needs a connection. It comes back by itself when you're online.")) {
+                retryButton(store)
+            })
         case .failed:
             notice(P4Notice(symbol: "exclamationmark.triangle", title: String(localized: "Radar didn't load"),
-                            message: String(localized: "We'll try again in a moment.")))
+                            message: FlyStateText.error) {
+                retryButton(store)
+            })
         case .notConfigured:
             notice(P4Notice(symbol: "gearshape", title: String(localized: "Backend not configured."),
-                            message: String(localized: "This build has no server keys.")))
+                            message: String(localized: "This build has no server keys.")) { backToFlights })
         }
     }
 
     private func notice(_ view: some View) -> some View {
         ScrollView { view.padding(20) }
+    }
+
+    /// The one next step when there is nothing to retry (docs/UI_FRIENDLY_PASS.md 6.2).
+    private var backToFlights: some View {
+        Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+            .buttonStyle(.bordered)
+            .hitTarget()
+    }
+
+    private func retryButton(_ store: RadarStore) -> some View {
+        Button(String(localized: "Try again")) { Task { await store.model.refresh() } }
+            .buttonStyle(.bordered)
+            .hitTarget()
     }
 
     private func radarMap(_ state: RadarState) -> some View {
@@ -425,7 +439,7 @@ struct P4AirportLinksView: View {
             shell.path.append(Route.terminalMap(request))
         }
         .hitTarget()
-        Button(String(localized: "Ground radar · \(iata)"), systemImage: "airplane.circle") {
+        Button(String(localized: "Planes at \(iata)"), systemImage: "airplane.circle") {
             shell.path.append(Route.radar(.airport(iata)))
         }
         .hitTarget()
@@ -526,7 +540,7 @@ private struct TripItRows: View {
         case .unavailable:
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "Connect TripIt")).foregroundStyle(FlyColor.muted)
-                Text(String(localized: "TripIt sync is coming soon."))
+                Text(String(localized: "TripIt is coming soon."))
                     .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
         case .proRequired:
@@ -564,7 +578,7 @@ private struct TripItRows: View {
                     .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
             if state.needsReconnect {
-                Text(String(localized: "TripIt access was removed. Connect again to keep your trips in sync."))
+                Text(String(localized: "TripIt access was turned off. Connect again to keep getting your trips."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline)).foregroundStyle(FlyColor.cancelled)
                 Button(String(localized: "Connect again")) { Task { await store.model.connect() } }
                     .disabled(state.busy)
@@ -574,7 +588,7 @@ private struct TripItRows: View {
                     Task { await store.model.syncNow() }
                 } label: {
                     HStack {
-                        Text(state.syncing ? String(localized: "Syncing…") : String(localized: "Sync now"))
+                        Text(state.syncing ? String(localized: "Updating…") : String(localized: "Update now"))
                         if state.syncing { ProgressView() }
                     }
                 }
@@ -593,8 +607,8 @@ private struct TripItRows: View {
     }
 
     private func lastSyncText(_ status: TripItStatus) -> String {
-        guard let at = status.lastSyncAt else { return String(localized: "First sync running…") }
-        return String(localized: "Last synced \(at.formatted(.relative(presentation: .named)))")
+        guard let at = status.lastSyncAt else { return String(localized: "Getting your trips for the first time…") }
+        return String(localized: "Last updated \(at.formatted(.relative(presentation: .named)))")
     }
 
     private func isTripItProblem(_ message: TripItMessage) -> Bool {
@@ -615,12 +629,12 @@ private struct TripItRows: View {
         case .denied: String(localized: "TripIt wasn't connected because access was not allowed.")
         case .expired: String(localized: "That took too long. Please connect again.")
         case .notYourLink: String(localized: "This TripIt link was started from another account. Nothing was connected. Tap Connect TripIt to start again.")
-        case .cooldown(let seconds): String(localized: "You just synced. Try again in \(seconds) seconds.")
-        case .revoked: String(localized: "TripIt access was removed. Connect again to keep your trips in sync.")
+        case .cooldown(let seconds): String(localized: "You just updated. Try again in \(seconds) seconds.")
+        case .revoked: String(localized: "TripIt access was turned off. Connect again to keep getting your trips.")
         case .tripitError: String(localized: "TripIt isn't answering right now. Please try again later.")
-        case .proRequired: String(localized: "TripIt sync is part of Pro. You can still disconnect TripIt.")
+        case .proRequired: String(localized: "Getting trips from TripIt is part of Pro. You can still disconnect TripIt.")
         case .offline: String(localized: "You're offline. Connect and try again.")
-        case .failed: String(localized: "That didn't work. Try again.")
+        case .failed: FlyStateText.error
         }
     }
 }
@@ -643,7 +657,7 @@ struct GiftProTab: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(String(localized: "Give someone Airbourne Pro"))
-                .font(FlyFont.serifItalic(22, relativeTo: .title3))
+                .font(FlyFont.text(.title2, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
             Text(String(localized: "Pay once and send them a code. A gift never renews and doesn't change your own plan."))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -680,7 +694,9 @@ struct GiftProTab: View {
             ProgressView()
         case .comingSoon:
             P4Notice(symbol: "gift", title: String(localized: "Gifts coming soon"),
-                     message: String(localized: "You can't buy a gift in this version yet."))
+                     message: String(localized: "You can't buy a gift in this version yet.")) {
+                Button(String(localized: "Redeem a code")) { shell.path.append(Route.redeemGift(nil)) }.hitTarget()
+            }
         case .offline, .loadFailed:
             P4Notice(
                 symbol: "wifi.slash", title: String(localized: "Couldn't load the gifts"),
@@ -741,7 +757,7 @@ struct GiftCodeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(String(localized: "Your gift code")).font(FlyFont.sans(12, weight: .medium, relativeTo: .caption)).textCase(.uppercase).tracking(1.2)
+            Text(String(localized: "Your gift code")).font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
             Text(gift.code)
                 .font(.system(size: 28, weight: .semibold, design: .monospaced))
                 .textSelection(.enabled)
@@ -911,7 +927,7 @@ struct RedeemGiftScreen: View {
         case .lifetimePro: return String(localized: "You already have Pro with no end date. Keep the code for someone else.")
         case .offline: return String(localized: "You're offline. Connect and try again.")
         case .notConfigured: return String(localized: "Backend not configured.")
-        case .failed: return String(localized: "That didn't work. Try again.")
+        case .failed: return FlyStateText.error
         }
     }
 }
@@ -1032,7 +1048,7 @@ struct TerminalMapScreen: View {
             } else if let store {
                 content(store)
             } else {
-                ProgressView(String(localized: "Loading…")).padding(.top, 40)
+                ProgressView(String(localized: "Loading the terminal map…")).padding(.top, 40)
             }
         }
         .navigationTitle(String(localized: "Terminal map · \(request.iata)"))
@@ -1052,7 +1068,11 @@ struct TerminalMapScreen: View {
     private var teaser: some View {
         if shell.p3.crewMode {
             P4Notice(symbol: "map", title: String(localized: "Terminal maps are part of Pro"),
-                     message: String(localized: "Gates, food, toilets and lounges at the airport, even offline."))
+                     message: String(localized: "Gates, food, toilets and lounges at the airport, even offline.")) {
+                Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+                    .buttonStyle(.bordered)
+                    .hitTarget()
+            }
         } else {
             P4Notice(symbol: "map", title: String(localized: "Terminal maps are part of Pro"),
                      message: String(localized: "Find your gate, food, toilets, lounges and ATMs at the airport, even offline.")) {
@@ -1069,7 +1089,7 @@ struct TerminalMapScreen: View {
         let state = store.state
         switch state.phase {
         case .loading:
-            ProgressView(String(localized: "Loading…")).padding(.top, 40)
+            ProgressView(String(localized: "Loading the terminal map…")).padding(.top, 40)
         case .building:
             VStack(spacing: 12) {
                 ProgressView()
@@ -1143,6 +1163,11 @@ struct TerminalMapScreen: View {
                     }
                     .buttonStyle(.bordered)
                     .hitTarget()
+                } else {
+                    // Nothing to retry: one clear way back (docs/UI_FRIENDLY_PASS.md 6.2).
+                    Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+                        .buttonStyle(.bordered)
+                        .hitTarget()
                 }
             }
             .padding(20)
@@ -1190,9 +1215,9 @@ struct TerminalMapScreen: View {
                                         .background(state.category == category ? FlyColor.primary : FlyColor.paper, in: .capsule)
                                         .foregroundStyle(state.category == category ? FlyColor.paper : FlyColor.ink)
                                         .overlay(Capsule().stroke(FlyColor.outline, lineWidth: 1))
+                                        .hitTarget()
                                 }
                                 .buttonStyle(.plain)
-                                .hitTarget()
                                 .accessibilityAddTraits(state.category == category ? [.isSelected] : [])
                             }
                         }

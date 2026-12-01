@@ -153,6 +153,7 @@ fun TimelineTreeCard(
                 color = FlyTrackTheme.accentText,
                 modifier = Modifier
                     .padding(top = 4.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .clickable(role = Role.Button, onClick = launcher::openPaywall)
                     .padding(vertical = 8.dp),
             )
@@ -436,6 +437,8 @@ private fun TimelineChildRow(row: TimelineRowUiModel, isLast: Boolean, nextReach
     Row(
         Modifier
             .fillMaxWidth()
+            // A tappable row is at least 48dp tall (before the intrinsic height, which respects it).
+            .then(if (onClick != null) Modifier.heightIn(min = 48.dp) else Modifier)
             .height(IntrinsicSize.Min)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onClick) else Modifier)
             .clearAndSetSemantics {

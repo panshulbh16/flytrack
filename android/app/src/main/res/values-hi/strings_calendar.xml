@@ -21,6 +21,6 @@
     <string name="calendar_rotate_message">पुराना लिंक तुरंत काम करना बंद कर देगा। जिन कैलेंडर में वह लगा है, उनमें नया लिंक डालना होगा।</string>
     <string name="calendar_message_offline">आप ऑफ़लाइन हैं। इंटरनेट से जुड़ने पर फिर से कोशिश करें।</string>
     <string name="calendar_message_failed">आपका कैलेंडर लिंक नहीं मिल पाया। कृपया फिर से कोशिश करें।</string>
-    <string name="calendar_message_not_configured">कैलेंडर फ़ीड अभी उपलब्ध नहीं है।</string>
+    <string name="calendar_message_not_configured">कैलेंडर लिंक अभी उपलब्ध नहीं है। बाद में फिर से कोशिश करें।</string>
     <string name="calendar_message_rotated">नया लिंक तैयार है। इसे फिर से अपने कैलेंडर में कॉपी करें।</string>
 </resources>

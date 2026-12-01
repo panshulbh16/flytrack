@@ -165,7 +165,7 @@ final class CalendarImportCenter: ObservableObject {
         switch status {
         case .trackedNow:
             removePending(entry.id)
-            show(String(localized: "Now tracking \(entry.flight)"))
+            show(String(localized: "Tracking \(entry.flight)"))
             return nil
         case .pickOne, .notFound:
             removePending(entry.id)
@@ -175,7 +175,7 @@ final class CalendarImportCenter: ObservableObject {
         case .offline:
             show(String(localized: "You're offline. Try again."))
         case .trackingLimit:
-            show(String(localized: "You're tracking the most flights allowed. Archive some first."))
+            show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
         case .failed, .failedPast, .searching, .added, .inPassport:
             show(String(localized: "Couldn't check this one. Try again."))
         }

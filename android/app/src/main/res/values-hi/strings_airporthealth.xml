@@ -51,5 +51,5 @@
 
     <string name="airporthealth_teaser_title">इन एयरपोर्ट्स पर देरी और मौसम</string>
     <string name="airporthealth_teaser_body">एयरबॉर्न Pro बताता है कि रवानगी में कितनी देरी चल रही है, आज कितनी फ़्लाइट्स रद्द हुईं और मौसम की ताज़ा रिपोर्ट क्या है।</string>
-    <string name="airporthealth_source">मौसम: aviationweather.gov METAR। देरी: एयरबॉर्न जिन फ़्लाइट्स को फ़ॉलो करता है।</string>
+    <string name="airporthealth_source">मौसम: aviationweather.gov METAR। देरी: एयरबॉर्न जिन फ़्लाइट्स को ट्रैक करता है।</string>
 </resources>

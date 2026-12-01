@@ -33,6 +33,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -50,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.BuildConfig
 import app.flytrack.R
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.core.push.PushContract
 import app.flytrack.data.repo.Appearance
 import app.flytrack.feature.billing.ui.ProSettingsSection
@@ -280,6 +284,12 @@ fun SettingsScreen(
                     SettingsGroup(stringResource(R.string.settings_section_appearance)) {
                         Spacer(Modifier.height(8.dp))
                         AppearancePicker(appearance, onAppearance)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
                         Spacer(Modifier.height(8.dp))
                     }
                     SettingsGroup(null) {
@@ -358,13 +368,29 @@ private fun AccountSection(
         )
     }
     if (state.account is AccountUi.Google || state.account is AccountUi.Anonymous) {
+        // A guest who signs out loses their flights, so this always asks first.
+        var confirmSignOut by rememberSaveable { mutableStateOf(false) }
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
             text = stringResource(R.string.settings_action_sign_out),
-            onClick = onSignOut,
+            onClick = { confirmSignOut = true },
             enabled = !state.linking,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (confirmSignOut) {
+            DestructiveConfirmDialog(
+                title = stringResource(R.string.settings_sign_out_confirm_title),
+                message = stringResource(
+                    if (state.account is AccountUi.Google) R.string.settings_sign_out_confirm_google else R.string.settings_sign_out_confirm_guest,
+                ),
+                confirmLabel = stringResource(R.string.settings_action_sign_out),
+                onConfirm = {
+                    confirmSignOut = false
+                    onSignOut()
+                },
+                onDismiss = { confirmSignOut = false },
+            )
+        }
     }
 }
 
@@ -455,11 +481,24 @@ private fun GmailSection(
         onChange = onAutoCheck,
     )
     Spacer(Modifier.height(8.dp))
+    var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     SecondaryButton(
         text = stringResource(R.string.settings_gmail_disconnect),
-        onClick = onDisconnect,
+        onClick = { confirmDisconnect = true },
         modifier = Modifier.fillMaxWidth(),
     )
+    if (confirmDisconnect) {
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.settings_gmail_disconnect_confirm_title),
+            message = stringResource(R.string.settings_gmail_disconnect_confirm_message),
+            confirmLabel = stringResource(R.string.settings_gmail_disconnect),
+            onConfirm = {
+                confirmDisconnect = false
+                onDisconnect()
+            },
+            onDismiss = { confirmDisconnect = false },
+        )
+    }
 }
 
 @Composable
@@ -483,16 +522,19 @@ private fun NotificationSection(
     HealthRow(
         title = stringResource(R.string.settings_health_permission),
         value = permissionText(health),
+        message = stringResource(R.string.settings_health_permission_message),
         onClick = onOpenNotifications,
     )
     HealthRow(
         title = stringResource(R.string.settings_health_channel_critical),
         value = channelText(health.criticalChannel),
+        message = stringResource(R.string.settings_health_channel_critical_message),
         onClick = onOpenCriticalChannel,
     )
     HealthRow(
         title = stringResource(R.string.settings_health_channel_updates),
         value = channelText(health.updatesChannel),
+        message = stringResource(R.string.settings_health_channel_updates_message),
         onClick = onOpenUpdatesChannel,
     )
     HealthRow(
@@ -500,12 +542,14 @@ private fun NotificationSection(
         value = stringResource(
             if (health.batteryUnrestricted) R.string.settings_health_battery_ok else R.string.settings_health_battery_restricted,
         ),
+        message = stringResource(R.string.settings_health_battery_message),
         onClick = onOpenBattery,
     )
 }
 
+/** A status row: [title], its current [value], and a one-line [message] on what it means. */
 @Composable
-private fun HealthRow(title: String, value: String, onClick: () -> Unit) {
+private fun HealthRow(title: String, value: String, message: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -517,6 +561,9 @@ private fun HealthRow(title: String, value: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            message?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

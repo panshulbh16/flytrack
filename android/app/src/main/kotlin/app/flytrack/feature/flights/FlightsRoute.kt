@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +54,13 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.calendarimport.CalendarCardsViewModel
 import app.flytrack.feature.calendarimport.CalendarFlightsCards
+import app.flytrack.feature.onboarding.FirstRunLaunch
+import app.flytrack.feature.onboarding.FirstRunTourScreen
+import app.flytrack.feature.onboarding.FirstRunTourViewModel
+import app.flytrack.feature.onboarding.TourDecision
+import app.flytrack.feature.onboarding.tourDecision
 import app.flytrack.feature.calendarimport.FindAction
 import app.flytrack.feature.flights.presentation.FlightCardUiModel
 import app.flytrack.feature.flights.presentation.ArrivalMoment
@@ -84,6 +91,7 @@ import app.flytrack.feature.gmailimport.isGmailImportAvailable
 import app.flytrack.feature.importticket.ScanBoardingPassButton
 import app.flytrack.push.NotificationPermissionPrompt
 import app.flytrack.ui.components.BackendNotConfiguredState
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.IconAction
 import app.flytrack.feature.billing.ui.LocalProState
@@ -108,6 +116,19 @@ fun FlightsRoute(
     var choosingImport by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
+
+    // First-run tour: once per install, only with no flights, never on a launch from a link or a push.
+    val tourViewModel: FirstRunTourViewModel = hiltViewModel()
+    val calendarCards: CalendarCardsViewModel = hiltViewModel()
+    val tourSeen by tourViewModel.seen.collectAsStateWithLifecycle()
+    val trackedCount = if (state.isLoading) null else listOfNotNull(state.next).size + state.upcoming.size + state.past.size
+    val tour = when (val seen = tourSeen) {
+        null -> TourDecision.WAIT
+        else -> tourDecision(seen, trackedCount, FirstRunLaunch.openedFromLink)
+    }
+    LaunchedEffect(tour) {
+        if (tour == TourDecision.MARK_SEEN_SILENTLY) tourViewModel.markSeen()
+    }
     // P2 wave 2: flights friends share with the user; refreshed on resume and pull-to-refresh.
     val friends = rememberFriendsFlights()
     // P3: connection assistant (Pro; a teaser for free users who track a connecting trip).
@@ -121,31 +142,50 @@ fun FlightsRoute(
         )
     }
 
-    FlightsScreen(
-        state = state,
-        onAddFlight = onAddFlight,
-        // Without Gmail there is only one way to import, so the chooser is skipped.
-        onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
-        onOpenFlight = onOpenFlight,
-        onOpenSettings = onOpenSettings,
-        onRefresh = {
-            viewModel.refresh()
-            friends.refresh()
-            connections.refresh()
-        },
-        onArchive = viewModel::archive,
-        onUntrack = viewModel::untrack,
-        onUndo = viewModel::undo,
-        onMessageShown = viewModel::messageShown,
-        onAddGmailSuggestion = navigator::openAddFlightFromGmail,
-        onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
-        topContent = { NotificationPermissionPrompt() },
-        // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
-        calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
-        onFindMyFlights = navigator::openCalendarImport,
-        friendsFlights = friends.state.value,
-        connections = connections.state.value,
-    )
+    // The tour is an overlay on this screen, not a destination: the back stack does not change.
+    Box(Modifier.fillMaxSize()) {
+        // While the tour covers the screen, TalkBack must not reach the list behind it.
+        val behindTour = if (tour == TourDecision.SHOW) Modifier.clearAndSetSemantics {} else Modifier
+        Box(Modifier.fillMaxSize().then(behindTour)) {
+            FlightsScreen(
+                state = state,
+                onAddFlight = onAddFlight,
+                // Without Gmail there is only one way to import, so the chooser is skipped.
+                onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
+                onOpenFlight = onOpenFlight,
+                onOpenSettings = onOpenSettings,
+                onRefresh = {
+                    viewModel.refresh()
+                    friends.refresh()
+                    connections.refresh()
+                },
+                onArchive = viewModel::archive,
+                onUntrack = viewModel::untrack,
+                onUndo = viewModel::undo,
+                onMessageShown = viewModel::messageShown,
+                onAddGmailSuggestion = navigator::openAddFlightFromGmail,
+                onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
+                // The notification ask waits until the tour is closed (or known not to show).
+                topContent = { NotificationPermissionPrompt(suppressed = tour != TourDecision.NONE) },
+                // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
+                calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
+                onFindMyFlights = navigator::openCalendarImport,
+                friendsFlights = friends.state.value,
+                connections = connections.state.value,
+            )
+        }
+        if (tour == TourDecision.SHOW) {
+            FirstRunTourScreen(
+                onSkip = tourViewModel::markSeen,
+                onFindMyFlights = {
+                    // Same as the promo card's button: the promo is done, then Find my flights opens.
+                    tourViewModel.markSeen()
+                    calendarCards.promoSeen()
+                    navigator.openCalendarImport()
+                },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,7 +210,22 @@ fun FlightsScreen(
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
 ) {
     val snackbars = remember { SnackbarHostState() }
-    FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown)
+    FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown, onRetry = onRefresh)
+    // Stop tracking deletes the PNR and seat saved for the flight, so it asks first (Undo still follows).
+    var confirmUntrackId by rememberSaveable { mutableStateOf<String?>(null) }
+    confirmUntrackId?.let { id ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.flights_untrack_confirm_title),
+            message = stringResource(R.string.flights_untrack_confirm_message),
+            confirmLabel = stringResource(R.string.flights_action_untrack),
+            onConfirm = {
+                confirmUntrackId = null
+                onUntrack(id)
+            },
+            onDismiss = { confirmUntrackId = null },
+        )
+    }
+    val askUntrack: (String) -> Unit = { id -> confirmUntrackId = id }
     // Friends' flights alone are enough for the list (someone who only follows family).
     val showEmpty = state.isEmpty && friendsFlights.flights.isEmpty()
 
@@ -230,7 +285,7 @@ fun FlightsScreen(
             when {
                 state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
                 showEmpty -> EmptyFlights(state.isBackendConfigured, onAddFlight, onImportTicket, onFindMyFlights)
-                else -> FlightList(state, onOpenFlight, onArchive, onUntrack, friendsFlights, connections)
+                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, friendsFlights, connections)
             }
             }
         }
@@ -243,6 +298,7 @@ private fun FlightsSnackbar(
     snackbars: SnackbarHostState,
     onUndo: (FlightsMessage) -> Unit,
     onMessageShown: (FlightsMessage) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val text = when (message) {
         null -> null
@@ -254,16 +310,25 @@ private fun FlightsSnackbar(
         FlightsMessage.TrackingLimitReached -> stringResource(R.string.flights_message_tracking_limit)
     }
     val undoLabel = stringResource(R.string.flights_action_undo)
+    val retryLabel = stringResource(R.string.action_retry)
     LaunchedEffect(message) {
         if (message == null || text == null) return@LaunchedEffect
         val undoable = message is FlightsMessage.Archived || message is FlightsMessage.Untracked
+        // Offline and a failed refresh say what to do next: one "Try again" action.
+        val retryable = message == FlightsMessage.Offline || message == FlightsMessage.RefreshFailed
         val result = snackbars.showSnackbar(
             message = text,
-            actionLabel = undoLabel.takeIf { undoable },
-            // Long, not Short: undo must stay reachable for TalkBack and switch users.
-            duration = if (undoable) SnackbarDuration.Long else SnackbarDuration.Short,
+            actionLabel = when {
+                undoable -> undoLabel
+                retryable -> retryLabel
+                else -> null
+            },
+            // Long, not Short: the action must stay reachable for TalkBack and switch users.
+            duration = if (undoable || retryable) SnackbarDuration.Long else SnackbarDuration.Short,
         )
-        if (result == SnackbarResult.ActionPerformed) onUndo(message)
+        if (result == SnackbarResult.ActionPerformed) {
+            if (undoable) onUndo(message) else if (retryable) onRetry()
+        }
         onMessageShown(message)
     }
 }

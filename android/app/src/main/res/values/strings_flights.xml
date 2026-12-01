@@ -11,22 +11,22 @@
     <string name="flights_action_open_details">Open flight details</string>
     <!-- %s is a flight such as "6E 2341" -->
     <string name="flights_action_more">More options for %s</string>
-    <string name="flights_action_archive">Archive</string>
+    <string name="flights_action_archive">Hide from my list</string>
     <string name="flights_action_untrack">Stop tracking</string>
-    <string name="flights_action_restore">Restore flight</string>
-    <string name="flights_action_track">Track this flight</string>
+    <string name="flights_action_restore">Show in my list again</string>
+    <string name="flights_action_track">Track</string>
     <string name="flights_action_undo">Undo</string>
 
     <!-- Snackbars -->
-    <string name="flights_message_archived">Flight archived</string>
+    <string name="flights_message_archived">Flight hidden from your list</string>
     <string name="flights_message_untracked">Stopped tracking this flight</string>
     <string name="flights_message_offline">You\'re offline. Showing the last saved details.</string>
-    <string name="flights_message_refresh_failed">Couldn\'t refresh. Please try again in a moment.</string>
+    <string name="flights_message_refresh_failed">Couldn\'t get the latest details. Try again in a minute.</string>
     <string name="flights_message_action_failed">That didn\'t work. Please try again.</string>
-    <string name="flights_message_tracking_limit">You\'re following the most flights one account can follow at once. Archive one first.</string>
+    <string name="flights_message_tracking_limit">You\'re tracking the most flights one account can track. Stop tracking one first, or hide it from your list.</string>
 
-    <!-- Next-flight card: "NEXT TAKEOFF · IN 3 DAYS", "IN THE AIR · LANDS IN 35 MIN" -->
-    <string name="flights_next_takeoff">Next takeoff</string>
+    <!-- Next-flight card: "Next take-off · in 3 days", "In the air · lands in 35 min" -->
+    <string name="flights_next_takeoff">Next take-off</string>
     <string name="flights_next_in_the_air">In the air</string>
     <!-- %s is a relative time such as "in 35 min" or "now" -->
     <string name="flights_countdown_takes_off">Takes off %s</string>
@@ -50,7 +50,7 @@
     <!-- %1$s hours ("1 hr"), %2$s minutes ("5 min") -->
     <string name="flights_amount_hours_minutes">%1$s %2$s</string>
 
-    <!-- The status word, shown in italic serif -->
+    <!-- The status word, shown large in the statusWord style -->
     <string name="flights_word_schedule_only">Timetable only</string>
     <string name="flights_word_scheduled">Scheduled</string>
     <string name="flights_word_on_time">On time</string>
@@ -100,8 +100,8 @@
     <string name="flights_line_diverted_landed">Diverted. It landed at a different airport.</string>
 
     <!-- Times -->
-    <string name="flights_time_scheduled">Scheduled</string>
-    <string name="flights_time_estimated">Estimated</string>
+    <string name="flights_time_scheduled">Planned</string>
+    <string name="flights_time_estimated">Expected</string>
     <string name="flights_time_actual">Actual</string>
     <string name="flights_time_departed">Departed</string>
     <string name="flights_time_landed">Landed</string>
@@ -110,8 +110,8 @@
     <string name="flights_day_offset" translatable="false">%+d</string>
     <!-- Spoken: "Departure DEL" -->
     <string name="flights_time_heading">%1$s %2$s</string>
-    <!-- Spoken: "Departure DEL: 18:50, Estimated" -->
-    <string name="flights_cd_time">%1$s: %2$s, %3$s</string>
+    <!-- Spoken: "Departure DEL: Expected 18:50" (the kind of time comes first) -->
+    <string name="flights_cd_time">%1$s: %3$s %2$s</string>
     <string name="flights_cd_time_unknown">%s: time not known yet</string>
     <string name="flights_cd_time_replaced">The timetable said %s</string>
     <plurals name="flights_cd_days_later">
@@ -158,11 +158,11 @@
     <string name="flights_label_check_in">Check-in desk</string>
     <string name="flights_label_belt">Baggage belt</string>
     <string name="flights_detail_not_announced">Not announced</string>
-    <string name="flights_detail_aircraft">Aircraft</string>
-    <string name="flights_detail_aircraft_type">Type</string>
-    <string name="flights_detail_aircraft_reg">Tail number</string>
+    <string name="flights_detail_aircraft">Plane</string>
+    <string name="flights_detail_aircraft_type">Plane model</string>
+    <string name="flights_detail_aircraft_reg">Plane registration</string>
     <string name="flights_detail_aircraft_unknown">Not known yet</string>
-    <string name="flights_detail_archived">This flight is archived. It\'s hidden from your list and its alerts are off.</string>
+    <string name="flights_detail_archived">This flight is hidden from your list, and its alerts are off.</string>
     <string name="flights_detail_not_tracked">You\'re not tracking this flight, so you won\'t get alerts for it.</string>
     <string name="flights_untrack_confirm_title">Stop tracking this flight?</string>
     <string name="flights_untrack_confirm_message">You won\'t get alerts for it any more, and the PNR and seat you saved for it are removed.</string>
@@ -170,10 +170,10 @@
     <!-- "Where\'s my plane" (Pro) -->
     <string name="flights_pro_badge">Pro</string>
     <string name="flights_pro_title">Where\'s my plane?</string>
-    <string name="flights_pro_teaser">Airbourne Pro is following the aircraft that will fly this route and has an early warning for this flight. Pro members see where that plane is and when this flight can really leave.</string>
+    <string name="flights_pro_teaser">Airbourne Pro is keeping an eye on the plane that will fly this route and has an early warning for this flight. Pro members see where that plane is and when this flight can really leave.</string>
     <!-- %1$s flight such as "6E 2032", %2$s airport code such as "BLR" -->
-    <string name="flights_pro_inbound">Your plane is coming in as %1$s from %2$s.</string>
-    <string name="flights_pro_inbound_unknown">We\'re following the aircraft that will fly this route.</string>
+    <string name="flights_pro_inbound">Your plane is flying in as %1$s from %2$s.</string>
+    <string name="flights_pro_inbound_unknown">We\'re keeping an eye on the plane that will fly this route.</string>
     <!-- %s is a clock time at the departure airport -->
     <string name="flights_pro_inbound_lands">It should land here around %s.</string>
     <string name="flights_pro_inbound_landed">It landed here at %s.</string>
@@ -219,7 +219,7 @@
     <string name="flights_alert_baggage_description">When the belt is announced or changes</string>
     <string name="flights_alert_disruption">Cancellation or diversion</string>
     <string name="flights_alert_disruption_description">When the flight is cancelled, put back on, or sent to another airport</string>
-    <string name="flights_alert_inbound">Incoming plane running late</string>
+    <string name="flights_alert_inbound">Your plane is running late</string>
     <string name="flights_alert_checkin">Web check-in</string>
     <string name="flights_alert_inbound_description">An early warning before the airline announces a delay</string>
     <string name="flights_alert_checkin_description">When web check-in opens, and 30 minutes before it closes</string>
@@ -251,7 +251,7 @@
     <string name="flights_arrival_belt_pending">Belt not announced yet</string>
     <string name="flights_arrival_bags_expected">Bags expected ~%1$s</string>
     <string name="flights_arrival_bags_usually">Bags usually arrive about 10 min after the plane reaches the gate</string>
-    <string name="flights_arrival_taxiing">Taxiing to the gate</string>
+    <string name="flights_arrival_taxiing">Heading to the gate</string>
     <string name="flights_arrival_terminal">Terminal %1$s</string>
     <string name="flights_arrival_terminal_gate">Terminal %1$s · Arrival gate %2$s</string>
     <string name="flights_arrival_gate">Arrival gate %1$s</string>

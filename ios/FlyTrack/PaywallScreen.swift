@@ -16,10 +16,10 @@ struct PaywallScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text(String(localized: "Airbourne Pro"))
-                        .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                        .font(FlyFont.text(.largeTitle, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "Know before the airline tells you."))
-                        .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                        .font(FlyFont.text(.title3, weight: .semibold))
                     // P4 section 3: buy Pro for yourself, or a gift code for someone else.
                     Picker(String(localized: "Pro for"), selection: Binding(get: { tab ?? initialTab }, set: { tab = $0 })) {
                         Text(String(localized: "Pro for me")).tag(PaywallTab.forMe)
@@ -51,9 +51,9 @@ struct PaywallScreen: View {
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 14) {
             benefit("airplane.arrival", String(localized: "Where's my plane"),
-                    String(localized: "See the aircraft's previous leg and when it really reaches your gate."))
-            benefit("bell.badge", String(localized: "Late-aircraft alerts"),
-                    String(localized: "A push when the incoming plane will make your flight late, often before the airline says so."))
+                    String(localized: "See your plane's earlier flight and when it really reaches your gate."))
+            benefit("bell.badge", String(localized: "Late-plane alerts"),
+                    String(localized: "An alert when your plane's earlier flight will make your flight late, often before the airline says so."))
             benefit("lock.iphone", String(localized: "Live Activity"),
                     String(localized: "Your flight on the Lock Screen, from check-in to the baggage belt."))
             benefit("person.3", String(localized: "Family sharing"),
@@ -105,8 +105,6 @@ struct PaywallScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "Choose a plan"))
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .textCase(.uppercase)
-                .tracking(1.2)
             ForEach(store.state.plans, id: \.kind) { plan in
                 PlanRow(plan: plan, selected: store.state.selected == plan.kind) { store.select(plan.kind) }
             }
@@ -145,7 +143,7 @@ struct PaywallScreen: View {
 
     private func notice(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(FlyFont.serifItalic(22, relativeTo: .title3))
+            Text(title).font(FlyFont.text(.title2, weight: .semibold))
             Text(body).font(FlyFont.sans(15, relativeTo: .body))
         }
         .padding(16)
@@ -215,7 +213,7 @@ struct ProStatusView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(String(localized: "You're on Pro")).font(FlyFont.serifItalic(22, relativeTo: .title3))
+            Text(String(localized: "You're on Pro")).font(FlyFont.text(.title2, weight: .semibold))
             Text(proUntilText(state)).font(FlyFont.sans(15, relativeTo: .body))
             if !state.confirmedByServer {
                 Text(String(localized: "Confirming your purchase with Airbourne…"))

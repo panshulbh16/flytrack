@@ -116,11 +116,6 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.voylark.airbourne.gmail-check
         NSSupportsLiveActivities: true
-        UIAppFonts:
-          - InstrumentSerif-Regular.ttf
-          - InstrumentSerif-Italic.ttf
-          - DMSans.ttf
-          - DMSans-Italic.ttf
         CFBundleURLTypes:
           - CFBundleURLName: com.voylark.airbourne
             CFBundleURLSchemes:
@@ -208,7 +203,7 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   # P3 A4: Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets. Reads the snapshot the app
-  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift and the fonts are shared with the app.
+  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift is shared with the app.
   FlyTrackWidget:
     type: app-extension
     platform: iOS
@@ -219,10 +214,6 @@ targets:
           - Info.plist
           - FlyTrackWidget.entitlements
       - path: FlyTrack/Theme.swift
-      - path: FlyTrack/Fonts
-        buildPhase: resources
-        excludes:
-          - "*.txt"
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
@@ -243,11 +234,6 @@ targets:
         CFBundleLocalizations:
           - en
           - hi
-        UIAppFonts:
-          - InstrumentSerif-Regular.ttf
-          - InstrumentSerif-Italic.ttf
-          - DMSans.ttf
-          - DMSans-Italic.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

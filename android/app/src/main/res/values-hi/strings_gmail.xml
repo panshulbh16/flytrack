@@ -23,4 +23,5 @@
     <string name="gmail_notice_offline">आप ऑफ़लाइन हैं। इंटरनेट से जुड़ें और फिर से कोशिश करें।</string>
     <string name="gmail_notice_not_configured">इस बिल्ड में Gmail इंपोर्ट सेट नहीं है।</string>
     <string name="gmail_notice_failed">Gmail से कनेक्ट नहीं हो पाया। फिर से कोशिश करें।</string>
+    <string name="gmail_empty_message">हमने पिछले कुछ महीनों के आपके बुकिंग ईमेल देखे।</string>
 </resources>

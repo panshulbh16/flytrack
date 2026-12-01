@@ -3,7 +3,7 @@
 <resources>
     <string name="friends_title">दोस्त</string>
     <string name="friends_settings_row">दोस्त</string>
-    <string name="friends_settings_row_message">परिवार की फ़्लाइट्स फ़ॉलो करें और “लैंड हो गई” अलर्ट पाएँ</string>
+    <string name="friends_settings_row_message">परिवार की फ़्लाइट्स पर नज़र रखें और “लैंड हो गई” अलर्ट पाएँ</string>
     <!-- Shown when a friend set no display name. -->
     <string name="friends_name_fallback">आपका दोस्त</string>
 
@@ -19,7 +19,7 @@
     <!-- The invite message. %1$s is the code. Both lines are sent together; the second stays in English for friends who don't read Hindi. -->
     <string name="friends_invite_text_hinglish">एयरबॉर्न पर मुझे जोड़ें और मेरी फ़्लाइट्स लाइव देखें। कोड: %1$s</string>
     <string name="friends_invite_text_english">Add me on Airbourne to follow my flights: Settings → Friends → Enter a code: %1$s</string>
-    <string name="friends_invite_subject">एयरबॉर्न पर मेरी फ़्लाइट्स फ़ॉलो करें</string>
+    <string name="friends_invite_subject">एयरबॉर्न पर मेरी फ़्लाइट्स देखें</string>
     <string name="friends_invite_chooser">किसी दोस्त को बुलाएँ</string>
 
     <string name="friends_section_list">आपके दोस्त</string>

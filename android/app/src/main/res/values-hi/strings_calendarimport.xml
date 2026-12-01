@@ -23,8 +23,8 @@
     <!-- %1$s is a local time like 06:00 -->
     <string name="calendarimport_departs_at">रवानगी %1$s</string>
     <!-- %1$d leg number, %2$d legs in the event -->
-    <string name="calendarimport_leg_of">एक कैलेंडर इवेंट के %2$d में से पड़ाव %1$d</string>
-    <string name="calendarimport_tracked">आप इसे ट्रैक कर रहे हैं</string>
+    <string name="calendarimport_leg_of">एक कैलेंडर इवेंट के %2$d में से हिस्सा %1$d</string>
+    <string name="calendarimport_tracked">ट्रैक हो रही है</string>
     <string name="calendarimport_needs_details">खोजने के लिए पूरी जानकारी नहीं है। इसकी जगह फ़्लाइट नंबर से जोड़ें।</string>
     <string name="calendarimport_action_find">फ़्लाइट ढूँढें</string>
     <!-- %1$s and %2$s airport codes, %3$s and %4$s cities -->
@@ -37,7 +37,7 @@
     <string name="calendarimport_issue_same_airport">इवेंट में एक ही एयरपोर्ट दो बार लिखा है: रूट जाँच लें।</string>
     <string name="calendarimport_issue_no_number">इवेंट में फ़्लाइट नंबर नहीं है: हम उस दिन की रवानगियाँ दिखाएँगे, आप उनमें से चुन लें।</string>
     <string name="calendarimport_issue_untimed">इवेंट में सही समय नहीं है: तारीख जाँच लें।</string>
-    <string name="calendarimport_issue_stated_times">इवेंट में इस पड़ाव के समय लिखे हैं: जोड़ते समय उन्हें जाँच लें।</string>
+    <string name="calendarimport_issue_stated_times">इवेंट में इस हिस्से के समय लिखे हैं: जोड़ते समय उन्हें जाँच लें।</string>
 
     <!-- Calendar import v2 ("Find my flights", docs/CALENDAR_IMPORT_V2_CONTRACTS.md section 8). -->
     <string name="calendarimport_cta_find">मेरी फ़्लाइट्स ढूँढें</string>
@@ -69,14 +69,14 @@
     <string name="calendarimport_progress_passport">पुरानी फ़्लाइट्स आपके पासपोर्ट में जोड़ी जा रही हैं…</string>
     <string name="calendarimport_stop">रोकें</string>
     <string name="calendarimport_status_searching">खोज रहे हैं…</string>
-    <string name="calendarimport_status_tracked">अब ट्रैक हो रही है</string>
+    <string name="calendarimport_status_tracked">ट्रैक हो रही है</string>
     <string name="calendarimport_status_added">पासपोर्ट में जुड़ गई</string>
     <string name="calendarimport_status_pick">एक चुनें · चुनने के लिए टैप करें</string>
     <string name="calendarimport_status_not_found">इस तारीख पर नहीं मिली · जाँचने के लिए टैप करें</string>
-    <string name="calendarimport_status_limit">आज की खोज सीमा पूरी हो गई। कल फिर कोशिश करें।</string>
-    <string name="calendarimport_status_offline">आप ऑफ़लाइन हैं। फिर कोशिश करें।</string>
-    <string name="calendarimport_status_failed">यह फ़्लाइट जाँच नहीं पाए। फिर कोशिश करें।</string>
-    <string name="calendarimport_status_tracking_limit">आप ज़्यादा से ज़्यादा फ़्लाइट्स ट्रैक कर रहे हैं। पहले कुछ आर्काइव करें।</string>
+    <string name="calendarimport_status_limit">आज की खोज सीमा पूरी हो गई। कल फिर से कोशिश करें।</string>
+    <string name="calendarimport_status_offline">आप ऑफ़लाइन हैं। फिर से कोशिश करें।</string>
+    <string name="calendarimport_status_failed">यह फ़्लाइट जाँच नहीं पाए। फिर से कोशिश करें।</string>
+    <string name="calendarimport_status_tracking_limit">आप ज़्यादा से ज़्यादा फ़्लाइट्स ट्रैक कर रहे हैं। पहले किसी एक को ट्रैक करना बंद करें।</string>
     <string name="calendarimport_status_failed_past">नहीं जुड़ पाई: एयरपोर्ट जाँचें</string>
     <string name="calendarimport_done_title">सब तैयार है!</string>
     <string name="calendarimport_done_nothing_title">जोड़ने के लिए कुछ नया नहीं है</string>
@@ -92,7 +92,7 @@
     <string name="calendarimport_banner_review">देखें</string>
     <string name="calendarimport_banner_dismiss">हटाएँ</string>
     <!-- %1$s flight number -->
-    <string name="calendarimport_banner_tracked">अब %1$s ट्रैक हो रही है</string>
+    <string name="calendarimport_banner_tracked">%1$s ट्रैक हो रही है</string>
     <string name="calendarimport_settings_title">कैलेंडर से इंपोर्ट</string>
     <string name="calendarimport_settings_auto">नई फ़्लाइट्स के लिए मेरा कैलेंडर देखें</string>
     <string name="calendarimport_settings_auto_hint">दिन में लगभग दो बार, सिर्फ़ इसी फ़ोन पर। नई फ़्लाइट्स आपकी फ़्लाइट्स स्क्रीन पर दिखेंगी।</string>
@@ -107,9 +107,9 @@
     <string name="calendarimport_passport_remove_confirm">यह फ़्लाइट पासपोर्ट से हटाएँ?</string>
     <string name="calendarimport_passport_remove_action">हटाएँ</string>
     <string name="calendarimport_passport_removed">पासपोर्ट से हटा दी गई</string>
-    <string name="calendarimport_passport_remove_failed">हटा नहीं पाए। फिर कोशिश करें।</string>
+    <string name="calendarimport_passport_remove_failed">हटा नहीं पाए। फिर से कोशिश करें।</string>
     <string name="calendarimport_passport_note">दूरी एयरपोर्ट के हिसाब से निकाली गई है। इन फ़्लाइट्स का समय और देरी पता नहीं है।</string>
-    <string name="calendarimport_add_failed">पासपोर्ट में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर कोशिश करें।</string>
+    <string name="calendarimport_add_failed">पासपोर्ट में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर से कोशिश करें।</string>
     <!-- %1$s time such as 09:30 -->
     <string name="calendarimport_relative_today">आज, %1$s</string>
     <!-- %1$s time such as 09:30 -->
@@ -171,6 +171,6 @@
         <item quantity="one">आपके कैलेंडर में %1$d नई फ़्लाइट मिली</item>
         <item quantity="other">आपके कैलेंडर में %1$d नई फ़्लाइट्स मिलीं</item>
     </plurals>
-    <string name="calendarimport_none_title">आपके कैलेंडर में कोई उड़ान नहीं मिली</string>
+    <string name="calendarimport_none_title">आपके कैलेंडर में कोई फ़्लाइट नहीं मिली</string>
     <string name="calendarimport_none_add_number">फ़्लाइट नंबर से जोड़ें</string>
 </resources>

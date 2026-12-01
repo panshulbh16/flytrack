@@ -161,7 +161,7 @@ private struct LandedLine: View {
     }
 }
 
-/// "BELT" over the belt in a 40 pt numeral, or "Belt not announced yet".
+/// "Belt" (sentence case) over the belt in a 40 pt bold tabular numeral, or "Belt not announced yet".
 private struct BeltBlock: View {
     let belt: String?
 
@@ -170,10 +170,9 @@ private struct BeltBlock: View {
             VStack(alignment: .trailing, spacing: 0) {
                 Text("Belt")
                     .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
                     .foregroundStyle(ActivityColor.pearl)
                 Text(verbatim: belt)
-                    .font(.system(size: 40, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 40, weight: .bold).monospacedDigit())
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
@@ -218,7 +217,9 @@ private struct Details: View {
             if let belt = state.belt { Text("Belt \(belt)") }
         } else {
             HStack(spacing: 6) {
-                if let terminal = state.depTerminal { Text("T\(terminal)") }
+                if let terminal = state.depTerminal {
+                    Text("T\(terminal)").accessibilityLabel(Text("Terminal \(terminal)"))
+                }
                 Text(state.depGate.map { String(localized: "Gate \($0)") } ?? String(localized: "Gate not announced"))
             }
         }

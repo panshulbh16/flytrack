@@ -67,16 +67,16 @@ struct GmailImportScreen: View {
         case .scanning:
             ProgressView(String(localized: "Checking your booking emails…"))
         case .offline:
-            Text(String(localized: "You're offline."))
+            Text(FlyStateText.offline)
             Button(String(localized: "Try again")) { Task { await store.scan() } }.hitTarget()
         case .noSuggestions:
             Text(String(localized: "No upcoming flights in your recent booking emails"))
-                .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                .font(FlyFont.text(.title3, weight: .semibold))
             Button(String(localized: "Import manually")) { shell.path.append(Route.importTicket) }.hitTarget()
             Button(String(localized: "Type it instead")) { shell.path.append(Route.add(AddFlightPrefill())) }.hitTarget()
         case .moreToRead:
             Text(String(localized: "Some booking emails are still unread. Scan again to keep looking."))
-                .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                .font(FlyFont.text(.title3, weight: .semibold))
             Button(String(localized: "Scan again")) { Task { await store.scan() } }.hitTarget()
         case .results:
             EmptyView()
@@ -108,9 +108,8 @@ struct FoundInGmailCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(String(localized: "Found in Gmail").uppercased())
+            Text(String(localized: "Found in Gmail"))
                 .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                .tracking(1.2)
                 .foregroundStyle(FlyColor.accent)
                 .accessibilityAddTraits(.isHeader)
             ForEach(store.state.suggestions, id: \.id) { suggestion in
@@ -118,12 +117,14 @@ struct FoundInGmailCard: View {
                     GmailSuggestionLabel(suggestion: suggestion)
                     HStack(spacing: 16) {
                         // Borderless, or a tap anywhere in the List row fires every button in it.
-                        Button(String(localized: "Add")) { shell.path.append(Route.add(suggestion.addFlightPrefill)) }
-                            .buttonStyle(.borderless)
-                            .hitTarget()
-                        Button(String(localized: "Dismiss")) { Task { await store.dismiss(suggestion.id) } }
-                            .buttonStyle(.borderless)
-                            .hitTarget()
+                        Button { shell.path.append(Route.add(suggestion.addFlightPrefill)) } label: {
+                            Text(String(localized: "Add")).hitTarget()
+                        }
+                        .buttonStyle(.borderless)
+                        Button { Task { await store.dismiss(suggestion.id) } } label: {
+                            Text(String(localized: "Dismiss")).hitTarget()
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }
@@ -135,6 +136,7 @@ struct FoundInGmailCard: View {
 /// Settings → Gmail, shown once an account is connected.
 struct GmailSettingsSection: View {
     let store: GmailImportStore
+    @State private var confirmDisconnect = false
 
     var body: some View {
         if let email = store.state.email {
@@ -150,11 +152,20 @@ struct GmailSettingsSection: View {
                         .disabled(store.state.busy)
                         .hitTarget()
                 }
-                Button(String(localized: "Disconnect Gmail"), role: .destructive) { Task { await store.disconnect() } }
+                Button(String(localized: "Disconnect Gmail"), role: .destructive) { confirmDisconnect = true }
                     // PaperScreen's ink foreground would otherwise hide the destructive red.
                     .foregroundStyle(FlyColor.cancelled)
                     .disabled(store.state.busy)
                     .hitTarget()
+                    // docs/UI_FRIENDLY_PASS.md 5: ask first.
+                    .confirmationDialog(
+                        String(localized: "Disconnect Gmail?"), isPresented: $confirmDisconnect, titleVisibility: .visible
+                    ) {
+                        Button(String(localized: "Disconnect Gmail"), role: .destructive) { Task { await store.disconnect() } }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        Text(String(localized: "Flights you already added stay. We stop looking for new booking emails."))
+                    }
             }
         }
     }
@@ -168,7 +179,7 @@ private struct GmailSuggestionLabel: View {
             Text(suggestion.flight).font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
             Text(FlightTimeFormat.fullDate(suggestion.date)).font(FlyFont.sans(15, relativeTo: .body))
             if let from = suggestion.fromIata, let to = suggestion.toIata {
-                Text("\(from) → \(to)").font(FlyFont.numeral(22))
+                Text("\(from) → \(to)").numeralFont(22)
             }
             Text(suggestion.subject)
                 .font(FlyFont.sans(14, relativeTo: .footnote))

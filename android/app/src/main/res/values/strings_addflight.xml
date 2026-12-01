@@ -2,9 +2,6 @@
 <!-- Add-flight feature (app.flytrack.feature.addflight). Every name starts with addflight_. -->
 <resources>
     <string name="addflight_title">Add flight</string>
-    <!-- Screen headline. %1$s is addflight_headline_key, shown in italics. -->
-    <string name="addflight_headline">Which flight are we %1$s?</string>
-    <string name="addflight_headline_key">tracking</string>
 
     <!-- Flight number field -->
     <string name="addflight_flight_label">Flight number</string>
@@ -53,16 +50,16 @@
     <!-- Results -->
     <!-- Caption above results and states: flight number · date -->
     <string name="addflight_results_caption">%1$s · %2$s</string>
-    <!-- %1$s is addflight_results_headline_single_key, in italics -->
+    <!-- %1$s is addflight_results_headline_single_key -->
     <string name="addflight_results_headline_single">Is this %1$s?</string>
     <string name="addflight_results_headline_single_key">your flight</string>
-    <!-- %1$d is the number of legs, %2$s is addflight_results_headline_legs_key, in italics -->
+    <!-- %1$d is the number of legs, %2$s is addflight_results_headline_legs_key -->
     <plurals name="addflight_results_headline_legs">
-        <item quantity="one">This flight has %1$d leg. Pick %2$s.</item>
-        <item quantity="other">This flight has %1$d legs. Pick %2$s.</item>
+        <item quantity="one">This flight number has %1$d part. Pick %2$s.</item>
+        <item quantity="other">This flight number has %1$d parts. Pick %2$s.</item>
     </plurals>
     <string name="addflight_results_headline_legs_key">yours</string>
-    <string name="addflight_results_legs_hint">One flight number can cover several hops. Track the one you\'re on.</string>
+    <string name="addflight_results_legs_hint">One flight number can have several parts. Track the one you\'re on.</string>
     <string name="addflight_results_times_note">Times are local to each airport.</string>
 
     <!-- One leg. %1$s and %2$s are airport codes -->
@@ -80,7 +77,7 @@
     <string name="addflight_leg_track">Track</string>
     <!-- Accessibility label of Track. %1$s flight number, %2$s and %3$s cities -->
     <string name="addflight_leg_track_description">Track %1$s from %2$s to %3$s</string>
-    <string name="addflight_leg_tracked">You\'re tracking this</string>
+    <string name="addflight_leg_tracked">Tracking</string>
     <string name="addflight_leg_open">Open</string>
     <string name="addflight_leg_open_description">Open %1$s from %2$s to %3$s</string>
 
@@ -112,8 +109,8 @@
     <string name="addflight_rate_limited_open_settings">Open Settings</string>
 
     <!-- Provider error -->
-    <string name="addflight_provider_error_title">Flight data isn\'t answering</string>
-    <string name="addflight_provider_error_message">We couldn\'t reach our flight-data source just now. Nothing is wrong with your search: try again in a moment.</string>
+    <string name="addflight_provider_error_title">We can\'t get flight details right now</string>
+    <string name="addflight_provider_error_message">Your search is fine. Our flight information service isn\'t answering. Try again in a minute.</string>
 
     <!-- The server rejected the search for a reason the app does not know -->
     <string name="addflight_rejected_title">We couldn\'t run that search</string>
@@ -128,4 +125,6 @@
     <string name="addflight_track_invalid_details">Check the PNR and seat above, then try again.</string>
     <string name="addflight_track_details_not_saved">We couldn\'t save the PNR and seat to this flight. Check your connection and try again, or clear them to open the flight as it is.</string>
     <string name="addflight_track_failed">We couldn\'t add this flight. Please try again.</string>
+    <!-- Screen headline: one plain sentence, no emphasis. -->
+    <string name="addflight_headline_plain">Which flight do you want to track?</string>
 </resources>

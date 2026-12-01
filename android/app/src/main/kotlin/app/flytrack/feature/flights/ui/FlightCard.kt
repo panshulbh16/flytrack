@@ -123,7 +123,7 @@ fun RouteCodes(depCode: String, arrCode: String, style: TextStyle, modifier: Mod
     )
 }
 
-/** Status word in italic serif, the plain-language sentence, and the short countdown when one applies. */
+/** Status word, the plain-language sentence, and the short countdown when one applies. */
 @Composable
 fun FlightStatusBlock(
     model: FlightCardUiModel,
@@ -286,7 +286,7 @@ private fun FlightInfoChip(text: String, isNew: Boolean) {
             if (isNew) {
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.flights_chip_new).uppercase(),
+                    text = stringResource(R.string.flights_chip_new),
                     style = FlyTrackTheme.type.caption,
                     maxLines = 1,
                 )

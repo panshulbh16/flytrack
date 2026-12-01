@@ -3,7 +3,7 @@
 <resources>
     <!-- Alert switches -->
     <string name="intel_alert_swap">विमान बदला गया</string>
-    <string name="intel_alert_swap_description">जब एयरलाइन रवानगी से पहले प्लेन बदल दे</string>
+    <string name="intel_alert_swap_description">जब एयरलाइन रवानगी से पहले विमान बदल दे</string>
     <string name="intel_alert_connection">कनेक्शन खतरे में</string>
     <string name="intel_alert_connection_description">जब देरी की वजह से आपकी अगली फ़्लाइट छूटने का खतरा हो</string>
 
@@ -11,20 +11,20 @@
     <string name="intel_timeline_title">टाइमलाइन</string>
     <string name="intel_timeline_scheduled">तय समय</string>
     <string name="intel_timeline_checkin_open">चेक-इन खुलता है</string>
-    <string name="intel_timeline_gate_assigned">गेट तय हुआ</string>
+    <string name="intel_timeline_gate_assigned">गेट की घोषणा हुई</string>
     <string name="intel_timeline_boarding">बोर्डिंग</string>
     <string name="intel_timeline_gate_closed">गेट बंद</string>
-    <string name="intel_timeline_pushback">पुशबैक</string>
+    <string name="intel_timeline_pushback">गेट से निकलेगी</string>
     <string name="intel_timeline_takeoff">टेक-ऑफ़</string>
-    <string name="intel_timeline_diverted">डायवर्ट</string>
+    <string name="intel_timeline_diverted">दूसरे एयरपोर्ट पर मोड़ी गई</string>
     <string name="intel_timeline_landing">लैंडिंग</string>
-    <string name="intel_timeline_at_gate">गेट पर</string>
+    <string name="intel_timeline_at_gate">गेट पर पहुँची</string>
     <string name="intel_timeline_belt">बैगेज बेल्ट</string>
     <string name="intel_timeline_cancelled">रद्द</string>
     <string name="intel_timeline_state_done">हो गया</string>
     <string name="intel_timeline_state_current">ताज़ा</string>
     <string name="intel_timeline_state_next">आगे</string>
-    <string name="intel_timeline_block">ब्लॉक टाइम %1$s</string>
+    <string name="intel_timeline_block">गेट से गेट तक %1$s</string>
     <string name="intel_timeline_pro_hint">Pro में हर चरण पर गेट और देरी भी दिखती है।</string>
 
     <string name="intel_fact_gate">गेट %1$s</string>
@@ -32,8 +32,8 @@
     <string name="intel_fact_late">%1$s देरी</string>
     <string name="intel_fact_early">%1$s पहले</string>
     <string name="intel_fact_on_time">समय पर</string>
-    <string name="intel_fact_taxi_out">टैक्सी-आउट %1$s</string>
-    <string name="intel_fact_taxi_in">टैक्सी-इन %1$s</string>
+    <string name="intel_fact_taxi_out">गेट से टेक-ऑफ़ तक %1$s</string>
+    <string name="intel_fact_taxi_in">लैंडिंग से गेट तक %1$s</string>
     <string name="intel_fact_belt">बेल्ट %1$s</string>
     <string name="intel_fact_checkin_closes">%1$s पर बंद होता है</string>
     <string name="intel_fact_timetable">%1$s → %2$s</string>
@@ -66,13 +66,13 @@
     <string name="intel_gate_usual">आम तौर पर गेट %1$s (%3$d में से %2$d)</string>
     <string name="intel_gate_usual_terminal">आम तौर पर गेट %1$s, टर्मिनल %2$s (%4$d में से %3$d)</string>
     <string name="intel_gate_usual_note">अभी घोषित नहीं हुआ। इस फ़्लाइट के पिछले 60 दिनों के आधार पर।</string>
-    <string name="intel_taxi_out">%1$s पर आम टैक्सी-आउट: %2$s</string>
-    <string name="intel_taxi_in">%1$s पर आम टैक्सी-इन: %2$s</string>
+    <string name="intel_taxi_out">%1$s पर गेट से टेक-ऑफ़ तक आम तौर पर: %2$s</string>
+    <string name="intel_taxi_in">%1$s पर लैंडिंग से गेट तक आम तौर पर: %2$s</string>
     <string name="intel_taxi_slow">भीड़ वाले दिन %1$s तक</string>
     <string name="intel_taxi_with_slow">%1$s, %2$s</string>
 
     <!-- A5 aircraft -->
-    <string name="intel_aircraft_icao">ICAO टाइप</string>
+    <string name="intel_aircraft_icao">मॉडल कोड</string>
     <string name="intel_aircraft_age">उम्र</string>
     <string name="intel_aircraft_age_value">%1$s साल पुराना</string>
     <string name="intel_aircraft_swaps">विमान में बदलाव</string>

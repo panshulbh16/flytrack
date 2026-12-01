@@ -117,7 +117,7 @@ struct RouteSearchSection: View {
         case .notFound: Text(String(localized: "No departures found for that day."))
         case .rateLimited: Text(String(localized: "You've used today's searches. Linking Google raises the limit."))
         case .providerError: Text(String(localized: "The flight service did not answer. Try again in a moment."))
-        case .offline: Text(String(localized: "You're offline."))
+        case .offline: Text(FlyStateText.offline)
         case .notConfigured: Text(String(localized: "Backend not configured."))
         case .rejected: Text(String(localized: "The server rejected that search."))
         }
@@ -145,10 +145,10 @@ private struct RouteResultRow: View {
                 Text(leg.designator).font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
                 Spacer()
                 if let dep = leg.bestDeparture {
-                    Text(FlightTimeFormat.time(dep, tz: leg.depTz)).font(FlyFont.numeral(20))
+                    Text(FlightTimeFormat.time(dep, tz: leg.depTz)).numeralFont(20)
                 }
             }
-            Text(verbatim: "\(leg.depIata) → \(leg.arrIata)").font(FlyFont.numeral(17))
+            Text(verbatim: "\(leg.depIata) → \(leg.arrIata)").numeralFont(17)
             if let airline = leg.airlineName { Text(airline).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted) }
             Button(tracked ? String(localized: "Open") : (busy ? String(localized: "Adding…") : String(localized: "Track")), action: track)
                 .hitTarget()
@@ -163,11 +163,11 @@ private struct RouteResultRow: View {
 
 private func routeTrackText(_ problem: TrackProblem) -> String {
     switch problem {
-    case .limitReached: String(localized: "You're tracking a lot of flights. Remove some you no longer need, then try again.")
-    case .offline: String(localized: "You're offline.")
+    case .limitReached: String(localized: "You're tracking the most flights allowed. Stop tracking one you no longer need, then try again.")
+    case .offline: FlyStateText.offline
     case .flightGone: String(localized: "That flight is no longer available. Search again.")
     case .notConfigured: String(localized: "Backend not configured.")
-    case .invalidDetails, .detailsNotSaved, .failed: String(localized: "That didn't work. Try again.")
+    case .invalidDetails, .detailsNotSaved, .failed: FlyStateText.error
     }
 }
 
@@ -190,7 +190,7 @@ struct AirportPickerSheet: View {
                 ForEach(airports.search(query, limit: 40)) { airport in
                     Button { pick(airport.iata) } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(verbatim: airport.iata).font(FlyFont.numeral(17)).frame(width: 48, alignment: .leading)
+                            Text(verbatim: airport.iata).numeralFont(17).frame(width: 48, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: airport.city).font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
                                 Text(verbatim: "\(airport.name), \(airport.country)")

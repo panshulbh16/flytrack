@@ -26,7 +26,7 @@
     <string name="search_route_label_from">%1$s से रवानगियाँ</string>
     <!-- %1$s is the route caption, %2$s the airline code -->
     <string name="search_route_label_airline">%1$s · %2$s</string>
-    <!-- %1$d is the number of flights, %2$s is search_route_headline_key in italics -->
+    <!-- %1$d is the number of flights, %2$s is search_route_headline_key -->
     <plurals name="search_route_headline">
         <item quantity="one">उस दिन %1$d फ़्लाइट। %2$s चुनें।</item>
         <item quantity="other">उस दिन %1$d फ़्लाइट्स। %2$s चुनें।</item>
@@ -58,7 +58,7 @@
 
     <!-- The anti-abuse cap (A1). %1$d is the number of active flights allowed -->
     <plurals name="search_limit_message">
-        <item quantity="one">आप अभी %1$d फ़्लाइट फ़ॉलो कर रहे हैं, जो एक खाते से एक साथ फ़ॉलो की जा सकने वाली सबसे ज़्यादा संख्या है। जिस फ़्लाइट की अब ज़रूरत नहीं, उसे आर्काइव करें या हटाएँ, फिर इसे ट्रैक करें।</item>
-        <item quantity="other">आप अभी %1$d फ़्लाइट्स फ़ॉलो कर रहे हैं, जो एक खाते से एक साथ फ़ॉलो की जा सकने वाली सबसे ज़्यादा संख्या है। जिन फ़्लाइट्स की अब ज़रूरत नहीं, उन्हें आर्काइव करें या हटाएँ, फिर इसे ट्रैक करें।</item>
+        <item quantity="one">आप %1$d फ़्लाइट ट्रैक कर रहे हैं, एक खाते में इससे ज़्यादा नहीं हो सकतीं। जिस फ़्लाइट की ज़रूरत नहीं, उसे ट्रैक करना बंद करें या सूची से छिपाएँ, फिर इसे ट्रैक करें।</item>
+        <item quantity="other">आप %1$d फ़्लाइट्स ट्रैक कर रहे हैं, एक खाते में इससे ज़्यादा नहीं हो सकतीं। जिस फ़्लाइट की ज़रूरत नहीं, उसे ट्रैक करना बंद करें या सूची से छिपाएँ, फिर इसे ट्रैक करें।</item>
     </plurals>
 </resources>

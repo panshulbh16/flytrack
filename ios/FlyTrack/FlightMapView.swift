@@ -107,8 +107,7 @@ struct PlaneIcon: View {
     }
 }
 
-/// "Live" (a fix younger than 20 min) or "Estimated" (contract section 5). Estimated uses the outline style and
-/// the italic serif label of docs/design-brief.md.
+/// "Live" (a fix younger than 20 min) or "Estimated" (contract section 5). Estimated uses the outline style.
 struct SourceChip: View {
     var source: PositionSource
     /// False where another view on the screen already has the one live pulse (the detail screen's timeline).
@@ -127,7 +126,7 @@ struct SourceChip: View {
                 .foregroundStyle(FlyColor.active)
             case .estimated:
                 Text(String(localized: "Estimated"))
-                    .font(FlyFont.serifItalic(14, relativeTo: .caption))
+                    .font(FlyFont.text(.headline, weight: .semibold))
                     .foregroundStyle(FlyColor.muted)
             }
         }
@@ -245,7 +244,7 @@ private struct FullFlightMap: View {
                     .ignoresSafeArea(edges: .bottom)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("\(model.depCode) → \(model.arrCode)")
-                        .font(FlyFont.numeral(28))
+                        .numeralFont(28)
                         .accessibilityLabel(String(localized: "\(model.depCity) to \(model.arrCity)"))
                     FlightMapPanel(model: model)
                 }

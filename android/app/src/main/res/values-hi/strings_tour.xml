@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-run tour (app.flytrack.feature.onboarding). Three cards, shown once. Every name starts with tour_. -->
+<resources>
+    <string name="tour_add_title">फ़्लाइट जोड़ें</string>
+    <string name="tour_add_body">अपना फ़्लाइट नंबर और तारीख डालें। एयरबॉर्न आपके लिए उस पर नज़र रखेगा।</string>
+    <string name="tour_alerts_title">अलर्ट पाएँ — गेट, देरी, बेल्ट</string>
+    <string name="tour_alerts_body">गेट बदलने पर, फ़्लाइट लेट होने पर, और आपका सामान किस बेल्ट पर आएगा, हम आपको बताएँगे।</string>
+    <string name="tour_calendar_title">अपने कैलेंडर से फ़्लाइट्स ढूँढें</string>
+    <string name="tour_calendar_body">पहले से बुक है? हम आपके कैलेंडर में आपकी फ़्लाइट्स ढूँढ सकते हैं। आपका कैलेंडर आपके फ़ोन पर ही रहता है।</string>
+    <string name="tour_next">आगे</string>
+    <string name="tour_skip">छोड़ें</string>
+    <string name="tour_skip_a11y">परिचय छोड़ें</string>
+    <!-- Spoken before each card: %1$d is the card number, %2$d the number of cards -->
+    <string name="tour_page_a11y">%2$d में से कार्ड %1$d</string>
+</resources>

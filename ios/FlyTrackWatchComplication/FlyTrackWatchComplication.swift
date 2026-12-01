@@ -68,7 +68,7 @@ struct WatchComplicationView: View {
                 VStack(spacing: 0) {
                     Image(systemName: WatchWording.icon(display.phase)).font(.caption2).accessibilityHidden(true)
                     Text(verbatim: WatchWording.headlineTime(display) ?? display.flight.dep)
-                        .font(.system(.caption, design: .rounded).monospacedDigit())
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .minimumScaleFactor(0.6)
                 }
                 .widgetAccentable()
@@ -90,6 +90,7 @@ struct WatchComplicationView: View {
                         .lineLimit(1)
                     if let gate = WatchWording.gate(display) {
                         Text(gate).font(.caption).lineLimit(1)
+                            .accessibilityLabel(WatchWording.gateSpoken(display) ?? gate)
                     }
                 }
             }

@@ -42,7 +42,8 @@ struct FlightIntelView: View {
                 showsProHint: proAccess?.unlocked == false && !shell.p3.crewMode,
                 now: now,
                 openTerminalMap: { shell.path.append(Route.terminalMap($0)) },
-                checkinURL: checkinURL
+                checkinURL: checkinURL,
+                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
             )
             .id(flightId)
         } else {
@@ -68,7 +69,7 @@ struct FlightIntelView: View {
                     if !crew {
                         IntelTeaser(
                             caption: String(localized: "Prediction"),
-                            text: String(localized: "Pro predicts how late this flight will be, from its history, your plane's inbound flight, the weather and the airport.")
+                            text: String(localized: "Pro predicts how late this flight will be, from its history, your plane's earlier flight, the weather and the airport.")
                         ) { shell.path.append(Route.paywall) }
                     }
                 case .ready(let card): DelayPredictionCardView(card: card)
@@ -188,7 +189,7 @@ struct DelayPredictionCardView: View {
             Text(card.expectedDelayMin >= 5
                  ? String(localized: "About \(card.expectedDelayMin) min late")
                  : String(localized: "Likely on time"))
-                .font(FlyFont.serifItalic(28, relativeTo: .title))
+                .font(FlyFont.text(.title, weight: .bold))
                 .foregroundStyle(card.expectedDelayMin >= delayThresholdMinutes ? FlyColor.delayed : FlyColor.onTime)
             Text(String(localized: "\(card.percentLate15)% chance of a delay of 15 min or more"))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -236,7 +237,7 @@ struct GatePredictionView: View {
         VStack(alignment: .leading, spacing: 6) {
             FlyCaption(text: String(localized: "Gate prediction"))
             Text(String(localized: "Usually gate \(prediction.gate) (\(prediction.count) of \(prediction.samples))"))
-                .font(FlyFont.serifItalic(22, relativeTo: .title3))
+                .font(FlyFont.text(.title2, weight: .semibold))
             if let terminal = prediction.terminal {
                 Text(String(localized: "Terminal \(terminal)")).font(FlyFont.sans(14, relativeTo: .subheadline))
             }
@@ -260,13 +261,13 @@ struct TaxiCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            FlyCaption(text: String(localized: "Taxi times"))
+            FlyCaption(text: String(localized: "Time on the ground"))
             if let out = card.taxiOutMin {
-                Text(String(localized: "Typical taxi out at \(card.depIata): \(out) min"))
+                Text(String(localized: "Usually from gate to take-off at \(card.depIata): \(out) min"))
                     .font(FlyFont.sans(15, relativeTo: .body))
             }
             if let taxiIn = card.taxiInMin {
-                Text(String(localized: "Typical taxi in at \(card.arrIata): \(taxiIn) min"))
+                Text(String(localized: "Usually from landing to gate at \(card.arrIata): \(taxiIn) min"))
                     .font(FlyFont.sans(15, relativeTo: .body))
             }
             footnote(String(localized: "Median of the last 30 days."))
@@ -285,7 +286,7 @@ struct AircraftCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            FlyCaption(text: String(localized: "Aircraft"))
+            FlyCaption(text: String(localized: "Plane"))
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(card.type).font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
                 if let icao = card.icaoType {
@@ -293,12 +294,12 @@ struct AircraftCardView: View {
                 }
             }
             if let reg = card.reg {
-                Text(String(localized: "Registration \(reg)")).font(FlyFont.sans(14, relativeTo: .subheadline))
+                Text(String(localized: "Plane registration \(reg)")).font(FlyFont.sans(14, relativeTo: .subheadline))
             }
             if let age = card.ageYears {
                 Text(String(localized: "\(age) years old")).font(FlyFont.sans(14, relativeTo: .subheadline))
             } else if card.ageLocked && showProHint {
-                footnote(String(localized: "Pro shows the aircraft's age and alerts you if the airline swaps it."))
+                footnote(String(localized: "Pro shows the plane's age and alerts you if the airline swaps it."))
             }
             ForEach(Array(card.swaps.enumerated()), id: \.offset) { _, swap in
                 Text(swapText(swap))
@@ -312,7 +313,7 @@ struct AircraftCardView: View {
     private func swapText(_ swap: AircraftSwap) -> String {
         let old = [swap.oldReg, swap.oldModel].compactMap { $0 }.joined(separator: " ")
         let new = [swap.newReg, swap.newModel].compactMap { $0 }.joined(separator: " ")
-        let change = String(localized: "Aircraft changed: \(old.isEmpty ? "?" : old) → \(new.isEmpty ? "?" : new)")
+        let change = String(localized: "Plane changed: \(old.isEmpty ? "?" : old) → \(new.isEmpty ? "?" : new)")
         guard let at = swap.at else { return change }
         return "\(change) · \(FlightTimeFormat.time(at, tz: depTz))"
     }
@@ -392,10 +393,10 @@ struct ConnectionsScreen: View {
                             openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
                         )
                     case .offline:
-                        Text(String(localized: "You're offline."))
+                        Text(FlyStateText.offline)
                         retry
                     case .failed:
-                        Text(String(localized: "That didn't work. Try again."))
+                        Text(FlyStateText.error)
                         retry
                     case .notConfigured:
                         Text(String(localized: "Backend not configured."))
@@ -479,9 +480,11 @@ struct AirportTrendsScreen: View {
                             openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
                         )
                     case .offline:
-                        Text(String(localized: "You're offline."))
+                        Text(FlyStateText.offline)
+                        retry
                     case .failed:
-                        Text(String(localized: "That didn't work. Try again."))
+                        Text(FlyStateText.error)
+                        retry
                     case .notConfigured:
                         Text(String(localized: "Backend not configured."))
                     case .empty:
@@ -499,6 +502,11 @@ struct AirportTrendsScreen: View {
             await store?.load(days: days)
         }
     }
+
+    private var retry: some View {
+        Button(String(localized: "Try again")) { Task { await store?.load(days: days) } }
+            .hitTarget()
+    }
 }
 
 private struct TrendsContent: View {
@@ -508,7 +516,7 @@ private struct TrendsContent: View {
         VStack(alignment: .leading, spacing: 18) {
             if let worst = trends.worstHour(), let delay = worst.avgDepDelay {
                 Text(String(localized: "Departures around \(hourLabel(worst.hour)) run \(delay) min late on average"))
-                    .font(FlyFont.serifItalic(22, relativeTo: .title3))
+                    .font(FlyFont.text(.title2, weight: .semibold))
             }
             if !trends.byHour.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {

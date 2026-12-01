@@ -83,7 +83,7 @@ struct SettingsScreen: View {
             ZStack {
                 Circle().fill(FlyColor.highlight)
                 if let initial {
-                    Text(verbatim: initial).font(FlyFont.serif(26, relativeTo: .title2)).foregroundStyle(FlyColor.ink)
+                    Text(verbatim: initial).font(FlyFont.text(.title, weight: .bold)).foregroundStyle(FlyColor.ink)
                 } else {
                     Image(systemName: "person.fill").font(.system(size: 20)).foregroundStyle(FlyColor.ink)
                 }
@@ -189,8 +189,6 @@ struct ProCapsule: View {
     var body: some View {
         Text(String(localized: "Pro"))
             .font(FlyFont.sans(11, weight: .semibold, relativeTo: .caption2))
-            .textCase(.uppercase)
-            .tracking(1.2)
             .foregroundStyle(FlyColor.ink)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
@@ -254,6 +252,8 @@ struct SettingsPageScreen: View {
     var alertPrefs: AlertPrefsStore?
     @State private var testAlertSending = false
     @State private var testAlertText: String?
+    /// docs/UI_FRIENDLY_PASS.md 5: Sign out asks first (a guest loses their flights).
+    @State private var confirmSignOut = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
     @Environment(\.openURL) private var openURL
 
@@ -283,7 +283,12 @@ struct SettingsPageScreen: View {
     @ViewBuilder
     private var account: some View {
         Section(String(localized: "Account")) {
-            Text(accountText(store.state.account))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(accountText(store.state.account))
+                if case .anonymous = store.state.account {
+                    settingsFootnote(String(localized: "You're using Airbourne as a guest. Link Google to keep your flights if you change phones."))
+                }
+            }
             if case .anonymous = store.state.account, store.state.googleConfigured {
                 Button(store.state.linking ? String(localized: "Linking…") : String(localized: "Link Google account")) {
                     Task { await link() }
@@ -300,13 +305,24 @@ struct SettingsPageScreen: View {
                 .hitTarget()
             }
             if let message = store.state.message { Text(settingsMessage(message)) }
-            Button(String(localized: "Sign out")) {
-                Task {
-                    await store.signOut()
-                    await gmail?.refresh()
+            Button(String(localized: "Sign out")) { confirmSignOut = true }
+                .hitTarget()
+                .confirmationDialog(String(localized: "Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    Button(String(localized: "Sign out"), role: .destructive) {
+                        Task {
+                            await store.signOut()
+                            await gmail?.refresh()
+                        }
+                    }
+                    Button(String(localized: "Cancel"), role: .cancel) {}
+                } message: {
+                    switch signOutWarning(store.state.account) {
+                    case .guestLosesFlights:
+                        Text(String(localized: "You're a guest, so your flights are only on this phone. If you sign out, they're gone. Link Google first to keep them."))
+                    case .googleKeepsFlights:
+                        Text(String(localized: "Your flights stay in your Google account. Sign in again to see them."))
+                    }
                 }
-            }
-            .hitTarget()
         }
         .listRowBackground(FlyColor.paperRaised)
         ProSettingsSection(shell: shell)
@@ -337,7 +353,12 @@ struct SettingsPageScreen: View {
     private var alerts: some View {
         Section(String(localized: "Notifications")) {
             if showsPushRow { Text(pushText(store.state.push)) }
-            Text(healthText(store.state.health))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(healthText(store.state.health))
+                if store.state.health.authorization == .authorized {
+                    settingsFootnote(String(localized: "Time-Sensitive alerts let gate changes reach you even in Focus or Do Not Disturb."))
+                }
+            }
             Button(String(localized: "Open notification settings")) {
                 if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                     UIApplication.shared.open(url)
@@ -353,6 +374,7 @@ struct SettingsPageScreen: View {
             }
             .disabled(testAlertSending)
             .hitTarget()
+            settingsFootnote(String(localized: "Sends one alert to this phone so you can check sound and banners."))
             if let testAlertText { Text(testAlertText) }
         }
         .listRowBackground(FlyColor.paperRaised)
@@ -370,7 +392,10 @@ struct SettingsPageScreen: View {
                 VStack(alignment: .leading, spacing: 6) {
                     // The old section title stays as the intro, above the first journey.
                     if section.id == sections.first?.id {
-                        Text(String(localized: "Alerts for flights you add next"))
+                        Text(String(localized: "Alerts for new flights"))
+                            .font(FlyFont.text(.footnote, weight: .semibold))
+                            .textCase(nil)
+                        Text(String(localized: "New flights start with these alerts. You can change them for one flight on its page."))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .textCase(nil)
                     }
@@ -411,11 +436,12 @@ struct SettingsPageScreen: View {
         TripItSettingsSection(shell: shell)
             .listRowBackground(FlyColor.paperRaised)
         Section(String(localized: "Ticket reading")) {
-            Toggle(String(localized: "Allow cloud reading when the phone cannot read the ticket"), isOn: Binding(
+            Toggle(String(localized: "Read tickets online"), isOn: Binding(
                 get: { store.state.cloudConsent },
                 set: { value in Task { await store.setConsent(value) } }
             ))
             .tint(FlyColor.primary)
+            settingsFootnote(String(localized: "If your phone can't read a ticket, we send only the words from it (never the file) to find the flight number. Off until you turn it on."))
         }
         .listRowBackground(FlyColor.paperRaised)
     }
@@ -431,8 +457,13 @@ struct SettingsPageScreen: View {
         SharingSettingsSection(shell: shell)
             .listRowBackground(FlyColor.paperRaised)
         Section {
-            Button(String(localized: "Passport"), systemImage: "globe.asia.australia") { shell.path.append(Route.passport) }
-                .hitTarget()
+            Button { shell.path.append(Route.passport) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(String(localized: "Passport"), systemImage: "globe.asia.australia")
+                    settingsFootnote(String(localized: "Your flights, countries and distance flown."))
+                }
+            }
+            .hitTarget()
         }
         .listRowBackground(FlyColor.paperRaised)
     }
@@ -461,6 +492,7 @@ struct SettingsPageScreen: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            settingsFootnote(String(localized: "Light, dark, or follow your phone."))
         }
         .listRowBackground(FlyColor.paperRaised)
         Section {
@@ -542,4 +574,12 @@ func journeyTitle(_ journey: AlertJourney) -> String {
     case .disruptions: String(localized: "Disruptions")
     case .pro: String(localized: "Pro")
     }
+}
+
+/// The one-line explanation under a Settings row whose meaning isn't obvious (docs/UI_FRIENDLY_PASS.md 8.1).
+func settingsFootnote(_ text: String) -> some View {
+    Text(text)
+        .font(.footnote)
+        .foregroundStyle(FlyColor.muted)
+        .fixedSize(horizontal: false, vertical: true)
 }

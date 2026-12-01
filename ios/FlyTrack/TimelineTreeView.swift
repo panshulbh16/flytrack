@@ -13,6 +13,8 @@ struct TimelineTreeCard: View {
     var now: Date
     var openTerminalMap: (TerminalMapRequest) -> Void
     var checkinURL: URL?
+    /// Opens the paywall from the Pro hint. Nil in crew mode or when the hint is hidden.
+    var openPaywall: (() -> Void)? = nil
     /// Groups the user opened or closed. The detail screen is per flight, so this is per flight id too.
     @State private var overrides: [TimelineGroupKind: Bool] = [:]
     @State private var toggles = 0
@@ -41,8 +43,20 @@ struct TimelineTreeCard: View {
                     .padding(.top, 10)
             }
             if showsProHint {
-                footnote(String(localized: "Pro adds the gate and the delay at each step."))
+                // A real button, like Android (docs/UI_FRIENDLY_PASS.md T3); plain text when there is nowhere to go.
+                if let openPaywall {
+                    Button(action: openPaywall) {
+                        footnote(String(localized: "Pro adds the gate and the delay at each step."))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .hitTarget()
+                    .accessibilityHint(String(localized: "Opens Airbourne Pro plans"))
                     .padding(.top, isLocal ? 2 : 10)
+                } else {
+                    footnote(String(localized: "Pro adds the gate and the delay at each step."))
+                        .padding(.top, isLocal ? 2 : 10)
+                }
             }
         }
         .flyCard()
@@ -359,7 +373,7 @@ private struct ChildRow: View {
             }
         }
         .padding(.leading, 18)
-        .frame(minHeight: 40)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
@@ -432,16 +446,16 @@ private struct ChildRow: View {
 
 private func milestoneTitle(_ key: TimelineKey) -> String {
     switch key {
-    case .scheduled: String(localized: "Scheduled")
+    case .scheduled: String(localized: "Planned times")
     case .checkinOpen: String(localized: "Check-in opens")
-    case .gateAssigned: String(localized: "Gate assigned")
+    case .gateAssigned: String(localized: "Gate announced")
     case .boarding: String(localized: "Boarding")
     case .gateClosed: String(localized: "Gate closed")
-    case .pushback: String(localized: "Pushback")
-    case .takeoff: String(localized: "Takeoff")
+    case .pushback: String(localized: "Leaves the gate")
+    case .takeoff: String(localized: "Take-off")
     case .diverted: String(localized: "Diverted")
     case .landing: String(localized: "Landing")
-    case .atGate: String(localized: "At the gate")
+    case .atGate: String(localized: "Reached the gate")
     case .belt: String(localized: "Baggage belt")
     case .cancelled: String(localized: "Cancelled")
     }
@@ -453,8 +467,8 @@ private func noteText(_ note: TimelineNote) -> String {
     case .gate(let gate, nil): String(localized: "Gate \(gate)")
     case .delay(let minutes) where minutes > 0: String(localized: "\(minutes) min late")
     case .delay(let minutes): String(localized: "\(-minutes) min early")
-    case .taxiOut(let minutes): String(localized: "Taxi out \(minutes) min")
-    case .taxiIn(let minutes): String(localized: "Taxi in \(minutes) min")
+    case .taxiOut(let minutes): String(localized: "Gate to take-off \(minutes) min")
+    case .taxiIn(let minutes): String(localized: "Landing to gate \(minutes) min")
     case .belt(let belt): String(localized: "Belt \(belt)")
     case .checkinCloses(let time): String(localized: "Closes \(time.label(locale: appLocale))")
     case .divertedTo(_, let to?): String(localized: "Diverted to \(to)")

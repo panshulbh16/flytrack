@@ -23,7 +23,7 @@
             android:gravity="center"
             android:textColor="@color/wear_ink"
             android:textSize="20sp"
-            android:fontFamily="serif" />
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/flight_route"

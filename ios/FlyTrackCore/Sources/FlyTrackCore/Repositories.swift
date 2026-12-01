@@ -36,6 +36,9 @@ public protocol SettingsStore: AnyObject {
     func setCloudTicketParsingConsent(_ granted: Bool) async
     func notificationPermissionAsked() async -> Bool
     func setNotificationPermissionAsked(_ asked: Bool) async
+    /// docs/UI_FRIENDLY_PASS.md 7.4: the first-run tour flag. On this phone only, never synced, kept on sign-out.
+    func firstRunTourSeen() async -> Bool
+    func setFirstRunTourSeen(_ seen: Bool) async
 }
 
 @MainActor

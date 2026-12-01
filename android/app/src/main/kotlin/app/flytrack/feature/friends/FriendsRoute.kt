@@ -24,6 +24,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -303,7 +304,7 @@ private fun FriendRow(friend: Friend, busy: Boolean, onAlerts: (Boolean) -> Unit
                 )
             }
             // P3 B10: "You vs Asha".
-            TextButton(onClick = onCompare, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = onCompare, contentPadding = ButtonDefaults.TextButtonContentPadding) {
                 Text(stringResource(R.string.social_compare_action), style = MaterialTheme.typography.labelLarge)
             }
         }

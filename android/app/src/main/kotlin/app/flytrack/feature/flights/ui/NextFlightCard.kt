@@ -146,7 +146,7 @@ fun NextFlightCard(
 private fun HeroHeader(card: FlightCardUiModel, live: Boolean, menu: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = listOfNotNull(card.designator, card.airlineName).joinToString(" · ").uppercase(),
+            text = listOfNotNull(card.designator, card.airlineName).joinToString(" · "),
             style = FlyTrackTheme.type.caption,
             color = FlyTrackTheme.accentText,
             maxLines = 1,
@@ -184,7 +184,7 @@ private fun HeroNumeral(model: NextFlightUiModel) {
     val ink = MaterialTheme.colorScheme.onSurface
     val big = if (LocalDensity.current.fontScale > 1.3f) FlyTrackTheme.type.numeralL else FlyTrackTheme.type.numeralHero
     @Composable
-    fun caption(res: Int) = Text(stringResource(res).uppercase(), style = FlyTrackTheme.type.caption, color = FlyTrackTheme.accentText)
+    fun caption(res: Int) = Text(stringResource(res), style = FlyTrackTheme.type.caption, color = FlyTrackTheme.accentText)
 
     val countdown = model.countdown
     when {

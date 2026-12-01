@@ -22,7 +22,7 @@ enum FlyColor {
     static let faint = adaptive(0x8A909A, 0x6E7583)
     /// App tint and primary button fill: midnight in light, pearl in dark. Text on it is `paper`.
     static let primary = adaptive(0x1C2433, 0xE6E8EC)
-    /// Small uppercase captions: slate (they were terracotta).
+    /// Small section captions: slate (they were terracotta).
     static let accent = adaptive(0x5B6472, 0xB4BAC4)
     /// Pearl silver for brand marks, rules, the route arc and progress fills. Not for small text in light (2.7:1).
     static let accentLine = adaptive(0x8E96A3, 0xB4BAC4)
@@ -135,27 +135,57 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+/// docs/UI_FRIENDLY_PASS.md 1: one font, the phone's own (SF Pro), through text styles so Dynamic Type works.
+/// Hierarchy comes only from size and weight. No slanted type and no bundled typeface anywhere.
 enum FlyFont {
-    static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("Instrument Serif", size: size, relativeTo: style)
+    /// The system font at a text style: scales with Dynamic Type. The only way to set type in the app.
+    static func text(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .system(style, weight: weight)
     }
 
-    static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("Instrument Serif", size: size, relativeTo: style).italic()
-    }
+    /// "Delayed", "On time" on a card.
+    static let statusWord = Font.title3.weight(.semibold)
+    /// The status word in list rows and widgets.
+    static let statusWordSmall = Font.headline
+    /// Section captions: sentence case, no letter-spacing.
+    static let caption = Font.footnote.weight(.semibold)
 
+    /// Migration shim: keeps the existing `sans(_:weight:relativeTo:)` call sites compiling. The size is
+    /// ignored; the text style decides it, so Dynamic Type works (open issue U2). New code calls `text(_:weight:)`.
     static func sans(_ size: CGFloat, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
-        .custom("DM Sans", size: size, relativeTo: style).weight(weight)
-    }
-
-    static func numeral(_ size: CGFloat) -> Font {
-        .custom("DM Sans", size: size, relativeTo: .largeTitle).monospacedDigit()
+        .system(style, weight: weight)
     }
 }
 
+/// Big tabular numerals (countdown, gate, belt, hero times) that still follow Dynamic Type; a fixed
+/// `.system(size:)` would not.
+struct FlyNumeral: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(_ base: CGFloat, weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: base, relativeTo: .largeTitle)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight).monospacedDigit())
+    }
+}
+
+extension View {
+    func numeralFont(_ base: CGFloat, weight: Font.Weight = .semibold) -> some View {
+        modifier(FlyNumeral(base, weight: weight))
+    }
+}
+
+/// At least 44 x 44 pt, and the whole frame is tappable (on `.plain` / `.borderless` buttons the padding
+/// around the label is otherwise not).
 struct HitTarget: ViewModifier {
     func body(content: Content) -> some View {
-        content.frame(minWidth: 44, minHeight: 44)
+        content
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 

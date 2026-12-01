@@ -57,6 +57,14 @@ enum WatchWording {
         }
     }
 
+    /// The gate line for VoiceOver: "Terminal 2", never "T2" (docs/UI_FRIENDLY_PASS.md 8.2).
+    static func gateSpoken(_ display: WidgetDisplay) -> String? {
+        if display.belt == nil, let gate = display.gate, let terminal = display.terminal {
+            return String(localized: "Gate \(gate), Terminal \(terminal)")
+        }
+        return gate(display)
+    }
+
     static func icon(_ phase: WidgetPhase) -> String {
         switch phase {
         case .upcoming, .checkIn: return "clock"

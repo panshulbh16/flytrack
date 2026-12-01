@@ -3,29 +3,29 @@
      connections, airport trends, and the switches of the new alerts. -->
 <resources>
     <!-- Alert switches -->
-    <string name="intel_alert_swap">Aircraft swap</string>
+    <string name="intel_alert_swap">Plane change</string>
     <string name="intel_alert_swap_description">When the airline changes the plane before departure</string>
     <string name="intel_alert_connection">Connection at risk</string>
     <string name="intel_alert_connection_description">When a delay puts your onward flight at risk</string>
 
     <!-- A2 timeline -->
     <string name="intel_timeline_title">Timeline</string>
-    <string name="intel_timeline_scheduled">Scheduled</string>
+    <string name="intel_timeline_scheduled">Planned times</string>
     <string name="intel_timeline_checkin_open">Check-in opens</string>
-    <string name="intel_timeline_gate_assigned">Gate assigned</string>
+    <string name="intel_timeline_gate_assigned">Gate announced</string>
     <string name="intel_timeline_boarding">Boarding</string>
     <string name="intel_timeline_gate_closed">Gate closed</string>
-    <string name="intel_timeline_pushback">Pushback</string>
+    <string name="intel_timeline_pushback">Leaves the gate</string>
     <string name="intel_timeline_takeoff">Take-off</string>
     <string name="intel_timeline_diverted">Diverted</string>
     <string name="intel_timeline_landing">Landing</string>
-    <string name="intel_timeline_at_gate">At the gate</string>
+    <string name="intel_timeline_at_gate">Reached the gate</string>
     <string name="intel_timeline_belt">Baggage belt</string>
     <string name="intel_timeline_cancelled">Cancelled</string>
     <string name="intel_timeline_state_done">Done</string>
     <string name="intel_timeline_state_current">Latest</string>
     <string name="intel_timeline_state_next">Coming up</string>
-    <string name="intel_timeline_block">Block time %1$s</string>
+    <string name="intel_timeline_block">Gate to gate %1$s</string>
     <string name="intel_timeline_pro_hint">Pro adds the gate and the delay at each step.</string>
 
     <string name="intel_fact_gate">Gate %1$s</string>
@@ -33,8 +33,8 @@
     <string name="intel_fact_late">%1$s late</string>
     <string name="intel_fact_early">%1$s early</string>
     <string name="intel_fact_on_time">On time</string>
-    <string name="intel_fact_taxi_out">Taxi out %1$s</string>
-    <string name="intel_fact_taxi_in">Taxi in %1$s</string>
+    <string name="intel_fact_taxi_out">Gate to take-off %1$s</string>
+    <string name="intel_fact_taxi_in">Landing to gate %1$s</string>
     <string name="intel_fact_belt">Belt %1$s</string>
     <string name="intel_fact_checkin_closes">Closes %1$s</string>
     <string name="intel_fact_timetable">%1$s → %2$s</string>
@@ -67,16 +67,16 @@
     <string name="intel_gate_usual">Usually gate %1$s (%2$d of %3$d)</string>
     <string name="intel_gate_usual_terminal">Usually gate %1$s, terminal %2$s (%3$d of %4$d)</string>
     <string name="intel_gate_usual_note">Not announced yet. From this flight\'s last 60 days.</string>
-    <string name="intel_taxi_out">Typical taxi out at %1$s: %2$s</string>
-    <string name="intel_taxi_in">Typical taxi in at %1$s: %2$s</string>
-    <string name="intel_taxi_slow">up to %1$s on a slow day</string>
+    <string name="intel_taxi_out">Usually from gate to take-off at %1$s: %2$s</string>
+    <string name="intel_taxi_in">Usually from landing to gate at %1$s: %2$s</string>
+    <string name="intel_taxi_slow">up to %1$s on a busy day</string>
     <string name="intel_taxi_with_slow">%1$s, %2$s</string>
 
     <!-- A5 aircraft -->
-    <string name="intel_aircraft_icao">ICAO type</string>
+    <string name="intel_aircraft_icao">Model code</string>
     <string name="intel_aircraft_age">Age</string>
     <string name="intel_aircraft_age_value">%1$s years old</string>
-    <string name="intel_aircraft_swaps">Aircraft changes</string>
+    <string name="intel_aircraft_swaps">Plane changes</string>
     <string name="intel_aircraft_swap">%1$s → %2$s</string>
     <string name="intel_aircraft_swap_with_model">%1$s (%2$s)</string>
     <string name="intel_aircraft_swap_at">Changed at %1$s</string>

@@ -37,6 +37,7 @@ import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalProState
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.billing.ui.ProBadge
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.SecondaryButton
@@ -159,13 +160,26 @@ fun TripItSectionContent(
                             icon = painterResource(R.drawable.ic_tripit_sync),
                         )
                     }
-                    // Disconnect works without Pro (contract section 7).
+                    // Disconnect works without Pro (contract section 7). It asks first, as on iOS.
+                    var confirmDisconnect by remember { mutableStateOf(false) }
                     SecondaryButton(
                         text = stringResource(R.string.tripit_disconnect),
-                        onClick = onDisconnect,
+                        onClick = { confirmDisconnect = true },
                         loading = state.isDisconnecting,
                         enabled = !state.isBusy,
                     )
+                    if (confirmDisconnect) {
+                        DestructiveConfirmDialog(
+                            title = stringResource(R.string.tripit_disconnect_confirm_title),
+                            message = stringResource(R.string.tripit_disconnect_confirm_message),
+                            confirmLabel = stringResource(R.string.tripit_disconnect),
+                            onConfirm = {
+                                confirmDisconnect = false
+                                onDisconnect()
+                            },
+                            onDismiss = { confirmDisconnect = false },
+                        )
+                    }
                 }
             }
             TripItRowState.Unknown -> {

@@ -118,11 +118,11 @@ fun GmailImportScreen(
                 GmailScanState.Results -> SuggestionList(state.suggestions, onOpenSuggestion)
                 GmailScanState.NoPending -> NoPendingContent(onImportManually, onTypeInstead)
                 GmailScanState.MoreToRead -> {
-                    EmptyState(title = stringResource(R.string.gmail_more_to_read), icon = painterResource(R.drawable.ic_mail))
-                    PrimaryButton(
-                        text = stringResource(R.string.gmail_action_scan_again),
-                        onClick = onRetry,
-                        modifier = Modifier.fillMaxWidth(),
+                    EmptyState(
+                        title = stringResource(R.string.gmail_more_to_read),
+                        icon = painterResource(R.drawable.ic_mail),
+                        actionLabel = stringResource(R.string.gmail_action_scan_again),
+                        onAction = onRetry,
                     )
                 }
                 GmailScanState.Offline -> {
@@ -224,17 +224,14 @@ private fun SuggestionRow(suggestion: GmailSuggestion, onClick: () -> Unit) {
 
 @Composable
 private fun NoPendingContent(onImportManually: () -> Unit, onTypeInstead: () -> Unit) {
-    EmptyState(title = stringResource(R.string.gmail_empty_title), icon = painterResource(R.drawable.ic_mail))
-    PrimaryButton(
-        text = stringResource(R.string.gmail_action_import_manually),
-        onClick = onImportManually,
-        icon = painterResource(R.drawable.ic_document),
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(8.dp))
-    SecondaryButton(
-        text = stringResource(R.string.gmail_action_type),
-        onClick = onTypeInstead,
-        modifier = Modifier.fillMaxWidth(),
+    // Same as iOS: say what we looked at, then "Type it instead" first and "Import a ticket" second.
+    EmptyState(
+        title = stringResource(R.string.gmail_empty_title),
+        message = stringResource(R.string.gmail_empty_message),
+        icon = painterResource(R.drawable.ic_mail),
+        actionLabel = stringResource(R.string.gmail_action_type),
+        onAction = onTypeInstead,
+        secondaryLabel = stringResource(R.string.gmail_action_import_manually),
+        onSecondary = onImportManually,
     )
 }

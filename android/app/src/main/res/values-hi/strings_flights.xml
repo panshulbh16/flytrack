@@ -11,19 +11,19 @@
     <string name="flights_action_open_details">फ़्लाइट की जानकारी खोलें</string>
     <!-- %s is a flight such as "6E 2341" -->
     <string name="flights_action_more">%s के और विकल्प</string>
-    <string name="flights_action_archive">आर्काइव करें</string>
+    <string name="flights_action_archive">मेरी सूची से छिपाएँ</string>
     <string name="flights_action_untrack">ट्रैक करना बंद करें</string>
-    <string name="flights_action_restore">फ़्लाइट वापस लाएँ</string>
-    <string name="flights_action_track">यह फ़्लाइट ट्रैक करें</string>
+    <string name="flights_action_restore">सूची में फिर दिखाएँ</string>
+    <string name="flights_action_track">ट्रैक करें</string>
     <string name="flights_action_undo">वापस लें</string>
 
     <!-- Snackbars -->
-    <string name="flights_message_archived">फ़्लाइट आर्काइव हो गई</string>
+    <string name="flights_message_archived">फ़्लाइट आपकी सूची से छिप गई</string>
     <string name="flights_message_untracked">इस फ़्लाइट को ट्रैक करना बंद कर दिया</string>
     <string name="flights_message_offline">आप ऑफ़लाइन हैं। आखिरी बार सेव की गई जानकारी दिखाई जा रही है।</string>
-    <string name="flights_message_refresh_failed">रिफ़्रेश नहीं हो पाया। कृपया थोड़ी देर में फिर से कोशिश करें।</string>
+    <string name="flights_message_refresh_failed">ताज़ा जानकारी नहीं मिल पाई। एक मिनट बाद फिर से कोशिश करें।</string>
     <string name="flights_message_action_failed">यह नहीं हो पाया। कृपया फिर से कोशिश करें।</string>
-    <string name="flights_message_tracking_limit">आपके प्लान में जितनी फ़्लाइट्स ट्रैक हो सकती हैं, वह सीमा पूरी हो गई है। पहले कोई एक आर्काइव करें।</string>
+    <string name="flights_message_tracking_limit">आप एक खाते में ज़्यादा से ज़्यादा फ़्लाइट्स ट्रैक कर रहे हैं। पहले किसी एक को ट्रैक करना बंद करें, या उसे अपनी सूची से छिपाएँ।</string>
 
     <!-- Next-flight card -->
     <string name="flights_next_takeoff">अगला टेक-ऑफ़</string>
@@ -46,9 +46,9 @@
     </plurals>
     <string name="flights_amount_hours_minutes">%1$s %2$s</string>
 
-    <!-- The status word, shown in italic serif -->
+    <!-- The status word, shown large in the statusWord style -->
     <string name="flights_word_schedule_only">सिर्फ़ टाइमटेबल</string>
-    <string name="flights_word_scheduled">निर्धारित</string>
+    <string name="flights_word_scheduled">तय समय पर</string>
     <string name="flights_word_on_time">समय पर</string>
     <string name="flights_word_delayed">देरी से</string>
     <string name="flights_word_early">जल्दी</string>
@@ -61,7 +61,7 @@
     <string name="flights_word_landed">लैंड हुई</string>
     <string name="flights_word_arrived">पहुँच गई</string>
     <string name="flights_word_cancelled">रद्द</string>
-    <string name="flights_word_diverted">डायवर्ट</string>
+    <string name="flights_word_diverted">दूसरे एयरपोर्ट पर मोड़ी गई</string>
 
     <!-- The plain-language sentence under the status word. %s is an amount such as "25 मिनट" or "1 घंटा 5 मिनट". -->
     <string name="flights_line_schedule_only">अभी लाइव अपडेट नहीं। ये टाइमटेबल के समय हैं।</string>
@@ -96,15 +96,15 @@
     <string name="flights_line_diverted_landed">डायवर्ट हुई। यह किसी दूसरे एयरपोर्ट पर लैंड हुई।</string>
 
     <!-- Times -->
-    <string name="flights_time_scheduled">निर्धारित</string>
+    <string name="flights_time_scheduled">तय</string>
     <string name="flights_time_estimated">अनुमानित</string>
-    <string name="flights_time_actual">वास्तविक</string>
+    <string name="flights_time_actual">असल</string>
     <string name="flights_time_departed">रवाना</string>
     <string name="flights_time_landed">लैंड हुई</string>
     <!-- Spoken: "रवानगी DEL" -->
     <string name="flights_time_heading">%1$s %2$s</string>
     <!-- Spoken: "रवानगी DEL: 18:50, अनुमानित" -->
-    <string name="flights_cd_time">%1$s: %2$s, %3$s</string>
+    <string name="flights_cd_time">%1$s: %3$s %2$s</string>
     <string name="flights_cd_time_unknown">%s: समय अभी पता नहीं</string>
     <string name="flights_cd_time_replaced">टाइमटेबल में %s था</string>
     <plurals name="flights_cd_days_later">
@@ -150,21 +150,21 @@
     <string name="flights_label_belt">बैगेज बेल्ट</string>
     <string name="flights_detail_not_announced">घोषित नहीं</string>
     <string name="flights_detail_aircraft">विमान</string>
-    <string name="flights_detail_aircraft_type">टाइप</string>
-    <string name="flights_detail_aircraft_reg">टेल नंबर</string>
+    <string name="flights_detail_aircraft_type">विमान का मॉडल</string>
+    <string name="flights_detail_aircraft_reg">विमान का रजिस्ट्रेशन</string>
     <string name="flights_detail_aircraft_unknown">अभी पता नहीं</string>
-    <string name="flights_detail_archived">यह फ़्लाइट आर्काइव है। यह आपकी सूची में नहीं दिखती और इसके अलर्ट बंद हैं।</string>
+    <string name="flights_detail_archived">यह फ़्लाइट आपकी सूची से छिपी है, और इसके अलर्ट बंद हैं।</string>
     <string name="flights_detail_not_tracked">आप यह फ़्लाइट ट्रैक नहीं कर रहे, इसलिए आपको इसके अलर्ट नहीं मिलेंगे।</string>
     <string name="flights_untrack_confirm_title">इस फ़्लाइट को ट्रैक करना बंद करें?</string>
     <string name="flights_untrack_confirm_message">आपको इसके अलर्ट अब नहीं मिलेंगे, और इसके लिए सेव किया गया PNR और सीट हटा दिए जाएँगे।</string>
 
     <!-- "Where's my plane" (Pro) -->
     <string name="flights_pro_badge">Pro</string>
-    <string name="flights_pro_title">मेरा प्लेन कहाँ है?</string>
-    <string name="flights_pro_teaser">एयरबॉर्न Pro उस विमान को फ़ॉलो कर रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। Pro मेंबर देख सकते हैं कि वह प्लेन कहाँ है और यह फ़्लाइट असल में कब निकल सकती है।</string>
+    <string name="flights_pro_title">मेरा विमान कहाँ है?</string>
+    <string name="flights_pro_teaser">एयरबॉर्न Pro उस विमान पर नज़र रख रहा है जो इस रूट पर उड़ेगा, और इस फ़्लाइट के लिए पहले से चेतावनी तैयार है। Pro मेंबर देख सकते हैं कि वह विमान कहाँ है और यह फ़्लाइट असल में कब निकल सकती है।</string>
     <!-- %1$s flight such as "6E 2032", %2$s airport code such as "BLR" -->
-    <string name="flights_pro_inbound">आपका प्लेन %2$s से %1$s के रूप में आ रहा है।</string>
-    <string name="flights_pro_inbound_unknown">हम उस विमान को फ़ॉलो कर रहे हैं जो इस रूट पर उड़ेगा।</string>
+    <string name="flights_pro_inbound">आपका विमान %2$s से %1$s बनकर आ रहा है।</string>
+    <string name="flights_pro_inbound_unknown">हम उस विमान पर नज़र रख रहे हैं जो इस रूट पर उड़ेगा।</string>
     <!-- %s is a clock time at the departure airport -->
     <string name="flights_pro_inbound_lands">यह यहाँ लगभग %s बजे लैंड होना चाहिए।</string>
     <string name="flights_pro_inbound_landed">यह यहाँ %s बजे लैंड हुआ।</string>
@@ -210,7 +210,7 @@
     <string name="flights_alert_baggage_description">जब बेल्ट घोषित हो या बदले</string>
     <string name="flights_alert_disruption">रद्द होना या डायवर्ट होना</string>
     <string name="flights_alert_disruption_description">जब फ़्लाइट रद्द हो, फिर से चालू हो, या किसी दूसरे एयरपोर्ट पर भेजी जाए</string>
-    <string name="flights_alert_inbound">आने वाला प्लेन लेट है</string>
+    <string name="flights_alert_inbound">आपका विमान लेट चल रहा है</string>
     <string name="flights_alert_checkin">वेब चेक-इन</string>
     <string name="flights_alert_inbound_description">एयरलाइन के देरी बताने से पहले ही चेतावनी</string>
     <string name="flights_alert_checkin_description">जब वेब चेक-इन खुले, और बंद होने से 30 मिनट पहले</string>

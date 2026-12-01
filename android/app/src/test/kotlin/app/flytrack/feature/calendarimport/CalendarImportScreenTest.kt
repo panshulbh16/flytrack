@@ -46,8 +46,8 @@ class CalendarImportScreenTest {
             }
         }
         compose.onNodeWithText("We found 1 upcoming flight and 2 past flights").assertExists()
-        compose.onNodeWithText("UPCOMING").assertExists()
-        compose.onNodeWithText("PAST · FOR YOUR PASSPORT").assertExists()
+        compose.onNodeWithText("Upcoming").assertExists()
+        compose.onNodeWithText("Past · for your Passport").assertExists()
         compose.onNodeWithText("Add all (3)").assertIsEnabled().performClick()
         assertEquals(1, added)
     }

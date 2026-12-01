@@ -43,10 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,21 +56,6 @@ import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.relativeDayText
 import app.flytrack.ui.theme.FlyTrackTheme
 import kotlinx.datetime.LocalDate
-
-/** [text] with its [key] word in italics: the brief's emphasis for the word that matters. */
-@Composable
-internal fun emphasised(text: String, key: String): AnnotatedString {
-    val accent = FlyTrackTheme.accentText
-    return remember(text, key, accent) {
-        buildAnnotatedString {
-            append(text)
-            val start = text.indexOf(key)
-            if (key.isNotEmpty() && start >= 0) {
-                addStyle(SpanStyle(fontStyle = FontStyle.Italic, color = accent), start, start + key.length)
-            }
-        }
-    }
-}
 
 /** "Wed, 25 Nov", with the year when it is not this year (the picker reaches twelve months ahead). */
 internal fun formDateText(date: LocalDate, today: LocalDate): String =

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.core.model.Cabin
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.TrackExtras
@@ -200,19 +201,15 @@ fun FlightDetailScreen(
     }
 
     if (confirmUntrack) {
-        AlertDialog(
-            onDismissRequest = { confirmUntrack = false },
-            title = { Text(stringResource(R.string.flights_untrack_confirm_title)) },
-            text = { Text(stringResource(R.string.flights_untrack_confirm_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUntrack = false
-                    onUntrack()
-                }) { Text(stringResource(R.string.flights_action_untrack)) }
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.flights_untrack_confirm_title),
+            message = stringResource(R.string.flights_untrack_confirm_message),
+            confirmLabel = stringResource(R.string.flights_action_untrack),
+            onConfirm = {
+                confirmUntrack = false
+                onUntrack()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmUntrack = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { confirmUntrack = false },
         )
     }
     state.editor?.let { editor ->
@@ -519,7 +516,7 @@ private fun LittleNumber(value: String, label: String) {
     val spoken = stringResource(R.string.flights_cd_labelled, label, value)
     Column(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
         Text(text = value, style = FlyTrackTheme.type.numeralSmall, color = MaterialTheme.colorScheme.onSurface)
-        Text(text = label.uppercase(), style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = label, style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -584,7 +581,7 @@ private fun InfoRow(item: FlightInfoUiModel) {
         )
         if (item.isNew) {
             Text(
-                text = stringResource(R.string.flights_chip_new).uppercase(),
+                text = stringResource(R.string.flights_chip_new),
                 style = FlyTrackTheme.type.caption,
                 color = FlyTrackTheme.accentText,
             )

@@ -169,7 +169,7 @@ fun MyGiftsScreen(state: MyGiftsContent, onRetry: () -> Unit, onBack: () -> Unit
             MyGiftsContent.Loading -> LoadingState(modifier)
             MyGiftsContent.Offline -> OfflineState(modifier.padding(24.dp), onRetry = onRetry)
             MyGiftsContent.NotConfigured -> BackendNotConfiguredState(modifier.padding(24.dp))
-            MyGiftsContent.Failed -> ErrorState(title = stringResource(R.string.gift_redeem_failed), onRetry = onRetry, modifier = modifier.padding(24.dp))
+            MyGiftsContent.Failed -> ErrorState(title = stringResource(R.string.gift_my_load_failed), onRetry = onRetry, modifier = modifier.padding(24.dp))
             is MyGiftsContent.Loaded -> if (state.gifts.isEmpty()) {
                 MyGiftsEmpty(modifier.padding(24.dp))
             } else {

@@ -4,7 +4,7 @@
     <string name="gift_tab_pro">Get Pro</string>
     <string name="gift_tab_gift">Gift Pro</string>
     <string name="gift_title">Gift Airbourne Pro</string>
-    <string name="gift_subtitle">Give someone live alerts, inbound-plane tracking and more. You get a code to send them.</string>
+    <string name="gift_subtitle">Give someone live alerts, Where\'s my plane and more. You get a code to send them.</string>
     <string name="gift_section_options">Choose a gift</string>
     <string name="gift_option_year">One year of Pro</string>
     <string name="gift_option_trip">One trip (7 days)</string>
@@ -82,4 +82,5 @@
         <item quantity="one">%1$d day of Pro</item>
         <item quantity="other">%1$d days of Pro</item>
     </plurals>
+    <string name="gift_my_load_failed">Couldn\'t load your gifts</string>
 </resources>

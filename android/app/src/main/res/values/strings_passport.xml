@@ -37,7 +37,7 @@
 
     <string name="passport_section_airports">Airports</string>
     <string name="passport_section_airlines">Airlines</string>
-    <string name="passport_section_aircraft">Aircraft</string>
+    <string name="passport_section_aircraft">Planes</string>
     <string name="passport_section_countries">Countries</string>
     <plurals name="passport_times">
         <item quantity="one">%d flight</item>
@@ -46,10 +46,10 @@
 
     <string name="passport_section_co2">Carbon footprint</string>
     <string name="passport_co2_value">About %1$s kg CO₂</string>
-    <string name="passport_co2_note">Estimate for one economy seat, from the distance flown. Real emissions depend on the aircraft, the cabin and how full the flight was.</string>
+    <string name="passport_co2_note">Estimate for one economy seat, from the distance flown. Real emissions depend on the plane, the cabin and how full the flight was.</string>
 
     <string name="passport_pro_title">Your full history is in Pro</string>
-    <string name="passport_pro_body">Free shows your last 12 months and this year\'s review. Airbourne Pro counts every flight you have ever tracked.</string>
+    <string name="passport_pro_body">The free plan shows your last 12 months and this year\'s review. Airbourne Pro counts every flight you have ever tracked.</string>
     <string name="passport_pro_action">See plans</string>
 
     <string name="passport_empty_title">No flights yet</string>

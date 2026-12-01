@@ -106,6 +106,9 @@ fun FlightMapScreen(state: FlightMapUiState, onClose: () -> Unit) {
                     title = stringResource(R.string.map_unavailable_title),
                     message = stringResource(R.string.map_unavailable_message),
                     modifier = content,
+                    icon = painterResource(R.drawable.ic_info),
+                    retryLabel = stringResource(R.string.action_close),
+                    onRetry = onClose,
                 )
                 is FlightMapUiState.Ready -> Column(content) {
                     val model = state.model

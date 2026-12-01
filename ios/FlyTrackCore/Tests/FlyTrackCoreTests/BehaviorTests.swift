@@ -347,10 +347,13 @@ final class FakeProfiles: ProfileRepository {
 final class MemorySettings: SettingsStore {
     var consent = false
     var asked = false
+    var tourSeen = false
     func cloudTicketParsingConsent() async -> Bool { consent }
     func setCloudTicketParsingConsent(_ granted: Bool) async { consent = granted }
     func notificationPermissionAsked() async -> Bool { asked }
     func setNotificationPermissionAsked(_ asked: Bool) async { self.asked = asked }
+    func firstRunTourSeen() async -> Bool { tourSeen }
+    func setFirstRunTourSeen(_ seen: Bool) async { tourSeen = seen }
 }
 
 @MainActor

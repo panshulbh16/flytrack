@@ -71,7 +71,7 @@ fun ArrivalHeroContent(
         Column(modifier) {
             // Wraps instead of SectionCaption's single line: a long city (or large text) must never cut the time off.
             Text(
-                stringResource(R.string.flights_arrival_landed_in, card.arrCity, FlightTimeFormat.time(landedAt, arrTz)).uppercase(),
+                stringResource(R.string.flights_arrival_landed_in, card.arrCity, FlightTimeFormat.time(landedAt, arrTz)),
                 style = FlyTrackTheme.type.caption,
                 color = landed.content,
                 modifier = Modifier.semantics { heading() },
@@ -90,7 +90,7 @@ fun ArrivalHeroContent(
             }
             Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken; heading() }) {
                 Text(
-                    stringResource(R.string.flights_arrival_belt_caption).uppercase(),
+                    stringResource(R.string.flights_arrival_belt_caption),
                     style = FlyTrackTheme.type.caption,
                     color = FlyTrackTheme.accentText,
                 )
@@ -110,7 +110,7 @@ fun ArrivalHeroContent(
                             Spacer(Modifier.width(12.dp))
                             Surface(shape = CircleShape, color = FlyTrackTheme.pearl.highlight, contentColor = MaterialTheme.colorScheme.onSurface) {
                                 Text(
-                                    stringResource(R.string.flights_chip_new).uppercase(),
+                                    stringResource(R.string.flights_chip_new),
                                     style = FlyTrackTheme.type.caption,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )

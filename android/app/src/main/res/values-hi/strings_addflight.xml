@@ -2,9 +2,6 @@
 <!-- Hindi translation of values/strings_addflight.xml. -->
 <resources>
     <string name="addflight_title">फ़्लाइट जोड़ें</string>
-    <!-- Screen headline. %1$s is addflight_headline_key, shown in italics. -->
-    <string name="addflight_headline">कौन-सी फ़्लाइट %1$s?</string>
-    <string name="addflight_headline_key">ट्रैक करनी है</string>
 
     <!-- Flight number field -->
     <string name="addflight_flight_label">फ़्लाइट नंबर</string>
@@ -45,16 +42,16 @@
 
     <!-- Results -->
     <string name="addflight_results_caption">%1$s · %2$s</string>
-    <!-- %1$s is addflight_results_headline_single_key, in italics -->
+    <!-- %1$s is addflight_results_headline_single_key -->
     <string name="addflight_results_headline_single">क्या यही %1$s है?</string>
     <string name="addflight_results_headline_single_key">आपकी फ़्लाइट</string>
-    <!-- %1$d is the number of legs, %2$s is addflight_results_headline_legs_key, in italics -->
+    <!-- %1$d is the number of legs, %2$s is addflight_results_headline_legs_key -->
     <plurals name="addflight_results_headline_legs">
-        <item quantity="one">इस फ़्लाइट का %1$d हिस्सा है। %2$s चुनें।</item>
-        <item quantity="other">इस फ़्लाइट के %1$d हिस्से हैं। %2$s चुनें।</item>
+        <item quantity="one">इस फ़्लाइट नंबर का %1$d हिस्सा है। %2$s चुनें।</item>
+        <item quantity="other">इस फ़्लाइट नंबर के %1$d हिस्से हैं। %2$s चुनें।</item>
     </plurals>
     <string name="addflight_results_headline_legs_key">अपना वाला</string>
-    <string name="addflight_results_legs_hint">एक फ़्लाइट नंबर में कई पड़ाव हो सकते हैं। जिसमें आप सफ़र कर रहे हैं, उसे ट्रैक करें।</string>
+    <string name="addflight_results_legs_hint">एक फ़्लाइट नंबर के कई हिस्से हो सकते हैं। जिसमें आप हैं, उसे ट्रैक करें।</string>
     <string name="addflight_results_times_note">समय हर एयरपोर्ट के स्थानीय समय में हैं।</string>
 
     <!-- One leg -->
@@ -65,12 +62,12 @@
     <string name="addflight_leg_time_unknown">अभी घोषित नहीं</string>
     <string name="addflight_leg_track">ट्रैक करें</string>
     <string name="addflight_leg_track_description">%2$s से %3$s जाने वाली %1$s ट्रैक करें</string>
-    <string name="addflight_leg_tracked">आप इसे ट्रैक कर रहे हैं</string>
+    <string name="addflight_leg_tracked">ट्रैक हो रही है</string>
     <string name="addflight_leg_open">खोलें</string>
     <string name="addflight_leg_open_description">%2$s से %3$s जाने वाली %1$s खोलें</string>
 
     <!-- Plain-language status of a leg -->
-    <string name="addflight_status_scheduled">निर्धारित</string>
+    <string name="addflight_status_scheduled">तय समय पर</string>
     <string name="addflight_status_on_time">समय पर</string>
     <plurals name="addflight_status_late_minutes">
         <item quantity="one">%d मिनट की देरी से चल रही है</item>
@@ -96,8 +93,8 @@
     <string name="addflight_rate_limited_open_settings">सेटिंग्स खोलें</string>
 
     <!-- Provider error -->
-    <string name="addflight_provider_error_title">फ़्लाइट डेटा जवाब नहीं दे रहा</string>
-    <string name="addflight_provider_error_message">अभी हम अपने फ़्लाइट-डेटा स्रोत तक नहीं पहुँच पाए। आपकी खोज में कोई गलती नहीं है: थोड़ी देर में फिर से कोशिश करें।</string>
+    <string name="addflight_provider_error_title">अभी फ़्लाइट की जानकारी नहीं मिल पा रही</string>
+    <string name="addflight_provider_error_message">आपकी खोज सही है। हमारी फ़्लाइट जानकारी सेवा जवाब नहीं दे रही। एक मिनट बाद फिर से कोशिश करें।</string>
 
     <!-- The server rejected the search for a reason the app does not know -->
     <string name="addflight_rejected_title">यह खोज नहीं हो पाई</string>
@@ -112,4 +109,6 @@
     <string name="addflight_track_invalid_details">ऊपर PNR और सीट जाँचें, फिर से कोशिश करें।</string>
     <string name="addflight_track_details_not_saved">हम इस फ़्लाइट में PNR और सीट सेव नहीं कर पाए। अपना कनेक्शन जाँचकर फिर से कोशिश करें, या उन्हें मिटाकर फ़्लाइट को वैसे ही खोलें।</string>
     <string name="addflight_track_failed">हम यह फ़्लाइट नहीं जोड़ पाए। कृपया फिर से कोशिश करें।</string>
+    <!-- Screen headline: one plain sentence, no emphasis. -->
+    <string name="addflight_headline_plain">आप कौन-सी फ़्लाइट ट्रैक करना चाहते हैं?</string>
 </resources>

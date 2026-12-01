@@ -176,13 +176,13 @@ private fun Results(
     Spacer(Modifier.height(6.dp))
     val headline = if (results.query.route != null) {
         val key = stringResource(R.string.search_route_headline_key)
-        emphasised(pluralStringResource(R.plurals.search_route_headline, legs.size, legs.size, key), key)
+        pluralStringResource(R.plurals.search_route_headline, legs.size, legs.size, key)
     } else if (legs.size == 1) {
         val key = stringResource(R.string.addflight_results_headline_single_key)
-        emphasised(stringResource(R.string.addflight_results_headline_single, key), key)
+        stringResource(R.string.addflight_results_headline_single, key)
     } else {
         val key = stringResource(R.string.addflight_results_headline_legs_key)
-        emphasised(pluralStringResource(R.plurals.addflight_results_headline_legs, legs.size, legs.size, key), key)
+        pluralStringResource(R.plurals.addflight_results_headline_legs, legs.size, legs.size, key)
     }
     Text(
         text = headline,
@@ -362,7 +362,7 @@ private fun PlaneBadge() {
 private fun LegTime(label: String, instant: Instant?, tz: String?, fallbackDate: String?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
-            text = label.uppercase(),
+            text = label,
             style = FlyTrackTheme.type.caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

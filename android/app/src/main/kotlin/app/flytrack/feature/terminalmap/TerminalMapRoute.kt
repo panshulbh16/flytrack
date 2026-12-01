@@ -1,5 +1,7 @@
 package app.flytrack.feature.terminalmap
 
+import app.flytrack.ui.components.EmptyStateBackToFlights
+import app.flytrack.ui.components.CrewProHiddenState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -70,7 +72,7 @@ fun TerminalMapRoute(iata: String, gate: String?, belt: String?, flightId: Strin
             } else {
                 Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
                     if (LocalUpsellsHidden.current) {
-                        EmptyState(title = stringResource(R.string.terminalmap_pro_locked_crew), icon = painterResource(R.drawable.ic_terminalmap))
+                        CrewProHiddenState(title = stringResource(R.string.terminalmap_pro_locked_crew), icon = painterResource(R.drawable.ic_terminalmap))
                     } else {
                         ProFeatureTeaser(
                             title = stringResource(R.string.terminalmap_pro_title),
@@ -126,13 +128,13 @@ fun TerminalMapScreen(
             onAction = onRetry,
             modifier = blockModifier,
         )
-        TerminalMapContent.Empty -> EmptyState(
+        TerminalMapContent.Empty -> EmptyStateBackToFlights(
             title = stringResource(R.string.terminalmap_empty_title),
             message = stringResource(R.string.terminalmap_empty_message, state.iata),
             icon = icon,
             modifier = blockModifier,
         )
-        TerminalMapContent.NotAvailable -> EmptyState(
+        TerminalMapContent.NotAvailable -> EmptyStateBackToFlights(
             title = stringResource(R.string.terminalmap_not_available_title),
             message = stringResource(R.string.terminalmap_not_available_message, state.iata),
             icon = icon,
@@ -154,7 +156,7 @@ fun TerminalMapScreen(
         )
         TerminalMapContent.ProRequired -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
             if (LocalUpsellsHidden.current) {
-                EmptyState(title = stringResource(R.string.terminalmap_pro_locked_crew), icon = icon)
+                CrewProHiddenState(title = stringResource(R.string.terminalmap_pro_locked_crew), icon = icon)
             } else {
                 ProFeatureTeaser(
                     title = stringResource(R.string.terminalmap_pro_title),

@@ -101,6 +101,8 @@ fun FriendPassportScreen(
                     message = stringResource(R.string.social_compare_not_shared_message, name),
                     icon = painterResource(R.drawable.ic_lock),
                     modifier = modifier,
+                    actionLabel = stringResource(R.string.social_back_to_friends),
+                    onAction = onBack,
                 )
                 is CompareContent.Loaded -> CompareView(content, name)
             }
@@ -190,7 +192,7 @@ private fun CompareRowView(row: CompareRow, you: String, name: String, numbers: 
     }
     val description = stringResource(R.string.social_compare_row_description, label, you, mine, name, theirs, leaderText)
     Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).clearAndSetSemantics { contentDescription = description }) {
-        Text(label.uppercase(), style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SideValue(mine, row.mineFraction, row.leader == CompareLeader.ME, alignEnd = false, modifier = Modifier.weight(1f))

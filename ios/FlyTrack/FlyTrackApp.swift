@@ -29,25 +29,13 @@ struct FlyTrackApp: App {
         Self.styleNavigationBars()
     }
 
-    /// Large titles ("My flights", "Settings") in Instrument Serif, inline titles in DM Sans semibold, both in ink
-    /// and scaled with Dynamic Type (docs/UI_LIVELY_SPEC.md 2.2). Falls back to the system font if a font is missing.
+    /// Large and inline titles use the system font (bold SF Pro large title, semibold inline title) in ink, so they
+    /// follow Dynamic Type (docs/UI_FRIENDLY_PASS.md 1.2). Only the colour is set here.
     private static func styleNavigationBars() {
         let ink = UIColor(FlyColor.ink)
-        let serif = UIFont(name: "InstrumentSerif-Regular", size: 36) ?? UIFont.systemFont(ofSize: 34, weight: .bold)
-        let sansDescriptor = UIFontDescriptor(fontAttributes: [
-            .family: "DM Sans",
-            .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold],
-        ])
-        let sans = UIFont(descriptor: sansDescriptor, size: 17)
         let appearance = UINavigationBar.appearance()
-        appearance.largeTitleTextAttributes = [
-            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: serif),
-            .foregroundColor: ink,
-        ]
-        appearance.titleTextAttributes = [
-            .font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: sans),
-            .foregroundColor: ink,
-        ]
+        appearance.largeTitleTextAttributes = [.foregroundColor: ink]
+        appearance.titleTextAttributes = [.foregroundColor: ink]
     }
 
     var body: some Scene {
@@ -164,6 +152,9 @@ final class AppShell: ObservableObject {
     /// Bumped when Gmail suggestions change outside the Gmail screen (background check, Not now, wipe), so the
     /// Found in Gmail card reloads.
     @Published var gmailRevision = 0
+    /// This launch came from a link or a notification tap: the first-run tour waits for a plain launch
+    /// (docs/UI_FRIENDLY_PASS.md 7.3). Set before the Flights screen decides, never cleared while the app runs.
+    var openedFromLink = false
 
     init(context: ModelContext) {
         let stack = SupabaseStack(context: context)
@@ -233,8 +224,12 @@ final class AppShell: ObservableObject {
         PushBridge.shared.onData = { data in
             Task { @MainActor in await self.handlePush(data) }
         }
-        PushBridge.shared.onFlight = { [weak self] id in self?.openFlight(id) }
+        PushBridge.shared.onFlight = { [weak self] id in
+            self?.openedFromLink = true
+            self?.openFlight(id)
+        }
         PushBridge.shared.onCheckin = { [weak self] url, flightId in
+            self?.openedFromLink = true
             if let flightId { self?.openFlight(flightId) }
             UIApplication.shared.open(url)
         }
@@ -244,7 +239,10 @@ final class AppShell: ObservableObject {
             revenueCat.onChange = { Task { await pro.reload() } }
         }
         #endif
-        PushBridge.shared.onGmailSuggestion = { [weak self] id, dismiss in self?.openGmailSuggestion(id, dismiss: dismiss) }
+        PushBridge.shared.onGmailSuggestion = { [weak self] id, dismiss in
+            if !dismiss { self?.openedFromLink = true }
+            self?.openGmailSuggestion(id, dismiss: dismiss)
+        }
         auth.onUserDataWiped = { [weak self] in
             await self?.clearGmail()
             self?.widgets.clear()
@@ -319,12 +317,15 @@ final class AppShell: ObservableObject {
         await pro.identifyAndReload()
         await FlightLiveActivities.resume(client: stack.client, push: push, flights: flights)
         if let shared = ShareInbox.consume() {
+            // A launch from the share sheet, like a link: the first-run tour waits for the next plain launch.
+            openedFromLink = true
             self.shared.offer(shared)
             path.append(Route.importTicket)
         }
     }
 
     func open(_ url: URL) {
+        openedFromLink = true
         // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))

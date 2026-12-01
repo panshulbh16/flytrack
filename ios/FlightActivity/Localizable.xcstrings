@@ -106,7 +106,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "डायवर्ट हुई"
+            "value" : "दूसरे एयरपोर्ट पर मोड़ी गई"
           }
         }
       }
@@ -216,7 +216,7 @@
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "निर्धारित"
+            "value" : "तय समय पर"
           }
         }
       }
@@ -227,6 +227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "T%@"
+          }
+        }
+      }
+    },
+    "Terminal %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टर्मिनल %@"
           }
         }
       }

@@ -55,13 +55,13 @@ fun CheckinCard(model: CheckinUiModel, modifier: Modifier = Modifier) {
                 Icon(painter = painterResource(R.drawable.ic_ticket), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.checkin_title).uppercase(),
+                    text = stringResource(R.string.checkin_title),
                     style = FlyTrackTheme.type.caption,
                     modifier = Modifier.weight(1f),
                 )
                 if (closingSoon) {
                     Text(
-                        text = stringResource(R.string.checkin_closing_soon).uppercase(),
+                        text = stringResource(R.string.checkin_closing_soon),
                         style = FlyTrackTheme.type.caption,
                         color = FlyTrackTheme.statusColors.delayed.content,
                     )

@@ -171,7 +171,7 @@ struct WhenToLeaveCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             FlyCaption(text: String(localized: "When to leave"))
             Text(String(localized: "Leave by \(plan.leaveByTime)"))
-                .font(FlyFont.serifItalic(30, relativeTo: .title))
+                .font(FlyFont.text(.title, weight: .bold))
                 .foregroundStyle(FlyColor.accent)
             Text(String(localized: "\(plan.travelMinutes) min to reach \(card.depCity) airport, then \(plan.bufferMinutes) min there before the \(plan.departureTime) departure."))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -226,7 +226,7 @@ struct ForecastCardView: View {
             FlyCaption(text: String(localized: "Arrival forecast"))
             if let p50 = model.p50Time {
                 Text(String(localized: "Likely to land by \(p50)"))
-                    .font(FlyFont.serifItalic(26, relativeTo: .title2))
+                    .font(FlyFont.text(.title, weight: .bold))
                 if let p80 = model.p80Time {
                     Text(String(localized: "Almost certainly by \(p80)"))
                         .font(FlyFont.sans(15, relativeTo: .body))
@@ -246,7 +246,7 @@ struct ForecastCardView: View {
                     .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
                 if let pct = history.onTimePct {
                     Text(String(localized: "On time \(pct)% of the time"))
-                        .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                        .font(FlyFont.text(.title3, weight: .semibold))
                 }
                 if let dep = history.avgDepDelayMin, dep > 0 {
                     line(String(localized: "Leaves \(dep) min late on average"))
@@ -389,7 +389,7 @@ struct ForwardingScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(String(localized: "Forward your booking emails"))
-                        .font(FlyFont.serif(30, relativeTo: .title))
+                        .font(FlyFont.text(.title, weight: .bold))
                     Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
                         .font(FlyFont.sans(16, relativeTo: .body))
                     switch load {

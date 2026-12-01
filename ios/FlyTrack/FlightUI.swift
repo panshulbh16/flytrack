@@ -87,16 +87,14 @@ var appLocale: Locale {
     Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
 }
 
-/// 12 pt uppercase caption with +1.2 tracking ("LATER", "DEPARTURE"). Slate by default.
+/// Section caption in sentence case, footnote semibold, no letter-spacing ("Later", "Departure"). Slate by default.
 struct FlyCaption: View {
     var text: String
     var color: Color = FlyColor.accent
 
     var body: some View {
         Text(text)
-            .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-            .textCase(.uppercase)
-            .tracking(1.2)
+            .font(FlyFont.caption)
             .foregroundStyle(color)
             .accessibilityAddTraits(.isHeader)
     }
@@ -167,8 +165,8 @@ struct StatusPill: View {
 
     var body: some View {
         Text(text)
-            // Brief: "Estimated (offline)" is outline style with an italic serif label.
-            .font(tone == .estimated ? FlyFont.serifItalic(16, relativeTo: .footnote) : FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+            // "Expected" is said by the word, not the style: one font for every tone (docs/UI_FRIENDLY_PASS.md 1.3).
+            .font(FlyFont.text(.footnote, weight: .medium))
             .foregroundStyle(FlyColor.pillText(tone))
             .contentTransition(.opacity)
             .padding(.horizontal, 12)
@@ -194,8 +192,6 @@ struct InfoChip: View {
             if isNew {
                 Text(String(localized: "New"))
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .textCase(.uppercase)
-                    .tracking(1.2)
             }
         }
         .foregroundStyle(isNew ? FlyColor.pillText(.active) : FlyColor.ink)
@@ -349,7 +345,6 @@ struct RouteArc: View {
                     Text(verbatim: arrCode)
                 }
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .tracking(1.2)
                 .foregroundStyle(FlyColor.muted)
             }
         }
@@ -421,12 +416,11 @@ struct TimeColumn: View {
             if showsCode {
                 Text(verbatim: code)
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .tracking(1.2)
                     .foregroundStyle(FlyColor.muted)
             }
             HStack(alignment: .top, spacing: 2) {
                 Text(verbatim: time?.time ?? "--:--")
-                    .font(FlyFont.numeral(numeralSize))
+                    .numeralFont(numeralSize)
                     .tracking(-1)
                     .foregroundStyle(time == nil ? FlyColor.muted : FlyColor.ink)
                     .lineLimit(1)
@@ -507,7 +501,7 @@ struct FlightTimesRow: View {
 
 // MARK: - flight list
 
-/// Italic serif status word in its tone, the plain-language line, and the short countdown in dusk blue.
+/// The status word (semibold system font) in its tone, the plain-language line, and the short countdown in dusk blue.
 struct FlightStatusBlock: View {
     var card: FlightCard
     var wordSize: CGFloat = 26
@@ -516,7 +510,7 @@ struct FlightStatusBlock: View {
         VStack(alignment: .leading, spacing: 2) {
             // A status change cross-fades the word and its colour; the countdown's digits roll.
             Text(statusWord(card.statusWord))
-                .font(FlyFont.serifItalic(wordSize, relativeTo: .title2))
+                .font(wordSize >= 22 ? FlyFont.statusWord : FlyFont.statusWordSmall)
                 .foregroundStyle(FlyColor.tone(card.tone))
                 .contentTransition(.opacity)
                 .motionAnimation(FlyMotion.standard, value: card.statusWord)
@@ -701,7 +695,7 @@ struct SearchResultCard: View {
             }
             HStack(alignment: .center) {
                 Text(statusWord(card.statusWord))
-                    .font(FlyFont.serifItalic(24, relativeTo: .title3))
+                    .font(FlyFont.text(.title2, weight: .semibold))
                     .foregroundStyle(FlyColor.tone(card.tone))
                 Spacer(minLength: 8)
                 Button(action: action) {
@@ -834,7 +828,7 @@ struct LegCard: View {
     private var place: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: end.code)
-                .font(FlyFont.numeral(30))
+                .numeralFont(30)
                 .foregroundStyle(FlyColor.ink)
                 .accessibilityLabel(Text(verbatim: "\(title) \(end.city), \(end.code)"))
             Text(verbatim: end.city)
@@ -868,8 +862,6 @@ struct InfoCell: View {
                 if info.isNew, info.value != nil {
                     Text(String(localized: "New"))
                         .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                        .textCase(.uppercase)
-                        .tracking(1.2)
                         .foregroundStyle(FlyColor.pillText(.active))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -1056,8 +1048,8 @@ func updatedText(_ updatedAt: Date, asOf: Date) -> String {
 /// How sure a headline time is, in travellers' words.
 func timeKindText(_ kind: TimeKind, isDeparture: Bool) -> String {
     switch kind {
-    case .scheduled: String(localized: "Scheduled")
-    case .estimated: String(localized: "Estimated")
+    case .scheduled: String(localized: "Planned")
+    case .estimated: String(localized: "Expected")
     case .actual: isDeparture ? String(localized: "Departed") : String(localized: "Landed")
     }
 }

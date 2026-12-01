@@ -24,6 +24,8 @@ final class DeviceSettings: SettingsStore, DefaultAlertPreferences {
     func setCloudTicketParsingConsent(_ granted: Bool) async { defaults.set(granted, forKey: "cloud_ticket_consent") }
     func notificationPermissionAsked() async -> Bool { defaults.bool(forKey: "notification_permission_asked") }
     func setNotificationPermissionAsked(_ asked: Bool) async { defaults.set(asked, forKey: "notification_permission_asked") }
+    func firstRunTourSeen() async -> Bool { defaults.bool(forKey: "first_run_tour_seen") }
+    func setFirstRunTourSeen(_ seen: Bool) async { defaults.set(seen, forKey: "first_run_tour_seen") }
 
     func muted() async -> Set<AlertType> {
         let raw = defaults.stringArray(forKey: "default_muted_alerts") ?? []

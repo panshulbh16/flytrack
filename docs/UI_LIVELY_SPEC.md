@@ -45,7 +45,7 @@ If time runs short, cut from the bottom of this list. Steps 1-6 are must-haves.
 - Backend (`supabase/**`), wire formats, parsers (`parseFlightTimeline`, `IntelParsers.kt`), RPC names, push payloads, notification channels.
 - The Live Activity end rule (`ContentState.isDone`) and the server's `liveActivityDone`. They must stay in sync, and the server is out of scope (see open issue O1).
 - Feature behaviour: every existing setting, toggle, link and action must still be reachable (section 7 maps every one). Crew mode keeps hiding Pro offers and check-in/boarding content.
-- Fonts: still Instrument Serif and DM Sans. No new font files.
+- Fonts: superseded by `docs/UI_FRIENDLY_PASS.md` section 1: system font only, no bundled or downloadable fonts, no italic.
 - Watch app logic, Share extension, Gmail and calendar import logic.
 - Do not rename public core types beyond what this spec lists. When an enum case is added (`FlightStatusTone.landed`), update every `switch` / `when`.
 
@@ -116,25 +116,27 @@ Map the brand illustrations and the launcher foreground to midnight/pearl as wel
 
 ### 2.2 Type scale
 
-Fonts are unchanged. All sizes scale with Dynamic Type (`relativeTo:`) on iOS and use `sp` on Android. Times and counters always use tabular digits (`FlyFont.numeral` = `.monospacedDigit()`; Android `fontFeatureSettings = "tnum"`).
+**Superseded by `docs/UI_FRIENDLY_PASS.md` section 1 (owner: "Don't keep confusing fonts").** Both apps use only the platform system font: SF Pro through `Font.TextStyle` with Dynamic Type on iOS, and the default system sans (Roboto) through `MaterialTheme.typography` in `sp` on Android. Instrument Serif and DM Sans are removed, with no bundled font files, no `UIAppFonts` and no downloadable Google Fonts. There is no italic. Hierarchy comes from size and weight only. Section captions are sentence case with no letter-spacing. Times and counters always use tabular digits (iOS `.monospacedDigit()`, Android `fontFeatureSettings = "tnum"`).
 
 | Token | iOS | Android (`Type.kt`) | Use |
 |---|---|---|---|
-| display | `FlyFont.serif(36, relativeTo: .largeTitle)` | `displaySmall` = Instrument Serif 36/40 | screen large titles ("My flights", "Settings") |
-| title1 | `serif(30, .title)` | `headlineMedium` serif 30/36 | hero route "Bengaluru → Bareilly" |
-| title2 | `serif(24, .title2)` | `headlineSmall` serif 24/30 | detail header route, empty-state headline |
-| headline | `sans(17, .semibold, .headline)` | `titleMedium` DM Sans 17 SemiBold | row titles, group headers |
-| body | `sans(16, .body)` | `bodyLarge` 16/24 | |
-| callout | `sans(15, .callout)` | `bodyMedium` 15/22 | summaries |
-| footnote | `sans(13, .footnote)` | `bodySmall` 13/18 | secondary lines |
-| caption | `sans(12, .medium, .caption)`, uppercase, tracking 1.2 | `labelMedium` 12, letterSpacing 1.2sp | section captions (slate) |
-| numeralHero | `FlyFont.numeral(64)` (`relativeTo: .largeTitle`) with `.minimumScaleFactor(0.6)` | 64sp, `tnum`, `autoSize` fallback by `maxLines=1` + measured shrink | countdown, gate |
-| numeralBelt | `numeral(88)` + `minimumScaleFactor(0.5)` | 88sp | "Belt 7" |
-| numeralL | `numeral(30)` | 30sp | hero dep/arr times |
-| numeralM | `numeral(20)` | 20sp | list row time |
+| display | `.largeTitle.weight(.bold)` (system nav bar large title) | `displaySmall` 34/40 Bold | screen titles ("My flights", "Settings") |
+| title1 | `.title.weight(.bold)` | `headlineMedium` 28/34 Bold | hero route "Bengaluru → Bareilly" |
+| title2 | `.title2.weight(.semibold)` | `headlineSmall` 22/28 SemiBold | detail header route, empty-state headline |
+| title3 | `.title3.weight(.semibold)` | `titleLarge` 20/26 SemiBold | card titles |
+| statusWord | `.title3.weight(.semibold)` | `statusWord` 22/28 SemiBold | "Delayed", "On time" (was italic serif) |
+| headline | `.headline` | `titleMedium` 17/24 SemiBold | row titles, group headers |
+| body | `.body` | `bodyLarge` 16/24 | |
+| callout | `.callout` | `bodyMedium` 15/22 | summaries |
+| footnote | `.footnote` | `bodySmall` 13/18 | secondary lines |
+| caption | `.footnote.weight(.semibold)`, sentence case, slate | `labelMedium` 13/18 SemiBold | section captions |
+| numeralHero | `.numeralFont(64, weight: .bold)` (`@ScaledMetric` relative to `.largeTitle`) + `.minimumScaleFactor(0.6)` | 64sp Bold, `tnum` | countdown, gate |
+| numeralBelt | `.numeralFont(88, weight: .bold)` + `minimumScaleFactor(0.5)` | 88sp Bold, `tnum` | "Belt 7" |
+| numeralL | `.numeralFont(30)` | 30sp SemiBold | hero dep/arr times |
+| numeralM | `.numeralFont(20)` | 20sp SemiBold | list row time |
 
-iOS large titles in Instrument Serif: in `FlyTrackApp.init`, set `UINavigationBar.appearance().largeTitleTextAttributes` to `UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: UIFont(name: "InstrumentSerif-Regular", size: 36)!)`. Fall back to the system font if `UIFont(name:)` returns nil, with no force unwrap in the shipped code. Set the inline `titleTextAttributes` to DM Sans 17 semibold. Apply the `ink` colour via `UIColor(FlyColor.ink)`.
-Android: `FlyTrackTopBar` large variant uses `displaySmall` serif for the "My flights" and "Settings" top-level titles.
+iOS nav bar: `FlyTrackApp.styleNavigationBars` sets only the `ink` foreground colour, so the system bold large title and semibold inline title are used, with Dynamic Type.
+Android: the `FlyTrackTopBar` large variant uses `displaySmall` (system sans, bold) for the "My flights" and "Settings" top-level titles.
 
 ### 2.3 Shape, spacing, elevation, materials
 
@@ -142,7 +144,7 @@ Android: `FlyTrackTopBar` large variant uses `displaySmall` serif for the "My fl
 - Spacing on a 4-pt grid: screen gutter 16 (20 on widths of 400 pt and up); card padding 16, hero 20; gap between cards and sections 16; gap between groups with captions 24.
 - Elevation, light: hero `shadow(color: #1C2433 @ 8%, radius: 18, y: 8)`; cards `#1C2433 @ 4%, radius 8, y 2` plus a 1 pt `outlineVariant` hairline. Dark: **no shadows**; surfaces step up (`paper` → `paperRaised` → `paperSunken`) plus a 1 pt `outlineVariant` hairline. On Android use `Modifier.shadow(elevation = 8.dp / 2.dp, ambientColor/spotColor = midnight @ 8%)` in light only.
 - **One card style.** Delete `intelCard()` (iOS `IntelScreens.swift`) and use `flyCard()` everywhere. `flyCard` now uses radius 14, hairline and the light shadow. Add `heroCard(tint:)` with radius 20, padding 20 and the hero shadow. Android: one `FlyCard` composable in `ui/components/Primitives.kt` (and `FlyHeroCard`). `BlockFrame` / `Section` in intel and detail use it.
-- Captions: one style. Merge `IntelCaption` into `FlyCaption` (uppercase, slate, tracking 1.2).
+- Captions: one style. Merge `IntelCaption` into `FlyCaption` (sentence case, slate, footnote semibold, no letter-spacing; see `UI_FRIENDLY_PASS.md` 1.1).
 - Materials: keep the system's iOS 26 Liquid Glass for nav bars, toolbars and sheets. Do **not** put glass or blur on cards (cost and legibility). Sheets use the `paperRaised` background.
 - Hero phase tint (static, decorative): the hero card fill is `paperRaised` blended with the tone's base hue at **5%** for `active` and `delayed`, and is `highlight` at 50% for `landed`. Upcoming stays plain. Add a 3 pt leading rule in the tone's base hue for `active`, `delayed` and `cancelled`. The status word stays as the non-colour cue.
 
@@ -349,9 +351,9 @@ Cancelled flights never become the hero. Android `NextFlightUiModel(card, countd
 
 ```
 6E 331 · IndiGo                                  (Scheduled)      ← caption (slate, tracked) + StatusPill
-Bengaluru → Bareilly                                              ← title1 serif
+Bengaluru → Bareilly                                              ← title1 (system, bold)
 TAKES OFF IN                                                      ← caption
-11  days                                                          ← numeralHero rolling + unit in title2 serif muted
+11  days                                                          ← numeralHero rolling + unit in title2 muted
 BLR ◯ ‥‥‥‥‥‥‥ ✈ ‥‥‥‥‥‥‥ ◯ BEK                                     ← RouteArc, 48 pt tall
 10:20           3h 00m            13:20                           ← numeralL, duration footnote muted
 Sat, 12 Dec                       Estimated                       ← footnote; FlightTimesRow captions
@@ -363,7 +365,7 @@ Numeral states:
 | Card state | Caption | Numeral | Unit / line |
 |---|---|---|---|
 | `departsOn(.inDays(n))` | `TAKES OFF IN` | `n` | `days` / `दिन` (plural rules; 1 → `day`) |
-| `departsOn(.tomorrow)` | `TAKES OFF` | `Tomorrow` in title1 serif (no numeral) | departure time |
+| `departsOn(.tomorrow)` | `TAKES OFF` | `Tomorrow` in title1 (no numeral) | departure time |
 | `departs(rel)` within 24 h | `TAKES OFF IN` | `3h 12m` (existing `DurationParts.format` strings) | |
 | phase boarding, gate known | `BOARDING` | `Gate 14` | `Gate closes ~{t}` only if known; else nothing |
 | phase inAir | `LANDS IN` | `1h 12m` | RouteArc shows progress; plane on the arc |
@@ -392,20 +394,20 @@ Add a compact variant (iOS `FlightRowView`, Android `FlightRow`). Keep the full 
 
 ### 5.5 Header
 
-- iOS: the large title "My flights" now renders in serif (2.2). Toolbar order: Friends, Passport, then the existing "…" menu. Move **Settings into the "…" menu** together with "Planes near me". Keep every accessibilityLabel.
-- Android: the top bar title uses serif `displaySmall`. Keep the existing actions.
+- iOS: the large title "My flights" uses the system bold large title (2.2). Toolbar order: Friends, Passport, then the existing "…" menu. Move **Settings into the "…" menu** together with "Planes near me". Keep every accessibilityLabel.
+- Android: the top bar title uses `displaySmall` (system sans, bold). Keep the existing actions.
 
 ### 5.6 Empty state (14.png) and calendar no-results (15.png)
 
 - The "This build has no server address / SUPABASE_URL" banner shows only in `#if DEBUG` / `BuildConfig.DEBUG`. Release builds show nothing there. The same applies to "Push is not configured. Add GoogleService-Info.plist…" in Settings and Android `settings_push_not_configured`.
 - Empty layout:
   1. Static illustration: a RouteArc with a plane at 55% progress, decorative and hidden from accessibility, 120 pt.
-  2. Existing headline in title2 serif.
+  2. Existing headline in title2.
   3. Existing body text.
   4. **One** full-width primary button (midnight) "Find my flights" (existing).
   5. A row of two equal-width bordered secondary buttons: "Import a ticket", "Scan boarding pass" (existing strings).
   6. Hide the floating "Add flight" button while the empty state shows (the toolbar plus stays).
-- Calendar no-results: centre the block with an icon (`calendar.badge.exclamationmark` / `ic_calendar`) and a title2 serif headline `No flights in your calendar` / `आपके कैलेंडर में कोई उड़ान नहीं मिली`. Keep the existing explanation (with the events count) as the body, then:
+- Calendar no-results: centre the block with an icon (`calendar.badge.exclamationmark` / `ic_calendar`) and a title2 headline `No flights in your calendar` / `आपके कैलेंडर में कोई उड़ान नहीं मिली`. Keep the existing explanation (with the events count) as the body, then:
   - primary button `Add a flight by number` / `फ़्लाइट नंबर से जोड़ें` → Add flight;
   - a secondary bordered button with the existing "Import a ticket";
   - "Scan again" as a bordered button (44 pt / 48 dp) instead of a bare link.
@@ -523,7 +525,7 @@ Android currently has its own order (`FlightDetailScreen.kt` ~L257-340); align i
 
 ### 7.2 "Your trip" card
 
-One `flyCard` titled `YOUR TRIP` / `आपकी यात्रा`, with hairline-separated rows (each a full-width 44/48 target):
+One `flyCard` titled `Your trip` / `आपकी यात्रा`, with hairline-separated rows (each a full-width 44/48 target):
 
 1. Booking (existing `BookingCard` content, PNR/seat; tap = edit), if any.
 2. `Add to calendar` (existing action and string).

@@ -52,6 +52,7 @@ struct FriendCompareScreen: View {
     let friendId: String
     let friendName: String?
     @State private var store: FriendCompareStore?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         PaperScreen {
@@ -95,21 +96,37 @@ struct FriendCompareScreen: View {
         if state.isLoading && state.rows.isEmpty {
             ProgressView(String(localized: "Loading…")).frame(maxWidth: .infinity)
         } else if let problem = state.problem, state.rows.isEmpty {
-            Text(problemText(problem, friend: name(state.displayName)))
-                .font(FlyFont.sans(15, relativeTo: .body))
+            // What happened, what to do, one button (docs/UI_FRIENDLY_PASS.md 6).
+            if problem == .notShared {
+                FlyStateView(
+                    title: String(localized: "Can't compare Passports"),
+                    message: problemText(problem, friend: name(state.displayName)),
+                    systemImage: "lock",
+                    actionTitle: String(localized: "Back to friends"),
+                    action: { dismiss() }
+                )
+            } else {
+                FlyStateView(
+                    title: String(localized: "Couldn't load the comparison"),
+                    message: problemText(problem, friend: name(state.displayName)),
+                    systemImage: problem == .offline ? "wifi.slash" : "exclamationmark.triangle",
+                    actionTitle: String(localized: "Try again"),
+                    action: { Task { await store?.model.load() } }
+                )
+            }
         } else {
             HStack {
-                Text(String(localized: "You")).font(FlyFont.serif(24, relativeTo: .title2))
+                Text(String(localized: "You")).font(FlyFont.text(.title2, weight: .semibold))
                 Spacer()
-                Text(verbatim: name(state.displayName)).font(FlyFont.serif(24, relativeTo: .title2)).foregroundStyle(FlyColor.accent)
+                Text(verbatim: name(state.displayName)).font(FlyFont.text(.title2, weight: .semibold)).foregroundStyle(FlyColor.accent)
             }
             ForEach(state.rows, id: \.kind) { row in
                 CompareRowView(row: row, label: rowLabel(row.kind), unit: row.kind == .distanceKm || row.kind == .longestKm ? "km" : nil)
             }
             if !state.sharedCountries.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "Countries you have both flown to").uppercased())
-                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).tracking(1.2).foregroundStyle(FlyColor.muted)
+                    Text(String(localized: "Countries you have both flown to"))
+                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).foregroundStyle(FlyColor.muted)
                     Text(verbatim: state.sharedCountries.map(countryName).joined(separator: ", "))
                         .font(FlyFont.sans(15, relativeTo: .body))
                 }
@@ -130,7 +147,7 @@ struct FriendCompareScreen: View {
 
     private func airlines(_ title: String, _ list: [CountedAirline]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased()).font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).tracking(1.2).foregroundStyle(FlyColor.muted)
+            Text(title).font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).foregroundStyle(FlyColor.muted)
             if list.isEmpty { Text(verbatim: "–") }
             ForEach(list, id: \.carrier) { airline in
                 Text(verbatim: "\(airline.name ?? airline.carrier) · \(airline.count)").font(FlyFont.sans(14, relativeTo: .subheadline))
@@ -155,9 +172,9 @@ struct FriendCompareScreen: View {
     private func problemText(_ problem: FriendCompareProblem, friend: String) -> String {
         switch problem {
         case .notShared: String(localized: "\(friend) doesn't share their Passport.")
-        case .offline: String(localized: "You're offline.")
+        case .offline: FlyStateText.offline
         case .notConfigured: String(localized: "Backend not configured.")
-        case .failed: String(localized: "That didn't work. Try again.")
+        case .failed: FlyStateText.error
         }
     }
 }
@@ -169,7 +186,7 @@ private struct CompareRowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).tracking(1.2).foregroundStyle(FlyColor.muted)
+            Text(label).font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).foregroundStyle(FlyColor.muted)
             HStack(spacing: 12) {
                 bar(row.mineFraction, color: FlyColor.primary, value: row.mine, leading: true)
                 bar(row.friendFraction, color: FlyColor.accentLine, value: row.friend, leading: false)
@@ -185,7 +202,7 @@ private struct CompareRowView: View {
 
     private func bar(_ fraction: Double, color: Color, value: Int, leading: Bool) -> some View {
         VStack(alignment: leading ? .leading : .trailing, spacing: 2) {
-            Text(verbatim: text(value)).font(FlyFont.numeral(20)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(verbatim: text(value)).numeralFont(20).lineLimit(1).minimumScaleFactor(0.6)
             GeometryReader { proxy in
                 ZStack(alignment: leading ? .leading : .trailing) {
                     Capsule().fill(FlyColor.outlineVariant)
@@ -212,7 +229,7 @@ struct CrewModeSettingsSection: View {
                 Toggle(isOn: Binding(get: { store.state.flags.crewMode }, set: { on in Task { await store.model.setCrewMode(on) } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(localized: "Crew mode"))
-                        Text(String(localized: "For pilots and cabin crew: no check-in, boarding or time-to-leave alerts, no Pro offers, and block times instead of flight times."))
+                        Text(String(localized: "For pilots and cabin crew: check-in, boarding and when-to-leave alerts are muted, Pro offers are hidden, and times are counted gate to gate (block time)."))
                             .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                     }
                 }
@@ -360,6 +377,8 @@ struct FamilyScreen: View {
                 Text(familyProblemText(problem)).foregroundStyle(FlyColor.cancelled)
                 if case .refused(.requiresYearly) = problem, !shell.p3.crewMode {
                     Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }.hitTarget()
+                } else if problem == .offline || problem == .failed {
+                    Button(String(localized: "Try again")) { Task { await store.model.load() } }.hitTarget()
                 }
             }
             .listRowBackground(FlyColor.paperRaised)
@@ -369,7 +388,7 @@ struct FamilyScreen: View {
     private func createSection(_ store: FamilyStore) -> some View {
         Section {
             Text(String(localized: "Share Airbourne Pro with your family"))
-                .font(FlyFont.serif(24, relativeTo: .title2))
+                .font(FlyFont.text(.title2, weight: .semibold))
             Text(String(localized: "On a yearly Pro plan you can add up to five people. They get Pro for as long as your plan runs."))
                 .font(FlyFont.sans(15, relativeTo: .body))
             Button(String(localized: "Invite family")) { Task { await store.model.createInvite() } }
@@ -384,7 +403,7 @@ struct FamilyScreen: View {
             TextField(String(localized: "Family code"), text: Binding(get: { store.state.codeInput }, set: { store.model.setCode($0) }))
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
-                .font(FlyFont.numeral(20))
+                .numeralFont(20)
             Button(store.state.busy ? String(localized: "Joining…") : String(localized: "Join")) { Task { await store.model.join() } }
                 .disabled(store.state.busy || store.state.normalizedCode == nil)
                 .hitTarget()
@@ -396,14 +415,14 @@ struct FamilyScreen: View {
     private func familySection(_ info: FamilyInfo, store: FamilyStore) -> some View {
         Section {
             if info.isOwner {
-                Text(String(localized: "Your family")).font(FlyFont.serif(24, relativeTo: .title2))
+                Text(String(localized: "Your family")).font(FlyFont.text(.title2, weight: .semibold))
                 Text(info.ownerPro
                      ? String(localized: "Everyone here has Pro through your plan.")
                      : String(localized: "Your Pro has ended, so your family's Pro is paused."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
             } else {
                 Text(String(localized: "\(info.ownerName ?? String(localized: "Your family owner"))'s family"))
-                    .font(FlyFont.serif(24, relativeTo: .title2))
+                    .font(FlyFont.text(.title2, weight: .semibold))
                 if info.proViaFamily {
                     Text(String(localized: "Pro via \(info.ownerName ?? String(localized: "your family owner"))'s family"))
                         .font(FlyFont.sans(14, relativeTo: .subheadline))
@@ -438,7 +457,7 @@ struct FamilyScreen: View {
         if info.isOwner {
             Section {
                 if let invite = info.invite {
-                    Text(verbatim: formatInviteCode(invite.code)).font(FlyFont.numeral(28))
+                    Text(verbatim: formatInviteCode(invite.code)).numeralFont(28)
                 }
                 if info.canInvite {
                     Button(String(localized: "Share invite")) { Task { await store.model.createInvite() } }
@@ -468,9 +487,9 @@ struct FamilyScreen: View {
 
     private func familyProblemText(_ problem: FamilyProblem) -> String {
         switch problem {
-        case .offline: String(localized: "You're offline.")
+        case .offline: FlyStateText.offline
         case .notConfigured: String(localized: "Backend not configured.")
-        case .failed: String(localized: "That didn't work. Try again.")
+        case .failed: FlyStateText.error
         case .refused(let error):
             switch error {
             case .requiresYearly: String(localized: "Family sharing needs a yearly or lifetime Pro plan.")
@@ -503,7 +522,7 @@ private struct FamilyActivitySheet: UIViewControllerRepresentable {
 
 // MARK: - B12 crew block time on the detail screen
 
-/// "Block 2 h 16 min · off-block 18:55 · on-block 21:11" for crew, from the cached flight.
+/// "Gate to gate (block) 2 h 16 min · left the gate 18:55 · reached the gate 21:11" for crew, from the cached flight.
 struct CrewBlockTimeView: View {
     @ObservedObject var shell: AppShell
     let flightId: String
@@ -514,21 +533,21 @@ struct CrewBlockTimeView: View {
         Group {
             if let flight {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "Block time").uppercased())
-                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).tracking(1.2).foregroundStyle(FlyColor.muted)
+                    Text(String(localized: "Gate to gate (block)"))
+                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2)).foregroundStyle(FlyColor.muted)
                     if let minutes = blockMinutes(flight) {
                         let parts = durationParts(TimeInterval(minutes * 60))
-                        Text(String(localized: "\(parts.hours) h \(parts.minutes) min")).font(FlyFont.numeral(24))
+                        Text(String(localized: "\(parts.hours) h \(parts.minutes) min")).numeralFont(24)
                     } else {
-                        Text(String(localized: "Shown once off-block and on-block times are known."))
+                        Text(String(localized: "Shown once the plane has left and reached the gate."))
                             .font(FlyFont.sans(14, relativeTo: .subheadline))
                     }
                     HStack(spacing: 16) {
                         if let off = flight.depOffblockAt ?? flight.actDep {
-                            Text(String(localized: "Off-block \(FlightTimeFormat.time(off, tz: flight.depTz))"))
+                            Text(String(localized: "Left the gate \(FlightTimeFormat.time(off, tz: flight.depTz))"))
                         }
                         if let on = flight.arrOnblockAt ?? flight.actArr {
-                            Text(String(localized: "On-block \(FlightTimeFormat.time(on, tz: flight.arrTz))"))
+                            Text(String(localized: "Reached the gate \(FlightTimeFormat.time(on, tz: flight.arrTz))"))
                         }
                     }
                     .font(FlyFont.sans(13, relativeTo: .footnote))

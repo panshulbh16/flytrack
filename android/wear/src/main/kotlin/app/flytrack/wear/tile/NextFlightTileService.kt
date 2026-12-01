@@ -123,7 +123,6 @@ internal object NextFlightTileLayout {
                                     LayoutString(flight.statusText),
                                     typography = Typography.LABEL_MEDIUM,
                                     color = color(flight.tone.argb),
-                                    italic = flight.estimated,
                                     maxLines = 1,
                                 ),
                             )

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- First-run tour (app.flytrack.feature.onboarding). Three cards, shown once. Every name starts with tour_. -->
+<resources>
+    <string name="tour_add_title">Add a flight</string>
+    <string name="tour_add_body">Type your flight number and date. Airbourne keeps an eye on it for you.</string>
+    <string name="tour_alerts_title">Get alerts — gate, delay, belt</string>
+    <string name="tour_alerts_body">We tell you when your gate changes, when your flight is late, and which belt your bags come on.</string>
+    <string name="tour_calendar_title">Find my flights from your calendar</string>
+    <string name="tour_calendar_body">Already booked? We can find your flights in your calendar. Your calendar stays on your phone.</string>
+    <string name="tour_next">Next</string>
+    <string name="tour_skip">Skip</string>
+    <string name="tour_skip_a11y">Skip the introduction</string>
+    <!-- Spoken before each card: %1$d is the card number, %2$d the number of cards -->
+    <string name="tour_page_a11y">Card %1$d of %2$d</string>
+</resources>

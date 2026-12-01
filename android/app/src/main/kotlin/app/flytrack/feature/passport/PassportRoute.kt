@@ -50,11 +50,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
+import app.flytrack.ui.nav.LocalAppNavigator
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.feature.billing.ui.LocalCrewMode
 import app.flytrack.feature.calendarimport.LogbookSection
@@ -109,6 +109,7 @@ fun PassportScreen(
     onRemoveLogbookLeg: (String) -> Unit = {},
     onLogbookMessageShown: () -> Unit = {},
 ) {
+    val navigator = LocalAppNavigator.current
     val snackbars = remember { SnackbarHostState() }
     val message = state.logbookMessage
     val messageText = when (message) {
@@ -154,6 +155,8 @@ fun PassportScreen(
                                     stringResource(R.string.passport_empty_message)
                                 },
                                 icon = painterResource(R.drawable.ic_plane),
+                                actionLabel = stringResource(R.string.action_add_flight),
+                                onAction = { navigator.openAddFlight() },
                             )
                         }
                     } else {
@@ -217,7 +220,7 @@ private fun PassportContentView(passport: Passport, state: PassportUiState, onUp
         passport.earthLaps?.let { laps ->
             Text(
                 text = stringResource(R.string.passport_earth_laps, "%.1f".format(Locale.getDefault(), laps)),
-                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                style = MaterialTheme.typography.bodyMedium,
                 color = FlyTrackTheme.accentText,
                 modifier = Modifier.padding(top = 12.dp),
             )
@@ -292,7 +295,7 @@ private fun StatGrid(passport: Passport, numbers: NumberFormat) {
 private fun StatTileView(value: String, label: String, modifier: Modifier) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
         Text(value, style = FlyTrackTheme.type.numeralSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
-        Text(label.uppercase(), style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        Text(label, style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
     }
 }
 

@@ -2,7 +2,7 @@
 <!-- Hindi translation of values/strings_map.xml. -->
 <resources>
     <string name="map_action_show">मैप पर देखें</string>
-    <string name="map_entry_note">ऑफ़लाइन भी चलता है, एयरप्लेन मोड में भी</string>
+    <string name="map_entry_note">ऑफ़लाइन भी चलता है, फ़्लाइट मोड में भी</string>
     <string name="map_title_route">%1$s → %2$s</string>
     <string name="map_cd_map">%1$s से %2$s तक के रूट का मैप</string>
 
@@ -22,5 +22,5 @@
     <string name="map_estimated_note">जब तक लाइव पोज़िशन नहीं मिलती, समय के हिसाब से अनुमान।</string>
 
     <string name="map_unavailable_title">मैप उपलब्ध नहीं</string>
-    <string name="map_unavailable_message">इनमें से एक एयरपोर्ट की लोकेशन अभी हमारे पास नहीं है।</string>
+    <string name="map_unavailable_message">इनमें से एक एयरपोर्ट की लोकेशन अभी हमारे पास नहीं है। आप फ़्लाइट को उसके पेज पर देख सकते हैं।</string>
 </resources>

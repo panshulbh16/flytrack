@@ -116,7 +116,7 @@ private struct SmallView: View {
             Text(verbatim: "\(display.flight.dep) → \(display.flight.arr)")
                 .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
             Text(statusText(display))
-                .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                .font(FlyFont.statusWord)
                 .foregroundStyle(statusColor(display))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -125,12 +125,13 @@ private struct SmallView: View {
                 // After landing the belt is the one thing to look at (docs/UI_LIVELY_SPEC.md 6.4).
                 BeltLine(belt: belt)
             } else if let time = headlineTime(display) {
-                Text(verbatim: time).font(FlyFont.numeral(26))
+                Text(verbatim: time).numeralFont(26)
             }
             if landedBelt(display) != nil {
                 EmptyView()
             } else if let line = gateLine(display) {
                 Text(line).font(FlyFont.sans(12, relativeTo: .caption)).foregroundStyle(FlyColor.muted).lineLimit(1)
+                    .accessibilityLabel(gateSpoken(display) ?? line)
             } else if let target = display.countdownTarget {
                 Text(target, style: .relative).font(FlyFont.sans(12, relativeTo: .caption)).foregroundStyle(FlyColor.muted)
             }
@@ -148,7 +149,7 @@ private struct MediumView: View {
                 Text(verbatim: display.flight.designator).font(FlyFont.sans(14, weight: .medium, relativeTo: .subheadline))
                 Spacer(minLength: 8)
                 Text(statusText(display))
-                    .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                    .font(FlyFont.statusWord)
                     .foregroundStyle(statusColor(display))
                     .lineLimit(1)
             }
@@ -174,6 +175,7 @@ private struct MediumView: View {
             HStack {
                 if landedBelt(display) == nil, let line = gateLine(display) {
                     Text(line).font(FlyFont.sans(13, relativeTo: .footnote))
+                        .accessibilityLabel(gateSpoken(display) ?? line)
                 }
                 Spacer(minLength: 8)
                 if let target = display.countdownTarget {
@@ -196,7 +198,7 @@ private struct MediumView: View {
                     if let struck {
                         Text(verbatim: struck).strikethrough().font(FlyFont.sans(12, relativeTo: .caption)).foregroundStyle(FlyColor.muted)
                     }
-                    Text(verbatim: time).font(FlyFont.numeral(20))
+                    Text(verbatim: time).numeralFont(20)
                 }
             }
         }
@@ -209,7 +211,7 @@ private struct BeltLine: View {
 
     var body: some View {
         Text(String(localized: "Belt \(belt)"))
-            .font(FlyFont.numeral(34))
+            .numeralFont(34)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .foregroundStyle(FlyColor.ink)
@@ -232,6 +234,7 @@ private struct RectangularView: View {
             .font(.body)
             if let line = gateLine(display) {
                 Text(line).font(.caption)
+                    .accessibilityLabel(gateSpoken(display) ?? line)
             } else if let target = display.countdownTarget {
                 Text(target, style: .relative).font(.caption)
             }
@@ -270,7 +273,7 @@ private struct EmptyFlightView: View {
         default:
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "airplane").foregroundStyle(FlyColor.accentLine)
-                Text(String(localized: "No upcoming flights")).font(FlyFont.serifItalic(20, relativeTo: .title3))
+                Text(String(localized: "No upcoming flights")).font(FlyFont.text(.title3, weight: .semibold))
                 Text(String(localized: "Track one in Airbourne")).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
             .foregroundStyle(FlyColor.ink)
@@ -326,6 +329,14 @@ private func gateLine(_ display: WidgetDisplay) -> String? {
     case let (nil, terminal?): return String(localized: "Terminal \(terminal)")
     case (nil, nil): return nil
     }
+}
+
+/// The gate line for VoiceOver: "Terminal 2", never "T2" (docs/UI_FRIENDLY_PASS.md 8.2).
+private func gateSpoken(_ display: WidgetDisplay) -> String? {
+    if display.belt == nil, let gate = display.gate, let terminal = display.terminal {
+        return String(localized: "Gate \(gate), Terminal \(terminal)")
+    }
+    return gateLine(display)
 }
 
 private func phaseIcon(_ phase: WidgetPhase) -> String {

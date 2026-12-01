@@ -37,8 +37,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontFamily
-import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -196,7 +194,7 @@ private fun CompactFlight(context: Context, model: NextFlightWidgetModel.Upcomin
         Spacer(GlanceModifier.defaultWeight())
         Text(
             text = model.statusText,
-            style = TextStyle(color = WidgetColors.tone(model.tone), fontSize = 15.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif),
+            style = TextStyle(color = WidgetColors.tone(model.tone), fontSize = 15.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
     }
@@ -211,7 +209,7 @@ private fun CompactFlight(context: Context, model: NextFlightWidgetModel.Upcomin
 private fun RegularFlight(context: Context, model: NextFlightWidgetModel.Upcoming) {
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = (model.dateText ?: context.getString(R.string.live_widget_caption)).uppercase(),
+            text = (model.dateText ?: context.getString(R.string.live_widget_caption)),
             style = TextStyle(color = WidgetColors.accent, fontSize = 11.sp, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
@@ -244,7 +242,7 @@ private fun RegularFlight(context: Context, model: NextFlightWidgetModel.Upcomin
         } else {
             model.statusText
         },
-        style = TextStyle(color = WidgetColors.tone(model.tone), fontSize = 18.sp, fontStyle = FontStyle.Italic, fontFamily = FontFamily.Serif),
+        style = TextStyle(color = WidgetColors.tone(model.tone), fontSize = 18.sp, fontWeight = FontWeight.Medium),
         maxLines = 1,
     )
     Spacer(GlanceModifier.height(4.dp))

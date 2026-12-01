@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hindi translation of values/strings_radar.xml. -->
 <resources>
-    <string name="radar_title_ground">ग्राउंड रडार · %1$s</string>
+    <string name="radar_title_ground">%1$s पर विमान</string>
     <string name="radar_title_near_me">मेरे पास के विमान</string>
     <string name="radar_title_around">आपकी फ़्लाइट के आसपास के विमान</string>
-    <string name="radar_action_ground">ग्राउंड रडार</string>
+    <string name="radar_action_ground">एयरपोर्ट पर विमान</string>
     <string name="radar_action_near_me">मेरे पास के विमान</string>
     <string name="radar_settings_near_me_message">आपसे 75 कि.मी. के अंदर लाइव विमान</string>
     <string name="radar_cd_map">%1$d विमानों वाला रडार मैप</string>
@@ -30,7 +30,7 @@
     <string name="radar_failed_message">हमारी तरफ़ से कुछ गड़बड़ हो गई। थोड़ी देर में फिर से कोशिश करें।</string>
 
     <string name="radar_pro_title">रडार एयरबॉर्न Pro का हिस्सा है</string>
-    <string name="radar_pro_message">अपने एयरपोर्ट पर टैक्सी करते विमान और अपने ऊपर से उड़ते प्लेन लाइव देखें।</string>
+    <string name="radar_pro_message">अपने एयरपोर्ट पर चलते विमान और अपने ऊपर से उड़ते विमान लाइव देखें।</string>
     <string name="radar_pro_locked_crew">रडार के लिए एयरबॉर्न Pro चाहिए।</string>
 
     <plurals name="radar_count_ground">
@@ -43,10 +43,10 @@
     </plurals>
     <string name="radar_empty_ground">अभी ज़मीन पर कोई विमान नहीं है।</string>
     <string name="radar_empty_near">अभी %1$d कि.मी. के अंदर कोई विमान नहीं है।</string>
-    <string name="radar_refresh_note">हर 10 सेकंड में रिफ़्रेश होता है</string>
+    <string name="radar_refresh_note">हर 10 सेकंड में अपडेट होता है</string>
     <string name="radar_notice_offline">आप ऑफ़लाइन हैं। आखिरी पोज़िशन दिखाई जा रही हैं।</string>
     <string name="radar_notice_feed">इस बार पोज़िशन अपडेट नहीं हुईं। फिर से कोशिश कर रहे हैं…</string>
-    <string name="radar_notice_slowed">एक मिनट के लिए कम बार रिफ़्रेश हो रहा है।</string>
+    <string name="radar_notice_slowed">एक मिनट के लिए कम बार अपडेट हो रहा है।</string>
 
     <string name="radar_on_ground">ज़मीन पर</string>
     <string name="radar_altitude_ft">%1$s फ़ीट</string>

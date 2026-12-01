@@ -8,7 +8,7 @@
 
     <string name="map_source_live">Live</string>
     <string name="map_source_estimated">Estimated</string>
-    <string name="map_cd_source_live">Live position from the aircraft</string>
+    <string name="map_cd_source_live">Live position from the plane</string>
     <string name="map_cd_source_estimated">Estimated position, worked out from the timings</string>
 
     <string name="map_state_not_departed">Not departed yet</string>
@@ -22,5 +22,5 @@
     <string name="map_estimated_note">Estimated from the timings while there is no live position.</string>
 
     <string name="map_unavailable_title">Map not available</string>
-    <string name="map_unavailable_message">We don\'t have the location of one of these airports yet.</string>
+    <string name="map_unavailable_message">We don\'t have the location of one of these airports yet. You can still see the flight on its page.</string>
 </resources>

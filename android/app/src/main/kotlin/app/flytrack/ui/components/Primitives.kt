@@ -147,7 +147,7 @@ fun HairlineDivider(
     HorizontalDivider(modifier = modifier, thickness = 1.dp, color = color)
 }
 
-/** Uppercase slate caption above a section, tracked 1.2sp. Announced as a heading. */
+/** Slate caption above a section, in sentence case (never upper-cased). Announced as a heading. */
 @Composable
 fun SectionCaption(
     text: String,
@@ -155,7 +155,7 @@ fun SectionCaption(
     color: Color = FlyTrackTheme.accentText,
 ) {
     Text(
-        text = text.uppercase(),
+        text = text,
         modifier = modifier.semantics { heading() },
         style = FlyTrackTheme.type.caption,
         color = color,
@@ -196,7 +196,7 @@ fun StatusPill(
     }
 }
 
-/** The key status word of a flight (*Delayed*, *On time*, *Boarding*) in italic serif, coloured by [tone]. */
+/** The key status word of a flight ("Delayed", "On time", "Boarding"), coloured by [tone]. The style comes from the type tokens. */
 @Composable
 fun StatusWord(
     text: String,
@@ -325,7 +325,7 @@ fun FlyTrackTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
-    /** Top-level screens ("My flights", "Settings") use the serif display title. */
+    /** Top-level screens ("My flights", "Settings") use the large bold display title. */
     large: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {

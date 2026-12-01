@@ -191,7 +191,7 @@ internal val DarkStatusColors = FlightStatusColors(
 internal val LocalFlightStatusColors = staticCompositionLocalOf { LightStatusColors }
 
 /**
- * Small caption TEXT (uppercase section captions): slate in light (5.5:1 on ivory), pearl in dark. The pearl accent
+ * Small caption TEXT (sentence-case section captions): slate in light (5.5:1 on ivory), pearl in dark. The pearl accent
  * line itself is too pale for small text on ivory, so captions use this instead.
  */
 internal val LightAccentText = Color(0xFF5B6472)

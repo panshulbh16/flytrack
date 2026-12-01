@@ -75,8 +75,8 @@ Things that were verified against the real artifacts while building the foundati
 * Type-safe navigation: `composable<Route> { entry -> entry.toRoute<Route>() }`.
 * Use `FlyTrackTopBar` instead of Material's `TopAppBar`: it carries the brand colours and the
   experimental-API opt-in in one place.
-* The Google Fonts provider certificates ship in `res/values/font_certs.xml`
-  (`R.array.com_google_android_gms_fonts_certs`).
+* Type is the system font (Roboto) only: no `res/font/`, no downloadable fonts, no italics.
+  `FriendlyCopyTest` guards this.
 * supabase-kt runs on the plain JVM: Postgrest, Functions and even Auth work in unit tests with
   `ktor-client-mock` (see `SupabaseBackendApiTest`, `SupabaseAuthGatewayTest`). Real DataStore
   works on the JVM with a temp file (`DataStoreSettingsStoreTest`). **Room does not**: there is no
@@ -482,22 +482,24 @@ data class FlightStatusColors(val onTime, val delayed, val cancelled, val active
     fun forTone(tone: FlightStatusTone): StatusColor
 }
 data class FlyTrackExtraType(
-    val numeral: TextStyle,          // DM Sans 400, 38sp, -1 tracking, tabular numerals: departure/arrival times
-    val numeralSmall: TextStyle,     // 22sp
-    val statusWord: TextStyle,       // Instrument Serif italic 28sp
-    val statusWordSmall: TextStyle,  // italic 20sp
-    val caption: TextStyle,          // 11sp, +1.2 tracking (upper-case the text)
+    val numeral: TextStyle,          // 38sp SemiBold, tabular numerals: departure/arrival times
+    val numeralSmall: TextStyle,     // 22sp Medium
+    val statusWord: TextStyle,       // 22sp SemiBold
+    val statusWordSmall: TextStyle,  // 17sp SemiBold
+    val caption: TextStyle,          // = labelMedium 13sp SemiBold, sentence case, no tracking
+    val numeralHero: TextStyle,      // 64sp Bold
+    val numeralBelt: TextStyle,      // 88sp Bold ("Belt 7")
+    val numeralL: TextStyle,         // 30sp SemiBold
+    val numeralM: TextStyle,         // 20sp SemiBold
 )
-val InstrumentSerifFamily: FontFamily
-val DmSansFamily: FontFamily
 ```
 
 * Material roles (`MaterialTheme.colorScheme`) carry every colour of `docs/design-brief.md`, light
   and dark. Roles the brief leaves open are derived from the same hues and marked `// derived` in
   `Color.kt`. No dynamic colour.
-* `MaterialTheme.typography`: display and headline = Instrument Serif; title, body, label = DM
-  Sans with tabular numerals. Fonts are downloadable Google Fonts; text falls back to a system
-  font until they arrive.
+* `MaterialTheme.typography`: system font (Roboto), tabular numerals; no downloadable fonts.
+  Hierarchy only through size and weight (display/headline Bold, headlineSmall/title SemiBold),
+  never italics, letter-spacing 0, sizes in sp (docs/UI_FRIENDLY_PASS.md 1.1).
 * `MaterialTheme.shapes`: extraSmall 4dp, small 6dp (buttons, inputs), medium 10dp (cards),
   large 14dp, extraLarge 16dp (sheet top). Chips use `CircleShape`.
 * `StatusColor.content` is for a status word on the paper background; `container` +

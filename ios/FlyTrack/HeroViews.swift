@@ -12,6 +12,8 @@ import SwiftUI
 struct NextFlightCard: View {
     var next: NextFlight
     var open: () -> Void
+    /// The countdown / gate numeral: 64 pt bold, tabular, following Dynamic Type (docs/UI_FRIENDLY_PASS.md 1.1).
+    @ScaledMetric(relativeTo: .largeTitle) private var heroNumeralSize: CGFloat = 64
 
     var body: some View {
         let card = next.card
@@ -44,7 +46,7 @@ struct NextFlightCard: View {
                 StatusPill(text: statusWord(card.statusWord), tone: card.tone)
             }
             Text(verbatim: "\(card.depCity) → \(card.arrCity)")
-                .font(FlyFont.serif(30, relativeTo: .title))
+                .font(FlyFont.text(.title, weight: .bold))
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
@@ -53,7 +55,7 @@ struct NextFlightCard: View {
                 .padding(.top, 16)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: numeral.value)
-                    .font(numeral.isWord ? FlyFont.serif(30, relativeTo: .title) : FlyFont.numeral(64))
+                    .font(numeral.isWord ? FlyFont.text(.title, weight: .bold) : .system(size: heroNumeralSize, weight: .bold).monospacedDigit())
                     .tracking(numeral.isWord ? 0 : -1.5)
                     .foregroundStyle(FlyColor.ink)
                     .lineLimit(1)
@@ -61,7 +63,7 @@ struct NextFlightCard: View {
                     .rollingDigits(value: numeral.value)
                 if let unit = numeral.unit {
                     Text(verbatim: unit)
-                        .font(FlyFont.serif(24, relativeTo: .title2))
+                        .font(FlyFont.text(.title2, weight: .semibold))
                         .foregroundStyle(FlyColor.muted)
                         .lineLimit(1)
                 }
@@ -128,7 +130,7 @@ private struct HeroTimesRow: View {
     private func time(_ model: FlightTimeModel?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(verbatim: model?.time ?? "--:--")
-                .font(FlyFont.numeral(30))
+                .numeralFont(30)
                 .foregroundStyle(model == nil ? FlyColor.muted : FlyColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -148,7 +150,7 @@ struct HeroNumeral: Equatable {
     var caption: String
     var value: String
     var unit: String?
-    /// A word ("Tomorrow") in serif instead of digits.
+    /// A word ("Tomorrow") in bold text instead of digits.
     var isWord = false
 }
 
@@ -272,7 +274,7 @@ struct ArrivalHeroContent: View {
             if case .belt(let belt, _, let isNew, _) = moment {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(verbatim: belt)
-                        .font(FlyFont.numeral(88))
+                        .numeralFont(88, weight: .bold)
                         .tracking(-2)
                         .foregroundStyle(FlyColor.ink)
                         .lineLimit(1)
@@ -280,8 +282,6 @@ struct ArrivalHeroContent: View {
                     if isNew {
                         Text(String(localized: "New"))
                             .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                            .textCase(.uppercase)
-                            .tracking(1.2)
                             .foregroundStyle(FlyColor.pillText(.active))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
@@ -293,7 +293,7 @@ struct ArrivalHeroContent: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "—")
-                        .font(FlyFont.numeral(88))
+                        .numeralFont(88, weight: .bold)
                         .foregroundStyle(FlyColor.faint)
                         .lineLimit(1)
                     Text(String(localized: "Belt not announced yet"))
@@ -327,7 +327,7 @@ struct ArrivalHeroContent: View {
         case .awaitingBelt(_, nil):
             return String(localized: "Bags usually arrive about 10 min after the plane reaches the gate")
         case .taxiing:
-            return String(localized: "Taxiing to the gate")
+            return String(localized: "Heading to the gate")
         case .none:
             return nil
         }
@@ -364,7 +364,7 @@ struct FlightRowView: View {
                         Spacer(minLength: 8)
                         if !isPast, let time = card.departure?.time {
                             Text(verbatim: time)
-                                .font(FlyFont.numeral(20))
+                                .numeralFont(20)
                                 .foregroundStyle(FlyColor.ink)
                                 .rollingDigits(value: time)
                         }

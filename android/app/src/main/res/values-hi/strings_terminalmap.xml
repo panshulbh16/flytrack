@@ -39,13 +39,13 @@
     <string name="terminalmap_building_title">%1$s का मैप तैयार हो रहा है…</string>
     <string name="terminalmap_building_message">हम इसे OpenStreetMap से बना रहे हैं। सिर्फ़ पहली बार इसमें एक मिनट तक लग सकता है।</string>
     <string name="terminalmap_building_slow_title">मैप बनने में सामान्य से ज़्यादा समय लग रहा है</string>
-    <string name="terminalmap_building_slow_message">%1$s का मैप अभी तैयार हो रहा है। एक मिनट बाद फिर कोशिश करें।</string>
+    <string name="terminalmap_building_slow_message">%1$s का मैप अभी तैयार हो रहा है। एक मिनट बाद फिर से कोशिश करें।</string>
     <string name="terminalmap_empty_title">इस एयरपोर्ट का टर्मिनल मैप अभी नहीं है</string>
     <string name="terminalmap_empty_message">OpenStreetMap पर %1$s के टर्मिनल अभी मैप नहीं किए गए हैं।</string>
     <string name="terminalmap_offline_title">आप ऑफ़लाइन हैं</string>
     <string name="terminalmap_offline_message">%1$s का मैप डाउनलोड करने के लिए एक बार इंटरनेट से जुड़ें। उसके बाद यह ऑफ़लाइन भी चलेगा।</string>
     <string name="terminalmap_unavailable_title">टर्मिनल मैप लोड नहीं हो सका</string>
-    <string name="terminalmap_unavailable_message">OpenStreetMap अभी जवाब नहीं दे रहा है। कृपया कुछ मिनट बाद फिर कोशिश करें।</string>
-    <string name="terminalmap_retry">फिर कोशिश करें</string>
+    <string name="terminalmap_unavailable_message">OpenStreetMap अभी जवाब नहीं दे रहा है। कृपया कुछ मिनट बाद फिर से कोशिश करें।</string>
+    <string name="terminalmap_retry">फिर से कोशिश करें</string>
     <string name="terminalmap_stale_note">आपका सेव किया हुआ मैप दिख रहा है। अगली बार ऑनलाइन होने पर यह अपडेट हो जाएगा।</string>
 </resources>

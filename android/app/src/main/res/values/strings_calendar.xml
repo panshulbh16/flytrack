@@ -21,6 +21,6 @@
     <string name="calendar_rotate_message">The old link stops working at once. Calendars that use it will need the new one.</string>
     <string name="calendar_message_offline">You\'re offline. Try again when you\'re connected.</string>
     <string name="calendar_message_failed">Couldn\'t get your calendar link. Please try again.</string>
-    <string name="calendar_message_not_configured">The calendar feed isn\'t available yet.</string>
+    <string name="calendar_message_not_configured">The calendar link isn\'t available yet. Try again later.</string>
     <string name="calendar_message_rotated">New link ready. Copy it again into your calendars.</string>
 </resources>

@@ -5,7 +5,7 @@
 
     <string name="settings_section_account">खाता</string>
     <string name="settings_account_loading">आपका खाता जाँच रहे हैं…</string>
-    <string name="settings_account_anonymous">आप बिना खाते के एयरबॉर्न इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी अपनी फ़्लाइट्स रखने के लिए Google जोड़ें।</string>
+    <string name="settings_account_anonymous">आप एयरबॉर्न मेहमान के रूप में इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी फ़्लाइट्स रखने के लिए Google जोड़ें।</string>
     <string name="settings_account_google">Google से साइन इन है</string>
     <string name="settings_account_google_email">%1$s के रूप में साइन इन है</string>
     <string name="settings_account_signed_out">साइन आउट है</string>
@@ -15,45 +15,45 @@
     <string name="settings_action_sign_out">साइन आउट करें</string>
     <string name="settings_google_not_configured">इस बिल्ड में Google साइन-इन सेट नहीं है।</string>
     <string name="settings_google_no_credential">इस फ़ोन पर कोई Google खाता नहीं मिला।</string>
-    <string name="settings_google_in_use">उस Google खाते से पहले से एक एयरबॉर्न यूज़र जुड़ा है। साइन इन करने पर आप उस पर चले जाएँगे और यह बिना नाम वाला खाता पीछे छूट जाएगा।</string>
+    <string name="settings_google_in_use">उस Google खाते से पहले से एक एयरबॉर्न यूज़र जुड़ा है। साइन इन करने पर आप उस पर चले जाएँगे और यह मेहमान खाता पीछे छूट जाएगा।</string>
     <string name="settings_google_linked">Google खाता जुड़ गया। आपकी फ़्लाइट्स आपके साथ रहेंगी।</string>
-    <string name="settings_signed_out">साइन आउट हो गया। एक नया बिना नाम वाला सेशन तैयार है।</string>
+    <string name="settings_signed_out">साइन आउट हो गया। अब आप इस फ़ोन पर मेहमान हैं।</string>
     <string name="settings_offline">आप ऑफ़लाइन हैं। इंटरनेट मिलने पर फिर से कोशिश करें।</string>
     <string name="settings_failed">यह नहीं हो पाया। कृपया फिर से कोशिश करें।</string>
 
-    <string name="settings_section_alerts">डिफ़ॉल्ट अलर्ट</string>
-    <string name="settings_alerts_message">नई फ़्लाइट्स पर यही लागू होंगे। किसी एक फ़्लाइट के अलर्ट आप उसके पेज पर अब भी बदल सकते हैं।</string>
+    <string name="settings_section_alerts">नई फ़्लाइट्स के अलर्ट</string>
+    <string name="settings_alerts_message">नई फ़्लाइट्स इन अलर्ट के साथ शुरू होती हैं। किसी एक फ़्लाइट के अलर्ट उसके पेज पर बदल सकते हैं।</string>
     <string name="settings_alert_delays">देरी और नया समय</string>
     <string name="settings_alert_gate">गेट और टर्मिनल</string>
     <string name="settings_alert_boarding">बोर्डिंग</string>
     <string name="settings_alert_movement">टेक-ऑफ़ और लैंडिंग</string>
     <string name="settings_alert_baggage">बैगेज बेल्ट</string>
     <string name="settings_alert_disruption">रद्द होना और डायवर्ट होना</string>
-    <string name="settings_alert_inbound">मेरा प्लेन कहाँ है</string>
+    <string name="settings_alert_inbound">मेरा विमान कहाँ है</string>
     <string name="settings_alert_checkin">वेब चेक-इन रिमाइंडर</string>
     <string name="settings_alert_inbound_locked">Pro</string>
     <string name="settings_alert_switch">%1$s अलर्ट</string>
 
     <string name="settings_section_tickets">टिकट</string>
-    <string name="settings_cloud_title">टिकट क्लाउड में पढ़ें</string>
-    <string name="settings_cloud_message">जब फ़ोन कोई टिकट नहीं पढ़ पाता, तो फ़्लाइट नंबर पढ़ने के लिए सिर्फ़ निकाला गया टेक्स्ट भेजें — फ़ाइल कभी नहीं। जब तक आप चालू न करें, यह बंद रहता है।</string>
+    <string name="settings_cloud_title">टिकट ऑनलाइन पढ़ें</string>
+    <string name="settings_cloud_message">अगर फ़ोन टिकट नहीं पढ़ पाता, तो फ़्लाइट नंबर ढूँढने के लिए हम सिर्फ़ उसके शब्द भेजते हैं (फ़ाइल कभी नहीं)। जब तक आप चालू न करें, यह बंद रहता है।</string>
 
     <string name="settings_section_notifications">नोटिफ़िकेशन</string>
     <string name="settings_push_not_configured">इस बिल्ड में पुश सेट नहीं है, इसलिए अभी अलर्ट नहीं भेजे जा सकते।</string>
-    <string name="settings_health_permission">अनुमति</string>
+    <string name="settings_health_permission">नोटिफ़िकेशन की अनुमति</string>
     <string name="settings_health_channel_critical">गेट, देरी और रद्द होना</string>
     <string name="settings_health_channel_updates">फ़्लाइट अपडेट</string>
-    <string name="settings_health_battery">बैटरी ऑप्टिमाइज़ेशन</string>
+    <string name="settings_health_battery">एयरबॉर्न के लिए बैटरी सेवर</string>
     <string name="settings_health_on">चालू</string>
     <string name="settings_health_off">बंद</string>
-    <string name="settings_health_missing">अभी बना नहीं</string>
-    <string name="settings_health_battery_ok">कोई रोक नहीं</string>
-    <string name="settings_health_battery_restricted">रोक लगी है — अलर्ट देर से आ सकते हैं</string>
+    <string name="settings_health_missing">अभी सेट नहीं हुआ। ऐप एक बार फिर खोलें।</string>
+    <string name="settings_health_battery_ok">बंद — अलर्ट समय पर आते हैं</string>
+    <string name="settings_health_battery_restricted">चालू — अलर्ट देर से आ सकते हैं। बंद करने के लिए टैप करें।</string>
     <string name="settings_health_open">सेटिंग्स खोलें</string>
 
     <string name="settings_version">वर्ज़न %1$s</string>
 
-    <string name="settings_section_appearance">दिखावट</string>
+    <string name="settings_section_appearance">रूप</string>
     <string name="settings_appearance_system">सिस्टम</string>
     <string name="settings_appearance_light">लाइट</string>
     <string name="settings_appearance_dark">डार्क</string>
@@ -88,7 +88,7 @@
     <string name="settings_sum_crew_on">क्रू मोड चालू</string>
     <string name="settings_sum_travel_default">क्रू मोड और आसपास के विमान</string>
     <string name="settings_app_language">ऐप की भाषा</string>
-    <string name="settings_app_language_hint">फ़ोन की सेटिंग खुलेगी</string>
+    <string name="settings_app_language_hint">फ़ोन की सेटिंग्स खुलेंगी</string>
     <string name="settings_alert_language_link">अलर्ट की भाषा</string>
     <string name="settings_journey_before">उड़ान से पहले</string>
     <string name="settings_journey_air">उड़ान में</string>
@@ -98,4 +98,16 @@
     <string name="settings_alert_always_sound">हमेशा आवाज़ के साथ</string>
     <string name="settings_pro_badge">PRO</string>
     <string name="settings_open_page">खोलें</string>
+    <!-- Sign-out confirmation; the message depends on the account kind -->
+    <string name="settings_sign_out_confirm_title">साइन आउट करें?</string>
+    <string name="settings_sign_out_confirm_guest">आप मेहमान हैं, इसलिए आपकी फ़्लाइट्स सिर्फ़ इसी फ़ोन पर हैं। साइन आउट करने पर वे हट जाएँगी। उन्हें रखने के लिए पहले Google जोड़ें।</string>
+    <string name="settings_sign_out_confirm_google">आपकी फ़्लाइट्स आपके Google खाते में रहेंगी। उन्हें देखने के लिए फिर से साइन इन करें।</string>
+    <string name="settings_gmail_disconnect_confirm_title">Gmail डिस्कनेक्ट करें?</string>
+    <string name="settings_gmail_disconnect_confirm_message">जो फ़्लाइट्स आप जोड़ चुके हैं, वे रहेंगी। हम नए बुकिंग ईमेल ढूँढना बंद कर देंगे।</string>
+    <!-- One-line explanations under Settings rows -->
+    <string name="settings_health_permission_message">इसके बिना एयरबॉर्न आपको कोई अलर्ट नहीं भेज सकता।</string>
+    <string name="settings_health_channel_critical_message">ज़रूरी अलर्ट। इन्हें आवाज़ के साथ चालू रखें।</string>
+    <string name="settings_health_channel_updates_message">टेक-ऑफ़, लैंडिंग और पहला गेट।</string>
+    <string name="settings_health_battery_message">चालू होने पर फ़ोन अलर्ट देर से दे सकता है।</string>
+    <string name="settings_appearance_message">हल्का, गहरा, या फ़ोन के हिसाब से।</string>
 </resources>

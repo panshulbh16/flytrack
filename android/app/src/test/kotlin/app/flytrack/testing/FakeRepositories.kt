@@ -310,6 +310,13 @@ class FakeSettingsStore(
         appearanceFlow.value = appearance
     }
 
+    val tourSeen = MutableStateFlow(false)
+    override val firstRunTourSeen: Flow<Boolean> = tourSeen
+
+    override suspend fun setFirstRunTourSeen(seen: Boolean) {
+        tourSeen.value = seen
+    }
+
     private val gmailEmail = MutableStateFlow<String?>(null)
     private val gmailAuto = MutableStateFlow(true)
     private val gmailLastCheck = MutableStateFlow<Long?>(null)
