@@ -184,12 +184,7 @@ private struct CalendarResultsView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 summary
                 if results.finds.isEmpty {
-                    InlineNotice(
-                        title: String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."),
-                        systemImage: "calendar",
-                        color: FlyColor.muted
-                    )
-                    .flyCard(padding: 12)
+                    noResults
                 } else {
                     if !results.finds.upcoming.isEmpty {
                         section(.upcoming, String(localized: "Upcoming"), results.finds.upcoming)
@@ -198,10 +193,12 @@ private struct CalendarResultsView: View {
                         section(.past, String(localized: "Past · for your Passport"), results.finds.past)
                     }
                 }
-                Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
-                    .disabled(results.isRunning)
-                    .hitTarget()
-                    .padding(.top, 8)
+                if !results.finds.isEmpty {
+                    Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
+                        .disabled(results.isRunning)
+                        .hitTarget()
+                        .padding(.top, 8)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -212,6 +209,54 @@ private struct CalendarResultsView: View {
         }
         // Rows change status live during a run (instant with Reduce Motion).
         .motionAnimation(FlyMotion.standard, value: results.statuses)
+    }
+
+    /// Nothing found (docs/UI_LIVELY_SPEC.md 5.6): a centred block with what was read, then the ways forward.
+    private var noResults: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "calendar.badge.exclamationmark")
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(FlyColor.accentLine)
+                .accessibilityHidden(true)
+            Text(String(localized: "No flights in your calendar"))
+                .font(FlyFont.serif(24, relativeTo: .title2))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
+                .font(FlyFont.sans(15, relativeTo: .body))
+                .foregroundStyle(FlyColor.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                shell.path.append(Route.add(AddFlightPrefill()))
+            } label: {
+                Text(String(localized: "Add a flight by number"))
+                    .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
+            .foregroundStyle(FlyColor.paper)
+            .padding(.top, 6)
+            ImportTicketButton(shell: shell, expands: true)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(FlyColor.primary)
+            Button {
+                Task { await store.model.scan() }
+            } label: {
+                Text(String(localized: "Scan again"))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
+            .disabled(results.isRunning)
+        }
+        .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
     }
 
     @ViewBuilder

@@ -31,6 +31,7 @@ import app.flytrack.feature.gmailimport.GmailSuggestion
 import app.flytrack.feature.importticket.ImportTicketRoute
 import app.flytrack.feature.passport.PassportRoute
 import app.flytrack.feature.settings.SettingsRoute
+import app.flytrack.feature.settings.SettingsPageKind
 import app.flytrack.feature.gift.MyGiftsRoute
 import app.flytrack.feature.gift.RedeemGiftRoute
 import app.flytrack.feature.radar.RadarRoute
@@ -69,6 +70,10 @@ class NavControllerNavigator(private val navController: NavHostController) : App
 
     override fun openSettings() {
         navController.navigate(Settings) { launchSingleTop = true }
+    }
+
+    override fun openSettingsPage(page: String) {
+        navController.navigate(SettingsPage(page)) { launchSingleTop = true }
     }
 
     override fun openPassport() {
@@ -176,9 +181,12 @@ fun FlyTrackNavHost(
     navController: NavHostController = rememberNavController(),
     navigator: NavControllerNavigator = remember(navController) { NavControllerNavigator(navController) },
 ) {
-    // P4: a TripIt redirect (airbourne://tripit/...) shows Settings, where the TripIt section reads it.
+    // P4: a TripIt redirect (airbourne://tripit/...) shows Settings → Imports & calendar, where the TripIt section reads it.
     LaunchedEffect(navigator) {
-        TripItDeepLinks.pending.filterNotNull().collect { navigator.openSettings() }
+        TripItDeepLinks.pending.filterNotNull().collect {
+            navigator.openSettings()
+            navigator.openSettingsPage(SettingsPageKind.IMPORTS.route)
+        }
     }
     CompositionLocalProvider(LocalAppNavigator provides navigator) {
         ProStateProvider(onOpenPaywall = { navController.navigate(Paywall) { launchSingleTop = true } }) {
@@ -218,6 +226,9 @@ fun FlyTrackNavHost(
                 }
                 composable<Settings> {
                     SettingsRoute(onBack = { navigator.back() })
+                }
+                composable<SettingsPage> { entry ->
+                    SettingsRoute(onBack = { navigator.back() }, page = SettingsPageKind.fromRoute(entry.toRoute<SettingsPage>().page))
                 }
                 composable<ImportTicket> {
                     ImportTicketRoute(

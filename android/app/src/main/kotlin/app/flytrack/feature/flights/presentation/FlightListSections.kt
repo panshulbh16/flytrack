@@ -11,21 +11,28 @@ import app.flytrack.core.time.zoneOf
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
-/** The card at the top of the list: the flight in the air, else the next one to take off. */
+/**
+ * The hero at the top of the list: a flight in its arrival moment (belt), else the flight in the air, else the
+ * next one to take off. [countdown] is null during the arrival moment.
+ */
 data class NextFlightUiModel(
     val card: FlightCardUiModel,
-    val countdown: Countdown,
+    val countdown: Countdown?,
+    val arrival: ArrivalMoment = card.arrivalMoment,
 )
 
 /** The home list, grouped. */
 data class FlightSections(
     val next: NextFlightUiModel?,
-    /** Soonest departure first. Includes flights in the air and those that landed a short while ago. */
+    /**
+     * Soonest departure first, never the [next] flight (it is shown once, as the hero). Includes flights in the
+     * air and those that landed a short while ago.
+     */
     val upcoming: List<FlightCardUiModel>,
     /** Most recent first. */
     val past: List<FlightCardUiModel>,
 ) {
-    val isEmpty: Boolean get() = upcoming.isEmpty() && past.isEmpty()
+    val isEmpty: Boolean get() = next == null && upcoming.isEmpty() && past.isEmpty()
 }
 
 /** A landed flight stays under "Upcoming" this long, so its baggage belt is still one glance away. */
@@ -73,12 +80,29 @@ fun buildFlightSections(
     val pastCards = past
         .sortedWith(compareBy<Flight, Instant?>(nullsLast(reverseOrder())) { it.bestDeparture })
         .map { it.toCardUiModel(now, newFields(it)) }
-    return FlightSections(next = nextFlight(upcomingCards), upcoming = upcomingCards, past = pastCards)
+    val next = nextFlight(upcomingCards)
+    return FlightSections(
+        next = next,
+        upcoming = upcomingCards.filter { it.flightId != next?.card?.flightId },
+        past = pastCards,
+    )
 }
 
-/** A flight in the air comes first; otherwise the soonest one that still has a take-off ahead. */
+/**
+ * The hero: a flight in its arrival moment (most recent touchdown first), else a flight in the air, else the soonest
+ * one with a countdown. A cancelled flight is never the hero.
+ */
 private fun nextFlight(upcoming: List<FlightCardUiModel>): NextFlightUiModel? {
-    val candidates = upcoming.filter { it.countdown != null }
-    val pick = candidates.firstOrNull { it.phase == FlightPhase.IN_AIR } ?: candidates.firstOrNull()
-    return pick?.let { NextFlightUiModel(card = it, countdown = checkNotNull(it.countdown)) }
+    val candidates = upcoming.filter { it.phase != FlightPhase.CANCELLED }
+    val pick = candidates.filter { it.arrivalMoment != ArrivalMoment.None }.maxByOrNull { it.arrivalMoment.landedAt() ?: Instant.DISTANT_PAST }
+        ?: candidates.firstOrNull { it.phase == FlightPhase.IN_AIR }
+        ?: candidates.firstOrNull { it.countdown != null }
+    return pick?.let { NextFlightUiModel(card = it, countdown = it.countdown, arrival = it.arrivalMoment) }
+}
+
+private fun ArrivalMoment.landedAt(): Instant? = when (this) {
+    ArrivalMoment.None -> null
+    is ArrivalMoment.Taxiing -> landedAt
+    is ArrivalMoment.AwaitingBelt -> landedAt
+    is ArrivalMoment.Belt -> landedAt
 }

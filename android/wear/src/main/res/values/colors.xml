@@ -2,7 +2,7 @@
 <resources>
     <!-- Design-brief tokens, dark theme. -->
     <color name="wear_background">#FF000000</color>
-    <color name="wear_ink">#FFF6F4E7</color>
-    <color name="wear_muted">#FFC0CDBB</color>
-    <color name="forest">#FF244735</color>
+    <color name="wear_ink">#FFF2EEE6</color>
+    <color name="wear_muted">#FFA7ADB8</color>
+    <color name="midnight">#FF1C2433</color>
 </resources>

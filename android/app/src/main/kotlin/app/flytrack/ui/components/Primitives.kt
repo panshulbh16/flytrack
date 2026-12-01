@@ -1,6 +1,23 @@
 package app.flytrack.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import app.flytrack.ui.motion.pressScale
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -42,6 +59,85 @@ import app.flytrack.R
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.ui.theme.FlyTrackTheme
 
+/**
+ * The one card style (spec 2.3): radius 14, 1dp hairline, a soft midnight shadow in light, none in dark (the surface
+ * steps up instead). Pass [onClick] to make the whole card one button with press feedback.
+ */
+@Composable
+fun FlyCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    contentPadding: PaddingValues = PaddingValues(16.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    CardFrame(modifier, MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerLow, 2.dp, onClick, onClickLabel, contentPadding, content)
+}
+
+/**
+ * The hero card: radius 20, padding 20 and the deeper hero shadow (light only). [tint] blends a status hue into the
+ * fill (spec 2.3: 5% for active/delayed); [rule] draws a 3dp leading rule in that hue (active, delayed, cancelled).
+ */
+@Composable
+fun FlyHeroCard(
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    tintAlpha: Float = 0.05f,
+    rule: Color? = null,
+    onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val base = MaterialTheme.colorScheme.surfaceContainerLow
+    val fill = tint?.let { lerp(base, it, tintAlpha) } ?: base
+    val ruled: Modifier = if (rule != null) {
+        Modifier.drawBehind { drawRect(rule, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
+    } else {
+        Modifier
+    }
+    CardFrame(modifier, MaterialTheme.shapes.large, fill, 8.dp, onClick, onClickLabel, PaddingValues(20.dp), content, ruled)
+}
+
+@Composable
+private fun CardFrame(
+    modifier: Modifier,
+    shape: Shape,
+    color: Color,
+    elevation: Dp,
+    onClick: (() -> Unit)?,
+    onClickLabel: String?,
+    contentPadding: PaddingValues,
+    content: @Composable ColumnScope.() -> Unit,
+    decoration: Modifier = Modifier,
+) {
+    val pearl = FlyTrackTheme.pearl
+    val interaction = remember { MutableInteractionSource() }
+    val shadow = if (pearl.isDark) {
+        Modifier
+    } else {
+        Modifier.shadow(elevation, shape, ambientColor = pearl.shadow.copy(alpha = 0.08f), spotColor = pearl.shadow.copy(alpha = 0.08f))
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
+            .then(shadow)
+            .clip(shape)
+            .background(color)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .then(decoration)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
+            .padding(contentPadding),
+        content = content,
+    )
+}
+
 /** The brief's 1px hairline, used instead of heavy cards and shadows. */
 @Composable
 fun HairlineDivider(
@@ -51,7 +147,7 @@ fun HairlineDivider(
     HorizontalDivider(modifier = modifier, thickness = 1.dp, color = color)
 }
 
-/** Uppercase terracotta caption above a section ("NEXT TAKEOFF"). Announced as a heading. */
+/** Uppercase slate caption above a section, tracked 1.2sp. Announced as a heading. */
 @Composable
 fun SectionCaption(
     text: String,
@@ -164,7 +260,7 @@ private fun RowScope.ButtonContent(text: String, loading: Boolean, icon: Painter
     Text(text = text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** Filled forest-green button for the one main action of a screen. Disabled while [loading]. */
+/** Filled midnight button (ivory in dark) for the one main action of a screen. Disabled while [loading]. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -178,7 +274,7 @@ fun PrimaryButton(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = ButtonMinHeight),
         enabled = enabled && !loading,
-        shape = MaterialTheme.shapes.small,
+        shape = CircleShape,
         contentPadding = ButtonPadding,
     ) {
         ButtonContent(text, loading, icon)
@@ -199,7 +295,7 @@ fun SecondaryButton(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = ButtonMinHeight),
         enabled = enabled && !loading,
-        shape = MaterialTheme.shapes.small,
+        shape = CircleShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
         contentPadding = ButtonPadding,
@@ -229,10 +325,20 @@ fun FlyTrackTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    /** Top-level screens ("My flights", "Settings") use the serif display title. */
+    large: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
-        title = { Text(text = title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = {
+            Text(
+                text = title,
+                style = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
         modifier = modifier,
         navigationIcon = {
             if (onBack != null) {

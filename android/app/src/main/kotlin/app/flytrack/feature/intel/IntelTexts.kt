@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
+import app.flytrack.core.time.label
 import app.flytrack.feature.flights.ui.minutesAmountText
 import app.flytrack.ui.components.StatusPill
 import kotlin.math.abs
@@ -59,7 +60,7 @@ fun timelineFactText(fact: TimelineFact): String = when (fact) {
     is TimelineFact.TaxiOut -> stringResource(R.string.intel_fact_taxi_out, minutesAmountText(fact.minutes))
     is TimelineFact.TaxiIn -> stringResource(R.string.intel_fact_taxi_in, minutesAmountText(fact.minutes))
     is TimelineFact.Belt -> stringResource(R.string.intel_fact_belt, fact.belt)
-    is TimelineFact.CheckinCloses -> stringResource(R.string.intel_fact_checkin_closes, fact.time)
+    is TimelineFact.CheckinCloses -> stringResource(R.string.intel_fact_checkin_closes, fact.time.label())
     is TimelineFact.Timetable -> when {
         fact.departure != null && fact.arrival != null -> stringResource(R.string.intel_fact_timetable, fact.departure, fact.arrival)
         fact.departure != null -> stringResource(R.string.intel_fact_departs, fact.departure)

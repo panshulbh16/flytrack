@@ -195,7 +195,7 @@ internal object LeaveNotifier {
         )
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.forest))
+            .setColor(context.getColor(R.color.midnight))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(Notification.BigTextStyle().bigText(body))

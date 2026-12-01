@@ -159,9 +159,7 @@ struct PassportScreen: View {
                 Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
                     .hitTarget()
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+            .flyCard()
         }
     }
 
@@ -347,12 +345,12 @@ struct CardPalette: Hashable {
     private var name: String
 
     static let light = CardPalette(
-        paper: hex(0xF6F5EF), ink: hex(0x244735), muted: hex(0x5A6C5A),
-        hairline: hex(0xD6DCCF), decoration: hex(0xC86842), accentText: hex(0xA34E2E), name: "light"
+        paper: hex(0xF7F4EE), ink: hex(0x1C2433), muted: hex(0x5B6472),
+        hairline: hex(0xE4E6EA), decoration: hex(0x8E96A3), accentText: hex(0x5B6472), name: "light"
     )
     static let night = CardPalette(
-        paper: hex(0x182E25), ink: hex(0xF6F4E7), muted: hex(0xC0CDBB),
-        hairline: hex(0x4C6450), decoration: hex(0xDF754E), accentText: hex(0xE88A62), name: "night"
+        paper: hex(0x0E1117), ink: hex(0xF2EEE6), muted: hex(0xA7ADB8),
+        hairline: hex(0x2A303C), decoration: hex(0xB4BAC4), accentText: hex(0xB4BAC4), name: "night"
     )
 
     static func == (lhs: CardPalette, rhs: CardPalette) -> Bool { lhs.name == rhs.name }

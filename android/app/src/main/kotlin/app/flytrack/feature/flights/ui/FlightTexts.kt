@@ -222,3 +222,16 @@ fun alertGroupDescription(group: AlertGroup): String = stringResource(
         AlertGroup.CONNECTIONS -> R.string.intel_alert_connection_description
     },
 )
+
+/** Caption above the alert switches of one part of the trip (spec 7.4). */
+@Composable
+@ReadOnlyComposable
+fun alertJourneyTitle(journey: app.flytrack.feature.flights.presentation.AlertJourney): String = stringResource(
+    when (journey) {
+        app.flytrack.feature.flights.presentation.AlertJourney.BEFORE_YOU_FLY -> R.string.settings_journey_before
+        app.flytrack.feature.flights.presentation.AlertJourney.IN_THE_AIR -> R.string.settings_journey_air
+        app.flytrack.feature.flights.presentation.AlertJourney.AFTER_LANDING -> R.string.settings_journey_after
+        app.flytrack.feature.flights.presentation.AlertJourney.DISRUPTIONS -> R.string.settings_journey_disruptions
+        app.flytrack.feature.flights.presentation.AlertJourney.PRO -> R.string.settings_journey_pro
+    },
+)

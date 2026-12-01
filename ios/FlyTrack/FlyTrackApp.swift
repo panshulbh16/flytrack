@@ -2,6 +2,7 @@ import Combine
 import FlyTrackCore
 import SwiftData
 import SwiftUI
+import UIKit
 import UserNotifications
 #if canImport(FirebaseMessaging)
 import FirebaseMessaging
@@ -25,6 +26,28 @@ struct FlyTrackApp: App {
         let shell = AppShell(context: container.mainContext)
         _shell = State(initialValue: shell)
         delegate.shell = shell
+        Self.styleNavigationBars()
+    }
+
+    /// Large titles ("My flights", "Settings") in Instrument Serif, inline titles in DM Sans semibold, both in ink
+    /// and scaled with Dynamic Type (docs/UI_LIVELY_SPEC.md 2.2). Falls back to the system font if a font is missing.
+    private static func styleNavigationBars() {
+        let ink = UIColor(FlyColor.ink)
+        let serif = UIFont(name: "InstrumentSerif-Regular", size: 36) ?? UIFont.systemFont(ofSize: 34, weight: .bold)
+        let sansDescriptor = UIFontDescriptor(fontAttributes: [
+            .family: "DM Sans",
+            .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold],
+        ])
+        let sans = UIFont(descriptor: sansDescriptor, size: 17)
+        let appearance = UINavigationBar.appearance()
+        appearance.largeTitleTextAttributes = [
+            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: serif),
+            .foregroundColor: ink,
+        ]
+        appearance.titleTextAttributes = [
+            .font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: sans),
+            .foregroundColor: ink,
+        ]
     }
 
     var body: some Scene {
@@ -317,7 +340,11 @@ final class AppShell: ObservableObject {
         // the TripIt row, whose model finishes a code with tripit-complete as the signed-in user.
         if parseTripItCallback(url) != nil {
             p4.pendingTripItCallback = url
-            if !p4.settingsVisible { path.append(Route.settings) }
+            // The TripIt rows live in Settings → Imports & calendar.
+            if !p4.settingsVisible {
+                path.append(Route.settings)
+                path.append(SettingsPage.imports)
+            }
             return
         }
         // airbourne://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).

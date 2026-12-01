@@ -61,7 +61,7 @@ import app.flytrack.ui.components.relativeDayText
 import app.flytrack.ui.theme.FlyTrackTheme
 import kotlinx.datetime.LocalDate
 
-/** [text] with its [key] word in terracotta italics: the brief's emphasis for the word that matters. */
+/** [text] with its [key] word in italics: the brief's emphasis for the word that matters. */
 @Composable
 internal fun emphasised(text: String, key: String): AnnotatedString {
     val accent = FlyTrackTheme.accentText

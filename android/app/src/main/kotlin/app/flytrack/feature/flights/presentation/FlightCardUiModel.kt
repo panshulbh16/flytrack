@@ -158,4 +158,15 @@ data class FlightCardUiModel(
     val progressSource: PositionSource? = null,
     /** The expected touchdown [progress] runs to; the remaining time counts down to it. */
     val progressArrival: Instant? = null,
+    /** The landed / baggage-belt moment; [ArrivalMoment.None] outside it. */
+    val arrivalMoment: ArrivalMoment = ArrivalMoment.None,
+    /** Gate at the departure airport while boarding (the hero's big "Gate 14"). */
+    val depGate: String? = null,
+    /** Arrival gate, for "Terminal 1 · Arrival gate 4" under the belt. */
+    val arrGate: String? = null,
+    /** Best known departure and arrival instants: the hero counts hours and minutes down to them. */
+    val departureAt: Instant? = null,
+    val arrivalAt: Instant? = null,
+    /** Arrival airport zone, for the landing time in the arrival hero. */
+    val arrTz: String? = null,
 )

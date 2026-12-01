@@ -83,116 +83,15 @@ private fun BlockFrame(title: String, modifier: Modifier = Modifier, content: @C
 
 // ---- A2 timeline ------------------------------------------------------------------------------------
 
-/** "Timeline": every milestone from the timetable to the baggage belt (A2). */
+/** "Timeline": the milestones as a collapsible tree of journey stages (A2, docs/UI_LIVELY_SPEC.md section 4). */
 @Composable
 fun FlightTimelineBlock(flightId: String, modifier: Modifier = Modifier) {
-    intelState(flightId).timeline?.let { TimelineContent(it, modifier) }
+    TimelineTreeCard(intelState(flightId), flightId, modifier)
 }
 
+/** The intel state of [flightId], for blocks outside this file (e.g. the detail screen's pulse owner). */
 @Composable
-fun TimelineContent(timeline: TimelineUiModel, modifier: Modifier = Modifier) {
-    BlockFrame(stringResource(R.string.intel_timeline_title), modifier) {
-        timeline.rows.forEachIndexed { index, row ->
-            TimelineRow(row, isFirst = index == 0, isLast = index == timeline.rows.lastIndex, nextState = timeline.rows.getOrNull(index + 1)?.state)
-        }
-        timeline.blockMinutes?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.intel_timeline_block, minutesAmountText(it)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (!timeline.hasProDetail && !LocalUpsellsHidden.current) {
-            // Free users get the milestones; one quiet line says what Pro adds.
-            val launcher = LocalPaywallLauncher.current
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.intel_timeline_pro_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = FlyTrackTheme.accentText,
-                modifier = Modifier
-                    .clickable(role = Role.Button, onClick = launcher::openPaywall)
-                    .padding(vertical = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimelineRow(row: TimelineRowUiModel, isFirst: Boolean, isLast: Boolean, nextState: TimelineState?) {
-    val reached = row.state != TimelineState.NEXT
-    val done = MaterialTheme.colorScheme.primary
-    val current = MaterialTheme.colorScheme.tertiary
-    val pending = MaterialTheme.colorScheme.outline
-    val pendingLine = MaterialTheme.colorScheme.outlineVariant
-    val dotColor = when (row.state) {
-        TimelineState.DONE -> done
-        TimelineState.CURRENT -> current
-        TimelineState.NEXT -> pending
-    }
-    // The line below a dot is solid up to the latest milestone, then hairline.
-    val lineBelow = if (reached && nextState != null && nextState != TimelineState.NEXT) done else pendingLine
-    val lineAbove = if (reached) done else pendingLine
-    val label = timelineLabel(row.key)
-    val stateText = when (row.state) {
-        TimelineState.DONE -> stringResource(R.string.intel_timeline_state_done)
-        TimelineState.CURRENT -> stringResource(R.string.intel_timeline_state_current)
-        TimelineState.NEXT -> stringResource(R.string.intel_timeline_state_next)
-    }
-    val facts = row.facts.map { timelineFactText(it) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .semantics(mergeDescendants = true) { stateDescription = stateText },
-    ) {
-        Canvas(Modifier.width(24.dp).fillMaxHeight()) {
-            val x = size.width / 2
-            val dotY = 12.dp.toPx()
-            val radius = if (row.state == TimelineState.CURRENT) 6.dp.toPx() else 4.5.dp.toPx()
-            val stroke = 2.dp.toPx()
-            if (!isFirst) drawLine(lineAbove, Offset(x, 0f), Offset(x, dotY - radius), strokeWidth = stroke)
-            if (!isLast) drawLine(lineBelow, Offset(x, dotY + radius), Offset(x, size.height), strokeWidth = stroke)
-            if (reached) {
-                drawCircle(dotColor, radius, Offset(x, dotY))
-            } else {
-                drawCircle(dotColor, radius, Offset(x, dotY), style = Stroke(width = 1.5.dp.toPx()))
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f).padding(bottom = if (isLast) 0.dp else 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (row.state == TimelineState.CURRENT) FontWeight.SemiBold else null,
-                    color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                row.time?.let { time ->
-                    Text(
-                        when {
-                            row.dayOffset > 0 -> "$time ${stringResource(R.string.intel_timeline_day_offset, row.dayOffset)}"
-                            // check-in usually opens the day before
-                            row.dayOffset < 0 -> "$time ${stringResource(R.string.intel_timeline_day_offset_before, -row.dayOffset)}"
-                            else -> time
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (facts.isNotEmpty()) {
-                Text(
-                    facts.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
+fun rememberFlightIntelState(flightId: String): FlightIntelUiState = intelState(flightId)
 
 // ---- B1 / B2 / B3 prediction ------------------------------------------------------------------------
 
@@ -416,19 +315,6 @@ fun FlightConnectionsBlock(flightId: String, modifier: Modifier = Modifier) {
 private fun IntelBlocksPreview() {
     FlyTrackTheme {
         Column(Modifier.padding(16.dp)) {
-            TimelineContent(
-                TimelineUiModel(
-                    rows = listOf(
-                        TimelineRowUiModel(TimelineKey.SCHEDULED, TimelineState.DONE, "18:50", 0, false, listOf(TimelineFact.Timetable("18:50", "21:05"))),
-                        TimelineRowUiModel(TimelineKey.GATE_ASSIGNED, TimelineState.DONE, "17:20", 0, false, listOf(TimelineFact.Gate("42B", "1"))),
-                        TimelineRowUiModel(TimelineKey.BOARDING, TimelineState.CURRENT, "18:20", 0, false, emptyList()),
-                        TimelineRowUiModel(TimelineKey.PUSHBACK, TimelineState.NEXT, "19:05", 0, false, listOf(TimelineFact.Delay(15))),
-                        TimelineRowUiModel(TimelineKey.LANDING, TimelineState.NEXT, "21:15", 0, false, emptyList()),
-                    ),
-                    blockMinutes = null,
-                    hasProDetail = true,
-                ),
-            )
             PredictionContent(
                 PredictionBlockUiModel.Ready(
                     delay = DelayPredictionUiModel(

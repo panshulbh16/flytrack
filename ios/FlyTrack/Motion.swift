@@ -1,5 +1,6 @@
 import FlyTrackCore
 import SwiftUI
+import UIKit
 
 // Shared motion for the flight screens (docs/design-brief.md "Motion"). Every helper here carries information
 // (a time changed, the plane moved, a gate was announced, a card was pressed) and respects Reduce Motion: with it on,
@@ -113,11 +114,13 @@ private struct PulsingHalo: ViewModifier {
     var isActive: Bool
     var scale: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Paused in the background and the app switcher: nobody sees it, and it costs battery.
+    @Environment(\.scenePhase) private var scenePhase
     @State private var expanded = false
 
     func body(content: Content) -> some View {
         content.background {
-            if isActive && !reduceMotion {
+            if isActive && !reduceMotion && scenePhase == .active {
                 Circle()
                     .fill(color.opacity(0.4))
                     // Scoped: only the ring's scale and opacity repeat, never the layout around it.
@@ -137,14 +140,15 @@ private struct PulsingHalo: ViewModifier {
 
 extension View {
     /// A ring that ripples out from behind the view while `isActive` (a live position). Static with Reduce Motion.
-    func pulsingHalo(color: Color = FlyColor.accentLine, isActive: Bool = true, scale: CGFloat = 2.6) -> some View {
+    /// At most one pulse per screen (docs/UI_LIVELY_SPEC.md 8.8): the hero on home, the timeline's "now" on detail.
+    func pulsingHalo(color: Color = FlyColor.activeLine, isActive: Bool = true, scale: CGFloat = 2.6) -> some View {
         modifier(PulsingHalo(color: color, isActive: isActive, scale: scale))
     }
 }
 
 /// The "Live" dot: a solid dot with a ripple while the position is live, plain when `isActive` is false (estimated).
 struct PulsingDot: View {
-    var color: Color = FlyColor.accentLine
+    var color: Color = FlyColor.activeLine
     var size: CGFloat = 7
     var isActive = true
 
@@ -196,7 +200,7 @@ private struct HighlightOnChange<Value: Equatable, S: Shape>: ViewModifier {
 }
 
 extension View {
-    /// A terracotta glow that pulses once when `value` changes on screen while `isActive`: a gate or belt
+    /// A pearl glow that pulses once when `value` changes on screen while `isActive`: a gate or belt
     /// that was just announced. Nothing with Reduce Motion; the NEW fill still says it.
     func highlightOnChange<Value: Equatable, S: Shape>(
         of value: Value, isActive: Bool, in shape: S, outset: CGFloat = 0
@@ -224,23 +228,38 @@ private struct AnnouncementFeedback: ViewModifier {
             .onDisappear { isVisible = false }
             .onChange(of: values) { old, new in
                 let announced = zip(old, new).contains { pair in pair.0 != pair.1 && pair.1 != nil }
-                guard isVisible, announced, AnnouncementHaptics.claim() else { return }
+                guard isVisible, announced, FlyHaptics.claimAnnouncement() else { return }
                 taps += 1
             }
             .sensoryFeedback(.impact(weight: .light), trigger: taps)
     }
 }
 
+/// Every haptic and VoiceOver announcement of the flight screens goes through here (docs/UI_LIVELY_SPEC.md 8).
+/// Timeline toggle: `.selection`; belt revealed: `.success`; live gate / belt change: a light impact, at most once a
+/// second; nothing on scroll, minute ticks, countdown changes or first appear. Haptics stay on with Reduce Motion.
 @MainActor
-private enum AnnouncementHaptics {
+enum FlyHaptics {
+    static let timelineToggle = SensoryFeedback.selection
+    static let beltRevealed = SensoryFeedback.success
+    static let liveChange = SensoryFeedback.impact(weight: .light)
+
     private static var lastTap = Date.distantPast
+    private static var announced: Set<String> = []
 
     /// True (and the slot is taken) when no announcement tap played in the last second.
-    static func claim() -> Bool {
+    static func claimAnnouncement() -> Bool {
         let now = Date()
         guard now.timeIntervalSince(lastTap) > 1 else { return false }
         lastTap = now
         return true
+    }
+
+    /// Posts a VoiceOver announcement once per `key` (for example flight and belt) for the app's lifetime.
+    static func announceOnce(_ text: String, key: String) {
+        guard !announced.contains(key) else { return }
+        announced.insert(key)
+        UIAccessibility.post(notification: .announcement, argument: text)
     }
 }
 
@@ -283,19 +302,26 @@ extension View {
 struct ShimmerModifier: ViewModifier {
     var isActive = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The sweep runs for 8 s at most, then the bars stay still (a slow network should not burn battery).
+    @State private var expired = false
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if !isActive {
             content
-        } else if reduceMotion {
+        } else if reduceMotion || expired {
             content.redacted(reason: .placeholder)
         } else {
             content
                 .redacted(reason: .placeholder)
+                .task {
+                    try? await Task.sleep(for: .seconds(8))
+                    expired = true
+                }
                 .mask {
                     // Driven by the clock rather than a repeating animation: nothing else can catch the loop.
-                    TimelineView(.animation) { context in
+                    // 30 frames a second is plenty for a soft sweep.
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
                         let period = 1.4
                         let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
                         let center = CGFloat(-0.4 + 1.8 * t)
@@ -424,11 +450,13 @@ private struct FlightZoomSource: ViewModifier {
     @Environment(\.flightZoomNamespace) private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let cornerRadius: CGFloat
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if let namespace, !reduceMotion {
             content.matchedTransitionSource(id: id, in: namespace) { source in
-                source.clipShape(RoundedRectangle(cornerRadius: 10))
+                source.clipShape(RoundedRectangle(cornerRadius: cornerRadius))
             }
         } else {
             content
@@ -453,7 +481,9 @@ private struct FlightZoomDestination: ViewModifier {
 
 extension View {
     /// Marks a flight card as where its detail screen zooms out of (and back into).
-    func flightZoomSource(id: String) -> some View { modifier(FlightZoomSource(id: id)) }
+    func flightZoomSource(id: String, cornerRadius: CGFloat = 14) -> some View {
+        modifier(FlightZoomSource(id: id, cornerRadius: cornerRadius))
+    }
 
     /// The detail screen pushed from a card: zooms out of the card, or a plain push with Reduce Motion.
     func flightZoomDestination(sourceID: String, in namespace: Namespace.ID) -> some View {

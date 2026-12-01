@@ -1,17 +1,18 @@
 import FlyTrackCore
 import SwiftUI
 
-// Shared by the watch app and its complication (project.yml lists this file in both targets). Colours are the design
-// brief's dark (Night) tokens: watch faces are always dark.
+// Shared by the watch app and its complication (project.yml lists this file in both targets). Colours are the
+// "Midnight & Pearl" dark tokens (docs/UI_LIVELY_SPEC.md 2.1): watch faces are always dark.
 
 enum WatchColor {
-    static let ink = Color(red: 0xF6 / 255, green: 0xF4 / 255, blue: 0xE7 / 255)
-    static let muted = Color(red: 0xC0 / 255, green: 0xCD / 255, blue: 0xBB / 255)
-    static let accent = Color(red: 0xE8 / 255, green: 0x8A / 255, blue: 0x62 / 255)
-    static let onTime = Color(red: 0xA9 / 255, green: 0xCF / 255, blue: 0xA0 / 255)
-    static let delayed = Color(red: 0xE8 / 255, green: 0xC9 / 255, blue: 0x8A / 255)
-    static let cancelled = Color(red: 0xF2 / 255, green: 0xBD / 255, blue: 0xA3 / 255)
-    static let card = Color(red: 0x1F / 255, green: 0x3A / 255, blue: 0x2F / 255)
+    static let ink = Color(red: 0xF2 / 255, green: 0xEE / 255, blue: 0xE6 / 255)
+    static let muted = Color(red: 0xA7 / 255, green: 0xAD / 255, blue: 0xB8 / 255)
+    /// In the air, boarding: dusk blue.
+    static let accent = Color(red: 0x8A / 255, green: 0xA8 / 255, blue: 0xD6 / 255)
+    static let onTime = Color(red: 0x7F / 255, green: 0xB3 / 255, blue: 0x9A / 255)
+    static let delayed = Color(red: 0xD9 / 255, green: 0xA6 / 255, blue: 0x5E / 255)
+    static let cancelled = Color(red: 0xD9 / 255, green: 0x84 / 255, blue: 0x8A / 255)
+    static let card = Color(red: 0x17 / 255, green: 0x1B / 255, blue: 0x23 / 255)
 }
 
 enum WatchWording {

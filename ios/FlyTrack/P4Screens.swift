@@ -304,7 +304,7 @@ struct RadarScreen: View {
                         .font(.system(size: row.onGround ? 14 : 18, weight: .semibold))
                         // SF "airplane" points east; tracks are degrees from north.
                         .rotationEffect(.degrees(row.rotationDeg - 90))
-                        .foregroundStyle(row.flight != nil ? FlyColor.accentLine : FlyColor.mapPlane)
+                        .foregroundStyle(row.flight != nil ? FlyColor.activeLine : FlyColor.mapPlane)
                         .padding(4)
                         .background(FlyColor.paper.opacity(0.85), in: .circle)
                         .accessibilityLabel(rowAccessibility(row))
@@ -434,21 +434,36 @@ struct P4AirportLinksView: View {
 
 // MARK: - Settings (sections 1–3)
 
-/// Settings: "Planes near me", TripIt, "Redeem a gift code", "My gifts", "Gift Pro".
-struct P4SettingsSection: View {
+/// Settings → Imports & calendar: TripIt (connect, status, sync, disconnect). Split from the old "Radar and TripIt".
+struct TripItSettingsSection: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
         Section {
-            Button(String(localized: "Planes near me"), systemImage: "dot.radiowaves.left.and.right") {
-                shell.path.append(Route.radar(.nearMe))
-            }
-            .hitTarget()
             TripItRows(shell: shell)
         } header: {
-            Text(String(localized: "Radar and TripIt"))
+            Text(verbatim: "TripIt")
         }
-        .listRowBackground(FlyColor.paperRaised)
+    }
+}
+
+/// Settings → Travel tools: "Planes near me".
+struct PlanesNearMeRow: View {
+    @ObservedObject var shell: AppShell
+
+    var body: some View {
+        Button(String(localized: "Planes near me"), systemImage: "dot.radiowaves.left.and.right") {
+            shell.path.append(Route.radar(.nearMe))
+        }
+        .hitTarget()
+    }
+}
+
+/// Settings → Account & plan: "Redeem a gift code", "My gifts", "Gift Pro" (not in crew mode).
+struct GiftSettingsSection: View {
+    @ObservedObject var shell: AppShell
+
+    var body: some View {
         Section {
             Button(String(localized: "Redeem a gift code"), systemImage: "gift") { shell.path.append(Route.redeemGift(nil)) }
                 .hitTarget()
@@ -461,7 +476,6 @@ struct P4SettingsSection: View {
         } header: {
             Text(String(localized: "Gifts"))
         }
-        .listRowBackground(FlyColor.paperRaised)
     }
 }
 
@@ -1211,7 +1225,7 @@ struct TerminalMapScreen: View {
                             }
                             Spacer()
                             if state.selectedPOI == poi.id {
-                                Image(systemName: "mappin.circle.fill").foregroundStyle(FlyColor.accentLine).accessibilityHidden(true)
+                                Image(systemName: "mappin.circle.fill").foregroundStyle(FlyColor.activeLine).accessibilityHidden(true)
                             }
                         }
                     }
@@ -1471,13 +1485,13 @@ final class TerminalMapCoordinator: NSObject, @preconcurrency MKMapViewDelegate 
         case .gate:
             view.glyphText = pin.glyph
             view.glyphImage = pin.glyph == nil ? UIImage(systemName: "door.left.hand.open") : nil
-            view.markerTintColor = UIColor(isHighlighted ? FlyColor.accentLine : FlyColor.primary)
+            view.markerTintColor = UIColor(isHighlighted ? FlyColor.activeLine : FlyColor.primary)
             view.displayPriority = isHighlighted ? .required : .defaultLow
             view.zPriority = isHighlighted ? .max : .defaultUnselected
         case .baggageClaim:
             view.glyphText = nil
             view.glyphImage = UIImage(systemName: "suitcase")
-            view.markerTintColor = UIColor(isHighlighted ? FlyColor.accentLine : FlyColor.muted)
+            view.markerTintColor = UIColor(isHighlighted ? FlyColor.activeLine : FlyColor.muted)
             view.displayPriority = isHighlighted ? .required : .defaultLow
         default:
             view.glyphText = nil
@@ -1488,7 +1502,7 @@ final class TerminalMapCoordinator: NSObject, @preconcurrency MKMapViewDelegate 
     }
 
     private func style(_ renderer: MKOverlayPathRenderer, kind: TerminalFeatureKind?, highlighted: Bool) {
-        let accent = UIColor(FlyColor.accentLine)
+        let accent = UIColor(FlyColor.activeLine)
         switch kind {
         case .terminal?:
             renderer.fillColor = UIColor(FlyColor.paperRaised).withAlphaComponent(0.92)

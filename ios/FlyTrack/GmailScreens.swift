@@ -4,11 +4,16 @@ import SwiftUI
 /// "Import a ticket". With Gmail import on it asks where from; otherwise it opens the file import as before.
 struct ImportTicketButton: View {
     let shell: AppShell
+    /// Fills its width with a 44 pt height (the empty state's pair of equal buttons).
+    var expands = false
     @State private var choosing = false
 
     var body: some View {
-        Button(String(localized: "Import a ticket")) {
+        Button {
             if AppConfig.isGmailImportEnabled { choosing = true } else { shell.path.append(Route.importTicket) }
+        } label: {
+            Text(String(localized: "Import a ticket"))
+                .frame(maxWidth: expands ? .infinity : nil, minHeight: expands ? 44 : nil)
         }
         .confirmationDialog(String(localized: "Import a ticket"), isPresented: $choosing, titleVisibility: .visible) {
             Button(String(localized: "From a file or screenshot")) { shell.path.append(Route.importTicket) }

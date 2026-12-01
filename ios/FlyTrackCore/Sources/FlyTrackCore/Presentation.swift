@@ -96,14 +96,30 @@ public struct FlightCard: Hashable, Sendable {
     public var progressSource: PositionSource?
     /// The expected touchdown `progress` runs to; the remaining time counts down to it.
     public var progressArrival: Date?
+    /// The landed / baggage-belt moment (docs/UI_LIVELY_SPEC.md 6.2). Named `arrivalMoment` because `arrival` is the
+    /// arrival time.
+    public var arrivalMoment: ArrivalMoment
+    /// Best departure and arrival instants and the airports' zones, for the hero's countdown and the belt hero's
+    /// "Bags expected ~13:30".
+    public var departureAt: Date?
+    public var arrivalAt: Date?
+    public var depTz: String?
+    public var arrTz: String?
 
     public init(
         flightId: String, designator: String, airlineName: String?, depCode: String, arrCode: String,
         depCity: String, arrCity: String, phase: FlightPhase, statusWord: FlightStatusWord, tone: FlightStatusTone,
         statusLine: StatusLine, departure: FlightTimeModel?, arrival: FlightTimeModel?, departureDate: LocalDate,
         departureDay: RelativeDay, duration: TimeInterval?, info: [FlightInfo], countdown: Countdown?,
-        progress: Double?, updatedAt: Date?, asOf: Date, progressSource: PositionSource? = nil, progressArrival: Date? = nil
+        progress: Double?, updatedAt: Date?, asOf: Date, progressSource: PositionSource? = nil, progressArrival: Date? = nil,
+        arrivalMoment: ArrivalMoment = .none, departureAt: Date? = nil, arrivalAt: Date? = nil,
+        depTz: String? = nil, arrTz: String? = nil
     ) {
+        self.arrivalMoment = arrivalMoment
+        self.departureAt = departureAt
+        self.arrivalAt = arrivalAt
+        self.depTz = depTz
+        self.arrTz = arrTz
         self.progressSource = progressSource
         self.progressArrival = progressArrival
         self.flightId = flightId
@@ -180,7 +196,12 @@ extension Flight {
             updatedAt: [lastPolledAt, updatedAt].compactMap { $0 }.max(),
             asOf: now,
             progressSource: fix?.source,
-            progressArrival: fix?.arrival
+            progressArrival: fix?.arrival,
+            arrivalMoment: arrivalMoment(arrivalInputs(newFields: newFields), now: now),
+            departureAt: bestDep?.instant,
+            arrivalAt: bestArr?.instant,
+            depTz: depTz,
+            arrTz: arrTz
         )
     }
 
@@ -210,6 +231,8 @@ extension Flight {
         if phase == .inAir, let arrivalDelay = arrivalDelayMinutes {
             return arrivalDelay >= delayThresholdMinutes ? .delayed : .active
         }
+        // `phase` is landed only when the flight was neither cancelled nor diverted.
+        if phase == .landed { return .landed }
         if tone == .estimated, departureDelayMinutes != nil { return .onTime }
         return tone
     }
@@ -275,20 +298,24 @@ private func timeModel(_ best: BestTime, scheduled: Date?, tz: String?, punctual
     )
 }
 
+/// The home hero (docs/UI_LIVELY_SPEC.md 5.2). `countdown` is nil while the belt moment shows.
 public struct NextFlight: Hashable, Sendable {
     public var card: FlightCard
-    public var countdown: Countdown
-    public init(card: FlightCard, countdown: Countdown) {
+    public var countdown: Countdown?
+    public var arrival: ArrivalMoment
+    public init(card: FlightCard, countdown: Countdown?, arrival: ArrivalMoment = .none) {
         self.card = card
         self.countdown = countdown
+        self.arrival = arrival
     }
 }
 
+/// The flight list. The hero flight is in `next` only: `upcoming` never repeats it.
 public struct FlightSections: Hashable, Sendable {
     public var next: NextFlight?
     public var upcoming: [FlightCard]
     public var past: [FlightCard]
-    public var isEmpty: Bool { upcoming.isEmpty && past.isEmpty }
+    public var isEmpty: Bool { next == nil && upcoming.isEmpty && past.isEmpty }
 
     public init(next: NextFlight?, upcoming: [FlightCard], past: [FlightCard]) {
         self.next = next
@@ -341,14 +368,24 @@ public func flightSections(
         case (nil, nil): return false
         }
     }.map { $0.card(now: now, newFields: newFields($0)) }
-    return FlightSections(next: nextFlight(upcomingCards), upcoming: upcomingCards, past: pastCards)
+    let next = nextFlight(upcomingCards)
+    let rest = upcomingCards.filter { $0.flightId != next?.card.flightId }
+    return FlightSections(next: next, upcoming: rest, past: pastCards)
 }
 
+/// The hero: a flight in its belt moment (the most recent landing first), else one in the air, else the soonest with
+/// a countdown. A cancelled flight is never the hero.
 private func nextFlight(_ upcoming: [FlightCard]) -> NextFlight? {
-    let candidates = upcoming.filter { $0.countdown != nil }
-    let pick = candidates.first { $0.phase == .inAir } ?? candidates.first
-    guard let pick, let countdown = pick.countdown else { return nil }
-    return NextFlight(card: pick, countdown: countdown)
+    let eligible = upcoming.filter { $0.phase != .cancelled }
+    let arriving = eligible
+        .filter(\.arrivalMoment.isActive)
+        .max { ($0.arrivalMoment.landedAt ?? .distantPast) < ($1.arrivalMoment.landedAt ?? .distantPast) }
+    if let arriving {
+        return NextFlight(card: arriving, countdown: arriving.countdown, arrival: arriving.arrivalMoment)
+    }
+    let pick = eligible.first { $0.phase == .inAir } ?? eligible.first { $0.countdown != nil }
+    guard let pick else { return nil }
+    return NextFlight(card: pick, countdown: pick.countdown, arrival: pick.arrivalMoment)
 }
 
 public enum AlertGroup: String, CaseIterable, Sendable, Equatable {
@@ -378,12 +415,58 @@ public enum AlertGroup: String, CaseIterable, Sendable, Equatable {
 
     public var proOnly: Bool { types.allSatisfy(\.proOnly) }
 
+    /// Where on the journey the alert belongs (docs/UI_LIVELY_SPEC.md 7.4).
+    public var journey: AlertJourney {
+        switch self {
+        case .checkin, .gate, .boarding, .delays: .beforeYouFly
+        case .takeoffAndLanding: .inTheAir
+        case .baggage: .afterLanding
+        case .disruption, .weather: .disruptions
+        case .inboundAircraft, .aircraftSwap, .connections: .pro
+        }
+    }
+
     public func prefs(enabled: Bool) -> [AlertType: Bool] {
         Dictionary(uniqueKeysWithValues: types.map { ($0, enabled) })
     }
 
     public func isEnabled(_ tracking: TrackedFlight) -> Bool {
         types.contains { tracking.notifies($0) }
+    }
+}
+
+/// Settings and the per-flight alerts card show the switches under one small caption per journey, in this order.
+public enum AlertJourney: String, CaseIterable, Sendable {
+    case beforeYouFly, inTheAir, afterLanding, disruptions, pro
+
+    /// The groups of this journey, in display order.
+    public var groups: [AlertGroup] {
+        switch self {
+        case .beforeYouFly: [.checkin, .gate, .boarding, .delays]
+        case .inTheAir: [.takeoffAndLanding]
+        case .afterLanding: [.baggage]
+        case .disruptions: [.disruption, .weather]
+        case .pro: [.inboundAircraft, .aircraftSwap, .connections]
+        }
+    }
+}
+
+public struct AlertJourneySection: Hashable, Sendable, Identifiable {
+    public var journey: AlertJourney
+    public var toggles: [AlertToggle]
+    public var id: String { journey.rawValue }
+
+    public init(journey: AlertJourney, toggles: [AlertToggle]) {
+        self.journey = journey
+        self.toggles = toggles
+    }
+}
+
+/// The toggles grouped by journey, journeys in order, empty journeys left out.
+public func alertJourneySections(_ toggles: [AlertToggle]) -> [AlertJourneySection] {
+    AlertJourney.allCases.compactMap { journey in
+        let picked = journey.groups.compactMap { group in toggles.first { $0.group == group } }
+        return picked.isEmpty ? nil : AlertJourneySection(journey: journey, toggles: picked)
     }
 }
 

@@ -25,6 +25,9 @@ interface AppNavigator {
     fun openAddFlightFromGmail(s: GmailSuggestion)
     fun openSettings()
 
+    /** A Settings subcategory ("account", "alerts", "imports", "privacy", "travel", "appearance"). */
+    fun openSettingsPage(page: String) = Unit
+
     /** Passport and Year in Review (P2). */
     fun openPassport() = Unit
 

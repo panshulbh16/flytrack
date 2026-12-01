@@ -78,7 +78,11 @@ internal fun FlightMapView(
             holder.map = map
             holder.style = null
             val builder = Style.Builder().fromJson(FlightMapStyle.styleJson(MapPalette.of(dark)))
-            ContextCompat.getDrawable(context, R.drawable.ic_map_plane)?.let { builder.withImage(FlightMapStyle.PLANE_IMAGE, it) }
+            ContextCompat.getDrawable(context, R.drawable.ic_map_plane)?.mutate()?.let { plane ->
+                // Spec 2.1 map palette: a midnight plane in light, an ivory one in dark.
+                if (dark) plane.setTint(PLANE_DARK)
+                builder.withImage(FlightMapStyle.PLANE_IMAGE, plane)
+            }
             map.setStyle(builder) { style ->
                 if (holder.map !== map) return@setStyle
                 holder.style = style
@@ -143,3 +147,5 @@ private fun fitCamera(map: MapLibreMap, model: FlightMapUiModel, padding: Int) {
     )
     map.moveCamera(CameraUpdateFactory.newLatLngBounds(latLngBounds, padding))
 }
+
+private const val PLANE_DARK = 0xFFF2EEE6.toInt()

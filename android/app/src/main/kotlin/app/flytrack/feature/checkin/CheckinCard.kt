@@ -23,6 +23,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.core.time.label
+import app.flytrack.core.time.milestoneTime
 import app.flytrack.core.time.relativeTime
 import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.SecondaryButton
@@ -109,7 +111,11 @@ private fun detail(model: CheckinUiModel): String? = when (val window = model.wi
     is CheckinWindow.Open -> if (window.closingSoon) {
         stringResource(R.string.checkin_closes_in, relativeTimeText(relativeTime(window.closesAt, model.now)))
     } else {
-        stringResource(R.string.checkin_closes_at, FlightTimeFormat.time(window.closesAt, model.depTz))
+        // Check-in opens up to two days ahead: a closing time on another day than today shows its date.
+        stringResource(
+            R.string.checkin_closes_at,
+            milestoneTime(window.closesAt, model.depTz, FlightTimeFormat.localDate(model.now, model.depTz)).label(),
+        )
     }
     is CheckinWindow.Closed -> null
 }

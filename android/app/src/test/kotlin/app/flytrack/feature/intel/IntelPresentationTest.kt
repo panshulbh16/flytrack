@@ -29,11 +29,11 @@ class IntelPresentationTest {
             TimelineStep(TimelineKey.LANDING, Instant.parse("2026-11-25T18:40:00Z"), TimelineState.NEXT, null),
         ).toTimelineUi(depTz = "Asia/Kolkata", arrTz = "Asia/Dubai", flightDate = flight.flightDate)!!
 
-        assertEquals("18:25", ui.rows[0].time)
+        assertEquals("18:25", ui.rows[0].time?.time)
         assertEquals(listOf(TimelineFact.Timetable("18:25", "19:10")), ui.rows[0].facts)
-        assertEquals("18:42", ui.rows[1].time)
+        assertEquals("18:42", ui.rows[1].time?.time)
         assertEquals(listOf(TimelineFact.Delay(17)), ui.rows[1].facts)
-        assertEquals("arrival zone", "22:40", ui.rows[2].time)
+        assertEquals("arrival zone", "22:40", ui.rows[2].time?.time)
         assertTrue(ui.rows[2].facts.isEmpty())
         assertTrue(ui.hasProDetail)
     }
@@ -47,8 +47,9 @@ class IntelPresentationTest {
 
         assertTrue(ui.rows[0].implied)
         assertNull(ui.rows[0].time)
-        assertEquals("00:30", ui.rows[1].time)
-        assertEquals(1, ui.rows[1].dayOffset)
+        assertEquals("00:30", ui.rows[1].time?.time)
+        assertEquals(1, ui.rows[1].time?.dayOffset)
+        assertTrue(ui.rows[1].time!!.showsDate)
         assertFalse(ui.rows[1].implied)
         assertFalse("free answer", ui.hasProDetail)
     }
@@ -58,7 +59,7 @@ class IntelPresentationTest {
         val ui = listOf(
             TimelineStep(TimelineKey.CHECKIN_OPEN, Instant.parse("2026-11-23T13:00:00Z"), TimelineState.DONE, null),
         ).toTimelineUi("Asia/Kolkata", "Asia/Kolkata", flight.flightDate)!!
-        assertEquals(-2, ui.rows[0].dayOffset)
+        assertEquals(-2, ui.rows[0].time?.dayOffset)
     }
 
     @Test
@@ -76,7 +77,9 @@ class IntelPresentationTest {
             TimelineStep(TimelineKey.BELT, on, TimelineState.CURRENT, TimelineDetail(belt = "7")),
         ).toTimelineUi("Asia/Kolkata", "Asia/Kolkata", flight.flightDate)!!
 
-        assertEquals(listOf(TimelineFact.CheckinCloses("17:30")), ui.rows[0].facts)
+        val closes = (ui.rows[0].facts.single() as TimelineFact.CheckinCloses).time
+        assertEquals("17:30", closes.time)
+        assertEquals("same day as the flight (row has no time)", 0, closes.dayOffset)
         assertEquals(listOf(TimelineFact.Gate("42B", null)), ui.rows[1].facts)
         assertEquals(listOf(TimelineFact.Terminal("1")), ui.rows[2].facts)
         assertEquals(listOf(TimelineFact.Delay(-3)), ui.rows[3].facts)

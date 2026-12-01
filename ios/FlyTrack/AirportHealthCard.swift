@@ -32,9 +32,7 @@ struct AirportHealthCard: View {
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+        .flyCard()
     }
 }
 

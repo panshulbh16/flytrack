@@ -35,6 +35,17 @@ import kotlin.time.Instant
 /** Everything the intelligence blocks of the detail screen draw. Each block hides itself when its part is empty. */
 data class FlightIntelUiState(
     val timeline: TimelineUiModel? = null,
+    /** The timeline grouped into journey stages (spec section 4); null while there is no timeline. */
+    val tree: TimelineTreeUiModel? = null,
+    /** True until the first timeline answer (or failure) is in: the tree shows a placeholder meanwhile. */
+    val timelineLoading: Boolean = false,
+    /** The "now" stage that gets the one live pulse of the detail screen. */
+    val pulsingGroup: TimelineGroupKind? = null,
+    /** City (else IATA code) of each airport, for "At Bengaluru". */
+    val depCity: String = "",
+    val arrCity: String = "",
+    val depIata: String = "",
+    val arrIata: String = "",
     val prediction: PredictionBlockUiModel = PredictionBlockUiModel.Hidden,
     /** null until the aircraft columns were asked for. */
     val aircraft: AircraftInfo? = null,
@@ -50,13 +61,24 @@ data class FlightIntelAnswers(
     val prediction: PredictionAnswers = PredictionAnswers(),
     val aircraft: AircraftInfo? = null,
     val connections: List<Connection>? = null,
+    /** The timeline was asked for at least once (answered or failed). */
+    val timelineAsked: Boolean = false,
 )
 
 /** Pure: the flight (null while unknown), the answers and the time to the blocks. */
 fun intelState(flight: Flight?, answers: FlightIntelAnswers, zones: Map<String, String>, now: Instant): FlightIntelUiState {
     if (flight == null) return FlightIntelUiState()
+    val timeline = answers.timeline?.toTimelineUi(flight.depAirport?.tz, flight.arrAirport?.tz, flight.flightDate)
+    val tree = timeline?.let { timelineTree(it, flight, now) }
     return FlightIntelUiState(
-        timeline = answers.timeline?.toTimelineUi(flight.depAirport?.tz, flight.arrAirport?.tz, flight.flightDate),
+        timeline = timeline,
+        tree = tree,
+        timelineLoading = timeline == null && !answers.timelineAsked,
+        pulsingGroup = tree?.pulsingGroup(flight, now),
+        depCity = flight.depAirport?.displayCity ?: flight.depIata,
+        arrCity = flight.arrAirport?.displayCity ?: flight.arrIata,
+        depIata = flight.depIata,
+        arrIata = flight.arrIata,
         prediction = predictionBlock(flight, answers.prediction, now),
         aircraft = answers.aircraft,
         connections = answers.connections.orEmpty()
@@ -137,6 +159,7 @@ class FlightIntelViewModel @AssistedInject constructor(
                 FlightIntelAnswers(
                     // A failed refresh keeps what the screen already shows.
                     timeline = timeline.await().valueOrNull() ?: old.timeline,
+                    timelineAsked = true,
                     prediction = prediction.keepingOld(old.prediction),
                     aircraft = aircraft.await().valueOrNull() ?: old.aircraft,
                     connections = when (val c = connections.await()) {

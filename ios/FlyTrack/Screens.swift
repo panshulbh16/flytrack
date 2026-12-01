@@ -11,6 +11,8 @@ struct FlightsScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.flightZoomNamespace) private var zoomNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var screenWidth: CGFloat = 0
 
     var body: some View {
         PaperScreen {
@@ -29,16 +31,25 @@ struct FlightsScreen: View {
         }
         .navigationTitle(String(localized: "My flights"))
         .toolbar {
-            // Toolbar items already get the system 44 pt target, so no hitTarget() here.
-            // Settings is an icon (its title stays the VoiceOver label); the text label clipped in its glass button.
+            // Toolbar items already get the system 44 pt target, so no hitTarget() here. Icons keep their titles as
+            // the VoiceOver labels. Order: Friends, Passport, then the "…" menu with Settings and Planes near me.
             ToolbarItem(placement: .topBarLeading) {
-                Button(String(localized: "Settings"), systemImage: "gearshape") { shell.path.append(Route.settings) }
+                Button(String(localized: "Friends"), systemImage: "person.2") { shell.path.append(Route.friends) }
             }
             ToolbarItem(placement: .topBarLeading) {
                 Button(String(localized: "Passport"), systemImage: "globe.asia.australia") { shell.path.append(Route.passport) }
             }
-            ToolbarItem(placement: .topBarLeading) {
-                Button(String(localized: "Friends"), systemImage: "person.2") { shell.path.append(Route.friends) }
+            // The empty state hides the floating Add flight button, so adding by flight number stays one tap away
+            // up here (docs/UI_LIVELY_SPEC.md 5.6 "the toolbar plus stays").
+            if let store, store.state.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Add flight"), systemImage: "plus") {
+                        shell.path.append(Route.add(AddFlightPrefill()))
+                    }
+                }
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button(String(localized: "Settings"), systemImage: "gearshape") { shell.path.append(Route.settings) }
             }
             // P4 section 1: "Planes near me" from the flight list (in the overflow menu).
             ToolbarItem(placement: .secondaryAction) {
@@ -47,9 +58,10 @@ struct FlightsScreen: View {
                 }
             }
         }
-        // Add flight floats over the list as a prominent capsule (Android's extended FAB).
+        // Add flight floats over the list as a prominent capsule (Android's extended FAB). The empty state has its
+        // own buttons, so it hides there (the toolbar keeps a way in).
         .overlay(alignment: .bottomTrailing) {
-            if store != nil {
+            if let store, !store.state.isEmpty {
                 Button {
                     shell.path.append(Route.add(AddFlightPrefill()))
                 } label: {
@@ -86,6 +98,7 @@ struct FlightsScreen: View {
                 await store?.reload(session: shell.session)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         // Background and app-open checks, Not now and the sign-out wipe change suggestions behind this screen.
         .onChange(of: shell.gmailRevision) { Task { await gmail?.refresh() } }
         .onChange(of: scenePhase) { _, phase in
@@ -96,30 +109,36 @@ struct FlightsScreen: View {
     @ViewBuilder
     private func flights(_ store: FlightsStore) -> some View {
         if store.state.isEmpty {
-            VStack(spacing: 0) {
-                if shell.session == .notConfigured {
-                    banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+            ScrollView {
+                VStack(spacing: 0) {
+                    if showsDeveloperBanner {
+                        banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                    }
+                    if let gmail, !gmail.state.suggestions.isEmpty {
+                        FoundInGmailCard(shell: shell, store: gmail)
+                            .flyCard(padding: 12)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 16)
+                    }
+                    // Calendar import v2: new flights found by the quiet re-scan, under the Gmail card.
+                    if !shell.calendarImport.bannerEntries.isEmpty {
+                        calendarBanner(store)
+                            .flyCard(padding: 12)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 16)
+                    }
+                    empty
                 }
-                if let gmail, !gmail.state.suggestions.isEmpty {
-                    FoundInGmailCard(shell: shell, store: gmail)
-                        .padding(.horizontal, 16)
-                        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 12))
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Add flight"), systemImage: "plus") { shell.path.append(Route.add(AddFlightPrefill())) }
                 }
-                // Calendar import v2: new flights found by the quiet re-scan, under the Gmail card.
-                if !shell.calendarImport.bannerEntries.isEmpty {
-                    calendarBanner(store)
-                        .flyCard(padding: 12)
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
-                }
-                empty
             }
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    if shell.session == .notConfigured {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if showsDeveloperBanner {
                         banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
                     }
                     if let gmail, !gmail.state.suggestions.isEmpty {
@@ -148,31 +167,32 @@ struct FlightsScreen: View {
                         FlightListSkeleton()
                             .transition(.opacity)
                     }
+                    // One hero for the next flight; the list never repeats it (docs/UI_LIVELY_SPEC.md 5.1).
                     if let next = store.state.next {
-                        let source = "next:\(next.card.flightId)"
+                        let source = "card:\(next.card.flightId)"
                         NextFlightCard(next: next) { open(next.card.flightId, from: source) }
-                            .flightZoomSource(id: source)
+                            .flightZoomSource(id: source, cornerRadius: 20)
                             .heroScrollEffect()
+                            .id(next.card.flightId)
+                            .transition(.opacity)
                     }
                     if !store.state.upcoming.isEmpty {
-                        FlyCaption(text: String(localized: "Upcoming"))
-                            .padding(.top, 12)
-                        ForEach(store.state.upcoming, id: \.flightId) { card in
-                            flightCard(card)
-                        }
+                        FlyCaption(text: store.state.next == nil ? String(localized: "Upcoming") : String(localized: "Later"))
+                            .padding(.top, 8)
+                        rowGroup(store.state.upcoming, isPast: false)
                     }
                     if !store.state.past.isEmpty {
                         FlyCaption(text: String(localized: "Past"))
-                            .padding(.top, 12)
-                        ForEach(store.state.past, id: \.flightId) { card in
-                            flightCard(card)
-                        }
+                            .padding(.top, 8)
+                        rowGroup(store.state.past, isPast: true)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, horizontalGutter)
                 .padding(.top, 8)
                 // Room for the floating Add flight button over the last card.
                 .padding(.bottom, 96)
+                // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
                 // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
                 .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
                 .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
@@ -202,12 +222,32 @@ struct FlightsScreen: View {
         )
     }
 
-    /// A flight card in the list: zooms into its detail, and fades a little at the scroll edges.
-    private func flightCard(_ card: FlightCard) -> some View {
-        let source = "card:\(card.flightId)"
-        return FlightCardView(card: card) { open(card.flightId, from: source) }
-            .flightZoomSource(id: source)
-            .cardScrollEffect()
+    /// Compact rows in one card, hairlines between them (inset past the plane badge). Each row zooms into its detail.
+    private func rowGroup(_ cards: [FlightCard], isPast: Bool) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(cards.enumerated()), id: \.element.flightId) { index, card in
+                let source = "card:\(card.flightId)"
+                FlightRowView(card: card, isPast: isPast) { open(card.flightId, from: source) }
+                    .flightZoomSource(id: source)
+                if index < cards.count - 1 {
+                    Hairline().padding(.leading, 72)
+                }
+            }
+        }
+        .flyCard(padding: 0)
+        .cardScrollEffect()
+    }
+
+    /// 16 pt, or 20 pt on wide phones (400 pt and up).
+    private var horizontalGutter: CGFloat { screenWidth >= 400 ? 20 : 16 }
+
+    /// "No server address" is a developer note: DEBUG builds only.
+    private var showsDeveloperBanner: Bool {
+        #if DEBUG
+        return shell.session == .notConfigured
+        #else
+        return false
+        #endif
     }
 
     /// Opens the detail zooming out of the tapped card; a plain push with Reduce Motion.
@@ -219,37 +259,56 @@ struct FlightsScreen: View {
         state.isLoading && state.next == nil && state.upcoming.isEmpty && state.past.isEmpty
     }
 
+    /// The empty state (docs/UI_LIVELY_SPEC.md 5.6): a still route arc, the headline in serif, one primary button and
+    /// two equal secondary ones.
     private var empty: some View {
         VStack(spacing: 16) {
+            RouteArc(progress: 0.55, depCode: "", arrCode: "", height: 120, showsCodes: false)
+                .frame(maxWidth: 260)
+                .padding(.bottom, 8)
             Text(String(localized: "No flights yet"))
-                .font(FlyFont.serif(28, relativeTo: .title))
+                .font(FlyFont.serif(24, relativeTo: .title2))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
             Text(String(localized: "Add a flight number, or import a ticket, and Airbourne will watch the gate, delays and baggage belt."))
                 .font(FlyFont.sans(16, relativeTo: .body))
+                .foregroundStyle(FlyColor.ink)
                 .multilineTextAlignment(.center)
             // Calendar import v2 section 7.1: "Find my flights" (free; asks for calendar access only on the next tap).
             Text(String(localized: "Already booked? We can find it in your calendar."))
                 .font(FlyFont.sans(15, relativeTo: .subheadline))
                 .foregroundStyle(FlyColor.muted)
                 .multilineTextAlignment(.center)
-                .padding(.top, 8)
             Button {
                 shell.path.append(Route.calendarImport)
             } label: {
                 Label(String(localized: "Find my flights"), systemImage: "calendar")
-                    .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
+                    .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
             .foregroundStyle(FlyColor.paper)
-            .hitTarget()
-            ImportTicketButton(shell: shell)
+            .controlSize(.large)
+            .padding(.top, 8)
+            // Two equal buttons side by side; stacked at accessibility text sizes so neither label is squeezed.
+            let secondaryLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            secondaryLayout {
+                ImportTicketButton(shell: shell, expands: true)
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                Button {
+                    shell.path.append(Route.scanBoardingPass)
+                } label: {
+                    Text(String(localized: "Scan boarding pass"))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
                 .buttonStyle(.bordered)
-                .hitTarget()
-            Button(String(localized: "Scan boarding pass")) { shell.path.append(Route.scanBoardingPass) }
-                .buttonStyle(.bordered)
-                .hitTarget()
+                .buttonBorderShape(.capsule)
+            }
+            .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
+            .tint(FlyColor.primary)
         }
         .padding(24)
     }
@@ -570,7 +629,7 @@ struct AddFlightScreen: View {
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
                     FlyCaption(text: "\(query.flight) · \(FlightTimeFormat.weekdayDayMonth(query.date))")
-                    // "Is this *your flight*?" with the key words in terracotta italic, as on Android.
+                    // "Is this *your flight*?" with the key words in slate italic, as on Android.
                     Group {
                         if legs.count == 1 {
                             Text("Is this \(Text(String(localized: "your flight")).font(FlyFont.serifItalic(28, relativeTo: .title)).foregroundStyle(FlyColor.accent))?")
@@ -661,6 +720,10 @@ struct DetailScreen: View {
     @ObservedObject var shell: AppShell
     let flightId: String
     @State private var store: DetailStore?
+    /// P3 intel (timeline tree and insights) and wave 2 extras (prepare, Add to calendar, friends): owned here so the
+    /// sections they feed can sit anywhere in the phase's order and still share one load.
+    @State private var intel: FlightIntelStore?
+    @State private var extras: FlightExtrasStore?
     @State private var live: Bool? // nil = Live Activity not offered for this flight
     @State private var shareText: String?
     @State private var shareChoice = false
@@ -681,61 +744,17 @@ struct DetailScreen: View {
                                     .labelStyle(.iconOnly)
                                     .hitTarget()
                             }
-                            .padding(12)
-                            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 12))
+                            .flyCard(padding: 12)
                         }
                         header(detail, trial: store.state.proAccess == .trial)
-                        statusCard(detail)
-                        if let card = store.state.checkin {
-                            CheckinCardView(card: card) { url in openURL(url) }
-                        }
-                        if let map = store.state.map {
-                            FlightMapCard(model: map).flyCard(padding: 12)
-                        }
-                        LegCard(title: String(localized: "Departure"), end: detail.departure, isDeparture: true)
-                        LegCard(title: String(localized: "Arrival"), end: detail.arrival, isDeparture: false)
-                        Text(String(localized: "Times are local to each airport."))
-                            .font(FlyFont.sans(12, relativeTo: .caption))
-                            .foregroundStyle(FlyColor.muted)
-                            .padding(.top, -8)
-                        // P4: terminal maps and ground radar for both airports, planes near the flight.
-                        P4AirportLinksView(shell: shell, flightId: flightId, revision: detail.card.asOf)
-                        if !store.state.airportHealth.isEmpty {
-                            AirportHealthCard(
-                                rows: store.state.airportHealth,
-                                showProUpsell: !store.state.proAccess.unlocked && !shell.p3.crewMode
-                            ) { shell.path.append(Route.paywall) }
-                        }
-                        proInsight(detail.proInsight)
-                        // P2 wave 2: when to leave, arrival forecast, add to calendar, share with friends.
-                        FlightExtrasView(
-                            shell: shell, flightId: flightId,
-                            proAccess: store.state.isLoading ? nil : store.state.proAccess,
-                            revision: detail.card.asOf
+                        // docs/UI_LIVELY_SPEC.md 7.1: the order follows the phase; the belt hero leads after landing.
+                        let card = detail.card
+                        let order = detailSectionOrder(
+                            phase: card.phase, arrivalActive: card.arrivalMoment.isActive, isCancelled: card.phase == .cancelled
                         )
-                        // P3 B12: crew see block time (off-block to on-block).
-                        if shell.p3.crewMode {
-                            CrewBlockTimeView(shell: shell, flightId: flightId, revision: detail.card.asOf)
+                        ForEach(order, id: \.self) { section in
+                            self.section(section, detail: detail, store: store)
                         }
-                        // P3: timeline, delay and gate prediction, taxi times, aircraft, connections, trends.
-                        FlightIntelView(
-                            shell: shell, flightId: flightId,
-                            proAccess: store.state.isLoading ? nil : store.state.proAccess,
-                            revision: detail.card.asOf
-                        )
-                        if detail.trackingState == .tracked {
-                            BookingCard(
-                                pnr: detail.booking?.pnr, seat: detail.booking?.seat, cabin: detail.booking?.cabin.map(cabinName)
-                            ) {
-                                Task { await store.beginEditing() }
-                            }
-                            shareCard(store)
-                        } else if let booking = detail.booking, !booking.isEmpty {
-                            Text(bookingSummary(booking))
-                                .font(FlyFont.sans(14, relativeTo: .footnote))
-                                .flyCard()
-                        }
-                        alertsCard(detail, store: store)
                         if detail.trackingState == .tracked {
                             Button(String(localized: "Stop tracking"), role: .destructive) {
                                 Task {
@@ -744,6 +763,7 @@ struct DetailScreen: View {
                                 }
                             }
                             .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
                             // PaperScreen's ink foreground would otherwise hide the destructive red.
                             .foregroundStyle(FlyColor.cancelled)
                             .frame(maxWidth: .infinity)
@@ -753,6 +773,9 @@ struct DetailScreen: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+                    // A new phase reorders the sections (instant with Reduce Motion).
+                    .motionAnimation(FlyMotion.standard, value: detail.card.phase)
+                    .motionAnimation(FlyMotion.standard, value: detail.card.arrivalMoment.isActive)
                 }
             } else if store?.state.isLoading == false {
                 Text(String(localized: "This flight is not on this phone."))
@@ -769,7 +792,7 @@ struct DetailScreen: View {
         // The skeleton cross-fades into the flight once it has loaded (instant with Reduce Motion).
         .motionAnimation(FlyMotion.standard, value: store?.state.detail == nil)
         .navigationTitle(store?.state.detail?.card.designator ?? String(localized: "Flight"))
-        // The header in the page shows the flight number large; the bar keeps it small for context.
+        // The header in the page shows the route large; the bar keeps the flight number small for context.
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding(
             get: { store?.state.editor != nil },
@@ -802,7 +825,12 @@ struct DetailScreen: View {
                 activity = ActivityText(text: text)
             }
         }
-        .onChange(of: shell.pro.state) { Task { await store?.reload() } }
+        .onChange(of: shell.pro.state) {
+            // After a purchase everything Pro is asked again.
+            intel?.proChanged()
+            extras?.proChanged()
+            Task { await store?.reload() }
+        }
         .task {
             if store == nil {
                 store = DetailStore(model: FlightDetailScreenModel(
@@ -821,11 +849,104 @@ struct DetailScreen: View {
                 await store?.reload()
             }
         }
+        // P3 intel and wave 2 extras follow every re-render of the flight (refresh, push, the minute tick).
+        .task(id: ExtrasKey(revision: store?.state.detail?.card.asOf, access: proAccess)) {
+            guard store?.state.detail != nil else { return }
+            if intel == nil { intel = FlightIntelStore(shell: shell, flightId: flightId) }
+            if extras == nil { extras = FlightExtrasStore(shell: shell, flightId: flightId) }
+            await intel?.update(access: proAccess)
+            await extras?.update(access: proAccess)
+        }
         .onChange(of: store?.state.isClosed) { _, closed in if closed == true { dismiss() } }
     }
 
-    /// Airline and date, then the route large in serif (Android's detail header; the flight number is in the bar);
-    /// the trial badge and the tracking state under it.
+    /// Pro on this flight; nil while the detail screen has not worked it out.
+    private var proAccess: FlightProAccess? {
+        guard let store, !store.state.isLoading else { return nil }
+        return store.state.proAccess
+    }
+
+    private struct ExtrasKey: Equatable {
+        var revision: Date?
+        var access: FlightProAccess?
+    }
+
+    @ViewBuilder
+    private func section(_ section: DetailSection, detail: FlightDetailModel, store: DetailStore) -> some View {
+        let crew = shell.p3.crewMode
+        switch section {
+        case .arrival:
+            ArrivalHeroContent(card: detail.card, moment: detail.card.arrivalMoment) {
+                shell.path.append(Route.terminalMap(TerminalMapRequest(
+                    iata: detail.arrival.code,
+                    belt: info(detail.arrival, .baggageBelt),
+                    terminal: info(detail.arrival, .arrTerminal)
+                )))
+            }
+            .heroCard(tint: .landed)
+        case .status:
+            statusCard(detail)
+        case .checkin:
+            if let card = store.state.checkin {
+                CheckinCardView(card: card) { url in openURL(url) }
+            }
+        case .timeline:
+            FlightIntelView(
+                shell: shell, flightId: flightId, part: .timeline, store: intel, proAccess: proAccess,
+                revision: detail.card.asOf, checkinURL: store.state.checkin?.url
+            )
+        case .map:
+            if let map = store.state.map {
+                FlightMapCard(model: map).flyCard(padding: 12)
+            }
+        case .legs:
+            VStack(alignment: .leading, spacing: 16) {
+                LegCard(title: String(localized: "Departure"), end: detail.departure, isDeparture: true)
+                LegCard(title: String(localized: "Arrival"), end: detail.arrival, isDeparture: false)
+                Text(String(localized: "Times are local to each airport."))
+                    .font(FlyFont.sans(12, relativeTo: .caption))
+                    .foregroundStyle(FlyColor.muted)
+                    .padding(.top, -8)
+            }
+        case .airportLinks:
+            // P4: terminal maps and ground radar for both airports, planes near the flight.
+            P4AirportLinksView(shell: shell, flightId: flightId, revision: detail.card.asOf)
+        case .airportHealth:
+            if !store.state.airportHealth.isEmpty {
+                AirportHealthCard(
+                    rows: store.state.airportHealth,
+                    showProUpsell: !store.state.proAccess.unlocked && !crew
+                ) { shell.path.append(Route.paywall) }
+            }
+        case .prepare:
+            // P2 wave 2: when to leave and the arrival forecast.
+            FlightExtrasView(shell: shell, store: extras)
+        case .insights:
+            VStack(alignment: .leading, spacing: 16) {
+                proInsight(detail.proInsight)
+                // P3 B12: crew see block time (off-block to on-block).
+                if crew {
+                    CrewBlockTimeView(shell: shell, flightId: flightId, revision: detail.card.asOf)
+                }
+                // P3: delay and gate prediction, taxi times, aircraft, connections, trends.
+                FlightIntelView(
+                    shell: shell, flightId: flightId, part: .insights, store: intel, proAccess: proAccess,
+                    revision: detail.card.asOf
+                )
+            }
+        case .yourTrip:
+            yourTripCard(detail, store: store)
+        case .alerts:
+            alertsCard(detail, store: store)
+        }
+    }
+
+    private func info(_ end: EndpointModel, _ field: FlightField) -> String? {
+        end.info.first { $0.field == field }?.value
+    }
+
+    /// Airline and date, then the route in serif (the flight number is in the bar); the trial badge and the tracking
+    /// state under it.
     private func header(_ detail: FlightDetailModel, trial: Bool) -> some View {
         let card = detail.card
         let route = String(localized: "\(card.depCity) to \(card.arrCity)")
@@ -833,8 +954,8 @@ struct DetailScreen: View {
             Text(verbatim: ([card.airlineName, flightDateText(card.departureDate, card.departureDay)] as [String?]).compactMap { $0 }.joined(separator: " · "))
                 .font(FlyFont.sans(15, relativeTo: .subheadline))
                 .foregroundStyle(FlyColor.muted)
-            Text(route)
-                .font(FlyFont.serif(36, relativeTo: .largeTitle))
+            Text(verbatim: "\(card.depCity) → \(card.arrCity)")
+                .font(FlyFont.serif(24, relativeTo: .title2))
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(verbatim: "\(card.designator), \(route)"))
@@ -860,7 +981,8 @@ struct DetailScreen: View {
             .padding(.top, 6)
     }
 
-    /// The italic serif status word, what it means, the progress while airborne, flight time and distance.
+    /// The italic serif status word, what it means, the progress while airborne, flight time and distance. On the
+    /// detail screen the timeline's "now" group has the one live pulse, so the progress chip stays still.
     private func statusCard(_ detail: FlightDetailModel) -> some View {
         let card = detail.card
         return VStack(alignment: .leading, spacing: 12) {
@@ -873,7 +995,8 @@ struct DetailScreen: View {
             if let progress = card.progress {
                 FlightProgressLine(
                     progress: progress, source: card.progressSource,
-                    remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) }
+                    remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) },
+                    livePulse: false
                 )
             }
             if let updatedAt = card.updatedAt {
@@ -912,6 +1035,8 @@ struct DetailScreen: View {
                     .font(FlyFont.serifItalic(18, relativeTo: .headline))
                 Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                     .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(FlyColor.primary)
                     .hitTarget()
             }
             .flyCard()
@@ -933,52 +1058,110 @@ struct DetailScreen: View {
         }
     }
 
-    private func shareCard(_ store: DetailStore) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            FlyCaption(text: String(localized: "Share flight"))
-            Text(String(localized: "Family can follow this flight live in the browser, no app needed. Your PNR and seat are never shared."))
-                .font(FlyFont.sans(14, relativeTo: .subheadline))
-                .foregroundStyle(FlyColor.muted)
+    private enum TripRow: Hashable {
+        case booking, calendar, friends, share
+    }
+
+    /// "YOUR TRIP" (docs/UI_LIVELY_SPEC.md 7.2): booking, Add to calendar, the friends switch and Share, each a
+    /// full-width row with hairlines between. Nothing new: the same actions as before, in one place.
+    @ViewBuilder
+    private func yourTripCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
+        let tracked = detail.trackingState == .tracked
+        let candidates: [TripRow?] = [
+            tracked || detail.booking.map { !$0.isEmpty } == true ? TripRow.booking : nil,
+            extras?.flight?.bestDeparture != nil ? TripRow.calendar : nil,
+            extras?.share.share != nil ? TripRow.friends : nil,
+            tracked ? TripRow.share : nil,
+        ]
+        let rows = candidates.compactMap { $0 }
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                FlyCaption(text: String(localized: "Your trip"))
+                    .padding(.bottom, 6)
+                ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                    tripRow(row, detail: detail, store: store, tracked: tracked)
+                    if index < rows.count - 1 { Hairline().padding(.leading, 36) }
+                }
+            }
+            .flyCard()
+        }
+    }
+
+    @ViewBuilder
+    private func tripRow(_ row: TripRow, detail: FlightDetailModel, store: DetailStore, tracked: Bool) -> some View {
+        switch row {
+        case .booking:
+            let summary = detail.booking.flatMap { $0.isEmpty ? nil : bookingSummary($0) }
+            if tracked {
+                Button {
+                    Task { await store.beginEditing() }
+                } label: {
+                    TripRowLabel(
+                        title: String(localized: "Your booking"), systemImage: "ticket",
+                        detail: summary ?? String(localized: "Add PNR, seat and cabin")
+                    )
+                }
+                .buttonStyle(PressableCardStyle())
+                .accessibilityHint(String(localized: "Edit booking details"))
+            } else if let summary {
+                TripRowLabel(title: String(localized: "Your booking"), systemImage: "ticket", detail: summary, showsChevron: false)
+                    .accessibilityElement(children: .combine)
+            }
+        case .calendar:
+            if let flight = extras?.flight {
+                AddToCalendarRow(flight: flight)
+            }
+        case .friends:
+            if let extras {
+                FriendsCanSeeRow(store: extras)
+            }
+        case .share:
             Button {
                 Task { await store.share() }
             } label: {
                 HStack(spacing: 8) {
-                    if store.state.isSharing { ProgressView().tint(FlyColor.paper) }
-                    Label(String(localized: "Share flight"), systemImage: "square.and.arrow.up")
+                    TripRowLabel(
+                        title: String(localized: "Share flight"), systemImage: "square.and.arrow.up",
+                        detail: String(localized: "Family can follow this flight live in the browser, no app needed. Your PNR and seat are never shared."),
+                        showsChevron: !store.state.isSharing
+                    )
+                    if store.state.isSharing { ProgressView() }
                 }
-                .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
             }
-            .buttonStyle(.borderedProminent)
-            .foregroundStyle(FlyColor.paper)
+            .buttonStyle(PressableCardStyle())
             .disabled(store.state.isSharing)
-            .hitTarget()
         }
-        .flyCard()
     }
 
-    /// The alert switches, grouped at the bottom, with the Lock Screen (Live Activity) control.
+    /// The alert switches, grouped by where they happen on the journey, with the Lock Screen (Live Activity) control.
     @ViewBuilder
     private func alertsCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
         let showsLive = detail.trackingState == .tracked && live != nil
         if !detail.alerts.isEmpty || showsLive {
             VStack(alignment: .leading, spacing: 8) {
                 FlyCaption(text: String(localized: "Alerts for this flight"))
-                ForEach(detail.alerts, id: \.group) { toggle in
-                    Toggle(isOn: Binding(
-                        get: { toggle.enabled },
-                        set: { value in Task { await store.setAlert(toggle.group, value) } }
-                    )) {
-                        Text(alertTitle(toggle.group))
-                            .font(FlyFont.sans(16, relativeTo: .body))
-                            .foregroundStyle(toggle.locked ? FlyColor.muted : FlyColor.ink)
+                ForEach(alertJourneySections(detail.alerts)) { section in
+                    Text(journeyTitle(section.journey))
+                        .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+                        .textCase(.uppercase)
+                        .tracking(1.2)
+                        .foregroundStyle(FlyColor.muted)
+                        .padding(.top, 8)
+                        .accessibilityAddTraits(.isHeader)
+                    ForEach(section.toggles, id: \.group) { toggle in
+                        AlertToggleRow(
+                            toggle: toggle,
+                            set: { value in Task { await store.setAlert(toggle.group, value) } },
+                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                        )
+                        if toggle.group != section.toggles.last?.group { Hairline() }
                     }
-                    .disabled(toggle.locked)
-                    .hitTarget()
-                    if toggle.group != detail.alerts.last?.group { Hairline() }
                 }
                 if detail.alerts.contains(where: \.locked) {
                     Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(FlyColor.primary)
                         .hitTarget()
                 }
                 // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
@@ -990,10 +1173,14 @@ struct DetailScreen: View {
                             Task { await toggleLive(live) }
                         }
                         .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(FlyColor.primary)
                         .hitTarget()
                     } else {
                         Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
                             .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .tint(FlyColor.primary)
                             .hitTarget()
                     }
                 }
@@ -1211,8 +1398,8 @@ private func detailMessage(_ message: FlightDetailMessage) -> String {
     }
 }
 
-/// Airbourne Pro in Settings: the current plan, or a way to Pro.
-private struct ProSettingsSection: View {
+/// Airbourne Pro in Settings → Account & plan: the current plan, or a way to Pro.
+struct ProSettingsSection: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
@@ -1235,159 +1422,6 @@ private struct ProSettingsSection: View {
             }
         }
         .task { await shell.pro.reload() }
-    }
-}
-
-struct SettingsScreen: View {
-    @ObservedObject var shell: AppShell
-    @State private var store: SettingsStoreBox?
-    @State private var gmail: GmailImportStore?
-    @State private var testAlertSending = false
-    @State private var testAlertText: String?
-    @State private var alertPrefs: AlertPrefsStore?
-    @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
-
-    var body: some View {
-        PaperScreen {
-            Form {
-                if let store {
-                    Section(String(localized: "Account")) {
-                        Text(accountText(store.state.account))
-                        if case .anonymous = store.state.account, store.state.googleConfigured {
-                            Button(store.state.linking ? String(localized: "Linking…") : String(localized: "Link Google account")) {
-                                Task { await link(store) }
-                            }
-                            .hitTarget()
-                        }
-                        if store.state.message == .googleInUse {
-                            Button(String(localized: "Sign in to that Google account")) {
-                                Task {
-                                    await store.signInPending()
-                                    await gmail?.refresh()
-                                }
-                            }
-                            .hitTarget()
-                        }
-                        if let message = store.state.message { Text(settingsMessage(message)) }
-                        Button(String(localized: "Sign out")) {
-                            Task {
-                                await store.signOut()
-                                await gmail?.refresh()
-                            }
-                        }
-                        .hitTarget()
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    ProSettingsSection(shell: shell)
-                        .listRowBackground(FlyColor.paperRaised)
-                    Section(String(localized: "Appearance")) {
-                        Picker(String(localized: "Appearance"), selection: $appearance) {
-                            Text(String(localized: "System")).tag(Appearance.system)
-                            Text(String(localized: "Light")).tag(Appearance.light)
-                            Text(String(localized: "Dark")).tag(Appearance.dark)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    Section(String(localized: "Alerts for flights you add next")) {
-                        ForEach(store.state.alerts, id: \.group) { toggle in
-                            Toggle(alertTitle(toggle.group), isOn: Binding(
-                                get: { toggle.enabled },
-                                set: { value in Task { await store.setAlert(toggle.group, value) } }
-                            ))
-                            .disabled(toggle.locked)
-                        }
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    if let alertPrefs { AlertPrefsSection(store: alertPrefs) }
-                    Wave2SettingsSection(shell: shell)
-                        .listRowBackground(FlyColor.paperRaised)
-                    CalendarSettingsSection(shell: shell)
-                        .listRowBackground(FlyColor.paperRaised)
-                    // Calendar import v2 section 7.6: auto-pickup, access and Scan again.
-                    CalendarImportSettingsSection(shell: shell, center: shell.calendarImport)
-                        .listRowBackground(FlyColor.paperRaised)
-                    // P3: crew mode, Passport sharing, family.
-                    P3SettingsSection(shell: shell)
-                        .listRowBackground(FlyColor.paperRaised)
-                    // P4: planes near me, TripIt, gift codes.
-                    P4SettingsSection(shell: shell)
-                    Section(String(localized: "Ticket reading")) {
-                        Toggle(String(localized: "Allow cloud reading when the phone cannot read the ticket"), isOn: Binding(
-                            get: { store.state.cloudConsent },
-                            set: { value in Task { await store.setConsent(value) } }
-                        ))
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    if let gmail {
-                        GmailSettingsSection(store: gmail)
-                            .listRowBackground(FlyColor.paperRaised)
-                    }
-                    Section(String(localized: "Notifications")) {
-                        Text(pushText(store.state.push))
-                        Text(healthText(store.state.health))
-                        Button(String(localized: "Open notification settings")) {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                                UIApplication.shared.open(url)
-                            }
-                        }
-                        .hitTarget()
-                        Button(testAlertSending ? String(localized: "Sending…") : String(localized: "Send a test alert")) {
-                            Task {
-                                testAlertSending = true
-                                testAlertText = await TestAlert.send(client: shell.stack.client, push: shell.push)
-                                testAlertSending = false
-                            }
-                        }
-                        .disabled(testAlertSending)
-                        .hitTarget()
-                        if let testAlertText { Text(testAlertText) }
-                    }
-                    .listRowBackground(FlyColor.paperRaised)
-                    Section { Text(String(localized: "Airbourne \(store.state.versionName)")) }
-                    .listRowBackground(FlyColor.paperRaised)
-                }
-            }
-            .scrollContentBackground(.hidden)
-        }
-        .navigationTitle(String(localized: "Settings"))
-        // P4 section 2: an `airbourne://tripit/...` link while Settings is on top refreshes it in place.
-        .onAppear { shell.p4.settingsVisible = true }
-        .onDisappear { shell.p4.settingsVisible = false }
-        .task {
-            if store == nil {
-                let model = SettingsModel(
-                    auth: shell.auth, profiles: shell.profiles, settings: shell.settings, alerts: shell.settings,
-                    health: LiveHealth(), push: shell.push, clock: shell.clock,
-                    googleConfigured: AppConfig.isGoogleConfigured, versionName: AppConfig.versionName
-                )
-                store = SettingsStoreBox(model: model)
-            }
-            if AppConfig.isGmailImportEnabled, gmail == nil { gmail = GmailImportStore(model: shell.gmailModel()) }
-            if alertPrefs == nil {
-                alertPrefs = AlertPrefsStore(model: AlertPrefsModel(repository: shell.alertPrefs, deviceTz: { TimeZone.current.identifier }))
-            }
-            await gmail?.refresh()
-            await store?.load()
-            await alertPrefs?.load()
-        }
-    }
-
-    private func link(_ store: SettingsStoreBox) async {
-        guard store.beginLink() else { return }
-        switch await GoogleLinker.token() {
-        case .success(let token):
-            await store.link(token.idToken)
-        case .failure(.cancelled):
-            store.cancel()
-        case .failure(.missingCredential):
-            store.fail(missing: true)
-        case .failure(.notConfigured):
-            store.fail(missing: false)
-        case .failure(.failed):
-            store.fail(missing: false)
-        }
     }
 }
 
@@ -1614,7 +1648,7 @@ func dayText(_ day: RelativeDay) -> String {
     }
 }
 
-private func alertTitle(_ group: AlertGroup) -> String {
+func alertTitle(_ group: AlertGroup) -> String {
     switch group {
     case .delays: String(localized: "Delays and schedule changes")
     case .gate: String(localized: "Gate and terminal")
@@ -1651,7 +1685,7 @@ private func trackText(_ problem: TrackProblem?) -> String {
     }
 }
 
-private func accountText(_ account: AccountKind) -> String {
+func accountText(_ account: AccountKind) -> String {
     switch account {
     case .loading: String(localized: "Loading…")
     case .notConfigured: String(localized: "Backend not configured.")
@@ -1661,7 +1695,7 @@ private func accountText(_ account: AccountKind) -> String {
     }
 }
 
-private func settingsMessage(_ message: SettingsMessage) -> String {
+func settingsMessage(_ message: SettingsMessage) -> String {
     switch message {
     case .noGoogleCredential: String(localized: "No Google account was chosen.")
     case .googleNotConfigured: String(localized: "Google sign-in is not configured in this build.")
@@ -1673,7 +1707,7 @@ private func settingsMessage(_ message: SettingsMessage) -> String {
     }
 }
 
-private func pushText(_ push: PushAvailability) -> String {
+func pushText(_ push: PushAvailability) -> String {
     switch push {
     case .checking: String(localized: "Checking push…")
     case .notConfigured: String(localized: "Push is not configured. Add GoogleService-Info.plist from the Firebase project. The app still runs.")
@@ -1681,7 +1715,7 @@ private func pushText(_ push: PushAvailability) -> String {
     }
 }
 
-private func healthText(_ health: NotificationHealth) -> String {
+func healthText(_ health: NotificationHealth) -> String {
     switch health.authorization {
     case .notDetermined: return String(localized: "Notifications have not been requested yet.")
     case .denied: return String(localized: "Notifications are off.")

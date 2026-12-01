@@ -109,7 +109,7 @@ final class PresentationTests: XCTestCase {
             TrackedFlightDetails(tracking: sampleTracking(flightId: soon.id), flight: soon),
             TrackedFlightDetails(tracking: sampleTracking(id: "t2", flightId: landed.id), flight: landed),
         ], now: parseInstant("2026-11-22T10:00:00Z")!)
-        XCTAssertEqual(sections.upcoming.map(\.flightId), [soon.id])
+        XCTAssertEqual(sections.upcoming.map(\.flightId), [], "the hero is not repeated in the list")
         XCTAssertEqual(sections.past.map(\.flightId), [landed.id])
         XCTAssertEqual(sections.next?.card.flightId, soon.id)
     }
@@ -207,8 +207,9 @@ final class ViewModelTests: XCTestCase {
         repo.tracked = [TrackedFlightDetails(tracking: sampleTracking(flightId: flight.id), flight: flight)]
         let model = FlightsModel(flights: repo, clock: ManualClock(parseInstant("2026-11-22T10:00:00Z")!))
         await model.reload(session: .signedIn(userId: "u", isAnonymous: true, email: nil))
-        XCTAssertEqual(model.state.upcoming.count, 1)
-        XCTAssertEqual(model.state.next?.countdown, model.state.upcoming[0].countdown)
+        XCTAssertEqual(model.state.upcoming.count, 0, "the one flight is the hero, not repeated in the list")
+        XCTAssertFalse(model.state.isEmpty)
+        XCTAssertEqual(model.state.next?.countdown, model.state.next?.card.countdown)
         await model.archive(flightId: flight.id, session: .signedIn(userId: "u", isAnonymous: true, email: nil))
         XCTAssertEqual(model.state.message, .archived(flight.id))
     }

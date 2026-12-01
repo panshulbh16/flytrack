@@ -37,42 +37,42 @@ data class TerminalPalette(
 ) {
     companion object {
         val Light = TerminalPalette(
-            ground = "#EAEEE1", // surfaceContainerHigh
-            apron = "#D6DCCF", // outlineVariant
-            runway = "#768775", // outline
-            taxiway = "#C2D0C1", // map graticule
-            terminalFill = "#FBFAF5", // raised rows
-            terminalOutline = "#244735", // ink / primary
-            beltFill = "#D9DFC8", // primaryContainer
-            jetBridge = "#768775",
-            gateFill = "#F6F5EF", // paper
-            gateRing = "#C86842", // brand terracotta (decoration)
-            highlight = "#C86842",
-            poiFood = "#8D542D", // delayed text tone
-            poiToilets = "#5A6C5A", // muted
-            poiLounge = "#244735",
-            poiAtm = "#4C7B41", // on-time
-            poiPrayer = "#A34E2E", // accent text
-            poiOther = "#768775",
+            ground = "#ECEDF0", // pearl ground
+            apron = "#E4E6EA", // outlineVariant
+            runway = "#7F8794", // outline
+            taxiway = "#DDE0E5", // map graticule
+            terminalFill = "#FFFFFF", // raised surface
+            terminalOutline = "#1C2433", // midnight ink
+            beltFill = "#D9DCE1", // pearl highlight
+            jetBridge = "#7F8794",
+            gateFill = "#F7F4EE", // ivory paper
+            gateRing = "#8E96A3", // pearl accent line
+            highlight = "#4A6FA5", // active dusk blue: "your gate / your belt"
+            poiFood = "#855B22", // delayed text tone
+            poiToilets = "#5B6472", // slate
+            poiLounge = "#1C2433",
+            poiAtm = "#46725E", // on-time sage
+            poiPrayer = "#40639A", // active text
+            poiOther = "#7F8794",
         )
         val Dark = TerminalPalette(
-            ground = "#1B3329",
-            apron = "#2C473D",
-            runway = "#7A927E",
-            taxiway = "#4C6450",
-            terminalFill = "#1F3A2F",
-            terminalOutline = "#A0B99F",
-            beltFill = "#35533E",
-            jetBridge = "#7A927E",
-            gateFill = "#F6F4E7",
-            gateRing = "#DF754E",
-            highlight = "#DF754E",
-            poiFood = "#E8C98A",
-            poiToilets = "#C0CDBB",
-            poiLounge = "#A0B99F",
-            poiAtm = "#A9CFA0",
-            poiPrayer = "#E88A62",
-            poiOther = "#7A927E",
+            ground = "#141821",
+            apron = "#1F2430",
+            runway = "#666E7C",
+            taxiway = "#2A303C",
+            terminalFill = "#171B23",
+            terminalOutline = "#B4BAC4",
+            beltFill = "#3A404C",
+            jetBridge = "#666E7C",
+            gateFill = "#F2EEE6",
+            gateRing = "#B4BAC4",
+            highlight = "#8AA8D6",
+            poiFood = "#D9A65E",
+            poiToilets = "#A7ADB8",
+            poiLounge = "#E6E8EC",
+            poiAtm = "#7FB39A",
+            poiPrayer = "#8AA8D6",
+            poiOther = "#666E7C",
         )
 
         fun of(dark: Boolean): TerminalPalette = if (dark) Dark else Light
@@ -127,7 +127,7 @@ object TerminalMapStyle {
 
     fun style(dataUrl: String, palette: TerminalPalette, highlightGateRef: String?, highlightBeltId: String?): JsonObject = buildJsonObject {
         put("version", 8)
-        put("name", "HeyGate terminal map (offline)")
+        put("name", "Airbourne terminal map (offline)")
         putJsonObject("sources") {
             putJsonObject(SOURCE) {
                 put("type", "geojson")

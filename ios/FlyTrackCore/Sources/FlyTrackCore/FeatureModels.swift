@@ -17,7 +17,8 @@ public struct FlightsState: Equatable, Sendable {
     public var upcoming: [FlightCard]
     public var past: [FlightCard]
     public var message: FlightsMessage?
-    public var isEmpty: Bool { !isLoading && upcoming.isEmpty && past.isEmpty }
+    /// The hero flight is not in `upcoming`, so one tracked flight is never "empty".
+    public var isEmpty: Bool { !isLoading && next == nil && upcoming.isEmpty && past.isEmpty }
 
     public init(
         isLoading: Bool = true, isRefreshing: Bool = false, isBackendConfigured: Bool = true,

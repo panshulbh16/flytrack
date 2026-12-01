@@ -49,17 +49,17 @@ class FlightMapStyleTest {
 
     @Test
     fun `colours come from the design brief`() {
-        assertEquals("#E2E9DF", layer("ocean").paint("background-color"))
-        assertEquals("#3E6B56", layer("land").paint("fill-color"))
-        assertEquals("#C2D0C1", layer("graticule").paint("line-color"))
-        assertEquals("#DF754E", layer("route-flown").paint("line-color"))
-        assertEquals("#DF754E", layer("route-remaining").paint("line-color"))
-        assertEquals("#F6F5EF", layer("airports").paint("circle-color"))
-        assertEquals("#DF754E", layer("airports").paint("circle-stroke-color"))
+        assertEquals("#E9EBEF", layer("ocean").paint("background-color"))
+        assertEquals("#C9CED6", layer("land").paint("fill-color"))
+        assertEquals("#DDE0E5", layer("graticule").paint("line-color"))
+        assertEquals("#1C2433", layer("route-flown").paint("line-color"))
+        assertEquals("#1C2433", layer("route-remaining").paint("line-color"))
+        assertEquals("#FFFFFF", layer("airports").paint("circle-color"))
+        assertEquals("#8E96A3", layer("airports").paint("circle-stroke-color"))
 
         val dark = Json.parseToJsonElement(FlightMapStyle.styleJson(MapPalette.Dark)).jsonObject
             .getValue("layers").jsonArray.map { it.jsonObject }
-        assertEquals("#253E36", dark.first().getValue("paint").jsonObject.getValue("background-color").jsonPrimitive.content)
+        assertEquals("#141821", dark.first().getValue("paint").jsonObject.getValue("background-color").jsonPrimitive.content)
     }
 
     @Test

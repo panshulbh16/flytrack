@@ -106,18 +106,19 @@ class NextFlightWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = NextFlightWidget()
 }
 
-// docs/design-brief.md: warm paper, forest ink, terracotta accent; dark = night green (same values as ui/theme/Color.kt).
+// "Midnight & Pearl" (same values as ui/theme/Color.kt): ivory paper and midnight ink; dark = midnight and ivory.
 private object WidgetColors {
-    val background = ColorProvider(day = Color(0xFFF6F5EF), night = Color(0xFF182E25))
-    val ink = ColorProvider(day = Color(0xFF244735), night = Color(0xFFF6F4E7))
-    val muted = ColorProvider(day = Color(0xFF5A6C5A), night = Color(0xFFC0CDBB))
-    val accent = ColorProvider(day = Color(0xFFA34E2E), night = Color(0xFFE88A62))
+    val background = ColorProvider(day = Color(0xFFF7F4EE), night = Color(0xFF0E1117))
+    val ink = ColorProvider(day = Color(0xFF1C2433), night = Color(0xFFF2EEE6))
+    val muted = ColorProvider(day = Color(0xFF5B6472), night = Color(0xFFA7ADB8))
+    val accent = ColorProvider(day = Color(0xFF5B6472), night = Color(0xFFB4BAC4))
 
     fun tone(tone: FlightStatusTone): ColorProvider = when (tone) {
-        FlightStatusTone.ON_TIME -> ColorProvider(day = Color(0xFF4C7B41), night = Color(0xFFA9CFA0))
-        FlightStatusTone.DELAYED -> ColorProvider(day = Color(0xFF8D542D), night = Color(0xFFE8C98A))
-        FlightStatusTone.CANCELLED -> ColorProvider(day = Color(0xFFA34831), night = Color(0xFFF2BDA3))
-        FlightStatusTone.ACTIVE -> ColorProvider(day = Color(0xFFA34E2E), night = Color(0xFFE88A62))
+        FlightStatusTone.ON_TIME -> ColorProvider(day = Color(0xFF46725E), night = Color(0xFF7FB39A))
+        FlightStatusTone.DELAYED -> ColorProvider(day = Color(0xFF855B22), night = Color(0xFFD9A65E))
+        FlightStatusTone.CANCELLED -> ColorProvider(day = Color(0xFFA0464C), night = Color(0xFFD9848A))
+        FlightStatusTone.ACTIVE -> ColorProvider(day = Color(0xFF40639A), night = Color(0xFF8AA8D6))
+        FlightStatusTone.LANDED -> ink
         FlightStatusTone.ESTIMATED -> muted
     }
 }
@@ -173,6 +174,19 @@ private fun EmptyContent(context: Context) {
 
 @Composable
 private fun CompactFlight(context: Context, model: NextFlightWidgetModel.Upcoming) {
+    if (model.beltHero && model.gateBeltText != null) {
+        // Landed: the belt is the one thing that matters.
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = model.gateBeltText,
+                style = TextStyle(color = WidgetColors.ink, fontSize = 24.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+            )
+            Spacer(GlanceModifier.defaultWeight())
+            Text(text = model.route, style = TextStyle(color = WidgetColors.muted, fontSize = 13.sp), maxLines = 1)
+        }
+        return
+    }
     Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = model.route,
@@ -209,11 +223,21 @@ private fun RegularFlight(context: Context, model: NextFlightWidgetModel.Upcomin
         )
     }
     Spacer(GlanceModifier.height(4.dp))
-    Text(
-        text = model.route,
-        style = TextStyle(color = WidgetColors.ink, fontSize = 22.sp, fontWeight = FontWeight.Medium),
-        maxLines = 1,
-    )
+    if (model.beltHero && model.gateBeltText != null) {
+        // Landed with a belt: the belt leads in big type, the route steps back.
+        Text(
+            text = model.gateBeltText,
+            style = TextStyle(color = WidgetColors.ink, fontSize = 34.sp, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+        )
+        Text(text = model.route, style = TextStyle(color = WidgetColors.muted, fontSize = 14.sp), maxLines = 1)
+    } else {
+        Text(
+            text = model.route,
+            style = TextStyle(color = WidgetColors.ink, fontSize = 22.sp, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+        )
+    }
     Text(
         text = if (model.estimated) {
             model.statusText + context.getString(R.string.live_separator) + context.getString(R.string.live_estimated)
@@ -229,7 +253,7 @@ private fun RegularFlight(context: Context, model: NextFlightWidgetModel.Upcomin
             Text(text = it, style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1)
         }
         Spacer(GlanceModifier.defaultWeight())
-        model.gateBeltText?.let {
+        model.gateBeltText?.takeUnless { model.beltHero }?.let {
             Text(text = it, style = TextStyle(color = WidgetColors.ink, fontSize = 13.sp), maxLines = 1)
         }
     }

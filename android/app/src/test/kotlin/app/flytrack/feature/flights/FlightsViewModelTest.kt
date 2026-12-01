@@ -100,7 +100,7 @@ class FlightsViewModelTest {
 
         assertFalse(state.isLoading)
         assertFalse(state.isEmpty)
-        assertEquals(listOf(TestData.FLIGHT_ID), state.upcoming.map { it.flightId })
+        assertEquals(listOf(TestData.FLIGHT_ID), state.shown.map { it.flightId })
         assertEquals(listOf(TestData.OTHER_FLIGHT_ID), state.past.map { it.flightId })
         assertEquals(TestData.FLIGHT_ID, state.next?.card?.flightId)
         assertEquals(Countdown.DepartsOn(RelativeDay.InDays(3)), state.next?.countdown)
@@ -130,7 +130,7 @@ class FlightsViewModelTest {
 
         flights.setTracked(TestData.tracked())
 
-        assertEquals(listOf(TestData.FLIGHT_ID), state().upcoming.map { it.flightId })
+        assertEquals(listOf(TestData.FLIGHT_ID), state().shown.map { it.flightId })
     }
 
     @Test
@@ -144,18 +144,18 @@ class FlightsViewModelTest {
         advanceTimeBy(31.seconds)
 
         assertEquals(Countdown.Departs(RelativeTime(35, RelativeUnit.MINUTES, isPast = false)), state().next?.countdown)
-        assertEquals(clock.current, state().upcoming.single().asOf)
+        assertEquals(clock.current, state().shown.single().asOf)
     }
 
     @Test
     fun `a gate that appears while the app is open is marked new`() = runTest {
         flights.setTracked(TestData.tracked(TestData.flight(depGate = null)))
         val state = observe(viewModel())
-        assertTrue(state().upcoming.single().info.none { it.isNew })
+        assertTrue(state().shown.single().info.none { it.isNew })
 
         flights.setTracked(TestData.tracked(TestData.flight(depGate = "42B")))
 
-        val gate = state().upcoming.single().info.single { it.field == FlightField.DEP_GATE }
+        val gate = state().shown.single().info.single { it.field == FlightField.DEP_GATE }
         assertEquals("42B", gate.value)
         assertTrue(gate.isNew)
     }
@@ -240,7 +240,7 @@ class FlightsViewModelTest {
         vm.undo(FlightsMessage.Archived(TestData.FLIGHT_ID))
         vm.messageShown(FlightsMessage.Archived(TestData.FLIGHT_ID))
 
-        assertEquals(listOf(TestData.FLIGHT_ID), state().upcoming.map { it.flightId })
+        assertEquals(listOf(TestData.FLIGHT_ID), state().shown.map { it.flightId })
         assertNull(state().message)
     }
 
@@ -253,7 +253,7 @@ class FlightsViewModelTest {
         flights.actionResult = ActionResult.Offline
         vm.archive(TestData.FLIGHT_ID)
         assertEquals(FlightsMessage.Offline, state().message)
-        assertEquals(1, state().upcoming.size)
+        assertEquals(1, state().shown.size)
 
         flights.actionResult = ActionResult.Failed("boom")
         vm.archive(TestData.FLIGHT_ID)
@@ -302,7 +302,7 @@ class FlightsViewModelTest {
         vm.untrack(flight.id)
         vm.undo(FlightsMessage.Untracked(flight.id))
 
-        assertEquals(listOf(flight.id), state().upcoming.map { it.flightId })
+        assertEquals(listOf(flight.id), state().shown.map { it.flightId })
         val restored = flights.tracked.value.single().tracking
         assertEquals("QX7RTL", restored.pnr)
         assertEquals("14C", restored.seat)
@@ -342,7 +342,7 @@ class FlightsViewModelTest {
         vm.untrack(TestData.FLIGHT_ID)
 
         assertEquals(FlightsMessage.Offline, state().message)
-        assertEquals(1, state().upcoming.size)
+        assertEquals(1, state().shown.size)
     }
 
     @Test
@@ -409,4 +409,7 @@ class FlightsViewModelTest {
         assertEquals(SuggestionStatus.DISMISSED, gmailStore.get(suggestion.id)?.status)
         assertEquals(listOf(suggestion.id), gmailNotifier.cancelled)
     }
+
+    /** The user's own flights on screen: the hero, then the list under it (the hero is not repeated there). */
+    private val FlightsUiState.shown get() = listOfNotNull(next?.card) + upcoming
 }

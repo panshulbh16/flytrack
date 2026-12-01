@@ -63,16 +63,16 @@ private fun sans(size: Int, lineHeight: Int, weight: FontWeight = FontWeight.Nor
 internal val FlyTrackTypography = Typography(
     displayLarge = serif(57, 64),
     displayMedium = serif(45, 52),
-    displaySmall = serif(36, 44),
+    displaySmall = serif(36, 40),
     headlineLarge = serif(32, 40),
-    headlineMedium = serif(28, 36),
-    headlineSmall = serif(24, 32),
+    headlineMedium = serif(30, 36),
+    headlineSmall = serif(24, 30),
     titleLarge = sans(22, 28, FontWeight.Medium),
-    titleMedium = sans(17, 24, FontWeight.Medium),
+    titleMedium = sans(17, 24, FontWeight.SemiBold),
     titleSmall = sans(14, 20, FontWeight.Medium),
     bodyLarge = sans(16, 24),
-    bodyMedium = sans(14, 20),
-    bodySmall = sans(12, 16),
+    bodyMedium = sans(15, 22),
+    bodySmall = sans(13, 18),
     labelLarge = sans(14, 20, FontWeight.Medium),
     labelMedium = sans(12, 16, FontWeight.Medium),
     labelSmall = sans(11, 16, FontWeight.Medium, tracking = 1.2),
@@ -89,8 +89,16 @@ data class FlyTrackExtraType(
     val statusWord: TextStyle,
     /** Status word inside list rows: italic serif, 20sp. */
     val statusWordSmall: TextStyle,
-    /** Uppercase section caption: 11sp, +1.2 tracking. Upper-case the text yourself or use SectionCaption. */
+    /** Uppercase section caption: 12sp, +1.2 tracking. Upper-case the text yourself or use SectionCaption. */
     val caption: TextStyle,
+    /** The hero's countdown or gate: 64sp tabular. */
+    val numeralHero: TextStyle = sans(64, 68, tracking = -1.5),
+    /** "Belt 7" after landing: 88sp tabular. */
+    val numeralBelt: TextStyle = sans(88, 92, FontWeight.Medium, tracking = -2.0),
+    /** Hero departure/arrival times: 30sp tabular. */
+    val numeralL: TextStyle = sans(30, 36, tracking = -0.6),
+    /** List row time: 20sp tabular. */
+    val numeralM: TextStyle = sans(20, 26, FontWeight.Medium, tracking = -0.3),
 )
 
 internal val FlyTrackExtras = FlyTrackExtraType(
@@ -98,7 +106,7 @@ internal val FlyTrackExtras = FlyTrackExtraType(
     numeralSmall = sans(22, 28, tracking = -0.4),
     statusWord = serif(28, 36).copy(fontStyle = FontStyle.Italic),
     statusWordSmall = serif(20, 26).copy(fontStyle = FontStyle.Italic),
-    caption = sans(11, 16, FontWeight.Medium, tracking = 1.2),
+    caption = sans(12, 16, FontWeight.Medium, tracking = 1.2),
 )
 
 internal val LocalFlyTrackExtraType = staticCompositionLocalOf { FlyTrackExtras }

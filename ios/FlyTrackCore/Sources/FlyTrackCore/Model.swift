@@ -29,6 +29,9 @@ public enum FlightPhase: String, Sendable, Equatable {
 
 public enum FlightStatusTone: String, Sendable, Equatable {
     case onTime, delayed, cancelled, active, estimated
+    /// Landed or arrived, neither cancelled nor diverted (docs/UI_LIVELY_SPEC.md 2.1): midnight on pearl. The status
+    /// words still say how late it was, so colour is never the only cue.
+    case landed
 }
 
 /// Mirrors EVENT_TYPES. `critical` matches the CRITICAL list in notify.ts.

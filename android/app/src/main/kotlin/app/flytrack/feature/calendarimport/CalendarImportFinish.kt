@@ -1,8 +1,6 @@
 package app.flytrack.feature.calendarimport
 
-import android.content.Context
 import android.os.Build
-import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -42,18 +40,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
+import app.flytrack.ui.motion.animationsOff
 import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.SecondaryButton
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-
-/** Android's "Remove animations" (animator duration scale 0): the finish state then shows its final numbers at once. */
-internal fun animationsOff(context: Context): Boolean =
-    try {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    } catch (e: SecurityException) {
-        false
-    }
 
 /** Section 5.5: the celebratory end of a run (also after a Stop). */
 @Composable

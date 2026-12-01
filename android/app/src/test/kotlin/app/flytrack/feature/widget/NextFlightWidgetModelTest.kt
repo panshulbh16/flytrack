@@ -55,6 +55,17 @@ class NextFlightWidgetModelTest {
         assertEquals(FlightStatusTone.ACTIVE, model.tone)
     }
 
+    @Test fun landedWithABeltLeadsWithTheBelt() {
+        val flight = TestData.flight(
+            status = FlightStatus.LANDED, actDep = TestData.flight().schedDep, actArr = TestData.flight().schedArr, baggageBelt = "7",
+            lastPolledAt = at("25", "15:12:00"),
+        )
+        val model = builder.build(flight, at("25", "15:15:00"))
+        assertEquals("Belt 7", model.gateBeltText)
+        assertTrue(model.beltHero)
+        assertFalse("in the air: no belt hero", builder.build(TestData.flight(status = FlightStatus.EN_ROUTE, actDep = TestData.flight().schedDep, baggageBelt = "5"), at("25", "14:05:00")).beltHero)
+    }
+
     @Test fun offlineEstimateIsFlagged() {
         val flight = TestData.flight(lastPolledAt = at("25", "11:00:00"), updatedAt = at("25", "11:00:00"))
         val model = builder.build(flight, at("25", "14:05:00"))

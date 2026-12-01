@@ -171,4 +171,6 @@
         <item quantity="one">आपके कैलेंडर में %1$d नई फ़्लाइट मिली</item>
         <item quantity="other">आपके कैलेंडर में %1$d नई फ़्लाइट्स मिलीं</item>
     </plurals>
+    <string name="calendarimport_none_title">आपके कैलेंडर में कोई उड़ान नहीं मिली</string>
+    <string name="calendarimport_none_add_number">फ़्लाइट नंबर से जोड़ें</string>
 </resources>

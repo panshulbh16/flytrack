@@ -210,8 +210,9 @@ class FlightCardMapperTest {
             FlightStatus.DEPARTED to FlightStatusTone.ACTIVE,
             FlightStatus.EN_ROUTE to FlightStatusTone.ACTIVE,
             FlightStatus.APPROACHING to FlightStatusTone.ACTIVE,
-            FlightStatus.LANDED to FlightStatusTone.ON_TIME,
-            FlightStatus.ARRIVED to FlightStatusTone.ON_TIME,
+            // C1 (docs/UI_LIVELY_SPEC.md 2.1): a landed flight gets the calm "landed" tone.
+            FlightStatus.LANDED to FlightStatusTone.LANDED,
+            FlightStatus.ARRIVED to FlightStatusTone.LANDED,
             FlightStatus.CANCELLED to FlightStatusTone.CANCELLED,
             FlightStatus.DIVERTED to FlightStatusTone.CANCELLED,
         )
@@ -354,11 +355,12 @@ class FlightCardMapperTest {
 
         val late = landed(25.minutes)
         assertEquals(FlightStatusWord.LANDED, late.statusWord)
-        assertEquals(FlightStatusTone.DELAYED, late.tone)
+        // Lateness stays in the words; the colour is the calm landed tone.
+        assertEquals(FlightStatusTone.LANDED, late.tone)
         assertEquals(StatusLine.Landed(Punctuality.Late(25), atGate = false), late.statusLine)
 
         val early = landed(-16.minutes)
-        assertEquals(FlightStatusTone.ON_TIME, early.tone)
+        assertEquals(FlightStatusTone.LANDED, early.tone)
         assertEquals(StatusLine.Landed(Punctuality.Early(16), atGate = false), early.statusLine)
 
         val arrived = landed(3.minutes, status = FlightStatus.ARRIVED)

@@ -7,6 +7,8 @@ import app.flytrack.core.model.bestDeparture
 import app.flytrack.core.model.hasDeparted
 import app.flytrack.core.model.hasLanded
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.core.time.MilestoneTime
+import app.flytrack.core.time.milestoneTime
 import kotlinx.datetime.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -29,8 +31,11 @@ sealed interface TimelineFact {
     data class TaxiIn(val minutes: Int) : TimelineFact
     data class Belt(val belt: String) : TimelineFact
 
-    /** Web check-in closes at [time] (departure airport zone). */
-    data class CheckinCloses(val time: String) : TimelineFact
+    /**
+     * Web check-in closes at [time] (departure airport zone). Its reference date is the check-in row's own
+     * date, so "Closes Sat, 12 Dec · 09:20" under a row dated 10 Dec shows its date.
+     */
+    data class CheckinCloses(val time: MilestoneTime) : TimelineFact
 
     /** The timetable: departure and arrival in their airports' zones. */
     data class Timetable(val departure: String?, val arrival: String?) : TimelineFact
@@ -41,15 +46,14 @@ sealed interface TimelineFact {
 
 /**
  * One row of the timeline.
- * @property time "18:50" in the zone of the airport where it happens; null when unknown
- * @property dayOffset calendar days from the flight date (+1 for an arrival after midnight, -1 for check-in opening the day before)
+ * @property time in the zone of the airport where it happens, against the flight date (shows its date when it is
+ *   on another day, e.g. check-in opening two days before); null when unknown
  * @property implied done, but the server has no time for it (a later milestone proves it happened)
  */
 data class TimelineRowUiModel(
     val key: TimelineKey,
     val state: TimelineState,
-    val time: String?,
-    val dayOffset: Int,
+    val time: MilestoneTime?,
     val implied: Boolean,
     val facts: List<TimelineFact>,
 )
@@ -68,10 +72,13 @@ fun List<TimelineStep>.toTimelineUi(depTz: String?, arrTz: String?, flightDate: 
         TimelineRowUiModel(
             key = step.key,
             state = step.state,
-            time = step.at?.let { FlightTimeFormat.time(it, tz) },
-            dayOffset = step.at?.let { dayOffset(it, tz, flightDate) } ?: 0,
+            time = step.at?.let { milestoneTime(it, tz, flightDate) },
             implied = step.at == null && step.state != TimelineState.NEXT,
-            facts = step.detail?.let { factsOf(step.key, it, depTz, arrTz) }.orEmpty(),
+            // A note inside a row is dated against the row (or the flight date when the row has no time).
+            facts = step.detail?.let {
+                val rowDate = step.at?.let { at -> FlightTimeFormat.localDate(at, tz) } ?: flightDate
+                factsOf(step.key, it, depTz, arrTz, rowDate)
+            }.orEmpty(),
         )
     }
     val offBlock = firstOrNull { it.key == TimelineKey.PUSHBACK && it.state != TimelineState.NEXT }?.at
@@ -80,15 +87,12 @@ fun List<TimelineStep>.toTimelineUi(depTz: String?, arrTz: String?, flightDate: 
     return TimelineUiModel(rows, blockMinutes = block, hasProDetail = any { it.detail != null })
 }
 
-private fun dayOffset(at: Instant, tz: String?, flightDate: LocalDate): Int =
-    (FlightTimeFormat.localDate(at, tz).toEpochDays() - flightDate.toEpochDays()).toInt()
-
-private fun factsOf(key: TimelineKey, d: TimelineDetail, depTz: String?, arrTz: String?): List<TimelineFact> = when (key) {
+private fun factsOf(key: TimelineKey, d: TimelineDetail, depTz: String?, arrTz: String?, rowDate: LocalDate): List<TimelineFact> = when (key) {
     TimelineKey.SCHEDULED -> listOfNotNull(
         TimelineFact.Timetable(d.schedDep?.let { FlightTimeFormat.time(it, depTz) }, d.schedArr?.let { FlightTimeFormat.time(it, arrTz) })
             .takeIf { it.departure != null || it.arrival != null },
     )
-    TimelineKey.CHECKIN_OPEN -> listOfNotNull(d.closesAt?.let { TimelineFact.CheckinCloses(FlightTimeFormat.time(it, depTz)) })
+    TimelineKey.CHECKIN_OPEN -> listOfNotNull(d.closesAt?.let { TimelineFact.CheckinCloses(milestoneTime(it, depTz, rowDate)) })
     TimelineKey.GATE_ASSIGNED, TimelineKey.BOARDING, TimelineKey.GATE_CLOSED -> listOfNotNull(gateFact(d.gate, d.terminal))
     TimelineKey.PUSHBACK, TimelineKey.LANDING -> listOfNotNull(d.delayMin?.let { TimelineFact.Delay(it) })
     TimelineKey.TAKEOFF -> listOfNotNull(d.taxiOutMin?.let { TimelineFact.TaxiOut(it) })

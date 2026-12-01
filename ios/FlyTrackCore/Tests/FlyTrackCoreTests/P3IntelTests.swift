@@ -178,11 +178,13 @@ final class TimelineTests: XCTestCase {
 
     func testRowsUseTheAirportOfEachMilestoneAndWordTheDetail() throws {
         let rows = timelineRows(try parseFlightTimeline(data(timelineAnswer)), flight: p3Flight())
-        XCTAssertEqual(rows[0].time, "15:30", "departure side in IST")
-        XCTAssertEqual(rows[7].time, "17:35", "landing in Dubai time")
+        XCTAssertEqual(rows[0].time?.time, "15:30", "departure side in IST")
+        XCTAssertEqual(rows[7].time?.time, "17:35", "landing in Dubai time")
+        XCTAssertEqual(rows[7].time?.dayOffset, 0)
         XCTAssertTrue(rows[7].expected)
         XCTAssertFalse(rows[6].expected)
-        XCTAssertEqual(rows[1].notes, [.checkinCloses(time: "14:30")])
+        guard case .checkinCloses(let closes)? = rows[1].notes.first else { return XCTFail("\(rows[1].notes)") }
+        XCTAssertEqual(closes.time, "14:30")
         XCTAssertEqual(rows[2].notes, [.gate(gate: "42B", terminal: "3")])
         XCTAssertEqual(rows[5].notes, [.delay(minutes: 12)])
         XCTAssertEqual(rows[6].notes, [.taxiOut(minutes: 18)])

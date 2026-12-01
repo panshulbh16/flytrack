@@ -2,8 +2,15 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-// ponytail: system fonts and semantic colours only. The app's fonts are not bundled in this extension, and the
-// palette is being reworked; move to the app's tokens once Theme.swift is shared here.
+// System fonts only: the app's fonts are not bundled in this extension. Colours are the "Midnight & Pearl" tokens
+// (docs/UI_LIVELY_SPEC.md 2.1): a midnight tint with ivory and pearl text in both appearances.
+
+/// Midnight #0E1117, ivory #F2EEE6, pearl #A7ADB8.
+private enum ActivityColor {
+    static let midnight = Color(red: 0x0E / 255, green: 0x11 / 255, blue: 0x17 / 255)
+    static let ivory = Color(red: 0xF2 / 255, green: 0xEE / 255, blue: 0xE6 / 255)
+    static let pearl = Color(red: 0xA7 / 255, green: 0xAD / 255, blue: 0xB8 / 255)
+}
 
 @main
 struct FlightActivityBundle: WidgetBundle {
@@ -15,6 +22,9 @@ struct FlightLiveActivity: Widget {
         ActivityConfiguration(for: FlightActivityAttributes.self) { context in
             LockScreenView(flight: context.attributes, state: context.state)
                 .padding(16)
+                .foregroundStyle(ActivityColor.ivory)
+                .activityBackgroundTint(ActivityColor.midnight.opacity(0.92))
+                .activitySystemActionForegroundColor(ActivityColor.ivory)
                 .widgetURL(deepLink(context.attributes))
         } dynamicIsland: { context in
             let flight = context.attributes
@@ -36,12 +46,21 @@ struct FlightLiveActivity: Widget {
                     .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        Details(state: state)
-                        Spacer()
-                        CountdownLabel(state: state)
+                    if state.isLanded {
+                        // After landing the belt is the hero (docs/UI_LIVELY_SPEC.md 6.4).
+                        HStack(alignment: .bottom) {
+                            LandedLine(flight: flight, state: state)
+                            Spacer()
+                            BeltBlock(belt: state.belt)
+                        }
+                    } else {
+                        HStack {
+                            Details(state: state)
+                            Spacer()
+                            CountdownLabel(state: state)
+                        }
+                        .font(.callout)
                     }
-                    .font(.callout)
                 }
             } compactLeading: {
                 let next = NextThing(flight: flight, state: state)
@@ -73,6 +92,29 @@ private struct LockScreenView: View {
     let state: FlightActivityAttributes.ContentState
 
     var body: some View {
+        if state.isLanded {
+            arrival
+        } else {
+            journey
+        }
+    }
+
+    /// After landing: where it landed on the left, the belt big on the right.
+    private var arrival: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(flight.carrier) \(flight.number)").font(.subheadline.weight(.semibold))
+            HStack(alignment: .bottom) {
+                LandedLine(flight: flight, state: state)
+                Spacer()
+                BeltBlock(belt: state.belt)
+            }
+            Text("Updated \(state.updatedAt, style: .time)")
+                .font(.caption2)
+                .foregroundStyle(ActivityColor.pearl)
+        }
+    }
+
+    private var journey: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("\(flight.carrier) \(flight.number)").font(.subheadline.weight(.semibold))
@@ -94,7 +136,55 @@ private struct LockScreenView: View {
             .font(.footnote)
             Text("Updated \(state.updatedAt, style: .time)")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ActivityColor.pearl)
+        }
+    }
+}
+
+/// "BEK · Landed 13:12", the time at the arrival airport.
+private struct LandedLine: View {
+    let flight: FlightActivityAttributes
+    let state: FlightActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(verbatim: flight.arr).font(.title3.weight(.semibold)).monospaced()
+            Text(verbatim: "·").foregroundStyle(ActivityColor.pearl)
+            Text("Landed").font(.subheadline)
+            if let landed = state.estArr {
+                Text(landed, style: .time)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .environment(\.timeZone, flight.arrTz.flatMap(TimeZone.init(identifier:)) ?? .current)
+            }
+        }
+    }
+}
+
+/// "BELT" over the belt in a 40 pt numeral, or "Belt not announced yet".
+private struct BeltBlock: View {
+    let belt: String?
+
+    var body: some View {
+        if let belt {
+            VStack(alignment: .trailing, spacing: 0) {
+                Text("Belt")
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .foregroundStyle(ActivityColor.pearl)
+                Text(verbatim: belt)
+                    .font(.system(size: 40, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Baggage belt \(belt)"))
+        } else {
+            Text("Belt not announced yet")
+                .font(.subheadline)
+                .foregroundStyle(ActivityColor.pearl)
+                .multilineTextAlignment(.trailing)
         }
     }
 }

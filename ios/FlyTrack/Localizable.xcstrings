@@ -881,6 +881,38 @@
         }
       }
     },
+    "%lld of %lld done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld done"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld में से %1$lld पूरे"
+          }
+        }
+      }
+    },
+    "%lld of %lld on" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld on"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld में से %1$lld चालू"
+          }
+        }
+      }
+    },
     "%lld past flights" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1119,6 +1151,16 @@
         }
       }
     },
+    "Account & plan" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खाता और प्लान"
+          }
+        }
+      }
+    },
     "Add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1173,6 +1215,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Add a flight by number" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़्लाइट नंबर से जोड़ें"
           }
         }
       }
@@ -1354,6 +1406,16 @@
         }
       }
     },
+    "After landing" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लैंडिंग के बाद"
+          }
+        }
+      }
+    },
     "Aircraft" : {
       "localizations" : {
         "hi" : {
@@ -1410,6 +1472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "एयरपोर्ट"
+          }
+        }
+      }
+    },
+    "Alerts & notifications" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अलर्ट और नोटिफ़िकेशन"
           }
         }
       }
@@ -1585,6 +1657,16 @@
         }
       }
     },
+    "Always makes a sound" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हमेशा आवाज़ के साथ"
+          }
+        }
+      }
+    },
     "Anonymous account on this phone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1602,6 +1684,16 @@
         }
       }
     },
+    "App language" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप की भाषा"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1615,6 +1707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "दिखावट"
+          }
+        }
+      }
+    },
+    "Appearance & language" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रूप और भाषा"
           }
         }
       }
@@ -1805,6 +1907,42 @@
         }
       }
     },
+    "At %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ में"
+          }
+        }
+      }
+    },
+    "At gate %@ · Belt %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "At gate %1$@ · Belt %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट पर %1$@ · बेल्ट %2$@"
+          }
+        }
+      }
+    },
+    "At gate %@ · Belt not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट पर %@ · बेल्ट की घोषणा अभी नहीं हुई"
+          }
+        }
+      }
+    },
     "At the gate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1873,6 +2011,72 @@
         }
       }
     },
+    "Baggage belt %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बैगेज बेल्ट %@"
+          }
+        }
+      }
+    },
+    "Baggage belt %@, Terminal %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Baggage belt %1$@, Terminal %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बैगेज बेल्ट %1$@, टर्मिनल %2$@"
+          }
+        }
+      }
+    },
+    "Baggage belt not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बैगेज बेल्ट की घोषणा अभी नहीं हुई"
+          }
+        }
+      }
+    },
+    "Bags expected ~%@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सामान लगभग %@ तक आएगा"
+          }
+        }
+      }
+    },
+    "Bags usually arrive about 10 min after the plane reaches the gate" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विमान के गेट पर पहुँचने के लगभग 10 मिनट बाद सामान आता है"
+          }
+        }
+      }
+    },
+    "Before you fly" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उड़ान से पहले"
+          }
+        }
+      }
+    },
     "Belt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1886,6 +2090,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "बेल्ट"
+          }
+        }
+      }
+    },
+    "Belt not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बेल्ट की घोषणा अभी नहीं हुई"
+          }
+        }
+      }
+    },
+    "Belt shown after landing" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लैंडिंग के बाद बेल्ट दिखेगा"
           }
         }
       }
@@ -1932,6 +2156,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "गेट %@ पर बोर्डिंग चल रही है"
+          }
+        }
+      }
+    },
+    "Boarding now · Gate %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बोर्डिंग जारी · गेट %@"
           }
         }
       }
@@ -2069,6 +2303,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "कैलेंडर से इंपोर्ट"
+          }
+        }
+      }
+    },
+    "Calendar, Gmail, TripIt and email" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैलेंडर, Gmail, TripIt और ईमेल"
           }
         }
       }
@@ -2331,6 +2575,62 @@
         }
       }
     },
+    "Check-in open · closes %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन खुला है · %@ पर बंद होगा"
+          }
+        }
+      }
+    },
+    "Check-in opened" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन खुल चुका है"
+          }
+        }
+      }
+    },
+    "Check-in opens %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन %@ को खुलेगा"
+          }
+        }
+      }
+    },
+    "Check-in opens %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check-in opens %1$@ · %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन %1$@ को खुलेगा · %2$@"
+          }
+        }
+      }
+    },
+    "Check-in time not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन का समय अभी घोषित नहीं हुआ"
+          }
+        }
+      }
+    },
     "Checking push…" : {
       "comment" : "A message displayed when checking push notifications.",
       "extractionState" : "manual",
@@ -2495,6 +2795,36 @@
         }
       }
     },
+    "Collapse" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद करें"
+          }
+        }
+      }
+    },
+    "Collapse all" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब बंद करें"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद है"
+          }
+        }
+      }
+    },
     "Confirming your purchase with Airbourne…" : {
       "localizations" : {
         "hi" : {
@@ -2555,6 +2885,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ से कनेक्टेड"
+          }
+        }
+      }
+    },
+    "Connected: %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जुड़े हुए: %@"
           }
         }
       }
@@ -2876,6 +3216,26 @@
         }
       }
     },
+    "Crew mode and planes near me" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्रू मोड और आसपास के विमान"
+          }
+        }
+      }
+    },
+    "Crew mode on" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्रू मोड चालू"
+          }
+        }
+      }
+    },
     "Daily search limit reached. Try again tomorrow." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2923,6 +3283,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "तारीख"
+          }
+        }
+      }
+    },
+    "day" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दिन"
+          }
+        }
+      }
+    },
+    "days" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दिन"
           }
         }
       }
@@ -2994,6 +3374,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "रवानगी"
+          }
+        }
+      }
+    },
+    "Departs %@ · lands %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Departs %1$@ · lands %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "प्रस्थान %1$@ · लैंडिंग %2$@"
           }
         }
       }
@@ -3109,6 +3505,16 @@
         }
       }
     },
+    "Disruptions" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रुकावटें"
+          }
+        }
+      }
+    },
     "Distances are worked out from the airports. Times and delays are not known for these flights." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3179,6 +3585,16 @@
         }
       }
     },
+    "done" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पूरा"
+          }
+        }
+      }
+    },
     "During quiet hours, updates like take-off and landing arrive silently. Gate changes, delays, cancellations and fog alerts always make a sound." : {
       "localizations" : {
         "hi" : {
@@ -3232,6 +3648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "बुकिंग की जानकारी बदलें"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ईमेल"
           }
         }
       }
@@ -3315,6 +3741,46 @@
         }
       }
     },
+    "Expand" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खोलें"
+          }
+        }
+      }
+    },
+    "Expand all" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब खोलें"
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खुला है"
+          }
+        }
+      }
+    },
+    "expected" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनुमानित"
+          }
+        }
+      }
+    },
     "Expected departure %@" : {
       "comment" : "A subheading displaying the expected departure time of the inbound aircraft.",
       "isCommentAutoGenerated" : true,
@@ -3350,6 +3816,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "मेरी फ़्लाइट्स ढूँढें"
+          }
+        }
+      }
+    },
+    "Find your belt on the map" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मैप पर अपना बेल्ट देखें"
           }
         }
       }
@@ -3639,6 +4115,16 @@
         }
       }
     },
+    "Free plan" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मुफ़्त प्लान"
+          }
+        }
+      }
+    },
     "Free shows your last 12 months and this year's review. Airbourne Pro counts every flight you have ever tracked." : {
       "localizations" : {
         "hi" : {
@@ -3693,6 +4179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "दोस्त"
+          }
+        }
+      }
+    },
+    "Friends & privacy" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दोस्त और प्राइवेसी"
           }
         }
       }
@@ -3789,6 +4285,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "दोस्तों की फ़्लाइट्स"
+          }
+        }
+      }
+    },
+    "Friends, family and Passport sharing" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दोस्त, परिवार और पासपोर्ट शेयरिंग"
           }
         }
       }
@@ -3903,6 +4409,32 @@
         }
       }
     },
+    "Gate %@ closed" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट %@ बंद"
+          }
+        }
+      }
+    },
+    "Gate %@ · Terminal %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Gate %1$@ · Terminal %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट %1$@ · टर्मिनल %2$@"
+          }
+        }
+      }
+    },
     "Gate and terminal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3933,6 +4465,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "गेट बंद"
+          }
+        }
+      }
+    },
+    "Gate not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट की घोषणा अभी नहीं हुई"
+          }
+        }
+      }
+    },
+    "Gate not announced yet · Terminal %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गेट की घोषणा अभी नहीं हुई · टर्मिनल %@"
           }
         }
       }
@@ -4140,6 +4692,16 @@
         }
       }
     },
+    "Imports & calendar" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इम्पोर्ट और कैलेंडर"
+          }
+        }
+      }
+    },
     "In your Passport" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4157,6 +4719,58 @@
         }
       }
     },
+    "Landed %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर लैंड हुई"
+          }
+        }
+      }
+    },
+    "Landed in %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Landed in %1$@ · %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ में उतरी · %2$@"
+          }
+        }
+      }
+    },
+    "Lands %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Lands %1$@ · %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ लैंडिंग · %2$@"
+          }
+        }
+      }
+    },
+    "Lands in" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लैंडिंग में बाकी"
+          }
+        }
+      }
+    },
     "Last checked %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4170,6 +4784,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "आख़िरी बार %@ देखा गया"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाद में"
           }
         }
       }
@@ -4221,6 +4845,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "नई फ़्लाइट मिली: %2$@ को %1$@"
+          }
+        }
+      }
+    },
+    "Next flight" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगली उड़ान"
+          }
+        }
+      }
+    },
+    "No flights in your calendar" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके कैलेंडर में कोई उड़ान नहीं मिली"
           }
         }
       }
@@ -4320,6 +4964,16 @@
         }
       }
     },
+    "Notifications are off" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नोटिफ़िकेशन बंद हैं"
+          }
+        }
+      }
+    },
     "Now tracking" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4367,6 +5021,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "एक टैप में हम आपके कैलेंडर की फ़्लाइट्स दिखा देंगे, पुरानी भी और आने वाली भी। आपका कैलेंडर आपके फ़ोन पर ही रहता है।"
+          }
+        }
+      }
+    },
+    "Open flight" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़्लाइट खोलें"
+          }
+        }
+      }
+    },
+    "Opens your phone's settings" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़ोन की सेटिंग खुलेगी"
           }
         }
       }
@@ -4431,6 +5105,32 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ का नक्शा तैयार हो रहा है…"
+          }
+        }
+      }
+    },
+    "Pro adds the gate and the delay at each step." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pro में हर चरण पर गेट और देरी भी दिखती है।"
+          }
+        }
+      }
+    },
+    "Quiet %@–%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Quiet %1$@–%2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शांत समय %1$@–%2$@"
           }
         }
       }
@@ -4632,6 +5332,52 @@
         }
       }
     },
+    "Takes off" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टेक-ऑफ़"
+          }
+        }
+      }
+    },
+    "Takes off in" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टेक-ऑफ़ में बाकी"
+          }
+        }
+      }
+    },
+    "Taxiing to the gate" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विमान गेट की ओर जा रहा है"
+          }
+        }
+      }
+    },
+    "Terminal %@ · Arrival gate %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Terminal %1$@ · Arrival gate %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टर्मिनल %1$@ · आगमन गेट %2$@"
+          }
+        }
+      }
+    },
     "The map for %@ is still being prepared. Try again in a minute." : {
       "localizations" : {
         "hi" : {
@@ -4648,6 +5394,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "नक्शा बनने में सामान्य से ज़्यादा समय लग रहा है"
+          }
+        }
+      }
+    },
+    "This flight is cancelled" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह उड़ान रद्द हो गई है"
           }
         }
       }
@@ -4706,6 +5462,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Travel tools" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यात्रा टूल"
           }
         }
       }
@@ -4941,6 +5707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "आप ज़्यादा से ज़्यादा फ़्लाइट्स ट्रैक कर रहे हैं। पहले कुछ आर्काइव करें।"
+          }
+        }
+      }
+    },
+    "Your bags: belt %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका सामान: बेल्ट %@"
           }
         }
       }
@@ -12720,6 +13496,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Your trip" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी यात्रा"
           }
         }
       }

@@ -43,4 +43,7 @@ enum class FlightStatusTone {
 
     /** No live data: the times shown are the schedule only. */
     ESTIMATED,
+
+    /** Landed or at the gate (cards only, see the card mapper): calm midnight-on-pearl, lateness stays in the words. */
+    LANDED,
 }

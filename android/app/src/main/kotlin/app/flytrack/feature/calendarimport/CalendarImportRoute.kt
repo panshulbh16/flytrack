@@ -55,6 +55,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.style.TextAlign
+import app.flytrack.ui.theme.FlyTrackTheme
+import app.flytrack.ui.nav.LocalAppNavigator
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.ui.components.EmptyState
 import app.flytrack.ui.components.ErrorState
@@ -171,17 +175,63 @@ fun CalendarImportScreen(
                     onDone = onDone,
                     onReviewRest = onReviewRest,
                 )
-                state.isEmpty -> EmptyState(
-                    title = stringResource(R.string.calendarimport_empty_title),
-                    message = pluralStringResource(R.plurals.calendarimport_empty_message, state.eventsRead, state.eventsRead),
-                    icon = painterResource(R.drawable.ic_calendar),
-                    modifier = modifier,
-                    actionLabel = stringResource(R.string.calendarimport_scan_again),
-                    onAction = onScan,
-                )
+                state.isEmpty -> NoCalendarFlights(state.eventsRead, modifier, onScan)
                 else -> Results(state, modifier, onToggle, onSelectAll, onOpen, onScan)
             }
         }
+    }
+}
+
+/** Nothing found (spec 5.6): a calm, centred block with ways forward instead of a dead end. */
+@Composable
+private fun NoCalendarFlights(eventsRead: Int, modifier: Modifier, onScan: () -> Unit) {
+    val navigator = LocalAppNavigator.current
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_calendar),
+            contentDescription = null,
+            tint = FlyTrackTheme.pearl.accentLine,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.calendarimport_none_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            pluralStringResource(R.plurals.calendarimport_empty_message, eventsRead, eventsRead),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        PrimaryButton(
+            text = stringResource(R.string.calendarimport_none_add_number),
+            onClick = { navigator.openAddFlight() },
+            icon = painterResource(R.drawable.ic_add),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton(
+            text = stringResource(R.string.flights_action_import_ticket),
+            onClick = navigator::openImportTicket,
+            icon = painterResource(R.drawable.ic_ticket),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton(
+            text = stringResource(R.string.calendarimport_scan_again),
+            onClick = onScan,
+            icon = painterResource(R.drawable.ic_refresh),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

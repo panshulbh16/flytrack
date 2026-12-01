@@ -121,10 +121,15 @@ private struct SmallView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            if let time = headlineTime(display) {
+            if let belt = landedBelt(display) {
+                // After landing the belt is the one thing to look at (docs/UI_LIVELY_SPEC.md 6.4).
+                BeltLine(belt: belt)
+            } else if let time = headlineTime(display) {
                 Text(verbatim: time).font(FlyFont.numeral(26))
             }
-            if let line = gateLine(display) {
+            if landedBelt(display) != nil {
+                EmptyView()
+            } else if let line = gateLine(display) {
                 Text(line).font(FlyFont.sans(12, relativeTo: .caption)).foregroundStyle(FlyColor.muted).lineLimit(1)
             } else if let target = display.countdownTarget {
                 Text(target, style: .relative).font(FlyFont.sans(12, relativeTo: .caption)).foregroundStyle(FlyColor.muted)
@@ -147,19 +152,27 @@ private struct MediumView: View {
                     .foregroundStyle(statusColor(display))
                     .lineLimit(1)
             }
-            HStack(alignment: .top) {
-                endpoint(code: display.flight.dep, city: display.flight.depCity, time: display.depTime, struck: display.schedDepTime, alignment: .leading)
-                Spacer(minLength: 8)
-                Image(systemName: "airplane").foregroundStyle(FlyColor.accentLine).padding(.top, 6)
-                Spacer(minLength: 8)
-                endpoint(code: display.flight.arr, city: display.flight.arrCity, time: display.arrTime, struck: nil, alignment: .trailing)
+            if let belt = landedBelt(display) {
+                HStack(alignment: .lastTextBaseline) {
+                    BeltLine(belt: belt)
+                    Spacer(minLength: 8)
+                    endpoint(code: display.flight.arr, city: display.flight.arrCity, time: display.arrTime, struck: nil, alignment: .trailing)
+                }
+            } else {
+                HStack(alignment: .top) {
+                    endpoint(code: display.flight.dep, city: display.flight.depCity, time: display.depTime, struck: display.schedDepTime, alignment: .leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: "airplane").foregroundStyle(FlyColor.accentLine).padding(.top, 6)
+                    Spacer(minLength: 8)
+                    endpoint(code: display.flight.arr, city: display.flight.arrCity, time: display.arrTime, struck: nil, alignment: .trailing)
+                }
             }
             if let progress = display.progress {
                 ProgressView(value: progress).tint(FlyColor.accentLine)
             }
             Spacer(minLength: 0)
             HStack {
-                if let line = gateLine(display) {
+                if landedBelt(display) == nil, let line = gateLine(display) {
                     Text(line).font(FlyFont.sans(13, relativeTo: .footnote))
                 }
                 Spacer(minLength: 8)
@@ -187,6 +200,19 @@ private struct MediumView: View {
                 }
             }
         }
+    }
+}
+
+/// "Belt 7" in a 34 pt tabular numeral: the primary line once the flight has landed with a belt.
+private struct BeltLine: View {
+    let belt: String
+
+    var body: some View {
+        Text(String(localized: "Belt \(belt)"))
+            .font(FlyFont.numeral(34))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(FlyColor.ink)
     }
 }
 
@@ -273,9 +299,15 @@ private func statusText(_ display: WidgetDisplay) -> String {
 private func statusColor(_ display: WidgetDisplay) -> Color {
     switch display.phase {
     case .cancelled, .diverted: return FlyColor.cancelled
-    case .boarding, .departed, .inAir: return FlyColor.accent
-    case .landed, .checkIn, .upcoming: return display.lateMin != nil ? FlyColor.delayed : FlyColor.onTime
+    case .boarding, .departed, .inAir: return FlyColor.active
+    case .landed: return FlyColor.tone(.landed)
+    case .checkIn, .upcoming: return display.lateMin != nil ? FlyColor.delayed : FlyColor.onTime
     }
+}
+
+/// The belt once the flight has landed, else nil.
+private func landedBelt(_ display: WidgetDisplay) -> String? {
+    display.phase == .landed ? display.belt : nil
 }
 
 /// Departure time before take-off, arrival time after.

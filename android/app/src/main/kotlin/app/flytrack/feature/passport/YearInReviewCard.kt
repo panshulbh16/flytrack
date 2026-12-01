@@ -54,20 +54,20 @@ data class CardPalette(
 ) {
     companion object {
         val Light = CardPalette(
-            paper = Color(0xFFF6F5EF),
-            ink = Color(0xFF244735),
-            muted = Color(0xFF5A6C5A),
-            hairline = Color(0xFFD6DCCF),
-            decoration = Color(0xFFC86842),
-            accentText = Color(0xFFA34E2E),
+            paper = Color(0xFFF7F4EE),
+            ink = Color(0xFF1C2433),
+            muted = Color(0xFF5B6472),
+            hairline = Color(0xFFE4E6EA),
+            decoration = Color(0xFF8E96A3),
+            accentText = Color(0xFF5B6472),
         )
         val Night = CardPalette(
-            paper = Color(0xFF182E25),
-            ink = Color(0xFFF6F4E7),
-            muted = Color(0xFFC0CDBB),
-            hairline = Color(0xFF4C6450),
-            decoration = Color(0xFFDF754E),
-            accentText = Color(0xFFE88A62),
+            paper = Color(0xFF0E1117),
+            ink = Color(0xFFF2EEE6),
+            muted = Color(0xFFA7ADB8),
+            hairline = Color(0xFF2A303C),
+            decoration = Color(0xFFB4BAC4),
+            accentText = Color(0xFFB4BAC4),
         )
     }
 }

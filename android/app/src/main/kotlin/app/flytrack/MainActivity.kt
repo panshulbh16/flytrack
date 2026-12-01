@@ -167,7 +167,8 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (session == SessionState.NotConfigured) {
+        // The "no server address" strip is for developers: release builds show nothing (spec 5.6).
+        if (session == SessionState.NotConfigured && BuildConfig.DEBUG) {
             Column {
                 BackendNotConfiguredBanner(Modifier.windowInsetsPadding(WindowInsets.statusBars))
                 // The banner already sits below the status bar, so the screens must not add that inset again.

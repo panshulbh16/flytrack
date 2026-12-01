@@ -99,7 +99,9 @@ class FlightListSectionsTest {
 
         val sections = sections(later, lastWeek, soon, yesterday, now = now)
 
-        assertEquals(listOf("soon", "later"), sections.upcoming.map { it.flightId })
+        // The soonest is the hero and is not repeated in the list below it.
+        assertEquals("soon", sections.next?.card?.flightId)
+        assertEquals(listOf("later"), sections.upcoming.map { it.flightId })
         assertEquals(listOf("yesterday", "last-week"), sections.past.map { it.flightId })
         assertFalse(sections.isEmpty)
     }
@@ -117,7 +119,9 @@ class FlightListSectionsTest {
         val untimed = TestData.flight(id = "untimed", schedDep = null, schedArr = null)
         val timed = TestData.flight(id = "timed")
 
-        assertEquals(listOf("timed", "untimed"), sections(untimed, timed).upcoming.map { it.flightId })
+        val sections = sections(untimed, timed)
+        assertEquals("timed", sections.next?.card?.flightId)
+        assertEquals(listOf("untimed"), sections.upcoming.map { it.flightId })
     }
 
     // ---- next flight --------------------------------------------------------------------------
@@ -158,7 +162,7 @@ class FlightListSectionsTest {
 
         val sections = sections(cancelled, overdue, justLanded, tomorrow, now = now)
 
-        assertEquals(listOf("landed", "cancelled", "overdue", "tomorrow"), sections.upcoming.map { it.flightId })
+        assertEquals(listOf("landed", "cancelled", "overdue"), sections.upcoming.map { it.flightId })
         assertEquals("tomorrow", sections.next?.card?.flightId)
 
         assertNull(sections(cancelled, overdue, justLanded, now = now).next)
@@ -175,6 +179,52 @@ class FlightListSectionsTest {
             newFields = { if (it.id == "a") setOf(FlightField.DEP_GATE) else emptySet() },
         )
 
-        assertEquals(listOf(true, false), sections.upcoming.map { card -> card.info.single { it.field == FlightField.DEP_GATE }.isNew })
+        assertTrue(sections.next!!.card.info.single { it.field == FlightField.DEP_GATE }.isNew)
+        assertEquals(listOf(false), sections.upcoming.map { card -> card.info.single { it.field == FlightField.DEP_GATE }.isNew })
+    }
+
+    // ---- hero and no duplication (docs/UI_LIVELY_SPEC.md 5.1 / 5.2, cases S1-S4) --------------------
+
+    @Test
+    fun `S1 one tracked flight is the hero only, and the list is not empty`() {
+        val f0 = TestData.flight(id = "f1")
+        val sections = sections(f0, now = schedDep - 11.days)
+        assertEquals("f1", sections.next?.card?.flightId)
+        assertTrue(sections.upcoming.isEmpty())
+        assertFalse(sections.isEmpty)
+    }
+
+    @Test
+    fun `S2 two upcoming flights, the soonest is the hero`() {
+        val soon = TestData.flight(id = "soon")
+        val later = TestData.flight(id = "later", schedDep = schedDep + 2.days, schedArr = schedArr + 2.days)
+        val sections = sections(later, soon)
+        assertEquals("soon", sections.next?.card?.flightId)
+        assertEquals(listOf("later"), sections.upcoming.map { it.flightId })
+    }
+
+    @Test
+    fun `S3 a flight in its arrival moment beats a flight in the air`() {
+        val now = schedArr + 10.minutes
+        val landedWithBelt = TestData.flight(
+            id = "landed", status = FlightStatus.LANDED, actDep = schedDep, actArr = schedArr, baggageBelt = "7",
+        )
+        val flying = TestData.flight(
+            id = "flying", status = FlightStatus.EN_ROUTE,
+            schedDep = schedArr - 1.hours, actDep = schedArr - 1.hours, schedArr = schedArr + 1.hours,
+        )
+        val sections = sections(flying, landedWithBelt, now = now)
+        assertEquals("landed", sections.next?.card?.flightId)
+        assertEquals(ArrivalMoment.Belt("7", "2", false, schedArr), sections.next?.arrival)
+        assertNull(sections.next?.countdown)
+        assertEquals(listOf("flying"), sections.upcoming.map { it.flightId })
+    }
+
+    @Test
+    fun `S4 a cancelled flight is never the hero but still listed`() {
+        val sections = sections(TestData.flight(id = "x", status = FlightStatus.CANCELLED))
+        assertNull(sections.next)
+        assertEquals(listOf("x"), sections.upcoming.map { it.flightId })
+        assertFalse(sections.isEmpty)
     }
 }

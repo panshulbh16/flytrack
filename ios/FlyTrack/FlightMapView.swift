@@ -2,8 +2,8 @@ import FlyTrackCore
 import MapKit
 import SwiftUI
 
-/// The flight map (P2 contract section 5): MapKit muted standard style, a geodesic route in terracotta (flown part
-/// solid, the rest dashed), cream airport dots with an orange ring, and the plane rotated to its bearing. Offline,
+/// The flight map (P2 contract section 5): MapKit muted standard style, a geodesic route in midnight / pearl (flown part
+/// solid, the rest dashed), paper airport dots with a pearl ring, and the plane rotated to its bearing. Offline,
 /// MapKit has no tiles, but the route, the airports and the estimated plane still draw.
 struct FlightMapView: View {
     let model: FlightMapModel
@@ -40,7 +40,8 @@ struct FlightMapView: View {
         .background(FlyColor.mapOcean)
         .overlay(alignment: .topLeading) {
             if let source = model.source {
-                SourceChip(source: source).padding(10)
+                // The detail card stays still: the timeline has the screen's one live pulse.
+                SourceChip(source: source, pulses: !compact).padding(10)
             }
         }
         .onAppear { camera = initialCamera() }
@@ -78,13 +79,13 @@ struct FlightMapView: View {
     }
 }
 
-/// Cream dot with an orange ring.
+/// Paper dot with a pearl ring.
 private struct AirportDot: View {
     var body: some View {
         Circle()
             .fill(FlyColor.mapAirport)
             .frame(width: 12, height: 12)
-            .overlay(Circle().stroke(FlyColor.mapRoute, lineWidth: 2.5))
+            .overlay(Circle().stroke(FlyColor.mapAirportRing, lineWidth: 2.5))
     }
 }
 
@@ -101,7 +102,7 @@ struct PlaneIcon: View {
             .rotationEffect(.degrees(bearing - 90))
             .frame(width: size, height: size)
             .background(Circle().fill(FlyColor.paper.opacity(0.9)))
-            .overlay(Circle().stroke(FlyColor.mapRoute, lineWidth: 1.5))
+            .overlay(Circle().stroke(FlyColor.mapAirportRing, lineWidth: 1.5))
             .accessibilityLabel(String(localized: "Plane, heading \(Int(bearing.rounded())) degrees"))
     }
 }
@@ -110,6 +111,8 @@ struct PlaneIcon: View {
 /// the italic serif label of docs/design-brief.md.
 struct SourceChip: View {
     var source: PositionSource
+    /// False where another view on the screen already has the one live pulse (the detail screen's timeline).
+    var pulses = true
 
     var body: some View {
         Group {
@@ -117,11 +120,11 @@ struct SourceChip: View {
             case .live:
                 // The dot ripples while the position is live (static with Reduce Motion).
                 HStack(spacing: 6) {
-                    PulsingDot(color: FlyColor.accentLine, size: 6)
+                    PulsingDot(color: FlyColor.activeLine, size: 6, isActive: pulses)
                     Text(String(localized: "Live"))
                 }
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .foregroundStyle(FlyColor.accent)
+                .foregroundStyle(FlyColor.active)
             case .estimated:
                 Text(String(localized: "Estimated"))
                     .font(FlyFont.serifItalic(14, relativeTo: .caption))
@@ -131,7 +134,7 @@ struct SourceChip: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .background(FlyColor.paper.opacity(0.92), in: Capsule())
-        .overlay(Capsule().stroke(source == .live ? FlyColor.accentLine : FlyColor.outline, lineWidth: 1))
+        .overlay(Capsule().stroke(source == .live ? FlyColor.activeLine : FlyColor.outline, lineWidth: 1))
         .accessibilityLabel(source == .live ? String(localized: "Live position") : String(localized: "Estimated position"))
     }
 }
@@ -141,6 +144,8 @@ struct FlightProgressLine: View {
     var progress: Double
     var source: PositionSource?
     var remaining: TimeInterval?
+    /// False where another view on the screen has the one live pulse.
+    var livePulse = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -160,7 +165,7 @@ struct FlightProgressLine: View {
                         .rollingDigits(value: text)
                 }
                 Spacer(minLength: 0)
-                if let source { SourceChip(source: source) }
+                if let source { SourceChip(source: source, pulses: livePulse) }
             }
         }
     }
@@ -189,12 +194,12 @@ struct FlightMapCard: View {
                 FlightMapView(model: model, compact: true)
                     .allowsHitTesting(false) // the whole card is the button
                     .frame(height: 200)
-                    .clipShape(.rect(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.outlineVariant, lineWidth: 1))
+                    .clipShape(.rect(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(FlyColor.outlineVariant, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityHint(String(localized: "Opens the full map"))
-            FlightMapPanel(model: model)
+            FlightMapPanel(model: model, livePulse: false)
         }
         .fullScreenCover(isPresented: $fullScreen) {
             FullFlightMap(model: model) { fullScreen = false }
@@ -205,11 +210,12 @@ struct FlightMapCard: View {
 /// What the plane is doing, under the map.
 struct FlightMapPanel: View {
     let model: FlightMapModel
+    var livePulse = true
 
     var body: some View {
         switch model.state {
         case .airborne:
-            FlightProgressLine(progress: model.progress ?? 0, source: model.source, remaining: model.remaining)
+            FlightProgressLine(progress: model.progress ?? 0, source: model.source, remaining: model.remaining, livePulse: livePulse)
         case .notDeparted:
             mapNote(String(localized: "Not departed yet. The plane appears once it takes off."))
         case .arrived:

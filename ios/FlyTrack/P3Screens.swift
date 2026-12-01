@@ -198,9 +198,11 @@ private struct CompareRowView: View {
     }
 }
 
-// MARK: - Settings: crew mode, Passport sharing, family
+// MARK: - Settings: crew mode (Travel tools), Passport sharing and family (Friends & privacy)
 
-struct P3SettingsSection: View {
+/// Settings → Travel tools: crew mode with its explanation (docs/UI_LIVELY_SPEC.md 7.3; split from the old
+/// "Travel and sharing" section).
+struct CrewModeSettingsSection: View {
     @ObservedObject var shell: AppShell
     @State private var store: ProfileFlagsStore?
 
@@ -214,23 +216,14 @@ struct P3SettingsSection: View {
                             .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                     }
                 }
-                .disabled(store.state.saving)
-                Toggle(isOn: Binding(get: { store.state.flags.sharePassportWithFriends }, set: { on in Task { await store.model.setSharePassport(on) } })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Friends can compare Passports with me"))
-                        Text(String(localized: "Your totals only: flights, distance, airports, countries and top airlines."))
-                            .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
-                    }
-                }
+                .tint(FlyColor.primary)
                 .disabled(store.state.saving)
                 if let problem = store.state.problem {
                     Text(flagsProblemText(problem)).foregroundStyle(FlyColor.cancelled)
                 }
+            } else {
+                ProgressView()
             }
-            Button(String(localized: "Family sharing"), systemImage: "person.3") { shell.path.append(Route.family(nil)) }
-                .hitTarget()
-        } header: {
-            Text(String(localized: "Travel and sharing"))
         }
         .task {
             if store == nil {
@@ -240,13 +233,47 @@ struct P3SettingsSection: View {
             }
         }
     }
+}
 
-    private func flagsProblemText(_ problem: ProfileFlagsProblem) -> String {
-        switch problem {
-        case .offline: String(localized: "You're offline. The setting was not changed.")
-        case .notConfigured: String(localized: "Backend not configured.")
-        case .failed: String(localized: "The setting could not be saved. Try again.")
+/// Settings → Friends & privacy: comparing Passports and family sharing (split from "Travel and sharing").
+struct SharingSettingsSection: View {
+    @ObservedObject var shell: AppShell
+    @State private var store: ProfileFlagsStore?
+
+    var body: some View {
+        Section {
+            if let store {
+                Toggle(isOn: Binding(get: { store.state.flags.sharePassportWithFriends }, set: { on in Task { await store.model.setSharePassport(on) } })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Friends can compare Passports with me"))
+                        Text(String(localized: "Your totals only: flights, distance, airports, countries and top airlines."))
+                            .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
+                    }
+                }
+                .tint(FlyColor.primary)
+                .disabled(store.state.saving)
+                if let problem = store.state.problem {
+                    Text(flagsProblemText(problem)).foregroundStyle(FlyColor.cancelled)
+                }
+            }
+            Button(String(localized: "Family sharing"), systemImage: "person.3") { shell.path.append(Route.family(nil)) }
+                .hitTarget()
         }
+        .task {
+            if store == nil {
+                let model = ProfileFlagsModel(repository: shell.p3.profileFlags)
+                store = ProfileFlagsStore(model: model)
+                await model.load()
+            }
+        }
+    }
+}
+
+private func flagsProblemText(_ problem: ProfileFlagsProblem) -> String {
+    switch problem {
+    case .offline: String(localized: "You're offline. The setting was not changed.")
+    case .notConfigured: String(localized: "Backend not configured.")
+    case .failed: String(localized: "The setting could not be saved. Try again.")
     }
 }
 
@@ -507,9 +534,7 @@ struct CrewBlockTimeView: View {
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+                .flyCard()
                 .accessibilityElement(children: .combine)
             }
         }

@@ -171,4 +171,6 @@
         <item quantity="one">%1$d new flight found in your calendar</item>
         <item quantity="other">%1$d new flights found in your calendar</item>
     </plurals>
+    <string name="calendarimport_none_title">No flights in your calendar</string>
+    <string name="calendarimport_none_add_number">Add a flight by number</string>
 </resources>

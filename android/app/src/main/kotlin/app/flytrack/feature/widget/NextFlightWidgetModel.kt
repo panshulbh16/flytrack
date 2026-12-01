@@ -44,6 +44,8 @@ sealed interface NextFlightWidgetModel {
         val countdownText: String?,
         /** True for the offline estimate. */
         val estimated: Boolean,
+        /** Landed with a belt known: the widget leads with "Belt 7" in big type (spec 6.4). */
+        val beltHero: Boolean = false,
     ) : NextFlightWidgetModel {
         /** The widget is redrawn only when this changes (or on the schedule, for the countdown). */
         val redrawKey: Upcoming get() = copy(countdownText = null)
@@ -101,6 +103,7 @@ class NextFlightWidgetModelBuilder(
             gateBeltText = gateBelt.takeIf { it.isNotEmpty() }?.let(strings::join),
             countdownText = countdown,
             estimated = estimated,
+            beltHero = landed && !cancelled && !flight.baggageBelt.isNullOrBlank(),
         )
     }
 }

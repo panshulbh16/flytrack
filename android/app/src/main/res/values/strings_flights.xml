@@ -232,4 +232,35 @@
     <string name="flights_gmail_dismiss">Dismiss</string>
     <string name="flights_gmail_add_description">Add %1$s on %2$s</string>
     <string name="flights_gmail_dismiss_description">Dismiss %1$s on %2$s</string>
+    <string name="flights_section_later">Later</string>
+    <string name="flights_hero_a11y_prefix">Next flight</string>
+    <string name="flights_hero_takes_off_in">Takes off in</string>
+    <string name="flights_hero_takes_off">Takes off</string>
+    <string name="flights_hero_lands_in">Lands in</string>
+    <string name="flights_hero_boarding">Boarding</string>
+    <plurals name="flights_hero_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="flights_hero_gate">Gate</string>
+    <string name="flights_hero_tomorrow">Tomorrow</string>
+    <string name="flights_hero_a11y">%1$s, %2$s, %3$s. %4$s. %5$s.</string>
+    <string name="flights_arrival_landed_in">Landed in %1$s · %2$s</string>
+    <string name="flights_arrival_from">%1$s from %2$s</string>
+    <string name="flights_arrival_belt_caption">Baggage belt</string>
+    <string name="flights_arrival_belt_pending">Belt not announced yet</string>
+    <string name="flights_arrival_bags_expected">Bags expected ~%1$s</string>
+    <string name="flights_arrival_bags_usually">Bags usually arrive about 10 min after the plane reaches the gate</string>
+    <string name="flights_arrival_taxiing">Taxiing to the gate</string>
+    <string name="flights_arrival_terminal">Terminal %1$s</string>
+    <string name="flights_arrival_terminal_gate">Terminal %1$s · Arrival gate %2$s</string>
+    <string name="flights_arrival_gate">Arrival gate %1$s</string>
+    <string name="flights_arrival_find_belt">Find your belt on the map</string>
+    <string name="flights_arrival_a11y">Baggage belt %1$s, Terminal %2$s</string>
+    <string name="flights_arrival_a11y_no_terminal">Baggage belt %1$s</string>
+    <string name="flights_arrival_a11y_pending">Baggage belt not announced yet</string>
+    <string name="flights_arrival_announce">Your bags: belt %1$s</string>
+    <string name="flights_your_trip">Your trip</string>
+    <string name="flights_row_landed_at">Landed %1$s</string>
+    <string name="flights_row_a11y">%1$s, %2$s, %3$s, %4$s</string>
 </resources>

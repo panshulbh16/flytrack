@@ -223,4 +223,35 @@
     <string name="flights_gmail_dismiss">हटाएँ</string>
     <string name="flights_gmail_add_description">%2$s की %1$s जोड़ें</string>
     <string name="flights_gmail_dismiss_description">%2$s की %1$s हटाएँ</string>
+    <string name="flights_section_later">बाद में</string>
+    <string name="flights_hero_a11y_prefix">अगली उड़ान</string>
+    <string name="flights_hero_takes_off_in">टेक-ऑफ़ में बाकी</string>
+    <string name="flights_hero_takes_off">टेक-ऑफ़</string>
+    <string name="flights_hero_lands_in">लैंडिंग में बाकी</string>
+    <string name="flights_hero_boarding">बोर्डिंग</string>
+    <plurals name="flights_hero_days">
+        <item quantity="one">दिन</item>
+        <item quantity="other">दिन</item>
+    </plurals>
+    <string name="flights_hero_gate">गेट</string>
+    <string name="flights_hero_tomorrow">कल</string>
+    <string name="flights_hero_a11y">%1$s, %2$s, %3$s. %4$s. %5$s.</string>
+    <string name="flights_arrival_landed_in">%1$s में उतरी · %2$s</string>
+    <string name="flights_arrival_from">%2$s से %1$s</string>
+    <string name="flights_arrival_belt_caption">बैगेज बेल्ट</string>
+    <string name="flights_arrival_belt_pending">बेल्ट की घोषणा अभी नहीं हुई</string>
+    <string name="flights_arrival_bags_expected">सामान लगभग %1$s तक आएगा</string>
+    <string name="flights_arrival_bags_usually">विमान के गेट पर पहुँचने के लगभग 10 मिनट बाद सामान आता है</string>
+    <string name="flights_arrival_taxiing">विमान गेट की ओर जा रहा है</string>
+    <string name="flights_arrival_terminal">टर्मिनल %1$s</string>
+    <string name="flights_arrival_terminal_gate">टर्मिनल %1$s · आगमन गेट %2$s</string>
+    <string name="flights_arrival_gate">आगमन गेट %1$s</string>
+    <string name="flights_arrival_find_belt">मैप पर अपना बेल्ट देखें</string>
+    <string name="flights_arrival_a11y">बैगेज बेल्ट %1$s, टर्मिनल %2$s</string>
+    <string name="flights_arrival_a11y_no_terminal">बैगेज बेल्ट %1$s</string>
+    <string name="flights_arrival_a11y_pending">बैगेज बेल्ट की घोषणा अभी नहीं हुई</string>
+    <string name="flights_arrival_announce">आपका सामान: बेल्ट %1$s</string>
+    <string name="flights_your_trip">आपकी यात्रा</string>
+    <string name="flights_row_landed_at">%1$s पर उतरी</string>
+    <string name="flights_row_a11y">%1$s, %2$s, %3$s, %4$s</string>
 </resources>

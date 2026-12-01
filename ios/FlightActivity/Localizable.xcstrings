@@ -21,12 +21,42 @@
         }
       }
     },
+    "Baggage belt %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बैगेज बेल्ट %@"
+          }
+        }
+      }
+    },
+    "Belt" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बेल्ट"
+          }
+        }
+      }
+    },
     "Belt %@" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "बेल्ट %@"
+          }
+        }
+      }
+    },
+    "Belt not announced yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बेल्ट की घोषणा अभी नहीं हुई"
           }
         }
       }
