@@ -326,8 +326,9 @@ final class AppShell: ObservableObject {
         }
     }
 
-    func openFlight(_ id: String) {
-        path.append(Route.detail(id))
+    /// Opens a flight's detail. `zoomFrom` names the card it zooms out of (`flightZoomSource`); nil is a plain push.
+    func openFlight(_ id: String, zoomFrom sourceID: String? = nil) {
+        path.append(sourceID.map { Route.detailFromCard(id, sourceID: $0) } ?? Route.detail(id))
         Task { _ = await flights.applyServerSync(flightId: id, compactFlightJSON: nil) }
     }
 
@@ -383,6 +384,8 @@ final class AppShell: ObservableObject {
 enum Route: Hashable {
     case add(AddFlightPrefill)
     case detail(String)
+    /// The detail opened from a card in the flight list: it zooms out of that card (`sourceID`).
+    case detailFromCard(String, sourceID: String)
     case settings
     case importTicket
     case scanBoardingPass
@@ -417,6 +420,8 @@ enum Route: Hashable {
 struct RootView: View {
     @ObservedObject var shell: AppShell
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    /// Shared by the flight cards and the detail screen for the zoom push.
+    @Namespace private var flightZoom
 
     var body: some View {
         NavigationStack(path: $shell.path) {
@@ -427,6 +432,9 @@ struct RootView: View {
                         AddFlightScreen(shell: shell, prefill: prefill)
                     case .detail(let id):
                         DetailScreen(shell: shell, flightId: id)
+                    case .detailFromCard(let id, let sourceID):
+                        DetailScreen(shell: shell, flightId: id)
+                            .flightZoomDestination(sourceID: sourceID, in: flightZoom)
                     case .settings:
                         SettingsScreen(shell: shell)
                     case .importTicket:
@@ -468,6 +476,7 @@ struct RootView: View {
                     }
                 }
         }
+        .environment(\.flightZoomNamespace, flightZoom)
         .tint(FlyColor.primary)
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }

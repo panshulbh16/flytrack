@@ -115,9 +115,13 @@ struct SourceChip: View {
         Group {
             switch source {
             case .live:
-                Label(String(localized: "Live"), systemImage: "dot.radiowaves.left.and.right")
-                    .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                    .foregroundStyle(FlyColor.accent)
+                // The dot ripples while the position is live (static with Reduce Motion).
+                HStack(spacing: 6) {
+                    PulsingDot(color: FlyColor.accentLine, size: 6)
+                    Text(String(localized: "Live"))
+                }
+                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+                .foregroundStyle(FlyColor.accent)
             case .estimated:
                 Text(String(localized: "Estimated"))
                     .font(FlyFont.serifItalic(14, relativeTo: .caption))
@@ -142,13 +146,18 @@ struct FlightProgressLine: View {
         VStack(alignment: .leading, spacing: 6) {
             ProgressView(value: min(1, max(0, progress)))
                 .tint(FlyColor.accentLine)
+                // The flown share fills smoothly as the minute tick moves it.
+                .motionAnimation(FlyMotion.spring, value: progress)
                 .accessibilityLabel(String(localized: "Flight progress"))
                 .accessibilityValue(String(localized: "\(Int((progress * 100).rounded())) percent"))
             HStack(spacing: 8) {
                 if let remaining, remaining > 0 {
-                    Text(String(localized: "Lands in \(remainingText(remaining))"))
+                    let text = String(localized: "Lands in \(remainingText(remaining))")
+                    // "Lands in 36 min" → "35 min" rolls instead of jumping.
+                    Text(text)
                         .font(FlyFont.sans(13, relativeTo: .footnote))
                         .monospacedDigit()
+                        .rollingDigits(value: text)
                 }
                 Spacer(minLength: 0)
                 if let source { SourceChip(source: source) }

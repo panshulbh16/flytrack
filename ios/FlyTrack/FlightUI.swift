@@ -77,10 +77,14 @@ struct StatusPill: View {
             // Brief: "Estimated (offline)" is outline style with an italic serif label.
             .font(tone == .estimated ? FlyFont.serifItalic(16, relativeTo: .footnote) : FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
             .foregroundStyle(FlyColor.pillText(tone))
+            .contentTransition(.opacity)
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
             .background(FlyColor.pillContainer(tone), in: Capsule())
             .overlay(Capsule().stroke(tone == .estimated ? FlyColor.outline : Color.clear, lineWidth: 1))
+            // A status change cross-fades the word and the pill colour (instant with Reduce Motion).
+            .motionAnimation(FlyMotion.standard, value: tone)
+            .motionAnimation(FlyMotion.standard, value: text)
     }
 }
 
@@ -106,6 +110,11 @@ struct InfoChip: View {
         .padding(.vertical, 5)
         .background(isNew ? FlyColor.pillContainer(.active) : Color.clear, in: Capsule())
         .overlay(Capsule().stroke(isNew ? FlyColor.accent : FlyColor.outline, lineWidth: 1))
+        .contentTransition(.opacity)
+        .motionAnimation(FlyMotion.standard, value: text)
+        .motionAnimation(FlyMotion.standard, value: isNew)
+        // A gate or belt that was just announced glows once in terracotta.
+        .highlightOnChange(of: text, isActive: isNew, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isNew ? String(localized: "\(text), just announced") : text)
     }
@@ -117,23 +126,26 @@ struct InfoChipRow: View {
     var info: [FlightInfo]
 
     private struct Chip: Hashable {
+        var field: FlightField
         var text: String
         var isNew: Bool
     }
 
     private var chips: [Chip] {
-        info.compactMap { item in item.value.map { Chip(text: infoChipText(item.field, $0), isNew: item.isNew) } }
+        info.compactMap { item in item.value.map { Chip(field: item.field, text: infoChipText(item.field, $0), isNew: item.isNew) } }
     }
 
     var body: some View {
+        // Keyed by field, not text: a gate change updates the same chip (so it can glow) instead of replacing it.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                ForEach(chips, id: \.self) { InfoChip(text: $0.text, isNew: $0.isNew) }
+                ForEach(chips, id: \.field) { InfoChip(text: $0.text, isNew: $0.isNew) }
             }
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(chips, id: \.self) { InfoChip(text: $0.text, isNew: $0.isNew) }
+                ForEach(chips, id: \.field) { InfoChip(text: $0.text, isNew: $0.isNew) }
             }
         }
+        .announcementFeedback(info)
     }
 
     static func hasChips(_ info: [FlightInfo]) -> Bool { info.contains { $0.value != nil } }
@@ -142,20 +154,28 @@ struct InfoChipRow: View {
 // MARK: - route and times
 
 /// "BOM ——✈—— BLR": the share flown, from the times (next-flight card). Spoken as one sentence.
+/// The plane glides to its new place whenever the share flown moves on screen; with a live position
+/// (`source == .live`) a ring ripples out from it. An estimate stays still.
 struct RouteProgressLine: View {
     var progress: Double
     var depCode: String
     var arrCode: String
+    var source: PositionSource? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The share the line draws: nil (= `progress`) until the line first shows, then it follows `progress` with a spring.
+    @State private var drawn: Double?
 
     var body: some View {
         let flown = min(1, max(0, progress))
+        // First show draws the plane in place (no fly-in every time the card is built); later moves glide.
+        let shown = drawn ?? flown
         HStack(spacing: 8) {
             Text(verbatim: depCode)
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
                 .foregroundStyle(FlyColor.muted)
             GeometryReader { geo in
                 let plane: CGFloat = 18
-                let x = max(0, geo.size.width - plane) * CGFloat(flown)
+                let x = max(0, geo.size.width - plane) * CGFloat(shown)
                 ZStack(alignment: .leading) {
                     Capsule().fill(FlyColor.outline).frame(height: 2)
                     Capsule().fill(FlyColor.accentLine).frame(width: x + plane / 2, height: 2)
@@ -164,6 +184,7 @@ struct RouteProgressLine: View {
                         .foregroundStyle(FlyColor.accentLine)
                         .frame(width: plane, height: plane)
                         .background(FlyColor.paperRaised, in: Circle())
+                        .pulsingHalo(isActive: source == .live, scale: 2.2)
                         .offset(x: x)
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -172,6 +193,16 @@ struct RouteProgressLine: View {
             Text(verbatim: arrCode)
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
                 .foregroundStyle(FlyColor.muted)
+        }
+        // Pin the drawn share on first show (no fly-in), so the very first change glides from there instead of
+        // jumping: with `drawn` still nil the body would already draw the new `progress` before onChange runs.
+        .onAppear { if drawn == nil { drawn = flown } }
+        .onChange(of: flown) { _, new in
+            if reduceMotion {
+                drawn = new
+            } else {
+                withAnimation(FlyMotion.spring) { drawn = new }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "About \(Int((flown * 100).rounded())) percent of the way from \(depCode) to \(arrCode)"))
@@ -203,6 +234,8 @@ struct TimeColumn: View {
                     .foregroundStyle(time == nil ? FlyColor.muted : FlyColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    // A moved time rolls to its new digits.
+                    .contentTransition(.numericText())
                 if let offset = time?.dayOffset, offset != 0 {
                     Text(verbatim: offset > 0 ? "+\(offset)" : "\(offset)")
                         .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
@@ -222,9 +255,12 @@ struct TimeColumn: View {
                     Text(timeKindText(time.kind, isDeparture: isDeparture))
                         .font(FlyFont.sans(13, relativeTo: .footnote))
                         .foregroundStyle(FlyColor.muted)
+                        .contentTransition(.opacity)
                 }
             }
         }
+        // The new time rolls in, the struck-through old time and "+1" fade in (instant with Reduce Motion).
+        .motionAnimation(FlyMotion.standard, value: time)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenTime(code: code, time: time, isDeparture: isDeparture))
     }
@@ -265,7 +301,9 @@ struct FlightTimesRow: View {
         Text(verbatim: durationParts(duration).format())
             .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
             .foregroundStyle(FlyColor.muted)
+            .monospacedDigit()
             .lineLimit(1)
+            .rollingDigits(value: duration)
             .accessibilityLabel(String(localized: "Flight time \(remainingText(duration))"))
     }
 }
@@ -279,17 +317,25 @@ struct FlightStatusBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            // A status change cross-fades the word and its colour; the countdown's digits roll.
             Text(statusWord(card.statusWord))
                 .font(FlyFont.serifItalic(wordSize, relativeTo: .title2))
                 .foregroundStyle(FlyColor.tone(card.tone))
+                .contentTransition(.opacity)
+                .motionAnimation(FlyMotion.standard, value: card.statusWord)
+                .motionAnimation(FlyMotion.standard, value: card.tone)
             Text(statusLineText(card.statusLine, arrCity: card.arrCity))
                 .font(FlyFont.sans(15, relativeTo: .subheadline))
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+                .motionAnimation(FlyMotion.standard, value: card.statusLine)
             if let countdown = countdownSentence(card.countdown) {
                 Text(countdown)
                     .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
                     .foregroundStyle(FlyColor.accent)
+                    .monospacedDigit()
+                    .rollingDigits(value: countdown)
                     .padding(.top, 2)
             }
         }
@@ -305,7 +351,10 @@ struct NextFlightCard: View {
         let card = next.card
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
+                // "Lands in 36 min" → "35 min": the caption's digits roll.
                 FlyCaption(text: nextCaption(next.countdown))
+                    .monospacedDigit()
+                    .rollingDigits(value: next.countdown)
                 Text(String(localized: "\(card.depCity) to \(card.arrCity)"))
                     .font(FlyFont.serif(30, relativeTo: .title))
                     .foregroundStyle(FlyColor.ink)
@@ -317,9 +366,10 @@ struct NextFlightCard: View {
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                     .foregroundStyle(FlyColor.muted)
                     .monospacedDigit()
+                    .rollingDigits(value: card.departure?.time)
                     .padding(.top, 4)
                 if let progress = card.progress {
-                    RouteProgressLine(progress: progress, depCode: card.depCode, arrCode: card.arrCode)
+                    RouteProgressLine(progress: progress, depCode: card.depCode, arrCode: card.arrCode, source: card.progressSource)
                         .padding(.top, 14)
                 }
                 StatusPill(text: statusWord(card.statusWord), tone: card.tone)
@@ -328,7 +378,7 @@ struct NextFlightCard: View {
             .flyCard()
             .contentShape(.rect(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .accessibilityLabel([
             nextCaption(next.countdown),
             card.designator,
@@ -389,7 +439,7 @@ struct FlightCardView: View {
             .flyCard()
             .contentShape(.rect(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableCardStyle())
         .accessibilityLabel(spokenCard(card))
         .accessibilityValue(card.progress.map { String(localized: "\(Int(($0 * 100).rounded())) percent flown") } ?? "")
     }
@@ -399,6 +449,8 @@ struct FlightCardView: View {
         Text(verbatim: text)
             .font(FlyFont.sans(12, relativeTo: .caption))
             .foregroundStyle(FlyColor.muted)
+            .monospacedDigit()
+            .rollingDigits(value: text)
     }
 }
 
@@ -452,6 +504,8 @@ struct SearchResultCard: View {
     var busy: Bool
     var disabled: Bool
     var problem: String?
+    /// Tracked: the icon turns into a bouncing checkmark just before the screen opens the flight.
+    var done = false
     var action: () -> Void
 
     var body: some View {
@@ -503,13 +557,23 @@ struct SearchResultCard: View {
                 Spacer(minLength: 8)
                 Button(action: action) {
                     HStack(spacing: 6) {
-                        if busy {
-                            ProgressView().tint(FlyColor.paper)
-                        } else {
-                            Image(systemName: actionImage).accessibilityHidden(true)
+                        // One fixed slot, so the button keeps its width as the icon becomes a spinner and a tick.
+                        ZStack {
+                            if busy && !done {
+                                ProgressView().tint(FlyColor.paper)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                            } else {
+                                Image(systemName: done ? "checkmark" : actionImage)
+                                    .symbolEffect(.bounce, value: done)
+                                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                                    .accessibilityHidden(true)
+                            }
                         }
+                        .frame(width: 22, height: 22)
                         Text(actionTitle)
                     }
+                    .motionAnimation(FlyMotion.standard, value: busy)
+                    .motionAnimation(FlyMotion.standard, value: done)
                     .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
                     .padding(.horizontal, 6)
                 }
@@ -612,6 +676,7 @@ struct LegCard: View {
                         ForEach(end.info, id: \.field) { InfoCell(info: $0) }
                     }
                 }
+                .announcementFeedback(end.info)
             }
         }
         .flyCard()
@@ -650,6 +715,7 @@ struct InfoCell: View {
                     .foregroundStyle(info.value == nil ? FlyColor.muted : FlyColor.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
                 if info.isNew, info.value != nil {
                     Text(String(localized: "New"))
                         .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
@@ -659,8 +725,14 @@ struct InfoCell: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(FlyColor.pillContainer(.active), in: Capsule())
+                        .transition(.opacity)
                 }
             }
+            .motionAnimation(FlyMotion.standard, value: info)
+            // Just announced: the value glows once in terracotta.
+            .highlightOnChange(
+                of: info.value, isActive: info.isNew && info.value != nil, in: RoundedRectangle(cornerRadius: 6), outset: 4
+            )
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spokenInfo(info))
@@ -731,6 +803,7 @@ struct FlightStat: View {
             Text(verbatim: value)
                 .font(FlyFont.sans(20, weight: .medium, relativeTo: .title3))
                 .monospacedDigit()
+                .rollingDigits(value: value)
             FlyCaption(text: label, color: FlyColor.muted)
                 .accessibilityRemoveTraits(.isHeader)
         }

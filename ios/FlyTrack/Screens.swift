@@ -9,6 +9,8 @@ struct FlightsScreen: View {
     @State private var store: FlightsStore?
     @State private var gmail: GmailImportStore?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.flightZoomNamespace) private var zoomNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         PaperScreen {
@@ -16,7 +18,12 @@ struct FlightsScreen: View {
                 if let store {
                     flights(store)
                 } else {
-                    ProgressView(String(localized: "Loading…"))
+                    ScrollView {
+                        FlightListSkeleton()
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                    }
+                    .scrollDisabled(true)
                 }
             }
         }
@@ -111,21 +118,29 @@ struct FlightsScreen: View {
                         FoundInGmailCard(shell: shell, store: gmail)
                             .flyCard(padding: 12)
                     }
+                    if showsSkeleton(store.state) {
+                        // First load: placeholder cards with a light sweep instead of a spinner.
+                        FlightListSkeleton()
+                            .transition(.opacity)
+                    }
                     if let next = store.state.next {
-                        NextFlightCard(next: next) { shell.openFlight(next.card.flightId) }
+                        let source = "next:\(next.card.flightId)"
+                        NextFlightCard(next: next) { open(next.card.flightId, from: source) }
+                            .flightZoomSource(id: source)
+                            .heroScrollEffect()
                     }
                     if !store.state.upcoming.isEmpty {
                         FlyCaption(text: String(localized: "Upcoming"))
                             .padding(.top, 12)
                         ForEach(store.state.upcoming, id: \.flightId) { card in
-                            FlightCardView(card: card) { shell.openFlight(card.flightId) }
+                            flightCard(card)
                         }
                     }
                     if !store.state.past.isEmpty {
                         FlyCaption(text: String(localized: "Past"))
                             .padding(.top, 12)
                         ForEach(store.state.past, id: \.flightId) { card in
-                            FlightCardView(card: card) { shell.openFlight(card.flightId) }
+                            flightCard(card)
                         }
                     }
                 }
@@ -133,12 +148,31 @@ struct FlightsScreen: View {
                 .padding(.top, 8)
                 // Room for the floating Add flight button over the last card.
                 .padding(.bottom, 96)
+                // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
+                .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
             }
             .refreshable {
                 await store.refresh(session: shell.session)
                 await gmail?.refresh()
             }
         }
+    }
+
+    /// A flight card in the list: zooms into its detail, and fades a little at the scroll edges.
+    private func flightCard(_ card: FlightCard) -> some View {
+        let source = "card:\(card.flightId)"
+        return FlightCardView(card: card) { open(card.flightId, from: source) }
+            .flightZoomSource(id: source)
+            .cardScrollEffect()
+    }
+
+    /// Opens the detail zooming out of the tapped card; a plain push with Reduce Motion.
+    private func open(_ flightId: String, from source: String) {
+        shell.openFlight(flightId, zoomFrom: zoomNamespace != nil && !reduceMotion ? source : nil)
+    }
+
+    private func showsSkeleton(_ state: FlightsState) -> Bool {
+        state.isLoading && state.next == nil && state.upcoming.isEmpty && state.past.isEmpty
     }
 
     private var empty: some View {
@@ -174,6 +208,9 @@ struct AddFlightScreen: View {
     @State private var tab: AddFlightTab = .number
     @State private var route: RouteStore?
     @State private var airports: AirportList = .empty
+    /// The leg whose Track was tapped, and the leg just tracked (checkmark and success tap before the detail opens).
+    @State private var trackTapped: String?
+    @State private var justTracked: String?
 
     var body: some View {
         PaperScreen {
@@ -236,8 +273,22 @@ struct AddFlightScreen: View {
             }
         }
         .onChange(of: store?.state.finishedFlightId) { _, id in
-            if let id { shell.openFlight(id) }
+            guard let id else { return }
+            guard trackTapped == id else {
+                shell.openFlight(id)
+                return
+            }
+            // Tracked: a success tap and the bouncing checkmark on the card, then the flight opens.
+            justTracked = id
+            Task {
+                try? await Task.sleep(for: .milliseconds(450))
+                shell.openFlight(id)
+                // Back on this screen the row reads "Open" again instead of keeping the tick under "Track".
+                trackTapped = nil
+                justTracked = nil
+            }
         }
+        .sensoryFeedback(.success, trigger: justTracked) { _, new in new != nil }
         .onChange(of: route?.state.finishedFlightId) { _, id in
             if let id { shell.openFlight(id) }
         }
@@ -315,16 +366,26 @@ struct AddFlightScreen: View {
                 Task { await store.search() }
             } label: {
                 HStack(spacing: 8) {
-                    if store.state.isSearching {
-                        ProgressView().tint(FlyColor.paper)
-                    } else {
-                        Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    // The magnifier morphs into a spinner in the same slot and the label cross-fades, so the
+                    // button keeps its size while it searches.
+                    ZStack {
+                        if store.state.isSearching {
+                            ProgressView().tint(FlyColor.paper)
+                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        } else {
+                            Image(systemName: "magnifyingglass")
+                                .accessibilityHidden(true)
+                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                        }
                     }
+                    .frame(width: 22, height: 22)
                     Text(store.state.isSearching ? String(localized: "Searching…") : String(localized: "Search flight"))
+                        .contentTransition(.opacity)
                 }
                 .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
+                .motionAnimation(FlyMotion.standard, value: store.state.isSearching)
             }
             .buttonStyle(.borderedProminent)
             // 6 pt corners for buttons (docs/design-brief.md "Shapes"), as Android's full-width Search flight.
@@ -425,21 +486,25 @@ struct AddFlightScreen: View {
             .listRowBackground(FlyColor.paperRaised)
         case .results(let query, let legs):
             Section {
-                ForEach(legs, id: \.id) { leg in
+                ForEach(Array(legs.enumerated()), id: \.element.id) { index, leg in
                     let tracked = store.state.trackedFlightIds.contains(leg.id)
                     SearchResultCard(
                         leg: leg,
-                        actionTitle: tracked ? String(localized: "Open")
+                        actionTitle: tracked && justTracked != leg.id ? String(localized: "Open")
                             : (store.state.pastMode ? String(localized: "Add to Passport") : String(localized: "Track")),
                         actionImage: tracked ? "arrow.right" : "plus",
                         busy: store.state.trackingFlightId == leg.id,
                         disabled: store.state.isTracking,
-                        problem: store.state.trackNotice?.flightId == leg.id ? trackText(store.state.trackNotice?.problem) : nil
+                        problem: store.state.trackNotice?.flightId == leg.id ? trackText(store.state.trackNotice?.problem) : nil,
+                        done: justTracked == leg.id
                     ) {
+                        trackTapped = tracked ? nil : leg.id
                         Task {
                             if tracked { await store.open(leg.id) } else { await store.track(leg.id) }
                         }
                     }
+                    // Results spring up 40 pt one after another (instant with Reduce Motion).
+                    .riseIn(delay: Double(min(index, 4)) * 0.06)
                 }
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -632,9 +697,16 @@ struct DetailScreen: View {
                 Text(String(localized: "This flight is not on this phone."))
                     .padding()
             } else {
-                ProgressView(String(localized: "Loading…"))
+                ScrollView {
+                    FlightDetailSkeleton()
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                }
+                .scrollDisabled(true)
             }
         }
+        // The skeleton cross-fades into the flight once it has loaded (instant with Reduce Motion).
+        .motionAnimation(FlyMotion.standard, value: store?.state.detail == nil)
         .navigationTitle(store?.state.detail?.card.designator ?? String(localized: "Flight"))
         // The header in the page shows the flight number large; the bar keeps it small for context.
         .navigationBarTitleDisplayMode(.inline)
@@ -744,9 +816,12 @@ struct DetailScreen: View {
                 )
             }
             if let updatedAt = card.updatedAt {
-                Text(updatedText(updatedAt, asOf: card.asOf))
+                let updated = updatedText(updatedAt, asOf: card.asOf)
+                Text(updated)
                     .font(FlyFont.sans(12, relativeTo: .caption))
                     .foregroundStyle(FlyColor.muted)
+                    .monospacedDigit()
+                    .rollingDigits(value: updated)
             }
             if card.duration != nil || detail.distanceKm != nil {
                 Hairline()
