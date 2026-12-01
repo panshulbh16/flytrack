@@ -34,15 +34,19 @@ struct RouteSearchSection: View {
 
     var body: some View {
         Section {
-            airportButton(.from, code: store.state.from)
-            HStack {
-                Spacer()
+            HStack(spacing: 12) {
+                VStack(spacing: 0) {
+                    airportButton(.from, code: store.state.from)
+                    Divider()
+                    airportButton(.to, code: store.state.to)
+                }
                 Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") { store.model.swap() }
                     .labelStyle(.iconOnly)
-                    .hitTarget()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                     .disabled(store.state.isTracking)
             }
-            airportButton(.to, code: store.state.to)
+            .buttonStyle(.borderless)
             DatePicker(String(localized: "Date"), selection: Binding(
                 get: { store.state.date.startOfDayUTC() },
                 set: { store.model.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
