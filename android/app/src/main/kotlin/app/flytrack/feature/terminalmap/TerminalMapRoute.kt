@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -50,6 +51,7 @@ import app.flytrack.feature.billing.ui.LocalProState
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.forecast.ProFeatureTeaser
 import app.flytrack.ui.components.EmptyState
+import app.flytrack.ui.components.ErrorState
 import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.LoadingState
@@ -90,6 +92,7 @@ private fun TerminalMapContentRoute(iata: String, gate: String?, belt: String?, 
         onQuery = viewModel::setQuery,
         onCategory = viewModel::setCategory,
         onSelect = viewModel::select,
+        onRetry = viewModel::retry,
     )
 }
 
@@ -99,15 +102,66 @@ fun TerminalMapScreen(
     onQuery: (String) -> Unit,
     onCategory: (TerminalKind?) -> Unit,
     onSelect: (String?) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
+    val icon = painterResource(R.drawable.ic_terminalmap)
+    val blockModifier = Modifier.fillMaxSize().padding(24.dp)
     when (val content = state.content) {
         TerminalMapContent.Loading -> LoadingState(Modifier.fillMaxSize())
+        TerminalMapContent.Building -> Column(blockModifier, verticalArrangement = Arrangement.Center) {
+            LoadingState(label = stringResource(R.string.terminalmap_building_title, state.iata))
+            Text(
+                text = stringResource(R.string.terminalmap_building_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+        TerminalMapContent.BuildingSlow -> EmptyState(
+            title = stringResource(R.string.terminalmap_building_slow_title),
+            message = stringResource(R.string.terminalmap_building_slow_message, state.iata),
+            icon = icon,
+            actionLabel = stringResource(R.string.terminalmap_retry),
+            onAction = onRetry,
+            modifier = blockModifier,
+        )
+        TerminalMapContent.Empty -> EmptyState(
+            title = stringResource(R.string.terminalmap_empty_title),
+            message = stringResource(R.string.terminalmap_empty_message, state.iata),
+            icon = icon,
+            modifier = blockModifier,
+        )
         TerminalMapContent.NotAvailable -> EmptyState(
             title = stringResource(R.string.terminalmap_not_available_title),
             message = stringResource(R.string.terminalmap_not_available_message, state.iata),
-            icon = painterResource(R.drawable.ic_terminalmap),
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            icon = icon,
+            modifier = blockModifier,
         )
+        TerminalMapContent.Offline -> ErrorState(
+            title = stringResource(R.string.terminalmap_offline_title),
+            message = stringResource(R.string.terminalmap_offline_message, state.iata),
+            retryLabel = stringResource(R.string.terminalmap_retry),
+            onRetry = onRetry,
+            modifier = blockModifier,
+        )
+        TerminalMapContent.Unavailable -> ErrorState(
+            title = stringResource(R.string.terminalmap_unavailable_title),
+            message = stringResource(R.string.terminalmap_unavailable_message),
+            retryLabel = stringResource(R.string.terminalmap_retry),
+            onRetry = onRetry,
+            modifier = blockModifier,
+        )
+        TerminalMapContent.ProRequired -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
+            if (LocalUpsellsHidden.current) {
+                EmptyState(title = stringResource(R.string.terminalmap_pro_locked_crew), icon = icon)
+            } else {
+                ProFeatureTeaser(
+                    title = stringResource(R.string.terminalmap_pro_title),
+                    body = stringResource(R.string.terminalmap_pro_message),
+                )
+            }
+        }
         is TerminalMapContent.Ready -> TerminalMapReady(state, content, onQuery, onCategory, onSelect)
     }
 }
@@ -157,7 +211,7 @@ private fun TerminalMapReady(
                     GateLine(state, content)
                     BeltLine(state, content)
                     Text(
-                        text = stringResource(R.string.terminalmap_offline_note),
+                        text = stringResource(if (content.stale) R.string.terminalmap_stale_note else R.string.terminalmap_offline_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

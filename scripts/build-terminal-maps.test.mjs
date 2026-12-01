@@ -1,6 +1,7 @@
 // Tests for scripts/build-terminal-maps.mjs. Run: node --test scripts/build-terminal-maps.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   AIRPORTS, ATTRIBUTION, buildQuery, classify, properties, simplifyLine, simplifyRing, assembleRings,
   centroid, elementsToFeatures, finalize, validate, countKinds, fetchOverpass, quantize, parseArgs, hasAerodrome, KINDS,
@@ -9,28 +10,12 @@ import {
 const g = (pts) => pts.map(([lon, lat]) => ({ lat, lon }));
 const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s], [x, y]];
 
-/** A small recorded-shape Overpass `out geom` response. */
-const FIXTURE = {
-  osm3s: { timestamp_osm_base: "2026-11-27T00:00:00Z" },
-  elements: [
-    { type: "way", id: 10, tags: { aeroway: "terminal", building: "yes", name: "Terminal 1", "name:en": "Terminal 1" }, geometry: g(square(76.39, 10.15, 0.002)) },
-    { type: "relation", id: 20, tags: { type: "multipolygon", aeroway: "terminal", name: "Terminal 3" }, members: [
-      { type: "way", ref: 1, role: "outer", geometry: g([[76.40, 10.15], [76.403, 10.15], [76.403, 10.153]]) },
-      { type: "way", ref: 2, role: "outer", geometry: g([[76.403, 10.153], [76.40, 10.153], [76.40, 10.15]]) },
-      { type: "way", ref: 3, role: "inner", geometry: g(square(76.401, 10.151, 0.0005)) },
-    ] },
-    { type: "node", id: 30, lat: 10.1505, lon: 76.3905, tags: { aeroway: "gate", ref: "4A", level: "1" } },
-    { type: "node", id: 31, lat: 10.1506, lon: 76.3906, tags: { aeroway: "gate", name: "Gate 12" } },
-    { type: "way", id: 40, tags: { aeroway: "taxiway", ref: "B" }, geometry: g([[76.38, 10.14], [76.381, 10.1400001], [76.382, 10.14]]) },
-    { type: "way", id: 41, tags: { aeroway: "apron" }, geometry: g(square(76.37, 10.13, 0.01)) },
-    { type: "way", id: 42, tags: { aeroway: "runway", ref: "09/27" }, geometry: g([[76.36, 10.12], [76.40, 10.12]]) },
-    { type: "node", id: 50, lat: 10.1507, lon: 76.3907, tags: { amenity: "toilets" } },
-    { type: "node", id: 51, lat: 10.1508, lon: 76.3908, tags: { amenity: "cafe", name: "Coffee Day", operator: "x" } },
-    { type: "way", id: 52, tags: { amenity: "lounge", name: "Pearl Lounge" }, geometry: g(square(76.391, 10.151, 0.0002)) },
-    { type: "node", id: 53, lat: 10.1509, lon: 76.3909, tags: { amenity: "parking" } },
-    { type: "node", id: 30, lat: 10.1505, lon: 76.3905, tags: { aeroway: "gate", ref: "4A" } },
-  ],
-};
+/**
+ * A small recorded-shape Overpass `out geom` response, shared with the Deno tests of the Edge Function
+ * (supabase/functions/tests/terminal-map*.test.ts) so both runtimes check the same conversion.
+ */
+const FIXTURE = JSON.parse(readFileSync(
+  new URL("../supabase/functions/tests/fixtures/terminal-maps/overpass-cok-small.json", import.meta.url), "utf8"));
 
 test("all eight airports have ICAO codes", () => {
   assert.deepEqual(Object.keys(AIRPORTS), ["DEL", "BOM", "BLR", "HYD", "MAA", "CCU", "COK", "AMD"]);

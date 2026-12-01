@@ -39,6 +39,8 @@ struct FlyTrackApp: App {
             Task { await shell.receipts.sweepDelivered() }
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
             Task { await shell.resyncLeaveReminders() }
+            // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
+            Task { await CalendarAutoPickup.appOpened(shell: shell) }
         }
     }
 }
@@ -127,7 +129,10 @@ final class AppShell: ObservableObject {
     let p3: P3Center
     // P4: radar, TripIt, Gift Pro, terminal maps (docs/P4_CONTRACTS.md).
     let p4: P4Center
+    // Calendar import v2 (docs/CALENDAR_IMPORT_V2_CONTRACTS.md): logbook, auto-pickup, banner.
+    let calendarImport: CalendarImportCenter
     private var p3Changes: AnyCancellable?
+    private var calendarChanges: AnyCancellable?
     private var p4Changes: AnyCancellable?
     private var crewModeChanges: AnyCancellable?
 
@@ -170,6 +175,7 @@ final class AppShell: ObservableObject {
         intel = LiveFlightIntel(backend: wave2)
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
+        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
         travelTimes = DeviceTravelTimes()
         leaveReminders = LocalLeaveReminders()
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
@@ -220,10 +226,13 @@ final class AppShell: ObservableObject {
             await self?.clearGmail()
             self?.widgets.clear()
             self?.p3.clear()
+            // Calendar import v2 section 6.1: the auto-pickup store belongs to the previous user.
+            self?.calendarImport.clear()
         }
         // Screens observe the shell; crew mode and the family's Pro live in `p3`.
         p3Changes = p3.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         p4Changes = p4.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        calendarChanges = calendarImport.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         // P3 B12: turning crew mode on cancels pending when-to-leave reminders at once; turning it off re-plans them.
         crewModeChanges = p3.$crewMode.removeDuplicates().dropFirst().sink { [weak self] _ in
             Task { @MainActor in await self?.resyncLeaveReminders() }
@@ -326,8 +335,9 @@ final class AppShell: ObservableObject {
         }
     }
 
-    func openFlight(_ id: String) {
-        path.append(Route.detail(id))
+    /// Opens a flight's detail. `zoomFrom` names the card it zooms out of (`flightZoomSource`); nil is a plain push.
+    func openFlight(_ id: String, zoomFrom sourceID: String? = nil) {
+        path.append(sourceID.map { Route.detailFromCard(id, sourceID: $0) } ?? Route.detail(id))
         Task { _ = await flights.applyServerSync(flightId: id, compactFlightJSON: nil) }
     }
 
@@ -362,6 +372,8 @@ final class AppShell: ObservableObject {
         widgets.publish(flights: tracked.map(\.flight), now: clock.now())
         // P3 B9: the Apple Watch gets the same flights.
         p3.watch.publish(flights: tracked.map(\.flight), now: clock.now())
+        // P4 4a: download the terminal maps of upcoming flights ahead of time (Pro, Wi-Fi preferred).
+        p4.prefetchTerminalMaps(tracked, isPro: pro.state.isPro, now: clock.now())
     }
 
     /// Re-plans pending "time to leave" reminders from the cache (P2 wave 2 section 5).
@@ -383,6 +395,8 @@ final class AppShell: ObservableObject {
 enum Route: Hashable {
     case add(AddFlightPrefill)
     case detail(String)
+    /// The detail opened from a card in the flight list: it zooms out of that card (`sourceID`).
+    case detailFromCard(String, sourceID: String)
     case settings
     case importTicket
     case scanBoardingPass
@@ -397,7 +411,7 @@ enum Route: Hashable {
     case connections
     /// P3 B7: delay trends at one airport (IATA).
     case airportTrends(String)
-    /// P3 A3: flights found in the device calendar.
+    /// Calendar import v2 ("Find my flights"): flights found in the device calendar.
     case calendarImport
     /// P3 B10: "You vs {friend}" (friend id, name from the friends list).
     case friendCompare(String, String?)
@@ -417,6 +431,8 @@ enum Route: Hashable {
 struct RootView: View {
     @ObservedObject var shell: AppShell
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
+    /// Shared by the flight cards and the detail screen for the zoom push.
+    @Namespace private var flightZoom
 
     var body: some View {
         NavigationStack(path: $shell.path) {
@@ -427,6 +443,9 @@ struct RootView: View {
                         AddFlightScreen(shell: shell, prefill: prefill)
                     case .detail(let id):
                         DetailScreen(shell: shell, flightId: id)
+                    case .detailFromCard(let id, let sourceID):
+                        DetailScreen(shell: shell, flightId: id)
+                            .flightZoomDestination(sourceID: sourceID, in: flightZoom)
                     case .settings:
                         SettingsScreen(shell: shell)
                     case .importTicket:
@@ -468,6 +487,7 @@ struct RootView: View {
                     }
                 }
         }
+        .environment(\.flightZoomNamespace, flightZoom)
         .tint(FlyColor.primary)
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }

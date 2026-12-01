@@ -130,7 +130,7 @@ public struct RadarSnapshot: Hashable, Sendable {
     public var center: GeoPoint
     public var radiusKm: Double
     public var aircraft: [RadarAircraft]
-    /// "opensky" | "adsbx".
+    /// "opensky" | "adsbx" | "aeroapi".
     public var feed: String
     public var asOf: Date?
 

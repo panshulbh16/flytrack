@@ -11,11 +11,14 @@ public struct AddFlightPrefill: Hashable, Sendable {
     /// P3 B5: open the "By route" tab with these airports (IATA) and `date` (a calendar suggestion without a number).
     public var routeFrom: String?
     public var routeTo: String?
+    /// Calendar import v2: open with "Add a past flight (for Passport)" on (a past calendar find without a route).
+    public var past: Bool
 
     public init(
         flight: String? = nil, date: String? = nil, pnr: String? = nil, source: TrackSource? = nil, seat: String? = nil,
-        gmailSuggestionId: String? = nil, routeFrom: String? = nil, routeTo: String? = nil
+        gmailSuggestionId: String? = nil, routeFrom: String? = nil, routeTo: String? = nil, past: Bool = false
     ) {
+        self.past = past
         self.flight = flight
         self.date = date
         self.pnr = pnr
@@ -205,7 +208,9 @@ public final class AddFlightModel {
         self.gmailSystem = gmailSystem
         source = prefill.source ?? (prefill.isEmpty ? .manual : .share)
         let today = clock.today(tz: homeTimeZone)
-        let selectable = selectableDates(today: today, now: clock.now())
+        // Calendar import v2: a past prefill opens in past mode, with the past date range.
+        let startsPast = prefill.past && past != nil
+        let selectable = startsPast ? PastSearchWindow.dates(now: clock.now()) : selectableDates(today: today, now: clock.now())
         let resolved = resolvePrefill(prefill, selectable: selectable)
         let date = resolved.date ?? today
         let clamped = min(max(date, selectable.lowerBound), selectable.upperBound)
@@ -237,6 +242,7 @@ public final class AddFlightModel {
         }
         self.autoSearch = resolved.autoSearch
         state.canAddPastFlights = past != nil
+        state.pastMode = startsPast
     }
 
     private let autoSearch: Bool

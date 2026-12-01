@@ -21,7 +21,16 @@ There are two modes:
 | `none` (default) | returns `feed_unavailable` | |
 | `opensky` | OpenSky REST `/api/states/all?lamin..lomax`, OAuth client credentials | |
 | `adsbx` | ADS-B Exchange REST `/v2/lat/{lat}/lon/{lon}/dist/{nm}/`, header `api-auth` | |
+| `aeroapi` | FlightAware AeroAPI v4 `GET https://aeroapi.flightaware.com/aeroapi/flights/search?query=-latlong "MINLAT MINLON MAXLAT MAXLON"&max_pages=N` (query URL-encoded), header `x-apikey: AEROAPI_KEY` | See below |
 
+**AeroAPI adapter (`aeroapi`)**
+* Secrets: `AEROAPI_KEY` (required), `AEROAPI_MAX_PAGES` (optional, default 1, clamped 1–5), `AEROAPI_BASE_URL` (optional, for tests).
+* The box is the bounding box of the circle (centre, radius). One request per cache miss with `max_pages=N`; `links.next` is never followed, because every page (up to 15 flights) is billed. With the default of 1 page, a busy 75 km proximity box can be cut at 15 aircraft.
+* Mapping of each flight's `last_position`: `latitude`/`longitude`; `altitude` is in hundreds of feet (`alt_ft = altitude × 100`, 0 on the ground); `groundspeed` knots; `heading` → `track_deg` (0–359); `timestamp` → `seen_at`. `callsign` = `ident_icao`, else `ident` (so the callsign → flight matcher works: `IGO2341` → `6E2341`); `reg` = `registration` when the response has it. `altitude_change` gives no rate, so `vrate_fpm` is absent. Flights without `last_position` are dropped.
+* `on_ground` = `altitude ≤ 0`, or groundspeed under 50 kts within 8 km of the query centre (the airport in ground mode). This handles airports whose ground altitude is reported above 0 (DEL ≈ 8, BLR ≈ 30).
+* AeroAPI gives no ICAO 24-bit address here, so `icao24` is a stable synthetic id `fa-` + 8 hex digits (FNV-1a of `fa_flight_id`). The apps only use it as an identity and a last-resort label.
+* `/flights/search` only returns flights FlightAware considers airborne. In ground radar this means just-landed and taxiing-in aircraft appear, but aircraft waiting at the gate before departure usually do not.
+* Errors (401 bad key, 429 AeroAPI rate limit, 5xx) are `feed_error` 502. The 10 s per-cell cache is per Edge isolate, so it limits billed calls to about 6 per cell per minute *per isolate*, not globally; the only global bound is each Pro user's 60 requests per 10 minutes. A user panning proximity radar across new 0.05° cells misses the cache on every request, so worst-case billed result sets ≈ 6 × `AEROAPI_MAX_PAGES` per active Pro user per minute. Set a spending alert / limit in the FlightAware AeroAPI portal before enabling.
 * Any feed other than `none` also needs the secret `RADAR_FEED_LICENSED=true`, set by the owner once a commercial licence is in place. Without it, the function returns `{ "error": "feed_unlicensed" }`, so a free non-commercial feed is never used in a paid app by accident.
 
 **Edge Function `radar`**
@@ -117,6 +126,29 @@ So if a stranger sends their authorize link to a victim, the victim's approval e
 * Has a POI list (food, toilets, lounges, ATM, prayer room) with a search filter.
 * It works offline from the bundled files.
 
+## 4a. On-demand terminal maps for every airport (Pro)
+
+The bundled files (section 4) cover 8 airports. Every other airport gets its map from the server, built from OpenStreetMap on first request and cached. Bundled files stay the offline fallback; apps should prefer a server map that is newer.
+
+**Shared logic.** `supabase/functions/_shared/terminal-maps.ts` holds the Overpass query, OSM → GeoJSON conversion, Douglas-Peucker simplification, 6-decimal quantization and the 400 KB cap. `scripts/build-terminal-maps.mjs` imports the same file (Node 22.18+ strips the types), and both test suites use the same fixture (`supabase/functions/tests/fixtures/terminal-maps/overpass-cok-small.json`). The GeoJSON format is exactly section 4's (`{kind, ref, name, level?}`, the same kinds, plus `attribution`, `license`, `generated_at`).
+
+**Storage (migration 36, `20261201000036_terminal_maps.sql`).** `terminal_maps(iata pk, icao, status 'ok'|'empty'|'error', geojson jsonb, etag, bytes, feature_counts {terminals,gates,pois}, source 'osm', osm_timestamp, empty_reason, fetched_at, attempted_at, next_attempt_at, attempts, error)`. The GeoJSON lives in the row, not in a public Storage bucket: maps are capped at 400 KB, and a public bucket would bypass the Pro check. Signed-in users can `select` the metadata columns (not `geojson`) directly; only the service role writes.
+
+**Edge Function `terminal-map`** (`verify_jwt = false`; JWT checked in the function)
+* `GET ?iata=DEL&meta=1`: any signed-in user, never triggers a fetch. Returns `{iata, icao, status: "ok"|"empty"|"error"|"unknown", available: bool|null, feature_counts, empty_reason, fetched_at, stale, attribution}`. Use it to decide whether to show the "Terminal map" entry (`unknown` = never requested yet: show the entry to Pro users).
+* `GET ?iata=DEL`: Pro only (`is_pro`). Optional `If-None-Match: "<etag>"`.
+  * `200 {iata, icao, status:"ok", attribution, license:"ODbL-1.0", etag, bytes, feature_counts, fetched_at, osm_timestamp, stale, refreshing, geojson}` plus an `ETag` header. Fresh for 30 days. A stale map is returned at once with `stale: true` and refreshed in the background.
+  * `304`: the client's copy (same `etag`) is current.
+  * `200 {iata, status:"empty", available:false, empty_reason:"no_aerodrome"|"no_terminals"|"no_icao", ...}`: OSM has no terminal data yet. Cached for 7 days. Show "Terminal map not available yet".
+  * `202 {iata, status:"building", retry_after_s:10}` + `Retry-After`: a build is running (this or another request, or the prefetch), or the global Overpass budget is used up. Poll again after `retry_after_s`. A request never waits more than about 40 s.
+  * `503 {error:"map_unavailable", status:"error", retry_after_s}` + `Retry-After`: Overpass failed and there is no map to serve. Retries back off from 15 minutes up to 24 hours (`attempts` counts consecutive failures).
+  * Errors: `unauthorized` 401, `bad_input` 400 (IATA must be 3 letters/digits), `pro_required` 402, `not_found` 404 (unknown airport), `internal` 500.
+* `POST` with `x-cron-secret` (pg_cron at :13 and :43 every hour): warms at most 5 airports, one at a time. These are the departure and arrival airports of flights tracked by a Pro user in the next 48 h whose map is missing or due (`terminal_map_prefetch_targets`). The whole run stays under 130 s.
+* **Overpass etiquette:** `User-Agent: HeyGate/1.0`, `[timeout:60]` with a 60 s client timeout, POST form data, one query per airport at a time. It uses `https://overpass-api.de/api/interpreter` and falls back to `https://overpass.kumi.systems/api/interpreter` on network errors, 429 and 5xx, but not on 400. The optional secret `OVERPASS_URLS` (comma-separated https URLs) overrides this list.
+* **One fetch per airport:** a leased row in `terminal_map_locks`, claimed by `terminal_map_try_lock` under a transaction-scoped advisory lock with a 150 s lease, which another caller can take over once it expires. Requests in the same isolate also share one in-flight build.
+* **Global Overpass budget (abuse protection):** `terminal_map_try_lock` also refuses a new build when 3 builds are already running or 120 airports were fetched in the last hour. Any Pro user can ask for any of the ~7,900 airports, so without this one client could make the server flood the public Overpass instances. A refused GET answers `202 building` (or the stale map with `refreshing: true`), and the prefetch skips the airport.
+* **ODbL:** every response, including `empty`, `building` and metadata, carries `"attribution": "© OpenStreetMap contributors (ODbL)"`, and the apps show it on the map.
+
 ## 5. Migration numbering
 
 | File | Contents |
@@ -125,6 +157,7 @@ So if a stranger sends their authorize link to a victim, the victim's approval e
 | `20261127000032_tripit.sql` | `tripit_connections`, `tripit_status`, `tripit` source, hourly cron |
 | `20261127000033_gifts.sql` | `gift_codes`, `gift_attempts`, `my_gifts`, `redeem_gift` |
 | `20261127000034_terminal_maps.sql` | nothing server-side unless needed; reserved |
+| `20261201000036_terminal_maps.sql` | `terminal_maps`, `terminal_map_locks`, lock / save / prefetch RPCs, 30-min prefetch cron (section 4a) |
 
 ## 6. Ownership
 
@@ -147,6 +180,8 @@ These pin down details the sections above leave open. Names match migrations 31�
 ## 8. Status (27 Nov 2026)
 
 **Built**
+* **Radar over FlightAware AeroAPI (1 Dec 2026):** `RADAR_FEED=aeroapi` adapter in `positions.ts` (section 1), tested with a fixture in AeroAPI's documented `/flights/search` shape (`tests/fixtures/radar/aeroapi-search-del.json`).
+* **Email forwarding through Postmark inbound (1 Dec 2026, migration 37):** `inbound-email` accepts Postmark's JSON and HTTP Basic auth; the forwarding address comes from `app_config.inbound_email_template` (docs/P2_WAVE2_CONTRACTS.md section 2).
 * **TripIt login CSRF: fixed (migration 35).** TripIt sends no `oauth_verifier`, so a stranger's authorize link used to import the victim's trips into the stranger's account. `tripit-callback` no longer exchanges: it hands the app a single-use, 10-minute code (only its sha256 is stored; one code per request token, a second callback destroys the link), and `tripit-complete` exchanges only for the user who started the link (`403 not_your_link` otherwise, and the pending link is destroyed). "Sync now" has a 60 s per-user cooldown (`429 cooldown`).
 * **TripIt residual risk (open, needs TripIt-side protection).** The fix stops the attack when the victim's browser follows TripIt's redirect to our `tripit-callback`: the code then reaches only the victim's device, where `tripit-complete` answers `not_your_link`. It cannot stop an attacker who **edits the `oauth_callback` parameter** of the authorize URL he sends (it is a plain query parameter of OAuth 1.0's authorize step): the victim's browser then goes to the attacker's page (or nowhere) instead of ours, our callback is never hit by the victim, and the attacker calls `tripit-callback?oauth_token=<his token>` himself as the first and only callback, then `tripit-complete` as himself. Without an `oauth_verifier` no server-side check can tell his request from the approving browser's. Remaining mitigations: (1) register the callback URL in the TripIt app settings and ask TripIt whether it then ignores `oauth_callback` on the authorize page (or supports OAuth 1.0a with `oauth_verifier`); (2) the 30-minute request-token window limits how long a link stays usable. Until TripIt confirms (1), treat this as a known limitation.
 * **Backend:** radar (`positions.ts`, `radar`, `radar_quota`), TripIt (`oauth1.ts`, which reproduces the RFC 5849 vectors; `tripit-*` functions; hourly cron), Gift Pro (one code per transaction, refunds void unused codes, gift time can't survive a refund of the plan underneath it).
@@ -167,11 +202,11 @@ These pin down details the sections above leave open. Names match migrations 31�
 
 **Not done here**
 * **Terminal-map data is not generated.** overpass-api.de resets every connection from this sandbox. Run `node scripts/build-terminal-maps.mjs` on a machine with normal internet, then commit `data/terminal-maps/*.geojson` and the asset copies. Until then the apps show "Terminal map not available yet".
-* **No live tests against the external services.** Nothing was tried against real TripIt / OpenSky / ADS-B Exchange; only fixtures were used.
+* **No live tests against the external services.** Nothing was tried against real TripIt / OpenSky / ADS-B Exchange / FlightAware AeroAPI / Postmark; only fixtures built from their documented formats were used.
 
 **Before enabling**
 * **TripIt:**
   * Set `TRIPIT_CONSUMER_KEY` / `TRIPIT_CONSUMER_SECRET`.
   * Deploy `tripit-complete` together with the new `tripit-callback` and migration 35 (apps older than this change only understand `heygate://tripit/connected`, so they cannot finish a connect against the new callback).
-* **Radar:** buy a commercial feed licence, then set `RADAR_FEED=opensky|adsbx`, its credentials, and `RADAR_FEED_LICENSED=true`.
+* **Radar:** buy a commercial feed licence, then set `RADAR_FEED=opensky|adsbx|aeroapi`, its credentials, and `RADAR_FEED_LICENSED=true`. For FlightAware: `RADAR_FEED=aeroapi`, `AEROAPI_KEY`, `RADAR_FEED_LICENSED=true` (only once FlightAware's terms for your AeroAPI tier allow display in a paid consumer app), optionally `AEROAPI_MAX_PAGES`.
 * **Gift products:** create `heygate_gift_year` (₹4,999) and `heygate_gift_trip` (₹99) as consumables, not attached to the `pro` entitlement.

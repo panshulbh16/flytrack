@@ -44,6 +44,38 @@ enum FlyColor {
         }
     }
 
+    /// Status pill fill (docs/design-brief.md "Flight status" pill container). Estimated is outline-only, so clear.
+    /// `.active` doubles as the tertiary container behind a "NEW" chip.
+    static func pillContainer(_ tone: FlightStatusTone) -> Color {
+        switch tone {
+        case .onTime: return pillOnTime
+        case .delayed: return pillDelayed
+        case .cancelled: return pillCancelled
+        case .active: return pillActive
+        case .estimated: return .clear
+        }
+    }
+
+    /// Text on `pillContainer` (each ≥ 6.3:1 per the brief). Estimated uses `muted` on the screen surface.
+    static func pillText(_ tone: FlightStatusTone) -> Color {
+        switch tone {
+        case .onTime: return pillOnTimeText
+        case .delayed: return pillDelayedText
+        case .cancelled: return pillCancelledText
+        case .active: return pillActiveText
+        case .estimated: return muted
+        }
+    }
+
+    private static let pillOnTime = adaptive(0xDFE7D9, 0x2E4A2B)
+    private static let pillOnTimeText = adaptive(0x2F5A28, 0xDFE7D9)
+    private static let pillDelayed = adaptive(0xEFD9A8, 0x4A3518)
+    private static let pillDelayedText = adaptive(0x6B3D1C, 0xEFD9A8)
+    private static let pillCancelled = adaptive(0xF2BDA3, 0x5C2618)
+    private static let pillCancelledText = adaptive(0x6E2A18, 0xF5D3C2)
+    private static let pillActive = adaptive(0xFBF3EA, 0x4A2516)
+    private static let pillActiveText = adaptive(0x8B422A, 0xFBF3EA)
+
     private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         func rgb(_ hex: UInt32) -> UIColor {
             UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)

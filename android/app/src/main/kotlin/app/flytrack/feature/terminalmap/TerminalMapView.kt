@@ -32,7 +32,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /**
- * The terminal map: the bundled GeoJSON drawn by [TerminalMapStyle]. The camera starts on the user's gate
+ * The terminal map: the bundled or downloaded GeoJSON drawn by [TerminalMapStyle]. The camera starts on the user's gate
  * when the map has it, else on the terminal buildings; tapping a POI in the list moves to it.
  */
 @Composable
@@ -78,13 +78,13 @@ internal fun TerminalMapView(
         }
     }
 
-    LaunchedEffect(mapView, dark, data.iata, myGate?.ref, myBelt?.id) {
+    LaunchedEffect(mapView, dark, data.iata, data.dataUrl, myGate?.ref, myBelt?.id) {
         val gateLabels = MapLabelBitmaps(context, background = gateLabelBg, text = gateLabelText, outline = gateLabelRing, textSizeSp = 10f)
         val myLabels = MapLabelBitmaps(context, background = myLabelBg, text = myLabelText, textSizeSp = 12f)
         mapView.getMapAsync { map ->
             holder.map = map
             holder.style = null
-            val json = TerminalMapStyle.styleJson(data.iata, TerminalPalette.of(dark), myGate?.ref, myBelt?.id)
+            val json = TerminalMapStyle.styleJson(data.iata, TerminalPalette.of(dark), myGate?.ref, myBelt?.id, data.dataUrl)
             map.setStyle(Style.Builder().fromJson(json)) { style ->
                 if (holder.map !== map) return@setStyle
                 holder.style = style

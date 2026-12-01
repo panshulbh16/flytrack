@@ -2,6 +2,20 @@ package app.flytrack.feature.terminalmap
 
 import app.flytrack.core.estimate.GeoPoint
 import app.flytrack.testing.Fixtures
+import app.flytrack.core.result.AuthResult
+import app.flytrack.data.remote.BackendException
+import app.flytrack.testing.FakeAuthRepository
+import app.flytrack.testing.FakeClock
+import app.flytrack.testing.TestData
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import org.junit.rules.TemporaryFolder
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import app.flytrack.testing.MainDispatcherRule
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -191,29 +205,270 @@ private class FakeSource(val files: Map<String, String>) : TerminalMapSource {
     }
 }
 
-class TerminalMapRepositoryTest {
-    @get:Rule val main = MainDispatcherRule()
+/** Answers queued per call; records the If-None-Match sent. Throws a queued exception the same way. */
+private class FakeTerminalApi : TerminalMapApi {
+    val answers = ArrayDeque<() -> TerminalMapHttp>()
+    val calls = mutableListOf<Pair<String, String?>>()
+    fun answer(http: TerminalMapHttp) = answers.addLast { http }
+    fun fail(e: Exception) = answers.addLast { throw e }
+    override suspend fun get(iata: String, ifNoneMatch: String?): TerminalMapHttp {
+        calls += iata to ifNoneMatch
+        return answers.removeFirstOrNull()?.invoke() ?: TerminalMapHttp(500, """{"error":"internal"}""")
+    }
+}
+
+/** Bodies as supabase/functions/terminal-map/handler.ts builds them. */
+private object TerminalBodies {
+    val geojson: String get() = Fixtures.read("p4/terminal_map_test.geojson")
+    fun ok(etag: String = "e1", stale: Boolean = false) = TerminalMapHttp(
+        200,
+        """{"iata":"DEL","icao":"VIDP","status":"ok","attribution":"© OpenStreetMap contributors (ODbL)","license":"ODbL-1.0",""" +
+            """"etag":"$etag","bytes":1234,"feature_counts":{"terminals":1,"gates":2,"pois":3},"fetched_at":"2026-11-20T00:00:00Z",""" +
+            """"osm_timestamp":null,"stale":$stale,"refreshing":$stale,"geojson":$geojson}""",
+        etag = "\"$etag\"",
+    )
+    val empty = TerminalMapHttp(
+        200,
+        """{"iata":"GOI","icao":"VOGO","status":"empty","available":false,"feature_counts":null,"empty_reason":"no_terminals",""" +
+            """"fetched_at":"2026-11-20T00:00:00Z","stale":false,"attribution":"© OpenStreetMap contributors (ODbL)","refreshing":false}""",
+    )
+    val building = TerminalMapHttp(202, """{"iata":"PNQ","status":"building","retry_after_s":10,"attribution":"x"}""", retryAfterS = 10)
+    val pro = TerminalMapHttp(402, """{"error":"pro_required"}""")
+    val unknown = TerminalMapHttp(404, """{"error":"not_found"}""")
+    val unavailable = TerminalMapHttp(503, """{"error":"map_unavailable","iata":"DEL","status":"error","retry_after_s":120,"detail":"x"}""", retryAfterS = 120)
+    val notModified = TerminalMapHttp(304, null, etag = "\"e1\"")
+}
+
+class TerminalMapAnswersTest {
+    @Test
+    fun parsesEveryAnswerOfTheContract() {
+        val map = TerminalMapAnswers.parse(TerminalBodies.ok()) as TerminalMapAnswer.Map
+        assertEquals("e1", map.etag)
+        assertEquals("FeatureCollection", Json.parseToJsonElement(map.geojson).jsonObject.getValue("type").jsonPrimitive.content)
+        assertFalse(map.serverStale)
+        assertTrue((TerminalMapAnswers.parse(TerminalBodies.ok(stale = true)) as TerminalMapAnswer.Map).serverStale)
+        assertEquals(TerminalMapAnswer.Empty, TerminalMapAnswers.parse(TerminalBodies.empty))
+        assertEquals(TerminalMapAnswer.Building(10), TerminalMapAnswers.parse(TerminalBodies.building))
+        assertEquals(TerminalMapAnswer.ProRequired, TerminalMapAnswers.parse(TerminalBodies.pro))
+        assertEquals(TerminalMapAnswer.UnknownAirport, TerminalMapAnswers.parse(TerminalBodies.unknown))
+        assertEquals(TerminalMapAnswer.UnknownAirport, TerminalMapAnswers.parse(TerminalMapHttp(400, """{"error":"bad_input"}""")))
+        assertEquals(TerminalMapAnswer.Unavailable(120), TerminalMapAnswers.parse(TerminalBodies.unavailable))
+        assertEquals(TerminalMapAnswer.NotModified, TerminalMapAnswers.parse(TerminalBodies.notModified))
+        assertTrue(TerminalMapAnswers.parse(TerminalMapHttp(401, """{"error":"unauthorized"}""")) is TerminalMapAnswer.Failed)
+        assertTrue(TerminalMapAnswers.parse(TerminalMapHttp(503, """{"error":"not_configured"}""")) is TerminalMapAnswer.Failed)
+        assertTrue(TerminalMapAnswers.parse(TerminalMapHttp(200, "<html>")) is TerminalMapAnswer.Failed)
+        // 202 without a body still retries, after the header's wait or 10 s.
+        assertEquals(TerminalMapAnswer.Building(7), TerminalMapAnswers.parse(TerminalMapHttp(202, null, retryAfterS = 7)))
+        assertEquals(TerminalMapAnswer.Building(10), TerminalMapAnswers.parse(TerminalMapHttp(202, "")))
+    }
 
     @Test
-    fun loadsParsesOnceAndReportsMissingAndBrokenFiles() = runTest {
+    fun backoffHonoursRetryAfterAndStopsAfterAboutAMinute() {
+        var waited = 0L
+        val delays = mutableListOf<Long>()
+        var attempt = 0
+        while (true) {
+            val d = TerminalMapBackoff.nextDelayMs(attempt++, retryAfterS = 10, waitedMs = waited) ?: break
+            delays += d
+            waited += d
+        }
+        assertEquals(listOf(10_000L, 10_000L, 10_000L, 15_000L, 15_000L), delays)
+        assertTrue(waited <= TerminalMapContract.BUILDING_BUDGET_MS)
+        assertEquals(3_000L, TerminalMapBackoff.nextDelayMs(0, retryAfterS = 0, waitedMs = 0))
+        assertEquals(20_000L, TerminalMapBackoff.nextDelayMs(0, retryAfterS = 300, waitedMs = 0))
+    }
+}
+
+class FileTerminalMapCacheTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun savesReadsTouchesAndExpires() {
+        val cache = FileTerminalMapCache(folder.newFolder("terminal-maps"))
+        assertNull(cache.read("DEL"))
+        cache.saveMap("del", "{\"type\":\"FeatureCollection\",\"features\":[]}", "e1", checkedAtMs = 1_000)
+        val saved = cache.read("DEL")!!
+        assertFalse(saved.empty)
+        assertEquals("e1", saved.etag)
+        assertTrue(saved.dataUrl!!.startsWith("file://") && saved.dataUrl!!.endsWith("/DEL.geojson"))
+        assertTrue(saved.isFresh(1_000 + TerminalMapContract.CACHE_TTL_MS - 1))
+        assertFalse(saved.isFresh(1_000 + TerminalMapContract.CACHE_TTL_MS))
+        cache.touch("DEL", 5_000)
+        assertEquals(5_000L, cache.read("DEL")!!.checkedAtMs)
+
+        cache.saveEmpty("GOI", 2_000)
+        val empty = cache.read("goi")!!
+        assertTrue(empty.empty)
+        assertNull(empty.geojson)
+        assertTrue(empty.isFresh(2_000 + TerminalMapContract.EMPTY_TTL_MS - 1))
+        assertFalse(empty.isFresh(2_000 + TerminalMapContract.EMPTY_TTL_MS))
+        // A bad code never reaches the file system.
+        assertNull(cache.read("../x"))
+    }
+
+    @Test
+    fun brokenMetaIsAMissAndOldestAirportsArePruned() {
+        val dir = folder.newFolder("terminal-maps")
+        val cache = FileTerminalMapCache(dir, maxAirports = 2)
+        java.io.File(dir, "BOM.meta.json").writeText("{ nope")
+        assertNull(cache.read("BOM"))
+        cache.saveMap("DEL", "{}", null, 1)
+        cache.saveMap("BLR", "{}", null, 3)
+        cache.saveMap("HYD", "{}", null, 2)
+        assertNull(cache.read("DEL"))
+        assertTrue(cache.read("BLR") != null && cache.read("HYD") != null)
+    }
+
+    @Test
+    fun theAirportJustSavedIsNeverPrunedEvenWhenBackDated() {
+        val dir = folder.newFolder("terminal-maps")
+        val cache = FileTerminalMapCache(dir, maxAirports = 2)
+        cache.saveMap("DEL", "{}", null, 100)
+        cache.saveMap("BLR", "{}", null, 200)
+        // A map the server called stale is saved with checked_at far in the past: it must still be on disk.
+        cache.saveMap("HYD", "{}", null, 1)
+        assertTrue(cache.read("HYD") != null)
+        assertNull(cache.read("DEL"))
+        assertTrue(cache.read("BLR") != null)
+        cache.saveEmpty("GOI", 0)
+        assertTrue(cache.read("GOI")?.empty == true)
+    }
+}
+
+class TerminalMapRepositoryTest {
+    @get:Rule val main = MainDispatcherRule()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val clock = FakeClock()
+    private val api = FakeTerminalApi()
+    private val auth = FakeAuthRepository()
+
+    private fun repo(
+        scheduler: kotlinx.coroutines.test.TestCoroutineScheduler,
+        source: TerminalMapSource = FakeSource(emptyMap()),
+        cache: TerminalMapCache = FileTerminalMapCache(folder.root),
+    ) = TerminalMapRepository(source, cache, api, auth, clock, UnconfinedTestDispatcher(scheduler))
+
+    @Test
+    fun bundledFileWinsAndNeverTouchesTheNetwork() = runTest {
         val source = FakeSource(mapOf("DEL" to Fixtures.read("p4/terminal_map_test.geojson"), "BOM" to "{ not json"))
-        val repo = TerminalMapRepository(source, UnconfinedTestDispatcher(testScheduler))
-        assertTrue(repo.load("del") is TerminalMapLoad.Ready)
+        val repo = repo(testScheduler, source)
+        val ready = repo.load("del") as TerminalMapLoad.Ready
+        assertEquals(TerminalMapOrigin.BUNDLED, ready.origin)
+        assertEquals("asset://terminal-maps/DEL.geojson", ready.data.dataUrl)
         assertTrue(repo.load("DEL") is TerminalMapLoad.Ready)
         assertEquals(1, source.reads)
         assertEquals(TerminalMapLoad.Broken, repo.load("BOM"))
-        assertEquals(TerminalMapLoad.NotAvailable, repo.load("JFK"))
+        assertTrue(api.calls.isEmpty())
         assertTrue(repo.isAvailable("del"))
         assertFalse(repo.isAvailable("BLR"))
-        // Planned airports get a button even before their file ships; others do not.
-        assertTrue(repo.isOffered("BLR"))
-        assertFalse(repo.isOffered("JFK"))
+        // Every airport is offered now: maps are built on demand.
+        assertTrue(repo.isOffered("JFK"))
+        assertFalse(repo.isOffered("not-an-airport"))
+        assertEquals(TerminalMapLoad.NotAvailable, repo.load("x"))
+    }
+
+    @Test
+    fun downloadsSavesAndServesTheCopyFor30Days() = runTest {
+        val repo = repo(testScheduler)
+        api.answer(TerminalBodies.ok())
+        val first = repo.load("DEL") as TerminalMapLoad.Ready
+        assertEquals(TerminalMapOrigin.NETWORK, first.origin)
+        assertTrue(first.data.dataUrl.startsWith("file://"))
+        assertEquals(listOf("DEL" to null), api.calls)
+        assertTrue(java.io.File(folder.root, "DEL.geojson").isFile)
+
+        clock.advance(29.days)
+        val cached = repo.load("DEL") as TerminalMapLoad.Ready
+        assertEquals(TerminalMapOrigin.CACHE, cached.origin)
+        assertFalse(cached.stale)
+        assertEquals(1, api.calls.size)
+
+        // Past 30 days: revalidated with the ETag; a 304 makes the copy fresh again.
+        clock.advance(2.days)
+        api.answer(TerminalBodies.notModified)
+        val revalidated = repo.load("DEL") as TerminalMapLoad.Ready
+        assertEquals(TerminalMapOrigin.CACHE, revalidated.origin)
+        assertEquals("DEL" to "e1", api.calls.last())
+        assertTrue(repo.load("DEL") is TerminalMapLoad.Ready)
+        assertEquals(2, api.calls.size)
+
+        // A fresh process (new repository) reads the saved file without the network.
+        val again = repo(testScheduler).load("DEL") as TerminalMapLoad.Ready
+        assertEquals(TerminalMapOrigin.CACHE, again.origin)
+        assertEquals(2, api.calls.size)
+    }
+
+    @Test
+    fun aStaleServerCopyIsAskedForAgainAfterADay() = runTest {
+        val repo = repo(testScheduler)
+        api.answer(TerminalBodies.ok(stale = true))
+        assertTrue(repo.load("DEL") is TerminalMapLoad.Ready)
+        clock.advance(23.hours)
+        assertTrue(repo.load("DEL") is TerminalMapLoad.Ready)
+        assertEquals(1, api.calls.size)
+        clock.advance(2.hours)
+        api.answer(TerminalBodies.ok(etag = "e2"))
+        assertEquals(TerminalMapOrigin.NETWORK, (repo.load("DEL") as TerminalMapLoad.Ready).origin)
+        assertEquals(2, api.calls.size)
+    }
+
+    @Test
+    fun offlineOrServerTroubleFallsBackToAnOldCopy() = runTest {
+        val repo = repo(testScheduler)
+        api.answer(TerminalBodies.ok())
+        repo.load("DEL")
+        clock.advance(31.days)
+        api.fail(BackendException.Network(java.io.IOException("no route")))
+        val offline = repo.load("DEL") as TerminalMapLoad.Ready
+        assertTrue(offline.stale)
+        api.answer(TerminalBodies.unavailable)
+        assertTrue((repo.load("DEL") as TerminalMapLoad.Ready).stale)
+        api.answer(TerminalBodies.building)
+        assertTrue((repo.load("DEL") as TerminalMapLoad.Ready).stale)
+        auth.nextResult = AuthResult.Offline
+        assertTrue((repo.load("DEL") as TerminalMapLoad.Ready).stale)
+    }
+
+    @Test
+    fun statesWithoutACopy() = runTest {
+        val repo = repo(testScheduler)
+        api.answer(TerminalBodies.building)
+        assertEquals(TerminalMapLoad.Building(10), repo.load("PNQ"))
+        api.answer(TerminalBodies.pro)
+        assertEquals(TerminalMapLoad.ProRequired, repo.load("PNQ"))
+        api.answer(TerminalBodies.unknown)
+        assertEquals(TerminalMapLoad.NotAvailable, repo.load("ZZZ"))
+        api.answer(TerminalBodies.unavailable)
+        assertEquals(TerminalMapLoad.Unavailable, repo.load("PNQ"))
+        api.fail(BackendException.Network(java.io.IOException("offline")))
+        assertEquals(TerminalMapLoad.Offline, repo.load("PNQ"))
+        api.fail(BackendException.NotConfigured())
+        assertEquals(TerminalMapLoad.NotAvailable, repo.load("PNQ"))
+        // A body the app cannot read never replaces anything and is not saved.
+        api.answer(TerminalMapHttp(200, """{"status":"ok","geojson":{"type":"Feature"}}"""))
+        assertEquals(TerminalMapLoad.Unavailable, repo.load("PNQ"))
+        assertFalse(java.io.File(folder.root, "PNQ.geojson").exists())
+    }
+
+    @Test
+    fun emptyIsRememberedForAWeek() = runTest {
+        val repo = repo(testScheduler)
+        api.answer(TerminalBodies.empty)
+        assertEquals(TerminalMapLoad.Empty, repo.load("GOI"))
+        clock.advance(6.days)
+        assertEquals(TerminalMapLoad.Empty, repo.load("GOI"))
+        assertEquals(1, api.calls.size)
+        clock.advance(2.days)
+        api.answer(TerminalBodies.ok())
+        assertTrue(repo.load("GOI") is TerminalMapLoad.Ready)
+        assertEquals(2, api.calls.size)
     }
 
     @Test
     fun viewModelMatchesGateAndBeltAndFilters() = runTest {
         val source = FakeSource(mapOf("DEL" to Fixtures.read("p4/terminal_map_test.geojson")))
-        val vm = TerminalMapViewModel(TerminalMapRepository(source, UnconfinedTestDispatcher(testScheduler)))
+        val vm = TerminalMapViewModel(repo(testScheduler, source))
         vm.start("del", "42B", "Belt 5")
         val content = vm.uiState.value.content as TerminalMapContent.Ready
         assertEquals("node/10", content.myGate?.id)
@@ -225,6 +480,7 @@ class TerminalMapRepositoryTest {
         vm.select("node/20")
         assertEquals("node/20", vm.uiState.value.selectedId)
 
+        api.answer(TerminalBodies.unknown)
         vm.start("JFK", null, null)
         assertEquals(TerminalMapContent.NotAvailable, vm.uiState.value.content)
     }
@@ -232,10 +488,101 @@ class TerminalMapRepositoryTest {
     @Test
     fun gateNotOnTheMapStaysKnownToTheScreen() = runTest {
         val source = FakeSource(mapOf("DEL" to Fixtures.read("p4/terminal_map_test.geojson")))
-        val vm = TerminalMapViewModel(TerminalMapRepository(source, UnconfinedTestDispatcher(testScheduler)))
+        val vm = TerminalMapViewModel(repo(testScheduler, source))
         vm.start("DEL", "99", null)
         val content = vm.uiState.value.content as TerminalMapContent.Ready
         assertNull(content.myGate)
         assertEquals("99", vm.uiState.value.gate)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TerminalMapBuildingViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    @get:Rule val main = MainDispatcherRule(dispatcher)
+    @get:Rule val folder = TemporaryFolder()
+
+    private val api = FakeTerminalApi()
+    private fun vm() = TerminalMapViewModel(
+        TerminalMapRepository(FakeSource(emptyMap()), FileTerminalMapCache(folder.root), api, FakeAuthRepository(), FakeClock(), dispatcher),
+    )
+
+    @Test
+    fun buildingRetriesUntilTheMapIsReady() = runTest(dispatcher) {
+        api.answer(TerminalBodies.building)
+        api.answer(TerminalBodies.building)
+        api.answer(TerminalBodies.ok())
+        val vm = vm()
+        vm.start("DEL", "42B", null)
+        runCurrent()
+        assertEquals(TerminalMapContent.Building, vm.uiState.value.content)
+        advanceTimeBy(10_001)
+        assertEquals(TerminalMapContent.Building, vm.uiState.value.content)
+        advanceTimeBy(10_001)
+        val ready = vm.uiState.value.content as TerminalMapContent.Ready
+        assertEquals("node/10", ready.myGate?.id)
+        assertEquals(3, api.calls.size)
+    }
+
+    @Test
+    fun buildingGivesUpAfterAboutAMinuteAndRetryStartsOver() = runTest(dispatcher) {
+        repeat(10) { api.answer(TerminalBodies.building) }
+        val vm = vm()
+        vm.start("PNQ", null, null)
+        advanceUntilIdle()
+        assertEquals(TerminalMapContent.BuildingSlow, vm.uiState.value.content)
+        assertEquals(6, api.calls.size)
+        assertTrue(currentTime in 59_000..61_000)
+        api.answers.clear()
+        api.answer(TerminalBodies.empty)
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(TerminalMapContent.Empty, vm.uiState.value.content)
+    }
+
+    @Test
+    fun offlineAndProRequiredStates() = runTest(dispatcher) {
+        api.fail(BackendException.Network(java.io.IOException("offline")))
+        val vm = vm()
+        vm.start("PNQ", null, null)
+        advanceUntilIdle()
+        assertEquals(TerminalMapContent.Offline, vm.uiState.value.content)
+        api.answer(TerminalBodies.pro)
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(TerminalMapContent.ProRequired, vm.uiState.value.content)
+    }
+}
+
+class TerminalMapPrefetchPlannerTest {
+    private val now = TestData.NOW
+
+    private fun tracked(id: String, dep: String, arr: String, departsIn: kotlin.time.Duration, archived: Boolean = false) = TestData.tracked(
+        flight = TestData.flight(id = id, depIata = dep, arrIata = arr, schedDep = now + departsIn, schedArr = now + departsIn + 2.hours),
+        tracking = TestData.tracking(id, archivedAt = if (archived) now else null),
+    )
+
+    @Test
+    fun upcomingAirportsSoonestFirstProOnly() {
+        val list = listOf(
+            tracked("a", "BOM", "BLR", 3.days),
+            tracked("b", "DEL", "BOM", 10.hours),
+            tracked("c", "HYD", "MAA", 10.days), // too far ahead
+            tracked("d", "CCU", "COK", (-5).hours), // landed
+            tracked("e", "AMD", "GOI", 1.days, archived = true),
+        )
+        val plan = TerminalMapPrefetchPlanner.plan(list, isPro = true, now = now)
+        assertEquals(listOf("DEL", "BOM", "BLR"), plan.airports)
+        assertTrue(plan.urgent)
+        assertEquals(TerminalMapPrefetchPlan.NONE, TerminalMapPrefetchPlanner.plan(list, isPro = false, now = now))
+        val later = TerminalMapPrefetchPlanner.plan(list.take(1), isPro = true, now = now)
+        assertEquals(listOf("BOM", "BLR"), later.airports)
+        assertFalse(later.urgent)
+    }
+
+    @Test
+    fun atMostSixAirports() {
+        val list = (1..5).map { tracked("f$it", "A${it}A", "B${it}B", it.hours) }
+        assertEquals(TerminalMapPrefetchPlanner.MAX_AIRPORTS, TerminalMapPrefetchPlanner.plan(list, isPro = true, now = now).airports.size)
     }
 }

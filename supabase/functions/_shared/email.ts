@@ -1,6 +1,8 @@
 // Email forwarding import (docs/P2_WAVE2_CONTRACTS.md section 2). A Pro user forwards a booking
-// confirmation to trips+{inbox_token}@{domain}; an email provider adapter POSTs it here in a
-// provider-neutral shape, and every flight found is tracked with source 'email'.
+// confirmation to their forwarding address (app_config 'inbound_email_template', default
+// trips+{inbox_token}@in.heygate.app). Either a provider adapter POSTs it here in the provider-neutral
+// shape, or Postmark's inbound webhook POSTs its own JSON, which parsePostmarkInbound() maps; every
+// flight found is tracked with source 'email'.
 //
 // Data minimisation (DPDP): the body, the addresses and attachments are only held in memory while the
 // request runs. email_imports keeps the sender's domain, a SHA-256 of the subject and the outcome.
@@ -34,13 +36,19 @@ export interface InboundEmail {
   text: string;
   html: string;
   attachments: InboundAttachment[];
+  /** The inbox token when the provider names it (Postmark's MailboxHash); else it is read from `to`. */
+  token?: string | null;
 }
 
 const s = (v: unknown): string => (typeof v === "string" ? v : "");
 
-/** The provider-neutral body, or null when it is not an object with a recipient. */
+/**
+ * The request body as an InboundEmail: Postmark's inbound JSON (detected by its shape) or the
+ * provider-neutral body. Null when it is not an object with a recipient.
+ */
 export function parseInboundEmail(raw: unknown): InboundEmail | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  if (isPostmarkInbound(raw)) return parsePostmarkInbound(raw);
   const o = raw as Record<string, unknown>;
   // "to" may be a string or a list of strings (some providers send every recipient)
   const to = Array.isArray(o.to) ? o.to.filter((x) => typeof x === "string").join(", ") : s(o.to);
@@ -60,13 +68,116 @@ export function parseInboundEmail(raw: unknown): InboundEmail | null {
   return { to, from: s(o.from), subject: s(o.subject), text: s(o.text), html: s(o.html), attachments };
 }
 
-/** The inbox token from any trips+{token}@ recipient, lowercased; null when there is none. */
+/** A well-formed inbox token (lowercased), or null. */
+export function normaliseInboxToken(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const token = value.trim().toLowerCase();
+  return INBOX_TOKEN_RE.test(token) ? token : null;
+}
+
+/**
+ * The inbox token from the recipients, lowercased; null when there is none. A trips+{token}@ address
+ * wins; otherwise the first {anything}+{token}@ address, so a custom template such as
+ * '<postmarkhash>+{token}@inbound.postmarkapp.com' (app_config 'inbound_email_template') works too.
+ */
 export function extractInboxToken(to: string): string | null {
-  for (const m of to.matchAll(/trips\+([A-Za-z0-9]{10})@/gi)) {
-    const token = m[1].toLowerCase();
-    if (INBOX_TOKEN_RE.test(token)) return token;
+  for (const m of to.matchAll(/(?:^|[\s<,;:"'(])trips\+([A-Za-z0-9]{10})@/gi)) {
+    const token = normaliseInboxToken(m[1]);
+    if (token) return token;
+  }
+  for (const m of to.matchAll(/[A-Za-z0-9._%-]\+([A-Za-z0-9]{10})@/g)) {
+    const token = normaliseInboxToken(m[1]);
+    if (token) return token;
   }
   return null;
+}
+
+// ---- Postmark inbound ---------------------------------------------------------------------------------
+// Postmark POSTs { From, FromName, FromFull {Email, Name}, To, ToFull [{Email, Name, MailboxHash}],
+// Cc, CcFull, OriginalRecipient, Subject, MessageID, Date, MailboxHash, TextBody, HtmlBody,
+// StrippedTextReply, Headers, Attachments [{Name, Content (base64), ContentType, ContentLength}] }.
+// MailboxHash is the "+tag" of the inbound address the mail was sent to: our inbox token.
+// StrippedTextReply is not used: for a forwarded confirmation it would drop the forwarded part.
+
+/** Postmark's inbound JSON is PascalCase with no lowercase "to"; any two of its keys identify it. */
+export function isPostmarkInbound(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const o = raw as Record<string, unknown>;
+  if ("to" in o) return false;
+  const keys = ["FromFull", "ToFull", "OriginalRecipient", "MailboxHash", "TextBody", "HtmlBody", "MessageID"];
+  return keys.filter((k) => k in o).length >= 2;
+}
+
+function postmarkList(v: unknown): Record<string, unknown>[] {
+  return Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
+}
+
+/** Token: MailboxHash, else the +tag of OriginalRecipient, else ToFull[].MailboxHash / +tag, else To. */
+export function postmarkToken(o: Record<string, unknown>): string | null {
+  const direct = normaliseInboxToken(o.MailboxHash);
+  if (direct) return direct;
+  const original = extractInboxToken(s(o.OriginalRecipient));
+  if (original) return original;
+  for (const r of postmarkList(o.ToFull)) {
+    const t = normaliseInboxToken(r.MailboxHash) ?? extractInboxToken(s(r.Email));
+    if (t) return t;
+  }
+  return extractInboxToken(s(o.To));
+}
+
+export function parsePostmarkInbound(raw: unknown): InboundEmail | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const recipients = [s(o.OriginalRecipient), s(o.To), ...postmarkList(o.ToFull).map((r) => s(r.Email))]
+    .map((x) => x.trim())
+    .filter((x) => x !== "");
+  const to = [...new Set(recipients)].join(", ");
+  if (!to) return null;
+  const fromFull = o.FromFull && typeof o.FromFull === "object" ? o.FromFull as Record<string, unknown> : {};
+  const attachments: InboundAttachment[] = postmarkList(o.Attachments).map((a) => ({
+    filename: s(a.Name),
+    content_type: s(a.ContentType),
+    content_base64: s(a.Content),
+  }));
+  return {
+    to,
+    from: s(fromFull.Email) || s(o.From),
+    subject: s(o.Subject),
+    text: s(o.TextBody),
+    html: s(o.HtmlBody),
+    attachments,
+    token: postmarkToken(o),
+  };
+}
+
+// ---- authentication -------------------------------------------------------------------------------------
+
+/** The password of an `Authorization: Basic` header, or null. */
+export function basicAuthPassword(header: string | null): string | null {
+  const m = /^Basic\s+([A-Za-z0-9+/=_-]+)\s*$/i.exec(header ?? "");
+  if (!m) return null;
+  let decoded: string;
+  try {
+    const bin = atob(m[1].replace(/-/g, "+").replace(/_/g, "/"));
+    decoded = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+  const colon = decoded.indexOf(":");
+  return colon < 0 ? null : decoded.slice(colon + 1);
+}
+
+/**
+ * The caller knows INBOUND_EMAIL_SECRET: in the x-inbound-secret header (our own adapters), or as the
+ * password of HTTP Basic auth (Postmark, whose webhook URL carries https://user:secret@host/...; the
+ * user name is not checked). Both comparisons are constant-time. The body shape never authenticates.
+ */
+export function inboundAuthorized(headers: Headers, secret: string): boolean {
+  const header = headers.get("x-inbound-secret");
+  const viaHeader = header !== null && safeEqual(header, secret);
+  const password = basicAuthPassword(headers.get("authorization"));
+  const viaBasic = password !== null && safeEqual(password, secret);
+  return viaHeader || viaBasic;
 }
 
 /** The sender's domain ("IndiGo <noreply@goindigo.in>" → "goindigo.in"), or null. */
@@ -644,7 +755,13 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   if (!deps.secret) return json({ error: "not_configured" }, 503);
-  if (!safeEqual(req.headers.get("x-inbound-secret") ?? "", deps.secret)) return json({ error: "unauthorized" }, 401);
+  if (!inboundAuthorized(req.headers, deps.secret)) {
+    // The challenge lets an HTTP client that only sends URL credentials after a 401 (rather than
+    // preemptively) retry with Basic auth. It names no secret.
+    const res = json({ error: "unauthorized" }, 401);
+    res.headers.set("www-authenticate", 'Basic realm="inbound-email", charset="UTF-8"');
+    return res;
+  }
 
   const declared = Number(req.headers.get("content-length") ?? "0");
   if (declared > MAX_REQUEST_BYTES) return json({ ok: true, status: "ignored", reason: "too_large" });
@@ -659,7 +776,7 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
   const email = parseInboundEmail(raw);
   if (!email) return json({ error: "bad_input", message: "to required" }, 400);
 
-  const token = extractInboxToken(email.to);
+  const token = normaliseInboxToken(email.token) ?? extractInboxToken(email.to);
   const user = token ? await deps.findUser(token) : null;
   if (!user) return json({ ok: true, status: "ignored", reason: "unknown_recipient" });
 

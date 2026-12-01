@@ -10,6 +10,7 @@ import app.flytrack.feature.gmailimport.GMAIL_LOG_TAG
 import app.flytrack.feature.gmailimport.GmailConnection
 import app.flytrack.feature.gmailimport.gmailLeftoversNeedWipe
 import app.flytrack.feature.live.LiveCoordinator
+import app.flytrack.feature.terminalmap.TerminalMapPrefetchScheduler
 import app.flytrack.push.PushInitializer
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CancellationException
@@ -33,6 +34,8 @@ class FlyTrackApp : Application(), Configuration.Provider {
 
     @Inject lateinit var liveCoordinator: dagger.Lazy<LiveCoordinator>
 
+    @Inject lateinit var terminalMapPrefetch: dagger.Lazy<TerminalMapPrefetchScheduler>
+
     // WorkManager's default initializer is removed in the manifest so @HiltWorker classes get injected.
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
@@ -42,6 +45,8 @@ class FlyTrackApp : Application(), Configuration.Provider {
         pushInitializer.onAppStart()
         // Live flight notification + Next flight widget: follow Room from now on (returns immediately).
         liveCoordinator.get().start()
+        // P4 4a: Pro users get the terminal maps of upcoming flights downloaded ahead (Wi-Fi preferred).
+        terminalMapPrefetch.get().start()
         forgetGmailWhenSwitchedOff()
     }
 

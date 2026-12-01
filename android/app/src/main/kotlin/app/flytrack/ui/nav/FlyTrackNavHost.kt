@@ -16,7 +16,7 @@ import app.flytrack.core.model.TrackSource
 import app.flytrack.feature.addflight.AddFlightRoute
 import app.flytrack.feature.billing.ui.LocalProFlightId
 import app.flytrack.feature.calendarimport.CalendarImportRoute
-import app.flytrack.feature.calendarimport.SuggestionAction
+import app.flytrack.feature.calendarimport.FindAction
 import app.flytrack.feature.family.FamilyRoute
 import app.flytrack.feature.social.FriendPassportRoute
 import app.flytrack.feature.billing.ui.PaywallRoute
@@ -92,7 +92,7 @@ class NavControllerNavigator(private val navController: NavHostController) : App
     }
 
     /** Back from add-flight returns to the suggestions, which then mark the flight as tracked. */
-    override fun openAddFlightFromCalendar(flight: String?, date: String, from: String?, to: String?) {
+    override fun openAddFlightFromCalendar(flight: String?, date: String, from: String?, to: String?, past: Boolean) {
         navController.navigate(
             AddFlight(
                 prefillFlight = flight,
@@ -100,8 +100,23 @@ class NavControllerNavigator(private val navController: NavHostController) : App
                 prefillSource = TrackSource.CALENDAR.wire,
                 prefillFrom = from.takeIf { flight == null },
                 prefillTo = to.takeIf { flight == null },
+                prefillPast = past,
             ),
         ) { launchSingleTop = true }
+    }
+
+    override fun openFlightsList() {
+        if (!navController.popBackStack<Flights>(inclusive = false)) navController.navigate(Flights) { launchSingleTop = true }
+    }
+
+    /** Opens Add flight for a calendar find that needs details or a pick. */
+    fun openCalendarFind(action: FindAction) {
+        when (action) {
+            is FindAction.ByNumber -> openAddFlightFromCalendar(action.flight, action.date.toString(), null, null)
+            is FindAction.ByRoute -> openAddFlightFromCalendar(null, action.date.toString(), action.from, action.to)
+            is FindAction.PastByNumber -> openAddFlightFromCalendar(action.flight, action.date.toString(), null, null, past = true)
+            FindAction.None -> Unit
+        }
     }
 
     override fun openFriendPassport(friendId: String, friendName: String?) {
@@ -171,6 +186,7 @@ fun FlyTrackNavHost(
                 composable<Flights> {
                     FlightsRoute(
                         onAddFlight = { navigator.openAddFlight() },
+                        onOpenCalendarFind = navigator::openCalendarFind,
                         onOpenFlight = { flightId -> navigator.openFlight(flightId) },
                         onOpenSettings = { navigator.openSettings() },
                     )
@@ -186,6 +202,7 @@ fun FlyTrackNavHost(
                         prefillGmailSuggestionId = route.prefillGmailSuggestionId,
                         prefillFrom = route.prefillFrom,
                         prefillTo = route.prefillTo,
+                        prefillPast = route.prefillPast,
                         onDone = { flightId -> if (flightId != null) navigator.openFlightFromAdd(flightId) else navigator.back() },
                         onBack = { navigator.back() },
                     )
@@ -226,15 +243,14 @@ fun FlyTrackNavHost(
                 }
                 composable<CalendarImport> {
                     CalendarImportRoute(
-                        onAdd = { action ->
-                            when (action) {
-                                is SuggestionAction.ByNumber ->
-                                    navigator.openAddFlightFromCalendar(action.flight, action.date.toString(), null, null)
-                                is SuggestionAction.ByRoute ->
-                                    navigator.openAddFlightFromCalendar(null, action.date.toString(), action.from, action.to)
-                                SuggestionAction.NeedsDetails -> Unit
+                        onOpen = navigator::openCalendarFind,
+                        onOpenPassport = {
+                            navController.navigate(Passport) {
+                                popUpTo<Flights>()
+                                launchSingleTop = true
                             }
                         },
+                        onDone = navigator::openFlightsList,
                         onBack = { navigator.back() },
                     )
                 }

@@ -29,6 +29,8 @@ data class AddFlight(
     val prefillFrom: String? = null,
     /** Arrival airport (IATA) of that suggestion. */
     val prefillTo: String? = null,
+    /** Calendar import v2: open with "Add a past flight" on (a past calendar flight without both airports). */
+    val prefillPast: Boolean = false,
 )
 
 /** Detail of one flight; [flightId] is `flights.id` (what FCM sends as `flight_id`). */
@@ -66,7 +68,7 @@ data class AcceptFriendInvite(val prefillCode: String? = null)
 @Serializable
 data object EmailForwarding
 
-/** P3 A3: flights found in the device calendar (Pro). */
+/** "Find my flights": flights found in the device calendar (free since calendar import v2). */
 @Serializable
 data object CalendarImport
 

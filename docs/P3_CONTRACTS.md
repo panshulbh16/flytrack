@@ -35,7 +35,9 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 * Built from the flight row, `flight_events` and `flight_status_history`.
 * Free users get the milestone keys and times. Pro adds `detail` (e.g. gate numbers, the delay at each step).
 
-### A3. Calendar import (Pro)
+### A3. Calendar import (free, see CALENDAR_IMPORT_V2_CONTRACTS.md)
+> **Superseded in part by `docs/CALENDAR_IMPORT_V2_CONTRACTS.md` ("Find my flights"), which wins where the two disagree.** Calendar import is free for everyone; the scan covers 365 days back and 365 days ahead; upcoming finds use the normal search-and-track path (deduplicated, capped), and past finds go into the per-user logbook `public.logbook_legs` (migration `20261202000038_calendar_logbook.sql`) through `add_logbook_legs(jsonb)` with **no provider call** (distance = great-circle between the airports). `delete_logbook_leg(uuid)` and `my_logbook()` complete the API; `passport_core` counts logbook legs (new `sources` key, `longest.logbook_id`), `friend_passport` strips `logbook_id`. Only parsed fields (flight number, airports, date, time) leave the phone.
+
 * Read-only access to the device calendar: Android `READ_CALENDAR` runtime permission, iOS EventKit full access (asked for only when the user taps Import).
 * It scans the next 365 days for flight-like events.
 * The parser is a port of HeyTurbulence `src/calendar-parser.js` and `src/calendar.js`: flight-number regexes, airline names and IATA routes in titles, locations and notes. It is ported to Kotlin and Swift with the **same fixtures** in both test suites.

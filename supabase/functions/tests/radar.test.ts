@@ -1,5 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
-import { type AircraftPosition, type FeedChoice, FeedError, type PositionFeed } from "../_shared/positions.ts";
+import {
+  aeroApiFeed,
+  type AircraftPosition,
+  type FeedChoice,
+  FeedError,
+  type PositionFeed,
+} from "../_shared/positions.ts";
+import aeroapiDel from "./fixtures/radar/aeroapi-search-del.json" with { type: "json" };
 import {
   cacheKey,
   type FlightCandidate,
@@ -245,4 +252,24 @@ Deno.test("radar: a flight-match failure still returns positions; cache evicts b
   const empty = () => Promise.resolve({} as RadarResponse);
   for (let i = 0; i < 5; i++) await c.getOrLoad(`k${i}`, NOW, empty);
   assertEquals(c.size, 3);
+});
+
+Deno.test("radar: ground mode over the AeroAPI feed keeps aircraft on the ground at DEL and labels flights", async () => {
+  let fetches = 0;
+  const f = (() => {
+    fetches++;
+    return Promise.resolve(new Response(JSON.stringify(aeroapiDel), { status: 200 }));
+  }) as typeof fetch;
+  const feed = aeroApiFeed({ apiKey: "k", fetch: f });
+  const h = harness({ feed: (): FeedChoice => ({ ok: true, feed }) });
+  const res = await run(h.deps, "mode=ground&iata=DEL");
+  assertEquals(res.status, 200);
+  const body = res.body as RadarResponse;
+  assertEquals(body.feed, "aeroapi");
+  assertEquals(body.aircraft.map((a) => [a.callsign, a.on_ground, a.flight ?? null]), [
+    ["IGO2341", true, "6E2341"],
+    ["VTI963", true, null],
+  ]);
+  await run(h.deps, "mode=ground&iata=DEL");
+  assertEquals(fetches, 1, "the 10 s cell cache saves the billed AeroAPI call");
 });

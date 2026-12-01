@@ -2,22 +2,10 @@ import FlyTrackCore
 import SwiftUI
 import UIKit
 
-// P3 screens of the search / social area: calendar import (A3), friend Passport compare (B10), crew mode and Passport
+// P3 screens of the search / social area: friend Passport compare (B10), crew mode and Passport
 // sharing in Settings (B12, B10), family sharing (B13).
 
 // MARK: - stores
-
-@MainActor
-@Observable
-final class CalendarImportStore {
-    var state: CalendarImportState
-    let model: CalendarImportModel
-    init(model: CalendarImportModel) {
-        self.model = model
-        state = model.state
-        model.onChange = { [weak self] in self?.state = $0 }
-    }
-}
 
 @MainActor
 @Observable
@@ -55,183 +43,7 @@ final class FamilyStore {
     }
 }
 
-// MARK: - A3 calendar import
-
-struct CalendarImportScreen: View {
-    @ObservedObject var shell: AppShell
-    @State private var store: CalendarImportStore?
-    @Environment(\.openURL) private var openURL
-
-    private var isPro: Bool { shell.pro.state.isPro }
-
-    var body: some View {
-        PaperScreen {
-            List {
-                if !isPro {
-                    proSection
-                } else if let store {
-                    content(store)
-                }
-            }
-            .scrollContentBackground(.hidden)
-        }
-        .navigationTitle(String(localized: "From your calendar"))
-        .task {
-            guard isPro else { return }
-            if store == nil {
-                let model = CalendarImportModel(
-                    calendar: shell.p3.calendar, airports: shell.p3.airports, flights: shell.flights,
-                    clock: shell.clock, homeTimeZone: TimeZone.current.identifier
-                )
-                store = CalendarImportStore(model: model)
-                await model.start()
-            } else {
-                // Back from Add flight: mark what was just added.
-                await store?.model.refreshTracked()
-            }
-        }
-    }
-
-    private var proSection: some View {
-        Section {
-            Text(String(localized: "Find flights in your calendar"))
-                .font(FlyFont.serif(26, relativeTo: .title))
-            Text(String(localized: "Calendar import is part of HeyGate Pro. It looks through the next year of your calendar for flights and lists them so you can add each with one tap."))
-                .font(FlyFont.sans(15, relativeTo: .body))
-            if !shell.p3.crewMode {
-                Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
-                    .hitTarget()
-            }
-        }
-        .listRowBackground(FlyColor.paperRaised)
-    }
-
-    @ViewBuilder
-    private func content(_ store: CalendarImportStore) -> some View {
-        switch store.state {
-        case .intro:
-            Section {
-                Text(String(localized: "Find flights in your calendar"))
-                    .font(FlyFont.serif(26, relativeTo: .title))
-                Text(String(localized: "HeyGate reads the next 365 days of your calendar on this iPhone and suggests the flights it finds. Nothing is uploaded and nothing in your calendar is changed."))
-                    .font(FlyFont.sans(15, relativeTo: .body))
-                Button(String(localized: "Scan my calendar")) { Task { await store.model.scanTapped() } }
-                    .buttonStyle(.borderedProminent)
-                    .foregroundStyle(FlyColor.paper)
-                    .hitTarget()
-            }
-            .listRowBackground(FlyColor.paperRaised)
-        case .permissionDenied(let restricted):
-            Section {
-                Text(restricted
-                     ? String(localized: "Calendar access is restricted on this iPhone.")
-                     : String(localized: "HeyGate needs full access to your calendar to find flights. You can allow it in Settings."))
-                if !restricted {
-                    Button(String(localized: "Open Settings")) {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }
-                    .hitTarget()
-                }
-            }
-            .listRowBackground(FlyColor.paperRaised)
-        case .scanning:
-            Section { ProgressView(String(localized: "Looking for flights…")) }
-                .listRowBackground(FlyColor.paperRaised)
-        case .unavailable:
-            Section { Text(String(localized: "The calendar could not be read. Try again later.")) }
-                .listRowBackground(FlyColor.paperRaised)
-        case .results(let suggestions, let read, let truncated):
-            Section {
-                if suggestions.isEmpty {
-                    Text(String(localized: "No flights found in your calendar."))
-                } else {
-                    ForEach(suggestions) { suggestion in
-                        CalendarSuggestionRow(suggestion: suggestion) {
-                            shell.path.append(Route.add(suggestion.prefill ?? AddFlightPrefill(source: .calendar)))
-                        }
-                    }
-                }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "Checked \(read) calendar events."))
-                    if truncated { Text(String(localized: "Your calendar is very full: only the first events were checked.")) }
-                }
-                .font(FlyFont.sans(13, relativeTo: .footnote))
-                .foregroundStyle(FlyColor.muted)
-            }
-            .listRowBackground(FlyColor.paperRaised)
-            Section {
-                Button(String(localized: "Scan again")) { Task { await store.model.scan() } }.hitTarget()
-            }
-            .listRowBackground(FlyColor.paperRaised)
-        }
-    }
-}
-
-private struct CalendarSuggestionRow: View {
-    let suggestion: CalendarSuggestion
-    let add: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let leg = suggestion.leg, let count = suggestion.legCount {
-                Text(String(localized: "Leg \(leg) of \(count)").uppercased())
-                    .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .tracking(1.2)
-                    .foregroundStyle(FlyColor.muted)
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: suggestion.flight ?? String(localized: "Flight"))
-                    .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                Spacer()
-                if let date = suggestion.date {
-                    Text(verbatim: dayLabel(date) + (suggestion.departTime.map { " · \($0)" } ?? ""))
-                        .font(FlyFont.sans(14, relativeTo: .subheadline))
-                }
-            }
-            Text(verbatim: "\(suggestion.from?.iata ?? "?") → \(suggestion.to?.iata ?? "?")").font(FlyFont.numeral(20))
-            if let from = suggestion.from, let to = suggestion.to {
-                Text(verbatim: "\(from.city) – \(to.city)").font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
-            }
-            ForEach(suggestion.issues, id: \.self) { issue in
-                Text(issueText(issue)).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.delayed)
-            }
-            if suggestion.alreadyTracked {
-                Label(String(localized: "Already tracked"), systemImage: "checkmark.circle")
-                    .foregroundStyle(FlyColor.onTime)
-            } else {
-                Button(actionTitle, action: add)
-                    .hitTarget()
-            }
-        }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var actionTitle: String {
-        switch suggestion.action {
-        case .byNumber: String(localized: "Add")
-        case .byRoute: String(localized: "Find this flight")
-        case .needsDetails: String(localized: "Add details")
-        }
-    }
-
-    private func dayLabel(_ date: LocalDate) -> String {
-        date.startOfDayUTC().formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: TimeZone(secondsFromGMT: 0)!))
-    }
-
-    private func issueText(_ issue: CalendarReviewIssue) -> String {
-        switch issue {
-        case .noFrom: String(localized: "Departure airport not found: check it before adding.")
-        case .noTo: String(localized: "Arrival airport not found: check it before adding.")
-        case .sameAirport: String(localized: "The event names the same airport twice.")
-        case .untimed: String(localized: "No departure time in the event.")
-        case .conflict: String(localized: "The event mentions different routes.")
-        case .multiLeg: String(localized: "This event covers several flights.")
-        case .statedTimes: String(localized: "Times in the event are shown for checking only.")
-        }
-    }
-}
+// The A3 calendar import screen moved to CalendarImportScreens.swift (calendar import v2).
 
 // MARK: - B10 friend Passport compare
 
@@ -386,7 +198,7 @@ private struct CompareRowView: View {
     }
 }
 
-// MARK: - Settings: crew mode, Passport sharing, family, calendar
+// MARK: - Settings: crew mode, Passport sharing, family
 
 struct P3SettingsSection: View {
     @ObservedObject var shell: AppShell
@@ -416,8 +228,6 @@ struct P3SettingsSection: View {
                 }
             }
             Button(String(localized: "Family sharing"), systemImage: "person.3") { shell.path.append(Route.family(nil)) }
-                .hitTarget()
-            Button(String(localized: "Find flights in my calendar"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
                 .hitTarget()
         } header: {
             Text(String(localized: "Travel and sharing"))

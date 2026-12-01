@@ -29,6 +29,16 @@
         }
       }
     },
+    "%@ %@, just announced" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@, अभी घोषित"
+          }
+        }
+      }
+    },
     "%@ a month" : {
       "localizations" : {
         "hi" : {
@@ -237,6 +247,16 @@
         }
       }
     },
+    "%@, just announced" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, अभी घोषित"
+          }
+        }
+      }
+    },
     "%@, Terminal %@" : {
       "localizations" : {
         "en" : {
@@ -279,12 +299,63 @@
         }
       }
     },
+    "%@: time not known yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: समय अभी पता नहीं"
+          }
+        }
+      }
+    },
     "%lld" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld airports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld airport"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld airports"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld एयरपोर्ट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld एयरपोर्ट"
+                }
+              }
+            }
           }
         }
       }
@@ -325,6 +396,144 @@
         }
       }
     },
+    "%lld days earlier" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld दिन पहले"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day earlier"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days earlier"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld days later" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld दिन बाद"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day later"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days later"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट्स"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld flights added to your Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight added to your Passport"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights added to your Passport"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट आपके पासपोर्ट में जुड़ी"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट्स आपके पासपोर्ट में जुड़ीं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld flights cancelled today" : {
       "localizations" : {
         "hi" : {
@@ -340,6 +549,88 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "आज %lld फ़्लाइट्स रद्द हुईं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld flights couldn't be added yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight couldn't be added yet"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights couldn't be added yet"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट अभी नहीं जुड़ पाई"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट्स अभी नहीं जुड़ पाईं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld flights need a quick pick" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight needs a quick pick"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights need a quick pick"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट के लिए सही विकल्प चुनें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld फ़्लाइट्स के लिए सही विकल्प चुनें"
                 }
               }
             }
@@ -445,6 +736,23 @@
         }
       }
     },
+    "%lld km" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld km"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld कि.मी."
+          }
+        }
+      }
+    },
     "%lld min" : {
       "localizations" : {
         "hi" : {
@@ -515,6 +823,105 @@
         }
       }
     },
+    "%lld new flights found in your calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new flight found in your calendar"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new flights found in your calendar"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld नई फ़्लाइट मिली"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld नई फ़्लाइट्स मिलीं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld में से %1$lld"
+          }
+        }
+      }
+    },
+    "%lld past flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld past flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld past flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld पुरानी फ़्लाइट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld पुरानी फ़्लाइट्स"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld percent" : {
       "localizations" : {
         "hi" : {
@@ -531,6 +938,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld प्रतिशत सफ़र पूरा"
+          }
+        }
+      }
+    },
+    "%lld upcoming flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld upcoming flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld upcoming flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld आने वाली फ़्लाइट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld आने वाली फ़्लाइट्स"
+                }
+              }
+            }
           }
         }
       }
@@ -627,6 +1075,33 @@
         }
       }
     },
+    "About %lld percent of the way from %@ to %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ से %3$@ तक लगभग %1$lld प्रतिशत सफ़र पूरा"
+          }
+        }
+      }
+    },
+    "About twice a day, on this phone only. New flights show up on your Flights screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About twice a day, on this phone only. New flights show up on your Flights screen."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दिन में लगभग दो बार, सिर्फ़ इसी फ़ोन पर। नई फ़्लाइट्स आपकी फ़्लाइट्स स्क्रीन पर दिखेंगी।"
+          }
+        }
+      }
+    },
     "Account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -661,6 +1136,47 @@
         }
       }
     },
+    "Add %lld past flights to Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld past flight to Passport"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Add %lld past flights to Passport"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld पुरानी फ़्लाइट पासपोर्ट में जोड़ें"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld पुरानी फ़्लाइट्स पासपोर्ट में जोड़ें"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Add a flight number, or import a ticket, and HeyGate will watch the gate, delays and baggage belt." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +1206,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "दोस्त जोड़ें"
+          }
+        }
+      }
+    },
+    "Add all (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add all (%lld)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी जोड़ें (%lld)"
           }
         }
       }
@@ -753,6 +1286,74 @@
         }
       }
     },
+    "Added from your calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added from your calendar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके कैलेंडर से जोड़ी गईं"
+          }
+        }
+      }
+    },
+    "Added to Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Added to Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पासपोर्ट में जुड़ गई"
+          }
+        }
+      }
+    },
+    "Adding past flights to your Passport…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding past flights to your Passport…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पुरानी फ़्लाइट्स आपके पासपोर्ट में जोड़ी जा रही हैं…"
+          }
+        }
+      }
+    },
+    "Adding your flights…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding your flights…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी फ़्लाइट्स जोड़ी जा रही हैं…"
+          }
+        }
+      }
+    },
     "Aircraft" : {
       "localizations" : {
         "hi" : {
@@ -769,6 +1370,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "एयरलाइन का चेक-इन पेज"
+          }
+        }
+      }
+    },
+    "Airline code and number, as printed on your ticket: 6E 2341 or AI 101." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एयरलाइन कोड और नंबर, जैसा आपके टिकट पर छपा है: 6E 2341 या AI 101।"
           }
         }
       }
@@ -870,12 +1481,39 @@
         }
       }
     },
+    "Alerts for this flight" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस फ़्लाइट के अलर्ट"
+          }
+        }
+      }
+    },
     "All time" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "अब तक"
+          }
+        }
+      }
+    },
+    "Allow calendar access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow calendar access"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैलेंडर की अनुमति दें"
           }
         }
       }
@@ -926,6 +1564,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "लगभग पक्का %@ तक"
+          }
+        }
+      }
+    },
+    "Already booked? We can find it in your calendar." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already booked? We can find it in your calendar."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पहले से बुक है? हम उसे आपके कैलेंडर में ढूँढ सकते हैं।"
           }
         }
       }
@@ -997,6 +1652,16 @@
         }
       }
     },
+    "Arrival %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगमन %@"
+          }
+        }
+      }
+    },
     "Arrival airport %@" : {
       "localizations" : {
         "hi" : {
@@ -1023,6 +1688,26 @@
         }
       }
     },
+    "Arrival gate %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगमन गेट %@"
+          }
+        }
+      }
+    },
+    "Arrival terminal %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगमन टर्मिनल %@"
+          }
+        }
+      }
+    },
     "Arrived" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1040,12 +1725,82 @@
         }
       }
     },
+    "Arrived %lld min early" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट पहले पहुँची"
+          }
+        }
+      }
+    },
+    "Arrived %lld min late" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट की देरी से पहुँची"
+          }
+        }
+      }
+    },
     "Arrived in %@." : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ पहुँच गई।"
+          }
+        }
+      }
+    },
+    "Arrived on time" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समय पर पहुँची"
+          }
+        }
+      }
+    },
+    "Arrives" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आगमन"
+          }
+        }
+      }
+    },
+    "Arriving %lld min early" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट पहले पहुँचेगी"
+          }
+        }
+      }
+    },
+    "Arriving %lld min late" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट की देरी से पहुँचेगी"
+          }
+        }
+      }
+    },
+    "Arriving on time" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समय पर पहुँचेगी"
           }
         }
       }
@@ -1228,6 +1983,16 @@
         }
       }
     },
+    "Booking reference, 5 to 8 letters and numbers" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बुकिंग रेफ़रेंस, 5 से 8 अक्षर और अंक"
+          }
+        }
+      }
+    },
     "Business" : {
       "localizations" : {
         "hi" : {
@@ -1270,6 +2035,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "कैलेंडर"
+          }
+        }
+      }
+    },
+    "Calendar access is off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar access is off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैलेंडर की अनुमति बंद है"
+          }
+        }
+      }
+    },
+    "Calendar import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar import"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैलेंडर से इंपोर्ट"
           }
         }
       }
@@ -1350,6 +2149,16 @@
         }
       }
     },
+    "Cancelled by the airline. Ask them about rebooking or a refund." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एयरलाइन ने रद्द कर दी। दोबारा बुकिंग या रिफ़ंड के लिए एयरलाइन से पूछें।"
+          }
+        }
+      }
+    },
     "Carbon footprint" : {
       "localizations" : {
         "hi" : {
@@ -1376,6 +2185,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "अभी चेक-इन करें →"
+          }
+        }
+      }
+    },
+    "Check my calendar for new flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check my calendar for new flights"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नई फ़्लाइट्स के लिए मेरा कैलेंडर देखें"
+          }
+        }
+      }
+    },
+    "Check the details before adding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the details before adding"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जोड़ने से पहले जानकारी जाँच लें"
+          }
+        }
+      }
+    },
+    "Check the flight number and date on your ticket. The date is the day it takes off." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टिकट पर फ़्लाइट नंबर और तारीख जाँचें। तारीख वह दिन है जब फ़्लाइट उड़ती है।"
+          }
+        }
+      }
+    },
+    "Check the flight number and date, then try again." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़्लाइट नंबर और तारीख जाँचें, फिर दोबारा कोशिश करें।"
           }
         }
       }
@@ -1410,6 +2273,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "चेक-इन"
+          }
+        }
+      }
+    },
+    "Check-in %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन %@"
+          }
+        }
+      }
+    },
+    "Check-in desk" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चेक-इन डेस्क"
           }
         }
       }
@@ -1511,6 +2394,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "प्लान चुनें"
+          }
+        }
+      }
+    },
+    "Choose flights to add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose flights to add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जोड़ने के लिए फ़्लाइट्स चुनें"
           }
         }
       }
@@ -1618,6 +2518,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gmail कनेक्ट करें"
+          }
+        }
+      }
+    },
+    "Connect once to download the map of %@. After that it works offline." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का नक्शा डाउनलोड करने के लिए एक बार इंटरनेट से जुड़ें। उसके बाद यह ऑफ़लाइन भी चलेगा।"
+          }
+        }
+      }
+    },
+    "Connect to the internet, then search again." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इंटरनेट से जुड़ें, फिर दोबारा खोजें।"
           }
         }
       }
@@ -1740,6 +2660,57 @@
         }
       }
     },
+    "Couldn't add: check the airports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add: check the airports"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नहीं जुड़ पाई: एयरपोर्ट जाँचें"
+          }
+        }
+      }
+    },
+    "Couldn't add to your Passport. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't add to your Passport. Check your connection and try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पासपोर्ट में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "Couldn't check this one. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check this one. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़्लाइट जाँच नहीं पाए। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "Couldn't create the link. Please try again." : {
       "localizations" : {
         "hi" : {
@@ -1792,6 +2763,16 @@
         }
       }
     },
+    "Couldn't load the terminal map" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टर्मिनल का नक्शा लोड नहीं हो सका"
+          }
+        }
+      }
+    },
     "Couldn't load your alert settings." : {
       "localizations" : {
         "hi" : {
@@ -1838,6 +2819,23 @@
         }
       }
     },
+    "Couldn't remove it. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't remove it. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटा नहीं पाए। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "Couldn't restore purchases. Please try again." : {
       "localizations" : {
         "hi" : {
@@ -1874,6 +2872,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "देश"
+          }
+        }
+      }
+    },
+    "Daily search limit reached. Try again tomorrow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily search limit reached. Try again tomorrow."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज की खोज सीमा पूरी हो गई। कल फिर कोशिश करें।"
           }
         }
       }
@@ -1973,6 +2988,16 @@
         }
       }
     },
+    "Departs" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रवानगी"
+          }
+        }
+      }
+    },
     "Departure" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1990,12 +3015,32 @@
         }
       }
     },
+    "Departure %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रवानगी %@"
+          }
+        }
+      }
+    },
     "Departure airport %@" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "रवानगी एयरपोर्ट %@"
+          }
+        }
+      }
+    },
+    "Departure date" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रवानगी की तारीख"
           }
         }
       }
@@ -2064,6 +3109,23 @@
         }
       }
     },
+    "Distances are worked out from the airports. Times and delays are not known for these flights." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distances are worked out from the airports. Times and delays are not known for these flights."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "दूरी एयरपोर्ट के हिसाब से निकाली गई है। इन फ़्लाइट्स का समय और देरी पता नहीं है।"
+          }
+        }
+      }
+    },
     "Diverted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2077,6 +3139,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "डायवर्ट हुई"
+          }
+        }
+      }
+    },
+    "Diverted. It landed at a different airport." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायवर्ट हुई। यह किसी दूसरे एयरपोर्ट पर लैंड हुई।"
+          }
+        }
+      }
+    },
+    "Diverted. It won't land at the planned airport." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायवर्ट हुई। यह तय एयरपोर्ट पर लैंड नहीं करेगी।"
           }
         }
       }
@@ -2255,6 +3337,57 @@
         }
       }
     },
+    "Find my flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find my flights"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेरी फ़्लाइट्स ढूँढें"
+          }
+        }
+      }
+    },
+    "Find your flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find your flights"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपनी फ़्लाइट्स ढूँढें"
+          }
+        }
+      }
+    },
+    "Find your flights in your calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find your flights in your calendar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपने कैलेंडर में अपनी फ़्लाइट्स ढूँढें"
+          }
+        }
+      }
+    },
     "Firebase did not accept the test alert. Alerts will not reach this phone yet." : {
       "localizations" : {
         "hi" : {
@@ -2312,6 +3445,33 @@
         }
       }
     },
+    "Flight data isn't answering" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़्लाइट डेटा जवाब नहीं दे रहा"
+          }
+        }
+      }
+    },
+    "Flight from %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flight from %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ से फ़्लाइट"
+          }
+        }
+      }
+    },
     "Flight number" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2345,6 +3505,43 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "फ़्लाइट की प्रगति"
+          }
+        }
+      }
+    },
+    "Flight time" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उड़ान का समय"
+          }
+        }
+      }
+    },
+    "Flight time %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उड़ान का समय %@"
+          }
+        }
+      }
+    },
+    "Flight to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flight to %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ की फ़्लाइट"
           }
         }
       }
@@ -2640,6 +3837,23 @@
         }
       }
     },
+    "From calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From calendar"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कैलेंडर से"
+          }
+        }
+      }
+    },
     "From past flights, %@. Arrival airport time." : {
       "localizations" : {
         "en" : {
@@ -2850,6 +4064,16 @@
         }
       }
     },
+    "Have a PDF ticket or a boarding pass? Use Import a ticket or Scan boarding pass at the top." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF टिकट या बोर्डिंग पास है? ऊपर टिकट इंपोर्ट करें या बोर्डिंग पास स्कैन करें इस्तेमाल करें।"
+          }
+        }
+      }
+    },
     "Haze" : {
       "localizations" : {
         "hi" : {
@@ -2912,6 +4136,862 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "इंपोर्ट करने के लिए टिकट ढूँढने को HeyGate आपके बुकिंग ईमेल पढ़ता है (Gmail का सिर्फ़ पढ़ने वाला ऐक्सेस)। यह उन्हें सिर्फ़ इसी फ़ोन पर पढ़ता है। आपके मेल से कुछ भी HeyGate को नहीं भेजा जाता।"
+          }
+        }
+      }
+    },
+    "In your Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In your Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके पासपोर्ट में है"
+          }
+        }
+      }
+    },
+    "Last checked %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last checked %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आख़िरी बार %@ देखा गया"
+          }
+        }
+      }
+    },
+    "Looking it up…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking it up…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खोज रहे हैं…"
+          }
+        }
+      }
+    },
+    "Needs details · tap to add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs details · tap to add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जानकारी अधूरी है · जोड़ने के लिए टैप करें"
+          }
+        }
+      }
+    },
+    "New flight found: %@ on %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New flight found: %1$@ on %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नई फ़्लाइट मिली: %2$@ को %1$@"
+          }
+        }
+      }
+    },
+    "No terminal map for this airport yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस एयरपोर्ट का टर्मिनल नक्शा अभी नहीं है"
+          }
+        }
+      }
+    },
+    "Not checked yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not checked yet"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी तक नहीं देखा गया"
+          }
+        }
+      }
+    },
+    "Not enough details to add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough details to add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जोड़ने के लिए पूरी जानकारी नहीं है"
+          }
+        }
+      }
+    },
+    "Not found for this date · tap to check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not found for this date · tap to check"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस तारीख पर नहीं मिली · जाँचने के लिए टैप करें"
+          }
+        }
+      }
+    },
+    "Not selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not selected"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नहीं चुनी गई"
+          }
+        }
+      }
+    },
+    "Nothing new to add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing new to add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जोड़ने के लिए कुछ नया नहीं है"
+          }
+        }
+      }
+    },
+    "Now tracking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now tracking"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अब ट्रैक हो रही है"
+          }
+        }
+      }
+    },
+    "Now tracking %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now tracking %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अब %@ ट्रैक हो रही है"
+          }
+        }
+      }
+    },
+    "One tap and we list the flights in your calendar, past and upcoming. Your calendar stays on your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One tap and we list the flights in your calendar, past and upcoming. Your calendar stays on your phone."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक टैप में हम आपके कैलेंडर की फ़्लाइट्स दिखा देंगे, पुरानी भी और आने वाली भी। आपका कैलेंडर आपके फ़ोन पर ही रहता है।"
+          }
+        }
+      }
+    },
+    "OpenStreetMap doesn't have the terminals at %@ mapped yet." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap पर %@ के टर्मिनल अभी मैप नहीं किए गए हैं।"
+          }
+        }
+      }
+    },
+    "OpenStreetMap isn't answering right now. Please try again in a few minutes." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenStreetMap अभी जवाब नहीं दे रहा है। कृपया कुछ मिनट बाद फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "Past · for your Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past · for your Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पुरानी · आपके पासपोर्ट के लिए"
+          }
+        }
+      }
+    },
+    "Pick one · tap to choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick one · tap to choose"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक चुनें · चुनने के लिए टैप करें"
+          }
+        }
+      }
+    },
+    "Preparing the map for %@…" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का नक्शा तैयार हो रहा है…"
+          }
+        }
+      }
+    },
+    "Remove from Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पासपोर्ट से हटाएँ"
+          }
+        }
+      }
+    },
+    "Remove this flight from your Passport?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this flight from your Passport?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़्लाइट पासपोर्ट से हटाएँ?"
+          }
+        }
+      }
+    },
+    "Removed from your Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removed from your Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पासपोर्ट से हटा दी गई"
+          }
+        }
+      }
+    },
+    "Review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "देखें"
+          }
+        }
+      }
+    },
+    "Review the rest" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review the rest"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाकी देखें"
+          }
+        }
+      }
+    },
+    "See my Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See my Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेरा पासपोर्ट देखें"
+          }
+        }
+      }
+    },
+    "Select all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी चुनें"
+          }
+        }
+      }
+    },
+    "Select none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select none"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई नहीं"
+          }
+        }
+      }
+    },
+    "Selected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चुनी गई"
+          }
+        }
+      }
+    },
+    "Show all (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all (%lld)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी दिखाएँ (%lld)"
+          }
+        }
+      }
+    },
+    "Showing your saved map. It updates the next time you're online." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका सेव किया हुआ नक्शा दिख रहा है। अगली बार ऑनलाइन होने पर यह अपडेट हो जाएगा।"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रोकें"
+          }
+        }
+      }
+    },
+    "The map for %@ is still being prepared. Try again in a minute." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ का नक्शा अभी तैयार हो रहा है। एक मिनट बाद फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "The map is taking longer than usual" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नक्शा बनने में सामान्य से ज़्यादा समय लग रहा है"
+          }
+        }
+      }
+    },
+    "Track all (%lld)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track all (%lld)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी ट्रैक करें (%lld)"
+          }
+        }
+      }
+    },
+    "Tracking %lld new flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tracking %lld new flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Tracking %lld new flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld नई फ़्लाइट ट्रैक हो रही है"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld नई फ़्लाइट्स ट्रैक हो रही हैं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "We found %@ and %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We found %1$@ and %2$@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके कैलेंडर में %1$@ और %2$@ मिलीं"
+          }
+        }
+      }
+    },
+    "We found %lld past flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We found %lld past flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We found %lld past flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld पुरानी फ़्लाइट मिली"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld पुरानी फ़्लाइट्स मिलीं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "We found %lld upcoming flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We found %lld upcoming flight"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We found %lld upcoming flights"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld आने वाली फ़्लाइट मिली"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "आपके कैलेंडर में %lld आने वाली फ़्लाइट्स मिलीं"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "We look through your phone's calendar, one year back and one year ahead, and list the flights we find. You choose what to add." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We look through your phone's calendar, one year back and one year ahead, and list the flights we find. You choose what to add."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हम आपके फ़ोन के कैलेंडर में एक साल पीछे और एक साल आगे तक देखते हैं और जो फ़्लाइट्स मिलती हैं, उनकी लिस्ट दिखाते हैं। क्या जोड़ना है, यह आप चुनते हैं।"
+          }
+        }
+      }
+    },
+    "We read %lld events from the last and next 12 months and none looked like a flight." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We read %lld event from the last and next 12 months and it didn't look like a flight."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We read %lld events from the last and next 12 months and none looked like a flight."
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "हमने पिछले और अगले 12 महीनों का %lld इवेंट पढ़ा, लेकिन वह फ़्लाइट जैसा नहीं लगा।"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "हमने पिछले और अगले 12 महीनों के %lld इवेंट पढ़े, लेकिन उनमें से कोई भी फ़्लाइट जैसा नहीं लगा।"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "We track up to %lld flights at a time. Tap again for the rest." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We track up to %lld flights at a time. Tap again for the rest."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हम एक बार में %lld फ़्लाइट्स तक ट्रैक करते हैं। बाकी के लिए फिर से टैप करें।"
+          }
+        }
+      }
+    },
+    "We're building it from OpenStreetMap. This can take up to a minute, only the first time." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हम इसे OpenStreetMap से बना रहे हैं। सिर्फ़ पहली बार इसमें एक मिनट तक लग सकता है।"
+          }
+        }
+      }
+    },
+    "You're all set!" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're all set!"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सब तैयार है!"
+          }
+        }
+      }
+    },
+    "You're offline. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. Try again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप ऑफ़लाइन हैं। फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "You're tracking the most flights allowed. Archive some first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're tracking the most flights allowed. Archive some first."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप ज़्यादा से ज़्यादा फ़्लाइट्स ट्रैक कर रहे हैं। पहले कुछ आर्काइव करें।"
+          }
+        }
+      }
+    },
+    "Your Passport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Passport"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका पासपोर्ट"
+          }
+        }
+      }
+    },
+    "Your calendar is very full, so only the first 10,000 events were read." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your calendar is very full, so only the first 10,000 events were read."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका कैलेंडर बहुत भरा हुआ है, इसलिए सिर्फ़ पहले 10,000 इवेंट पढ़े गए।"
+          }
+        }
+      }
+    },
+    "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to HeyGate." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to HeyGate."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका कैलेंडर आपके फ़ोन पर ही रहता है। जो फ़्लाइट्स आप जोड़ते हैं, सिर्फ़ उनका फ़्लाइट नंबर, एयरपोर्ट, तारीख और समय HeyGate को भेजा जाता है।"
           }
         }
       }
@@ -3073,6 +5153,16 @@
         }
       }
     },
+    "Inbound aircraft" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आने वाला विमान"
+          }
+        }
+      }
+    },
     "Inbound aircraft (Pro)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3180,6 +5270,26 @@
         }
       }
     },
+    "Is this %@?" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या यह %@ है?"
+          }
+        }
+      }
+    },
+    "Keep your PNR and seat with the flight. Only you see them." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपना PNR और सीट फ़्लाइट के साथ रखें। इन्हें सिर्फ़ आप देख सकते हैं।"
+          }
+        }
+      }
+    },
     "Km flown" : {
       "localizations" : {
         "hi" : {
@@ -3213,6 +5323,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "लैंड हुई"
+          }
+        }
+      }
+    },
+    "Landed %lld min early" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट पहले लैंड हुई"
+          }
+        }
+      }
+    },
+    "Landed %lld min late" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट की देरी से लैंड हुई"
+          }
+        }
+      }
+    },
+    "Landed on time" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समय पर लैंड हुई"
           }
         }
       }
@@ -3412,6 +5552,16 @@
         }
       }
     },
+    "leaving %lld min early" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट पहले रवाना होगी"
+          }
+        }
+      }
+    },
     "Leaving on time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3458,6 +5608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "लाइट"
+          }
+        }
+      }
+    },
+    "Like 12A" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जैसे 12A"
           }
         }
       }
@@ -3544,6 +5704,16 @@
         }
       }
     },
+    "Live flight data isn't switched on yet" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लाइव फ़्लाइट डेटा अभी चालू नहीं है"
+          }
+        }
+      }
+    },
     "Live position" : {
       "localizations" : {
         "hi" : {
@@ -3591,6 +5761,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "सबसे लंबी फ़्लाइट"
+          }
+        }
+      }
+    },
+    "Looking up %@…" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ खोज रहे हैं…"
           }
         }
       }
@@ -3774,6 +5954,26 @@
         }
       }
     },
+    "New" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया"
+          }
+        }
+      }
+    },
+    "Next day" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अगले दिन"
+          }
+        }
+      }
+    },
     "Next takeoff" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3801,12 +6001,32 @@
         }
       }
     },
+    "No %@ on %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ को %1$@ नहीं मिली"
+          }
+        }
+      }
+    },
     "No barcode was found in that photo." : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "इस फ़ोटो में कोई बारकोड नहीं मिला।"
+          }
+        }
+      }
+    },
+    "No changes announced" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कोई बदलाव घोषित नहीं"
           }
         }
       }
@@ -4151,6 +6371,16 @@
         }
       }
     },
+    "On the way to %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ जा रही है"
+          }
+        }
+      }
+    },
     "On time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4180,6 +6410,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld%% बार समय पर"
+          }
+        }
+      }
+    },
+    "On your ticket" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपके टिकट पर"
+          }
+        }
+      }
+    },
+    "One flight number can cover several hops. Track the one you're on." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक फ़्लाइट नंबर में कई पड़ाव हो सकते हैं। जिसमें आप हैं, उसे ट्रैक करें।"
           }
         }
       }
@@ -4358,12 +6608,32 @@
         }
       }
     },
+    "PNR" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNR"
+          }
+        }
+      }
+    },
     "PNR %@" : {
       "localizations" : {
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "PNR %@"
+          }
+        }
+      }
+    },
+    "PNR (optional)" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNR (ज़रूरी नहीं)"
           }
         }
       }
@@ -4602,6 +6872,16 @@
         }
       }
     },
+    "Reason given: %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बताई गई वजह: %@"
+          }
+        }
+      }
+    },
     "Reconnect Gmail" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4768,6 +7048,16 @@
         }
       }
     },
+    "running %lld min late" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट की देरी से चल रही है"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "hi" : {
@@ -4849,6 +7139,26 @@
         }
       }
     },
+    "Search flight" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़्लाइट खोजें"
+          }
+        }
+      }
+    },
+    "Search limit reached" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "खोज की सीमा पूरी हुई"
+          }
+        }
+      }
+    },
     "Searching…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4883,6 +7193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "सीट %@"
+          }
+        }
+      }
+    },
+    "Seat (optional)" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सीट (ज़रूरी नहीं)"
           }
         }
       }
@@ -5499,6 +7819,16 @@
         }
       }
     },
+    "That is not a flight number. Use the airline code and the number, like 6E 2341 or AI 101." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़्लाइट नंबर नहीं है। एयरलाइन कोड और नंबर लिखें, जैसे 6E 2341 या AI 101।"
+          }
+        }
+      }
+    },
     "That photo could not be opened." : {
       "localizations" : {
         "hi" : {
@@ -5602,6 +7932,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "तारीख पढ़ी नहीं जा सकी।"
+          }
+        }
+      }
+    },
+    "The day the flight takes off, in local time at the departure airport." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जिस दिन फ़्लाइट उड़ती है, रवानगी एयरपोर्ट के स्थानीय समय के हिसाब से।"
           }
         }
       }
@@ -5718,6 +8058,16 @@
         }
       }
     },
+    "The timetable said %@" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टाइमटेबल में %@ था"
+          }
+        }
+      }
+    },
     "This Apple account already has Pro. Tap Restore purchases." : {
       "localizations" : {
         "hi" : {
@@ -5767,6 +8117,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "इस बिल्ड में सर्वर का पता नहीं है। ios/Config/Secrets.xcconfig में SUPABASE_URL और SUPABASE_ANON_KEY जोड़ें।"
+          }
+        }
+      }
+    },
+    "This build isn't connected to the flight-data service, so searches can't run. Everything else still works." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह बिल्ड फ़्लाइट डेटा सेवा से जुड़ा नहीं है, इसलिए खोज नहीं चल सकती। बाकी सब काम करता है।"
+          }
+        }
+      }
+    },
+    "This flight is archived. It's hidden from your list and its alerts are off." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़्लाइट आर्काइव है। यह आपकी सूची में नहीं दिखती और इसके अलर्ट बंद हैं।"
           }
         }
       }
@@ -5915,6 +8285,16 @@
         }
       }
     },
+    "Times are local to each airport." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी समय हर एयरपोर्ट के स्थानीय समय में हैं।"
+          }
+        }
+      }
+    },
     "Timetable only" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5965,6 +8345,16 @@
         }
       }
     },
+    "Today" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज"
+          }
+        }
+      }
+    },
     "tomorrow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5978,6 +8368,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "कल"
+          }
+        }
+      }
+    },
+    "Tomorrow" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आने वाला कल"
           }
         }
       }
@@ -5998,6 +8398,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "बहुत ज़्यादा टेस्ट अलर्ट। 10 मिनट बाद फिर से कोशिश करें।"
+          }
+        }
+      }
+    },
+    "Took off %lld min late" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld मिनट की देरी से उड़ी"
           }
         }
       }
@@ -6055,6 +8465,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HeyGate से ट्रैक किया"
+          }
+        }
+      }
+    },
+    "tracking" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ट्रैक कर रहे"
           }
         }
       }
@@ -6199,6 +8619,16 @@
         }
       }
     },
+    "Updated just now" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी अपडेट हुआ"
+          }
+        }
+      }
+    },
     "Use this flight" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6278,6 +8708,26 @@
         }
       }
     },
+    "We can't search that date. Pick another day." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "उस तारीख के लिए खोज नहीं हो सकती। कोई दूसरा दिन चुनें।"
+          }
+        }
+      }
+    },
+    "We couldn't reach our flight-data source just now. Nothing is wrong with your search: try again in a moment." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी हम फ़्लाइट डेटा के स्रोत तक नहीं पहुँच पाए। आपकी खोज में कोई गड़बड़ नहीं है: थोड़ी देर में फिर कोशिश करें।"
+          }
+        }
+      }
+    },
     "We read each email only to find flights, and don't keep it. Emails over 5 MB are skipped." : {
       "localizations" : {
         "en" : {
@@ -6290,6 +8740,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "हम हर ईमेल सिर्फ़ फ़्लाइट ढूँढने के लिए पढ़ते हैं और उसे रखते नहीं। 5 MB से बड़े ईमेल छोड़ दिए जाते हैं।"
+          }
+        }
+      }
+    },
+    "We'll look for %@." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हम %@ खोजेंगे।"
           }
         }
       }
@@ -6396,6 +8856,26 @@
         }
       }
     },
+    "Which flight are we %@?" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हम कौन-सी फ़्लाइट %@ हैं?"
+          }
+        }
+      }
+    },
+    "Which one is yours?" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इनमें से आपकी कौन-सी है?"
+          }
+        }
+      }
+    },
     "wind %lld kt" : {
       "localizations" : {
         "hi" : {
@@ -6439,6 +8919,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "कल"
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बीता कल"
           }
         }
       }
@@ -6523,6 +9013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "आप पहले से दोस्त हैं।"
+          }
+        }
+      }
+    },
+    "You're not tracking this flight, so you won't get alerts for it." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आप यह फ़्लाइट ट्रैक नहीं कर रहे, इसलिए इसके अलर्ट नहीं मिलेंगे।"
           }
         }
       }
@@ -6673,6 +9173,26 @@
         }
       }
     },
+    "You've used today's searches. Try again tomorrow." : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आज की खोजें पूरी हो गईं। कल फिर कोशिश करें।"
+          }
+        }
+      }
+    },
+    "Your booking" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी बुकिंग"
+          }
+        }
+      }
+    },
     "Your code" : {
       "localizations" : {
         "en" : {
@@ -6685,6 +9205,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "आपका कोड"
+          }
+        }
+      }
+    },
+    "your flight" : {
+      "localizations" : {
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपकी फ़्लाइट"
           }
         }
       }
@@ -7622,36 +10152,6 @@
         }
       }
     },
-    "Find flights in your calendar" : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "अपने कैलेंडर में फ़्लाइट्स ढूँढें"
-          }
-        }
-      }
-    },
-    "Calendar import is part of HeyGate Pro. It looks through the next year of your calendar for flights and lists them so you can add each with one tap." : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कैलेंडर इंपोर्ट HeyGate Pro का हिस्सा है। यह आपके कैलेंडर में अगले एक साल की फ़्लाइट्स ढूँढकर उनकी सूची बनाता है, ताकि आप हर फ़्लाइट एक टैप में जोड़ सकें।"
-          }
-        }
-      }
-    },
-    "HeyGate reads the next 365 days of your calendar on this iPhone and suggests the flights it finds. Nothing is uploaded and nothing in your calendar is changed." : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HeyGate इस iPhone पर आपके कैलेंडर के अगले 365 दिन पढ़ता है और मिली फ़्लाइट्स सुझाता है। कुछ भी अपलोड नहीं होता और आपके कैलेंडर में कुछ नहीं बदलता।"
-          }
-        }
-      }
-    },
     "Scan my calendar" : {
       "localizations" : {
         "hi" : {
@@ -7708,36 +10208,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "कैलेंडर पढ़ा नहीं जा सका। बाद में फिर से कोशिश करें।"
-          }
-        }
-      }
-    },
-    "No flights found in your calendar." : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपके कैलेंडर में कोई फ़्लाइट नहीं मिली।"
-          }
-        }
-      }
-    },
-    "Checked %lld calendar events." : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "कैलेंडर के %lld इवेंट देखे गए।"
-          }
-        }
-      }
-    },
-    "Your calendar is very full: only the first events were checked." : {
-      "localizations" : {
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "आपका कैलेंडर बहुत भरा है: सिर्फ़ शुरुआती इवेंट देखे गए।"
           }
         }
       }
