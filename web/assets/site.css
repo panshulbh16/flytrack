@@ -20,7 +20,6 @@
   --phone-shadow: 0 40px 80px -30px rgba(28, 36, 51, .35), 0 12px 24px -12px rgba(28, 36, 51, .18);
   --serif: var(--sans); /* kept as an alias: headings now use the same sans as the body */
   --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --hindi: "Noto Sans Devanagari", "DM Sans", system-ui, sans-serif;
   --radius: 20px;
   --wrap: 1160px;
   color-scheme: light;
@@ -303,7 +302,7 @@ section { scroll-margin-top: 72px; }
 .finder .note { font-size: 13px; color: var(--muted); margin-top: 14px; display: flex; gap: 8px; align-items: flex-start; }
 .finder .note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 
-/* India-first */
+/* Real trips */
 .trio { display: grid; gap: 14px; }
 @media (min-width: 900px) { .trio { grid-template-columns: repeat(3, 1fr); } }
 .feature { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
@@ -311,10 +310,9 @@ section { scroll-margin-top: 72px; }
 .feature p { color: var(--muted); font-size: 15.5px; }
 .feature .sample { margin-top: auto; padding-top: 6px; }
 .cities { display: flex; flex-wrap: wrap; gap: 6px; }
-.lang-sample { display: grid; gap: 8px; }
-.lang-sample p { color: var(--text); font-size: 15px; padding: 10px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
-.lang-sample [lang="hi"] { font-family: var(--hindi); }
-.lang-sample span { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; font-family: var(--sans); }
+.alert-sample { display: grid; gap: 8px; }
+.alert-sample p { color: var(--text); font-size: 15px; padding: 10px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.alert-sample span { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; font-family: var(--sans); }
 
 /* Friends */
 .share-demo { display: grid; gap: 14px; max-width: 420px; margin: 0 auto; width: 100%; }
@@ -393,13 +391,6 @@ table.compare { width: 100%; border-collapse: collapse; font-size: 15.5px; }
 .faq details[open] summary::after { transform: rotate(225deg); margin-top: -2px; }
 .faq .a { padding: 0 0 24px; color: var(--muted); max-width: 46em; }
 .faq .a > * + * { margin-top: 10px; }
-
-/* Hindi */
-.hindi { font-family: var(--hindi); }
-.hindi .h2 { font-family: var(--hindi); font-weight: 500; font-size: clamp(28px, 5vw, 40px); line-height: 1.3; }
-.hindi p { font-size: 18px; line-height: 1.85; color: var(--muted); max-width: 40em; }
-.hindi-box { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 32px 24px; }
-@media (min-width: 720px) { .hindi-box { padding: 48px; } }
 
 /* Closing CTA */
 .closing { text-align: center; }
@@ -486,7 +477,6 @@ table.compare { width: 100%; border-collapse: collapse; font-size: 15.5px; }
 .sum .sv { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .belt-hero .belt-num { font-size: 128px; }
 .belt-points .n { font-size: 26px; padding-top: 2px; }
-.hindi .eyebrow { letter-spacing: 0; text-transform: none; font-size: 15px; }
 .compare .ck { min-height: 1.6em; }
 .btn { white-space: nowrap; }
 @media (max-width: 480px) {
