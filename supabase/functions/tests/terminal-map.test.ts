@@ -4,13 +4,16 @@
 // back-off, ETag 304 and the cron prefetch. The fake store mirrors migration 36's RPC semantics.
 import { assert, assertEquals } from "@std/assert";
 import type { FetchLike, OverpassResponse } from "../_shared/terminal-maps.ts";
-import { ATTRIBUTION, OVERPASS_URLS } from "../_shared/terminal-maps.ts";
+import { ATTRIBUTION, OVERPASS_URLS, OverpassError, USER_AGENT } from "../_shared/terminal-maps.ts";
 import {
+  attemptPlan,
   type BuildResult,
   EMPTY_TTL_MS,
   handleGet,
   type MapMeta,
   OK_TTL_MS,
+  OVERPASS_QUERY_TIMEOUT_S,
+  OVERPASS_TIMEOUT_MS,
   prefetch,
   type TerminalMapDeps,
 } from "../terminal-map/handler.ts";
@@ -69,6 +72,8 @@ interface Setup {
   deps: TerminalMapDeps;
   store: FakeStore;
   fetchCalls: string[];
+  /** The decoded Overpass QL of each call. */
+  queries: string[];
   clock: { t: number };
   background: Promise<unknown>[];
 }
@@ -81,12 +86,14 @@ function setup(opts: {
   const clock = { t: T0 };
   const store = new FakeStore(() => clock.t);
   const fetchCalls: string[] = [];
+  const queries: string[] = [];
   const background: Promise<unknown>[] = [];
   const airports = opts.airports ?? { COK: "VOCI", DEL: "VIDP", BOM: "VABB", IXX: null };
   const overpass = opts.overpass ?? (async () => ({ ok: true, status: 200, json: async () => WITH_AERODROME }));
   const fetchImpl: FetchLike = (url, init) => {
-    assertEquals(init.headers["user-agent"], "Airbourne/1.0");
+    assertEquals(init.headers["user-agent"], USER_AGENT);
     fetchCalls.push(url);
+    queries.push(decodeURIComponent(init.body.replace(/^data=/, "")));
     return overpass(url, fetchCalls.length);
   };
   const deps: TerminalMapDeps = {
@@ -156,7 +163,7 @@ function setup(opts: {
     inflight: new Map<string, Promise<BuildResult | null>>(),
     foregroundMs: opts.foregroundMs ?? 1_000,
   };
-  return { deps, store, fetchCalls, clock, background };
+  return { deps, store, fetchCalls, queries, clock, background };
 }
 
 const get = (deps: TerminalMapDeps, q: string, auth = "Bearer pro", inm = "") =>
@@ -274,8 +281,125 @@ Deno.test("terminal-map: falls back to the second Overpass instance", async () =
   });
   const r = await get(deps, "iata=COK");
   assertEquals(r.status, 200);
-  assertEquals(fetchCalls, [...OVERPASS_URLS]);
-  assertEquals(OVERPASS_URLS[1], "https://overpass.kumi.systems/api/interpreter");
+  assertEquals(fetchCalls, OVERPASS_URLS.slice(0, 2));
+  assertEquals(OVERPASS_URLS, [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ]);
+});
+
+const isLite = (q: string) => !q.includes("area.ta") && /\(terminal\|gate\|baggage_claim\)/.test(q);
+
+Deno.test("terminal-map: a timed-out full query falls back to the lite query on the next instance", async () => {
+  const { deps, fetchCalls, queries, store } = setup({
+    overpass: async (_url, n) =>
+      n === 1
+        ? { ok: true, status: 200, json: async () => ({ elements: [], remark: "runtime error: Query timed out" }) }
+        : { ok: true, status: 200, json: async () => WITH_AERODROME },
+  });
+  const r = await get(deps, "iata=COK");
+  assertEquals(r.status, 200);
+  assertEquals(fetchCalls, OVERPASS_URLS.slice(0, 2));
+  assertEquals(queries.map(isLite), [false, true]);
+  // smaller server-side timeout than before (60): Overpass schedules it sooner
+  assert(queries.every((q) => q.startsWith(`[out:json][timeout:${OVERPASS_QUERY_TIMEOUT_S}];`)));
+  assertEquals(OVERPASS_QUERY_TIMEOUT_S, 30);
+  assert(OVERPASS_TIMEOUT_MS > OVERPASS_QUERY_TIMEOUT_S * 1000, "Overpass gives up before we abort");
+  assertEquals(store.rows.get("COK")!.status, "ok");
+});
+
+Deno.test("terminal-map: a client-side timeout also switches to lite; a refusal does not", async () => {
+  const timeout = () => Promise.reject(new DOMException("signal timed out", "TimeoutError"));
+  const a = setup({
+    overpass: async (_url, n) => (n === 1 ? timeout() : { ok: true, status: 200, json: async () => WITH_AERODROME }),
+  });
+  assertEquals((await get(a.deps, "iata=COK")).status, 200);
+  assertEquals(a.queries.map(isLite), [false, true]);
+
+  const b = setup({
+    overpass: async (_url, n) =>
+      n === 1
+        ? { ok: false, status: 429, json: async () => ({}) }
+        : { ok: true, status: 200, json: async () => WITH_AERODROME },
+  });
+  assertEquals((await get(b.deps, "iata=COK")).status, 200);
+  assertEquals(b.queries.map(isLite), [false, false], "429 is the instance, not the query: full query next");
+});
+
+Deno.test("terminal-map: lite stays on after a timeout; a single configured instance retries lite on itself", async () => {
+  const gateway = async () => ({ ok: false, status: 504, json: async () => ({}) });
+  const all = setup({ overpass: gateway });
+  assertEquals((await get(all.deps, "iata=COK")).status, 503);
+  assertEquals(all.fetchCalls, [...OVERPASS_URLS]);
+  assertEquals(all.queries.map(isLite), [false, true, true]);
+
+  const one = setup({ overpass: gateway });
+  one.deps.overpassUrls = ["https://only/api/interpreter"];
+  assertEquals((await get(one.deps, "iata=COK")).status, 503);
+  assertEquals(one.fetchCalls, ["https://only/api/interpreter", "https://only/api/interpreter"]);
+  assertEquals(one.queries.map(isLite), [false, true]);
+});
+
+Deno.test("terminal-map: a lite result never replaces a stored map that has POIs (refresh keeps it)", async () => {
+  const { deps, store, clock, background, queries } = setup({
+    overpass: async (_url, n) =>
+      n === 2
+        ? { ok: true, status: 200, json: async () => ({ elements: [], remark: "runtime error: Query timed out" }) }
+        : { ok: true, status: 200, json: async () => WITH_AERODROME },
+  });
+  await get(deps, "iata=COK");
+  store.put({ ...store.rows.get("COK")!, feature_counts: { terminals: 1, gates: 2, pois: 5 } });
+  const before = store.rows.get("COK")!;
+  clock.t += OK_TTL_MS + 60_000;
+  const r = await get(deps, "iata=COK");
+  assertEquals([(r.body as Body).stale, (r.body as Body).refreshing], [true, true]);
+  await Promise.all(background);
+  assertEquals(queries.map(isLite), [false, false, true]);
+  const after = store.rows.get("COK")!;
+  assertEquals([after.status, after.etag, after.fetched_at, after.feature_counts.pois], [
+    "ok",
+    before.etag,
+    before.fetched_at,
+    5,
+  ]);
+  assertEquals(after.attempts, 1, "recorded as a failed refresh: normal back-off, retried later");
+  assert(after.next_attempt_at);
+  assertEquals(store.locks.size, 0, "lease released");
+
+  // With no map stored yet (or one without POIs), the lite map is stored as usual.
+  const fresh = setup({
+    overpass: async (_url, n) =>
+      n === 1
+        ? { ok: false, status: 504, json: async () => ({}) }
+        : { ok: true, status: 200, json: async () => WITH_AERODROME },
+  });
+  assertEquals((await get(fresh.deps, "iata=COK")).status, 200);
+  assertEquals(fresh.store.rows.get("COK")!.status, "ok");
+});
+
+Deno.test("terminal-map: attempts stop at the build deadline", async () => {
+  const { deps, fetchCalls } = setup({
+    overpass: async () => ({ ok: false, status: 504, json: async () => ({}) }),
+  });
+  deps.buildDeadlineMs = 10_000; // less than MIN_FALLBACK_MS left after the first failure
+  assertEquals((await get(deps, "iata=COK")).status, 503);
+  assertEquals(fetchCalls.length, 1);
+});
+
+Deno.test("terminal-map: attemptPlan order", () => {
+  const timedOut = new OverpassError("x", true, 504, "HTTP 504");
+  const refused = new OverpassError("x", true, 406, "HTTP 406");
+  const p = attemptPlan(["a", "b", "c"]);
+  assertEquals(p.next(null), { url: "a", lite: false });
+  assertEquals(p.next(refused), { url: "b", lite: false });
+  assertEquals(p.next(timedOut), { url: "c", lite: true });
+  assertEquals(p.next(refused), null);
+  const q = attemptPlan(["a", "b"]);
+  q.next(null);
+  assertEquals(q.next(timedOut), { url: "b", lite: true });
+  assertEquals(q.next(timedOut), null, "lite already tried");
+  assertEquals(attemptPlan([]).next(null), null);
 });
 
 Deno.test("terminal-map: a 400 from Overpass is not retried on the fallback", async () => {
@@ -296,18 +420,18 @@ Deno.test("terminal-map: failures back off (503 with retry_after) and do not ham
   assertEquals((r.body as Body).error, "map_unavailable");
   assertEquals((r.body as Body).retry_after_s, 900);
   assertEquals(r.headers?.["retry-after"], "900");
-  assertEquals(fetchCalls.length, 2, "both instances tried once");
+  assertEquals(fetchCalls.length, 3, "each instance tried once (full query: a reset is not a timeout)");
   assertEquals(store.rows.get("COK")!.status, "error");
   // within the back-off: no new fetch
   clock.t += 10 * 60_000;
   const again = await get(deps, "iata=COK");
   assertEquals(again.status, 503);
   assertEquals((again.body as Body).retry_after_s, 300);
-  assertEquals(fetchCalls.length, 2);
+  assertEquals(fetchCalls.length, 3);
   // after it: one more try, longer back-off
   clock.t += 6 * 60_000;
   await get(deps, "iata=COK");
-  assertEquals(fetchCalls.length, 4);
+  assertEquals(fetchCalls.length, 6);
   assertEquals(store.rows.get("COK")!.attempts, 2);
 });
 

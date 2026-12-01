@@ -1,14 +1,18 @@
-// POST { "dep": "DEL", "arr"?: "BOM", "date": "2026-11-28", "airline"?: "6E" }  (Authorization: Bearer <user JWT>)
-// docs/P3_CONTRACTS.md B5: that day's departures from `dep`, filtered by arrival airport and airline.
-// Response { flights: [<search-flight row shape>] }, so the apps reuse the add-flight result list.
-// The airport-day is cached for 6 h in route_search_cache; a provider fetch costs 2 units of the same daily
-// search quota as search-flight (reserve_search_units).
+// POST { "dep": "DEL", "arr"?: "BOM", "date": "2026-11-28", "airline"?: "6E", "limit"?: 200, "offset"?: 0 }
+// (Authorization: Bearer <user JWT>). docs/P3_CONTRACTS.md B5: that day's departures from `dep`, filtered by
+// arrival airport and airline, 200 per page unless `limit` says fewer.
+// Response { flights: [<search-flight row shape>], total, next_offset }, so the apps reuse the add-flight result
+// list. The airport-day is cached for 6 h in route_search_cache; a provider fetch costs 2 units of the same
+// daily search quota as search-flight (reserve_search_units). Results are never ingested here: the page is
+// written with one bulk insert of inert rows (see _shared/route-search.ts), and the flight is first polled
+// when someone tracks it.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SearchError } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { type RouteCacheEntry, type RouteSearchStore, searchRoute } from "../_shared/route-search.ts";
+import { saveLegsBulk } from "./save-legs.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
 import type { FlightSnapshot } from "../_shared/types.ts";
@@ -22,6 +26,7 @@ const STATUS: Record<SearchError["code"], number> = {
 };
 
 Deno.serve(async (req) => {
+  const startedAt = Date.now();
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -36,7 +41,14 @@ Deno.serve(async (req) => {
   const { data: { user }, error } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   if (error || !user) return json({ error: "unauthorized" }, 401);
 
-  let body: { dep?: string; arr?: string | null; date?: string; airline?: string | null };
+  let body: {
+    dep?: string;
+    arr?: string | null;
+    date?: string;
+    airline?: string | null;
+    limit?: number | null;
+    offset?: number | null;
+  };
   try {
     body = await req.json();
   } catch {
@@ -71,6 +83,7 @@ Deno.serve(async (req) => {
         if (e) throw new Error(`reserve_search_units: ${e.message}`);
         return data === true;
       },
+      saveLegs: (rows) => saveLegsBulk(db, rows),
     };
 
     const deps = buildDeps({ userId: user.id });
@@ -78,13 +91,16 @@ Deno.serve(async (req) => {
       // Hosted project without real flight data: never show the mock's invented flights.
       return json({ error: "not_configured", message: NOT_CONFIGURED_MESSAGE }, 503);
     }
-    const rows = await searchRoute(deps, store, {
+    const page = await searchRoute(deps, store, {
       dep: body.dep ?? "",
       arr: body.arr ?? null,
       date: body.date ?? "",
       airline: body.airline ?? null,
-    });
-    return json(await searchResponse(db, user.id, rows));
+      limit: body.limit ?? null,
+      offset: body.offset ?? null,
+    }, { startedAt });
+    const res = await searchResponse(db, user.id, page.rows);
+    return json({ ...res, total: page.total, next_offset: page.nextOffset });
   } catch (e) {
     if (e instanceof SearchError) return json({ error: e.code, message: e.message }, STATUS[e.code]);
     log("route search failed", { error: String(e) });

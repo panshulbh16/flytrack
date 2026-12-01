@@ -2,7 +2,8 @@
 // verify_jwt = false: two callers, both checked here.
 //   * the apps: GET ?iata=DEL (Pro) or GET ?iata=DEL&meta=1 (any signed-in user), Authorization: Bearer <JWT>
 //   * pg_cron every 30 min (migration 36): POST with x-cron-secret = CRON_SECRET → prefetch
-// Overpass: overpass-api.de, falling back to overpass.kumi.systems (User-Agent Airbourne/1.0, 60 s timeout).
+// Overpass: overpass-api.de, then overpass.kumi.systems, then overpass.private.coffee (User-Agent Airbourne/1.0,
+// [timeout:30] with a 35 s client timeout; after a timeout the remaining attempts use the lite query).
 // Optional secret OVERPASS_URLS (comma-separated) overrides the instance list. Data © OpenStreetMap
 // contributors (ODbL); every response carries the attribution.
 import { createClient } from "npm:@supabase/supabase-js@2";

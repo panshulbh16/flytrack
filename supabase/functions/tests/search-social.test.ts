@@ -4,7 +4,7 @@
 import { assert, assertEquals, assertFalse, assertRejects, assertThrows } from "@std/assert";
 import { applyFamilyPro, type EntitlementResponse } from "../_shared/billing.ts";
 import { CREW_MUTED_EVENTS, crewMutes } from "../_shared/crew.ts";
-import { fanOut, ingest, SearchError, searchFlight } from "../_shared/engine.ts";
+import { fanOut, ingest, pollFlight, SearchError, searchFlight } from "../_shared/engine.ts";
 import {
   hasOutcome,
   isFinishedRow,
@@ -26,15 +26,35 @@ import {
 } from "../_shared/public-stats.ts";
 import {
   filterDepartures,
+  inertLegRow,
   isRouteCacheFresh,
   normalizeRouteQuery,
+  presentLeg,
+  providerBudgetMs,
   ROUTE_CACHE_HOURS,
+  ROUTE_SEARCH_BUDGET_MS,
   ROUTE_SEARCH_COST,
+  ROUTE_SEARCH_DB_RESERVE_MS,
+  ROUTE_SEARCH_MAX_PAGE_SIZE,
+  ROUTE_SEARCH_MAX_RESULTS,
+  ROUTE_SEARCH_MIN_PROVIDER_MS,
+  ROUTE_SEARCH_PAGE_SIZE,
   type RouteCacheEntry,
+  type RouteSearchDeps,
   type RouteSearchStore,
+  RouteTimeoutError,
   searchRoute,
+  withDeadline,
 } from "../_shared/route-search.ts";
-import { EVENT_TYPES, type EventType, type FlightEvent, type FlightSnapshot } from "../_shared/types.ts";
+import type { MemoryRepo } from "../_shared/repo.ts";
+import { LEG_CONFLICT, saveLegsBulk } from "../search-route/save-legs.ts";
+import {
+  EVENT_TYPES,
+  type EventType,
+  type FlightEvent,
+  type FlightRow,
+  type FlightSnapshot,
+} from "../_shared/types.ts";
 import { makeDeps, snap } from "./helpers.ts";
 
 const NOW = "2026-11-25T00:00:00Z";
@@ -44,27 +64,71 @@ const DAY = "2026-11-26";
 // B5: search by route
 // ================================================================================================
 
-/** route_search_cache + a per-user unit quota, in memory. */
+/**
+ * route_search_cache + a per-user unit quota + the one bulk flights write, in memory. Every method is a DB
+ * round trip in production, so `ops` is the round-trip log of a request.
+ */
 class MemRouteStore implements RouteSearchStore {
   cache = new Map<string, RouteCacheEntry>();
   used = 0;
   reservations: number[] = [];
   writes = 0;
-  constructor(public limit = 30) {}
+  ops: string[] = [];
+  saved: Partial<FlightRow>[][] = [];
+  constructor(public repo: MemoryRepo, public limit = 30) {}
   getCache(dep: string, date: string) {
-    return Promise.resolve(this.cache.get(`${dep}:${date}`) ?? null);
+    this.ops.push("getCache");
+    return Promise.resolve(structuredClone(this.cache.get(`${dep}:${date}`) ?? null));
   }
   putCache(dep: string, date: string, payload: FlightSnapshot[], fetchedAt: string) {
+    this.ops.push("putCache");
     this.writes++;
     this.cache.set(`${dep}:${date}`, { payload: structuredClone(payload), fetchedAt });
     return Promise.resolve();
   }
   reserveUnits(cost: number) {
+    this.ops.push("reserveUnits");
     this.reservations.push(cost);
     if (this.used + cost > this.limit) return Promise.resolve(false);
     this.used += cost;
     return Promise.resolve(true);
   }
+  /** insert ... on conflict do nothing, then read every leg back (what search-route/index.ts does). */
+  async saveLegs(rows: Partial<FlightRow>[]) {
+    this.ops.push("saveLegs");
+    this.saved.push(structuredClone(rows));
+    const out: FlightRow[] = [];
+    for (const r of rows) out.push(await this.repo.insertFlight(r));
+    return out;
+  }
+  reset() {
+    this.ops = [];
+  }
+}
+
+/** The deps searchRoute takes: no Repo at all, so it cannot query flights one by one. */
+const routeDeps = (h: ReturnType<typeof makeDeps>): RouteSearchDeps => ({
+  provider: h.provider,
+  now: h.deps.now,
+  log: () => {},
+});
+
+/** A provider whose airport-day holds `n` DEL→BOM departures. */
+function bigDay(n: number) {
+  let calls = 0;
+  const provider = {
+    name: "mock",
+    getAirportDepartures: () => {
+      calls++;
+      return Promise.resolve(Array.from({ length: n }, (_, i) =>
+        snap({
+          date: DAY,
+          number: String(1000 + i),
+          schedDep: new Date(Date.parse(`${DAY}T00:00:00Z`) + i * 60_000).toISOString(),
+        })));
+    },
+  };
+  return { provider, calls: () => calls };
 }
 
 Deno.test("route query: validation and normalisation", () => {
@@ -74,12 +138,16 @@ Deno.test("route query: validation and normalisation", () => {
     arr: "BOM",
     date: DAY,
     airline: "6E",
+    limit: ROUTE_SEARCH_PAGE_SIZE,
+    offset: 0,
   });
-  assertEquals(normalizeRouteQuery({ dep: "DEL", arr: "", date: DAY, airline: null }, now), {
+  assertEquals(normalizeRouteQuery({ dep: "DEL", arr: "", date: DAY, airline: null, limit: 10, offset: 20 }, now), {
     dep: "DEL",
     arr: null,
     date: DAY,
     airline: null,
+    limit: 10,
+    offset: 20,
   });
   const bad = (input: Parameters<typeof normalizeRouteQuery>[0]) =>
     assertThrows(() => normalizeRouteQuery(input, now), SearchError);
@@ -91,24 +159,45 @@ Deno.test("route query: validation and normalisation", () => {
   bad({ dep: "DEL", date: "26-11-2026" });
   bad({ dep: "DEL", date: "2026-11-20" }); // too far back
   bad({ dep: "DEL", date: "2027-01-30" }); // more than 30 days ahead
+  bad({ dep: "DEL", date: DAY, limit: 0 });
+  bad({ dep: "DEL", date: DAY, limit: ROUTE_SEARCH_MAX_PAGE_SIZE + 1 });
+  bad({ dep: "DEL", date: DAY, limit: 2.5 });
+  bad({ dep: "DEL", date: DAY, offset: -1 });
+  bad({ dep: "DEL", date: DAY, offset: ROUTE_SEARCH_MAX_RESULTS });
   normalizeRouteQuery({ dep: "DEL", date: "2026-11-24" }, now); // yesterday is fine
   normalizeRouteQuery({ dep: "DEL", date: "2026-12-24" }, now); // within 30 days
+  // The shipped apps send no `limit` and have no "show more": they must keep getting the 200 results they
+  // got before paging existed.
+  assertEquals(ROUTE_SEARCH_PAGE_SIZE, 200);
 });
 
-Deno.test("route search: cache miss fetches the airport-day once, costs 2 units, filters by arr + airline", async () => {
+Deno.test("route search: cache miss = one provider call, 2 units, one bulk write; results are inert rows", async () => {
   const h = makeDeps(NOW);
-  const store = new MemRouteStore();
-  const rows = await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  const store = new MemRouteStore(h.repo);
+  const { rows, total, nextOffset } = await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
   assertEquals(h.provider.calls, 1, "one provider call for the whole day");
   assertEquals(store.reservations, [ROUTE_SEARCH_COST]);
   assertEquals(store.used, 2);
   assertEquals(store.writes, 1);
+  assertEquals(store.ops, ["getCache", "reserveUnits", "putCache", "saveLegs"]);
   assert(rows.length > 10, `several DEL→BOM departures, got ${rows.length}`);
+  assertEquals(total, rows.length);
+  assertEquals(nextOffset, null);
   for (const r of rows) {
     assertEquals([r.dep_iata, r.arr_iata, r.flight_date], ["DEL", "BOM", DAY]);
     assert(r.id, "rows are stored flights the apps can track");
-    assert(h.repo.flights.has(r.id));
+    const stored = h.repo.flights.get(r.id)!;
+    assert(stored, "a real flights row");
+    assertEquals(stored.next_poll_at, null, "never scheduled for polling");
+    assertEquals(stored.last_polled_at, null, "never looks polled (search-flight refetches it)");
+    assertEquals(stored.tracker_count, 0);
+    assert(stored.alert_state && Object.keys(stored.alert_state).length, "alert baseline set");
+    assertEquals(Date.parse(r.last_polled_at!), Date.parse(NOW), "the list shows the data's age");
   }
+  assertEquals(h.repo.history.length, 0, "no status history: nothing was ingested");
+  assertEquals(h.repo.events.length, 0, "no alert events");
+  assertEquals(h.pusher.sent.length, 0, "no push fan-out");
+  assertEquals((await h.repo.claimDueFlights(500, 60)).length, 0, "the poller ignores them");
   const times = rows.map((r) => Date.parse(r.sched_dep!));
   assertEquals(times, [...times].sort((a, b) => a - b), "earliest first");
   // the cached day holds every departure (DEL→DXB too), without the provider's raw payload
@@ -117,25 +206,92 @@ Deno.test("route search: cache miss fetches the airport-day once, costs 2 units,
   assert(cached.payload.every((s) => !("raw" in s)));
 
   // same airport-day, other filters: served from the cache, no quota, no provider call
-  const sixE = await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY, airline: "6E" });
+  store.reset();
+  const sixE = (await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY, airline: "6E" })).rows;
+  assertEquals(store.ops, ["getCache", "saveLegs"]);
   assertEquals(h.provider.calls, 1);
   assertEquals(store.used, 2);
   assert(sixE.length > 0 && sixE.length < rows.length);
   assert(sixE.every((r) => r.carrier_iata === "6E"));
-  const whole = await searchRoute(h.deps, store, { dep: "DEL", date: DAY });
+  assert(sixE.every((r) => rows.some((x) => x.id === r.id)), "same legs → same flights ids");
+  const whole = (await searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY })).rows;
   assert(whole.some((r) => r.arr_iata === "DXB") && whole.some((r) => r.arr_iata === "BOM"), "airport-only search");
   assertEquals(h.provider.calls, 1);
 });
 
+Deno.test("route search: O(1) DB round trips and one bulk write of at most a page, however big the day", async () => {
+  for (const n of [1, 199, 201, 400, 700]) {
+    const h = makeDeps(NOW);
+    const day = bigDay(n);
+    const store = new MemRouteStore(h.repo);
+    const deps: RouteSearchDeps = { provider: day.provider, now: h.deps.now };
+    const first = await searchRoute(deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+    assertEquals(day.calls(), 1);
+    assertEquals(store.ops, ["getCache", "reserveUnits", "putCache", "saveLegs"], `n=${n}`);
+    assertEquals(store.saved.length, 1, "one bulk write");
+    assertEquals(store.saved[0].length, Math.min(n, ROUTE_SEARCH_PAGE_SIZE), "only the page is written");
+    assertEquals(first.rows.length, Math.min(n, ROUTE_SEARCH_PAGE_SIZE));
+    assertEquals(first.total, Math.min(n, ROUTE_SEARCH_MAX_RESULTS));
+    assertEquals(first.nextOffset, n > ROUTE_SEARCH_PAGE_SIZE ? ROUTE_SEARCH_PAGE_SIZE : null);
+    assertEquals(h.repo.flights.size, first.rows.length, "no flights row beyond the page");
+
+    // "show more": next pages come from the cache, no quota, still one bulk write each
+    let offset = first.nextOffset;
+    const seen = new Set(first.rows.map((r) => r.id));
+    while (offset != null) {
+      store.reset();
+      const page = await searchRoute(deps, store, { dep: "DEL", arr: "BOM", date: DAY, offset });
+      assertEquals(store.ops, ["getCache", "saveLegs"]);
+      for (const r of page.rows) seen.add(r.id);
+      offset = page.nextOffset;
+    }
+    assertEquals(seen.size, Math.min(n, ROUTE_SEARCH_MAX_RESULTS), "pages cover every departure once");
+    assertEquals(day.calls(), 1);
+    assertEquals(store.used, 2);
+
+    // a client that asks for smaller pages gets them, still one bulk write per page
+    store.reset();
+    const small = await searchRoute(deps, store, { dep: "DEL", arr: "BOM", date: DAY, limit: 50, offset: 0 });
+    assertEquals(store.ops, ["getCache", "saveLegs"]);
+    assertEquals(store.saved.at(-1)!.length, Math.min(n, 50));
+    assertEquals(small.nextOffset, n > 50 ? 50 : null);
+  }
+});
+
+Deno.test("route search: an empty page writes nothing", async () => {
+  const h = makeDeps(NOW);
+  const store = new MemRouteStore(h.repo);
+  const page = await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY, airline: "ZZ" });
+  assertEquals(page, { rows: [], total: 0, nextOffset: null });
+  assertEquals(store.ops, ["getCache", "reserveUnits", "putCache"]);
+});
+
+Deno.test("route search: tracking a result starts the normal poll, which ingests it", async () => {
+  const h = makeDeps(NOW);
+  const store = new MemRouteStore(h.repo);
+  const { rows } = await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
+  const pick = rows[0];
+  // what the user_flights insert trigger (refresh_flight_trackers) does
+  h.repo.track(pick.id, { userId: "u1", isPro: false, prefs: {}, devices: [{ id: "d1", token: "t1" }] });
+  const claimed = await h.repo.claimDueFlights(500, 60);
+  assertEquals(claimed.map((f) => f.id), [pick.id], "only the tracked result is polled");
+  const before = h.provider.calls;
+  await pollFlight(h.deps, claimed[0]);
+  assertEquals(h.provider.calls, before + 1, "one provider call, at Track time");
+  const after = h.repo.flights.get(pick.id)!;
+  assert(after.last_polled_at, "ingested by the poller");
+  assert(after.next_poll_at, "now on the normal schedule");
+});
+
 Deno.test("route search: the cache is fresh for 6 h, then the day is fetched (and paid) again", async () => {
   const h = makeDeps(NOW);
-  const store = new MemRouteStore();
-  await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  const store = new MemRouteStore(h.repo);
+  await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
   h.clock.advance(ROUTE_CACHE_HOURS * 60 - 1);
-  await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
   assertEquals(h.provider.calls, 1, "still fresh at 5 h 59 min");
   h.clock.advance(2);
-  await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
   assertEquals(h.provider.calls, 2, "stale after 6 h");
   assertEquals(store.used, 4);
   assert(isRouteCacheFresh(store.cache.get(`DEL:${DAY}`)!, h.clock.now()));
@@ -145,56 +301,211 @@ Deno.test("route search: the cache is fresh for 6 h, then the day is fetched (an
 
 Deno.test("route search: out of quota → stale cache if any, else rate_limited; provider error likewise", async () => {
   const h = makeDeps(NOW);
-  const store = new MemRouteStore(3); // room for one route search (2 units), not two
-  await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  const store = new MemRouteStore(h.repo, 3); // room for one route search (2 units), not two
+  await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY });
   h.clock.advance(7 * 60);
-  const stale = await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
+  const stale = (await searchRoute(routeDeps(h), store, { dep: "DEL", arr: "BOM", date: DAY })).rows;
   assert(stale.length > 0, "stale day served when the quota is used up");
   assertEquals(h.provider.calls, 1);
-  const err = await assertRejects(() => searchRoute(h.deps, store, { dep: "BOM", date: DAY }), SearchError);
+  const err = await assertRejects(() => searchRoute(routeDeps(h), store, { dep: "BOM", date: DAY }), SearchError);
   assertEquals(err.code, "rate_limited");
   assertEquals(store.used, 2, "a refused reservation uses nothing");
 
   const h2 = makeDeps(NOW);
-  const store2 = new MemRouteStore();
+  const store2 = new MemRouteStore(h2.repo);
   h2.provider.getAirportDepartures = () => Promise.reject(new Error("boom"));
-  const e2 = await assertRejects(() => searchRoute(h2.deps, store2, { dep: "DEL", date: DAY }), SearchError);
+  const e2 = await assertRejects(() => searchRoute(routeDeps(h2), store2, { dep: "DEL", date: DAY }), SearchError);
   assertEquals(e2.code, "provider_error");
   // with a stale entry the provider failure is hidden
   store2.cache.set(`DEL:${DAY}`, {
     payload: [snap({ date: DAY, number: "11", schedDep: `${DAY}T04:00:00Z` })],
     fetchedAt: "2026-11-24T00:00:00Z",
   });
-  const rows = await searchRoute(h2.deps, store2, { dep: "DEL", date: DAY });
+  const rows = (await searchRoute(routeDeps(h2), store2, { dep: "DEL", date: DAY })).rows;
   assertEquals(rows.map((r) => r.flight_number), ["11"]);
-  // a row made from the stale snapshot keeps the snapshot's time, so search-flight won't trust it as fresh
+  // the list shows the snapshot's age; the stored row never looks polled, so search-flight refetches it
   assertEquals(Date.parse(rows[0].last_polled_at!), Date.parse("2026-11-24T00:00:00Z"));
+  assertEquals(h2.repo.flights.get(rows[0].id)!.last_polled_at, null);
 });
 
-Deno.test("route search: rows made from a fresh fetch carry the fetch time", async () => {
+Deno.test("route search: stored rows are never modified; the list shows whichever is newer", async () => {
   const h = makeDeps(NOW);
-  const store = new MemRouteStore();
-  const [row] = await searchRoute(h.deps, store, { dep: "DEL", arr: "BOM", date: DAY });
-  assertEquals(Date.parse(row.last_polled_at!), Date.parse(NOW));
-  // served from the (fresh) cache 2 h later, a new row is dated by the fetch, not "now"
-  h.clock.advance(120);
-  store.cache.set(`BOM:${DAY}`, {
-    payload: [snap({ date: DAY, number: "12", depIata: "BOM", arrIata: "DEL", schedDep: `${DAY}T05:00:00Z` })],
-    fetchedAt: NOW,
-  });
-  const [fromCache] = await searchRoute(h.deps, store, { dep: "BOM", date: DAY });
-  assertEquals(Date.parse(fromCache.last_polled_at!), Date.parse(NOW));
-});
-
-Deno.test("route search: cached snapshots never overwrite a newer stored row", async () => {
-  const h = makeDeps(NOW);
-  const store = new MemRouteStore();
+  const store = new MemRouteStore(h.repo);
   const old = snap({ date: DAY, number: "77", schedDep: `${DAY}T04:00:00Z`, depGate: "1" });
-  store.cache.set(`DEL:${DAY}`, { payload: [old], fetchedAt: NOW });
+  // a tracked, polled row (newer than the cached snapshot)
+  store.cache.set(`DEL:${DAY}`, { payload: [old], fetchedAt: "2026-11-24T22:00:00Z" });
   const existing = (await ingest(h.deps, null, { ...old, depGate: "42" }, "search")).row;
-  const [row] = await searchRoute(h.deps, store, { dep: "DEL", date: DAY });
+  const before = structuredClone(h.repo.flights.get(existing.id));
+  const [row] = (await searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY })).rows;
   assertEquals(row.id, existing.id);
-  assertEquals(row.dep_gate, "42", "the stored row wins over the cached snapshot");
+  assertEquals(row.dep_gate, "42", "the stored row wins over an older cached snapshot");
+  assertEquals(h.repo.flights.get(existing.id), before, "not written");
+
+  // a fresher snapshot is shown, but still not written
+  h.clock.advance(1);
+  store.cache.set(`DEL:${DAY}`, { payload: [{ ...old, depGate: "9" }], fetchedAt: h.clock.now().toISOString() });
+  const [shown] = (await searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY })).rows;
+  assertEquals(shown.id, existing.id);
+  assertEquals(shown.dep_gate, "9");
+  assertEquals(h.repo.flights.get(existing.id), before, "still not written");
+  assertEquals(h.repo.events.length, 0, "no alerts from a search");
+
+  // pure rule
+  const stored = { ...existing, last_polled_at: null } as FlightRow;
+  assertEquals(presentLeg(stored, { ...old, depGate: "5" }, null, "mock").dep_gate, "5", "unpolled row → snapshot");
+  assertEquals(
+    presentLeg(
+      { ...existing, provider_updated_at: "2026-11-25T10:00:00Z", last_polled_at: null },
+      {
+        ...old,
+        depGate: "5",
+        providerUpdatedAt: "2026-11-25T09:00:00Z",
+      },
+      NOW,
+      "mock",
+    ).dep_gate,
+    "42",
+    "an older provider snapshot never wins",
+  );
+});
+
+Deno.test("route search: inertLegRow never schedules a poll", () => {
+  const r = inertLegRow(
+    snap({ date: DAY, live: { lat: 1, lon: 2, altFt: 3, headingDeg: 4, speedKts: 5, at: NOW } }),
+    "x",
+  );
+  assertEquals([r.next_poll_at, r.last_polled_at, r.live_seen, r.provider], [null, null, true, "x"]);
+  assert(r.alert_state);
+  assertFalse("id" in r || "tracker_count" in r || "lease_until" in r);
+});
+
+Deno.test("route search budget: providerBudgetMs keeps a DB reserve and refuses tiny slots", () => {
+  assertEquals(ROUTE_SEARCH_BUDGET_MS, 9_000, "well under the 10 s target");
+  assertEquals(providerBudgetMs(0), ROUTE_SEARCH_BUDGET_MS - ROUTE_SEARCH_DB_RESERVE_MS);
+  assertEquals(providerBudgetMs(1_500), ROUTE_SEARCH_BUDGET_MS - ROUTE_SEARCH_DB_RESERVE_MS - 1_500);
+  assertEquals(providerBudgetMs(-50), ROUTE_SEARCH_BUDGET_MS - ROUTE_SEARCH_DB_RESERVE_MS, "clock skew");
+  const edge = ROUTE_SEARCH_BUDGET_MS - ROUTE_SEARCH_DB_RESERVE_MS - ROUTE_SEARCH_MIN_PROVIDER_MS;
+  assertEquals(providerBudgetMs(edge), ROUTE_SEARCH_MIN_PROVIDER_MS);
+  assertEquals(providerBudgetMs(edge + 1), 0);
+  assertEquals(providerBudgetMs(60_000), 0);
+  assertEquals(providerBudgetMs(0, 4_000), 2_000);
+});
+
+/** Fake timers: `fire()` runs the pending timeout, as if the budget ran out. */
+function fakeTimers() {
+  const pending = new Map<number, { fn: () => void; ms: number }>();
+  let seq = 0;
+  return {
+    pending,
+    setTimer: (fn: () => void, ms: number) => {
+      pending.set(++seq, { fn, ms });
+      return seq;
+    },
+    clearTimer: (h: unknown) => void pending.delete(h as number),
+    fire() {
+      for (const [k, t] of [...pending]) {
+        pending.delete(k);
+        t.fn();
+      }
+    },
+  };
+}
+
+Deno.test("route search budget: a slow provider is aborted at the deadline (stale cache, else provider_error)", async () => {
+  const h = makeDeps(NOW);
+  const store = new MemRouteStore(h.repo);
+  const timers = fakeTimers();
+  let signal: AbortSignal | undefined;
+  h.provider.getAirportDepartures = (_i, _f, _t, opts) => {
+    signal = opts?.signal;
+    return new Promise(() => {}); // never answers
+  };
+  const run = searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY }, timers);
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  assertEquals([...timers.pending.values()].map((t) => t.ms), [providerBudgetMs(0)]);
+  timers.fire();
+  const e = await assertRejects(() => run, SearchError);
+  assertEquals(e.code, "provider_error");
+  assert(signal?.aborted, "the provider's requests are aborted");
+  assertEquals(store.ops, ["getCache", "reserveUnits"], "nothing written after a timeout");
+
+  // with a stale day, that is served instead
+  store.cache.set(`DEL:${DAY}`, { payload: [snap({ date: DAY, number: "11" })], fetchedAt: "2026-11-24T00:00:00Z" });
+  const run2 = searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY }, timers);
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+  timers.fire();
+  assertEquals((await run2).rows.map((r) => r.flight_number), ["11"]);
+});
+
+Deno.test("route search budget: a fast provider clears its timer; no time left → no provider call, no quota", async () => {
+  const h = makeDeps(NOW);
+  const store = new MemRouteStore(h.repo);
+  const timers = fakeTimers();
+  await searchRoute(routeDeps(h), store, { dep: "DEL", date: DAY }, timers);
+  assertEquals(timers.pending.size, 0, "timer cleared");
+
+  const store2 = new MemRouteStore(h.repo);
+  const late = { startedAt: h.clock.t - ROUTE_SEARCH_BUDGET_MS, ...timers };
+  const e = await assertRejects(() => searchRoute(routeDeps(h), store2, { dep: "BOM", date: DAY }, late), SearchError);
+  assertEquals(e.code, "provider_error");
+  assertEquals(store2.reservations, [], "no quota spent");
+  assertEquals(h.provider.calls, 1);
+});
+
+Deno.test("route search budget: withDeadline resolves, rejects and times out", async () => {
+  assertEquals(await withDeadline(1_000, () => Promise.resolve(7)), 7);
+  await assertRejects(() => withDeadline(1_000, () => Promise.reject(new Error("x"))), Error, "x");
+  await assertRejects(() => withDeadline(5, () => new Promise(() => {})), RouteTimeoutError);
+});
+
+Deno.test("route search: saveLegsBulk = one insert that ignores stored legs + one read, only the page's legs", async () => {
+  const calls: { op: string; args: unknown[] }[] = [];
+  const stored: Partial<FlightRow>[] = [
+    { id: "old", carrier_iata: "6E", flight_number: "1", flight_date: DAY, dep_iata: "DEL", status: "boarding" },
+    { id: "new", carrier_iata: "6E", flight_number: "2", flight_date: DAY, dep_iata: "DEL" },
+    // same number and day, other carrier: matched by the read's filters, but not part of the page
+    { id: "other", carrier_iata: "AI", flight_number: "1", flight_date: DAY, dep_iata: "DEL" },
+  ];
+  const query = {
+    in(...args: unknown[]) {
+      calls.push({ op: "in", args });
+      return query;
+    },
+    then(res: (v: unknown) => void) {
+      res({ data: stored, error: null });
+    },
+  };
+  const db = {
+    from(table: string) {
+      return {
+        upsert(...args: unknown[]) {
+          calls.push({ op: `upsert ${table}`, args });
+          return Promise.resolve({ error: null });
+        },
+        select(...args: unknown[]) {
+          calls.push({ op: `select ${table}`, args });
+          return query;
+        },
+      };
+    },
+  };
+  const page = [
+    inertLegRow(snap({ date: DAY, number: "1", status: "scheduled" }), "x"),
+    inertLegRow(snap({ date: DAY, number: "2" }), "x"),
+  ];
+  // deno-lint-ignore no-explicit-any
+  const out = await saveLegsBulk(db as any, page);
+  assertEquals(out.map((r) => r.id).sort(), ["new", "old"]);
+  assertEquals(out.find((r) => r.id === "old")!.status, "boarding", "the stored row is returned as is");
+  assertEquals(calls.map((c) => c.op), ["upsert flights", "select flights", "in", "in", "in"]);
+  assertEquals(calls[0].args[1], { onConflict: LEG_CONFLICT, ignoreDuplicates: true }, "insert … on conflict do nothing");
+  assertEquals(calls[0].args[0], page);
+  assertEquals(calls.slice(2).map((c) => c.args), [["dep_iata", ["DEL"]], ["flight_date", [DAY]], ["flight_number", ["1", "2"]]]);
+  // deno-lint-ignore no-explicit-any
+  assertEquals(await saveLegsBulk(db as any, []), []);
+  assertEquals(calls.length, 5, "an empty page touches nothing");
 });
 
 Deno.test("route search: filterDepartures keeps that day's legs from dep, sorted, capped", () => {
@@ -208,8 +519,8 @@ Deno.test("route search: filterDepartures keeps that day's legs from dep, sorted
     s("5", { date: "2026-11-27" }),
   ], q);
   assertEquals(out.map((x) => `${x.carrier}${x.number}`), ["6E1", "AI2", "6E3"]);
-  const many = Array.from({ length: 250 }, (_, i) => s(String(i + 1), { schedDep: `${DAY}T03:00:00Z` }));
-  assertEquals(filterDepartures(many, q).length, 200);
+  const many = Array.from({ length: 650 }, (_, i) => s(String(i + 1), { schedDep: `${DAY}T03:00:00Z` }));
+  assertEquals(filterDepartures(many, q).length, ROUTE_SEARCH_MAX_RESULTS);
 });
 
 // ================================================================================================
