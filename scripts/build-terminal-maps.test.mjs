@@ -2,10 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { fileURLToPath as fileURLToPathCompat } from "node:url";
 import {
   AIRPORTS, ATTRIBUTION, buildQuery, classify, properties, simplifyLine, simplifyRing, assembleRings,
   centroid, elementsToFeatures, finalize, validate, countKinds, fetchOverpass, quantize, parseArgs, hasAerodrome, KINDS,
+  BUNDLED, OVERPASS_URLS, overpassUrls, fetchAirport, sqlString, sqlForEntry, buildSql, buildFromOverpass, etagOf,
 } from "./build-terminal-maps.mjs";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const g = (pts) => pts.map(([lon, lat]) => ({ lat, lon }));
 const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s], [x, y]];
@@ -17,9 +24,20 @@ const square = (x, y, s) => [[x, y], [x + s, y], [x + s, y + s], [x, y + s], [x,
 const FIXTURE = JSON.parse(readFileSync(
   new URL("../supabase/functions/tests/fixtures/terminal-maps/overpass-cok-small.json", import.meta.url), "utf8"));
 
-test("all eight airports have ICAO codes", () => {
-  assert.deepEqual(Object.keys(AIRPORTS), ["DEL", "BOM", "BLR", "HYD", "MAA", "CCU", "COK", "AMD"]);
-  for (const icao of Object.values(AIRPORTS)) assert.match(icao, /^V[A-Z]{3}$/);
+test("the airport list: the 8 bundled airports first, ~40 in all, ICAO codes as in seed.sql", () => {
+  assert.deepEqual(BUNDLED, ["DEL", "BOM", "BLR", "HYD", "MAA", "CCU", "COK", "AMD"]);
+  assert.deepEqual(Object.keys(AIRPORTS).slice(0, 8), BUNDLED);
+  const n = Object.keys(AIRPORTS).length;
+  assert.ok(n >= 38 && n <= 50, `${n} airports`);
+  const seed = readFileSync(new URL("../supabase/seed.sql", import.meta.url), "utf8");
+  for (const [iata, icao] of Object.entries(AIRPORTS)) {
+    assert.match(icao, /^V[A-Z]{3}$/);
+    // terminal_maps.iata references public.airports, and the Edge Function looks the ICAO up there
+    const row = new RegExp(`^\\('${iata}','([A-Z0-9]{4})',.*,'IN',`, "m").exec(seed);
+    assert.ok(row, `${iata} missing from seed.sql (or not in India)`);
+    assert.equal(row[1], icao, `${iata}: seed.sql has ${row[1]}`);
+  }
+  assert.equal(new Set(Object.values(AIRPORTS)).size, n, "ICAO codes are unique");
 });
 
 test("query searches the aerodrome area by ICAO and outputs geometry", () => {
@@ -165,10 +183,143 @@ test("fetchOverpass gives up clearly when unreachable and does not retry 400", a
 });
 
 test("parseArgs", () => {
-  assert.equal(parseArgs([]).airports.length, 8);
-  assert.deepEqual(parseArgs(["del", "--no-copy"]).airports, ["DEL"]);
+  assert.equal(parseArgs([]).airports.length, Object.keys(AIRPORTS).length);
+  assert.deepEqual(parseArgs(["--bundled"]).airports, BUNDLED);
+  assert.deepEqual(parseArgs(["del", "--no-copy", "DEL"]).airports, ["DEL"]);
   assert.equal(parseArgs(["--no-copy"]).copy, false);
   assert.throws(() => parseArgs(["LHR"]), /unsupported airport/);
+  const o = parseArgs(["--emit-sql", "x.sql", "--out", "maps", "--gap", "15", "--attempts", "4", "--max-minutes", "150", "PNQ"]);
+  assert.ok(o.emitSql.endsWith("x.sql") && o.outDir.endsWith("maps"));
+  assert.deepEqual([o.gapMs, o.attempts, o.maxMinutes, o.airports], [15_000, 4, 150, ["PNQ"]]);
+  assert.throws(() => parseArgs(["--emit-sql"]), /needs a value/);
+  assert.throws(() => parseArgs(["--gap", "x"]), /not a number/);
+});
+
+test("Overpass instances: three by default, env overrides", () => {
+  assert.deepEqual(overpassUrls({}), [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+  ]);
+  assert.deepEqual(overpassUrls({}), [...OVERPASS_URLS]);
+  assert.deepEqual(overpassUrls({ OVERPASS_URLS: " https://a/x , http://insecure, https://b/y" }), ["https://a/x", "https://b/y"]);
+  assert.deepEqual(overpassUrls({ OVERPASS_URL: "https://one/x" }), ["https://one/x"]);
+});
+
+test("fetchOverpass rotates through the instances and backs off between attempts", async () => {
+  const seen = [];
+  const waits = [];
+  const fetchImpl = async (url) => {
+    seen.push(url);
+    if (seen.length < 4) return { ok: false, status: seen.length === 1 ? 429 : 406 };
+    return { ok: true, status: 200, json: async () => FIXTURE };
+  };
+  await fetchOverpass("q", { urls: ["https://a", "https://b", "https://c"], fetchImpl, sleepImpl: async (ms) => waits.push(ms), baseDelayMs: 10 });
+  assert.deepEqual(seen, ["https://a", "https://b", "https://c", "https://a"]);
+  assert.equal(waits.length, 3);
+  assert.ok(waits[2] >= 40 && waits[1] >= 20);
+});
+
+test("fetchAirport falls back to the lite query only after the full query timed out everywhere", async () => {
+  const bodies = [];
+  const timeout = async (_url, init) => {
+    bodies.push(decodeURIComponent(init.body));
+    if (bodies.length <= 3) return { ok: false, status: 504 };
+    return { ok: true, status: 200, json: async () => FIXTURE };
+  };
+  const urls = ["https://a", "https://b", "https://c"];
+  const r = await fetchAirport("VOCI", { urls, attempts: 3, fetchImpl: timeout, sleepImpl: async () => {} });
+  assert.equal(r.lite, true);
+  assert.equal(bodies.length, 4);
+  assert.match(bodies[0], /\[timeout:180\]/);
+  assert.match(bodies[0], /nwr\(area\.ta\)\["amenity"\]/);
+  assert.match(bodies[3], /\[timeout:120\]/);
+  assert.doesNotMatch(bodies[3], /area\.ta|"shop"|taxiway/);
+
+  // a refusal (not a timeout) does not switch to the lite query
+  let calls = 0;
+  const refused = async () => { calls++; return { ok: false, status: 429 }; };
+  await assert.rejects(fetchAirport("VOCI", { urls, attempts: 3, fetchImpl: refused, sleepImpl: async () => {} }),
+    (e) => e.unreachable && !e.timedOut);
+  assert.equal(calls, 3);
+
+  const ok = await fetchAirport("VOCI", { urls, fetchImpl: async () => ({ ok: true, status: 200, json: async () => FIXTURE }) });
+  assert.equal(ok.lite, false);
+});
+
+test("lite query: aerodrome, terminals, gates and baggage claim only", () => {
+  const q = buildQuery("VOCI", { timeoutS: 30, lite: true });
+  assert.ok(q.startsWith("[out:json][timeout:30];"));
+  assert.match(q, /\["aeroway"="aerodrome"\]\["icao"="VOCI"\]/);
+  assert.match(q, /\.ap out tags;/);
+  assert.match(q, /"\^\(terminal\|gate\|baggage_claim\)\$"/);
+  assert.match(q, /\["building"="terminal"\]/);
+  assert.match(q, /\["amenity"="baggage_claim"\]/);
+  assert.doesNotMatch(q, /\["shop"\]|\["amenity"\];|apron|taxiway|runway/);
+  assert.match(q, /out geom;$/);
+});
+
+test("ETag is the first 32 hex chars of SHA-256 of the GeoJSON text (same as the Edge Function)", async () => {
+  const json = '{"a":"ä"}';
+  assert.equal(await etagOf(json), createHash("sha256").update(json, "utf8").digest("hex").slice(0, 32));
+});
+
+test("sqlString doubles quotes and rejects NUL", () => {
+  assert.equal(sqlString("O'Hare \\ x"), "'O''Hare \\ x'");
+  assert.equal(sqlString(null), "null");
+  assert.throws(() => sqlString("a\u0000"), /NUL/);
+});
+
+const WITH_AERODROME = { ...FIXTURE, osm3s: { timestamp_osm_base: "2026-11-30T10:00:00Z" },
+  elements: [{ type: "way", id: 1, tags: { aeroway: "aerodrome", icao: "VOCI" } }, ...FIXTURE.elements] };
+
+test("SQL: ok rows call terminal_map_save_ok with the function's GeoJSON, ETag, bytes and counts", async () => {
+  const outcome = buildFromOverpass("COK", "VOCI", WITH_AERODROME, new Date());
+  assert.equal(outcome.status, "ok");
+  const etag = await etagOf(outcome.json);
+  const sql = sqlForEntry({ iata: "COK", icao: "VOCI", outcome, etag });
+  assert.ok(sql.startsWith("select public.terminal_map_save_ok('COK', 'VOCI', gen_random_uuid(),"));
+  assert.ok(sql.includes(`'${outcome.json.replaceAll("'", "''")}'::jsonb`));
+  assert.ok(sql.includes(`'${etag}', ${outcome.bytes}, '{"terminals":2,"gates":2,"pois":3}'::jsonb, '2026-11-30T10:00:00Z'::timestamptz)`));
+  assert.ok(sql.endsWith("where exists (select 1 from public.airports where iata = 'COK');"));
+  const liteSql = sqlForEntry({ iata: "COK", icao: "VOCI", outcome, etag, lite: true });
+  assert.ok(liteSql.endsWith("where exists (select 1 from public.airports where iata = 'COK')\n" +
+    "  and not exists (select 1 from public.terminal_maps where iata = 'COK' and status = 'ok' and " +
+    "coalesce((feature_counts->>'pois')::int, 0) > 0);"), "a lite map never replaces a map with POIs");
+  assert.throws(() => sqlForEntry({ iata: "COK", icao: "VOCI", outcome, etag: "nope" }), /bad etag/);
+  assert.throws(() => sqlForEntry({ iata: "CO'", icao: "VOCI", outcome, etag }), /bad airport/);
+
+  const empty = buildFromOverpass("BOM", "VABB", { elements: [{ type: "way", id: 1, tags: { aeroway: "aerodrome" } }] }, new Date());
+  assert.equal(sqlForEntry({ iata: "BOM", icao: "VABB", outcome: empty }),
+    "select public.terminal_map_save_empty('BOM', 'VABB', gen_random_uuid(), 'no_terminals', null::timestamptz)\n" +
+    "where exists (select 1 from public.airports where iata = 'BOM');");
+
+  const file = buildSql([{ iata: "COK", icao: "VOCI", outcome, etag }, { iata: "BOM", icao: "VABB", outcome: empty }],
+    { generatedAt: "T", failed: ["DEL"] });
+  assert.match(file, /^-- Generated by scripts\/build-terminal-maps\.mjs --emit-sql at T\./);
+  assert.match(file, /not built \(left untouched\): DEL/);
+  assert.match(file, /\nbegin;\n[\s\S]*\ncommit;\n$/);
+  assert.equal(file.match(/^select public\.terminal_map_save_/gm).length, 2);
+});
+
+test("CLI --from-dir --emit-sql writes one GeoJSON per airport and the upsert SQL", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tmaps-"));
+  writeFileSync(join(dir, "COK.json"), JSON.stringify(WITH_AERODROME));
+  writeFileSync(join(dir, "BOM.json"), JSON.stringify({ elements: [] }));
+  const out = join(dir, "out");
+  const sqlFile = join(dir, "terminal_maps_upsert.sql");
+  const script = fileURLToPathCompat(new URL("./build-terminal-maps.mjs", import.meta.url));
+  const r = spawnSync(process.execPath, [script, "COK", "BOM", "--from-dir", dir, "--out", out, "--no-copy", "--emit-sql", sqlFile],
+    { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const geo = readFileSync(join(out, "COK.geojson"), "utf8");
+  assert.equal(JSON.parse(geo).attribution, ATTRIBUTION);
+  assert.ok(!existsSync(join(out, "BOM.geojson")));
+  const sql = readFileSync(sqlFile, "utf8");
+  assert.match(sql, /terminal_map_save_ok\('COK'/);
+  assert.match(sql, /terminal_map_save_empty\('BOM', 'VABB', gen_random_uuid\(\), 'no_aerodrome'/);
+  const etag = createHash("sha256").update(geo.trimEnd(), "utf8").digest("hex").slice(0, 32);
+  assert.ok(sql.includes(`'${etag}'`), "ETag of the written GeoJSON");
 });
 
 test("terminal and apron that are not areas are dropped instead of failing the airport", () => {
