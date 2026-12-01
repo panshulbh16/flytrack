@@ -311,7 +311,7 @@ final class TerminalMapBuildingModelTests: XCTestCase {
     func testBuildingRetriesUntilReady() async throws {
         let source = ScriptedSource([.building(retryAfter: 10), .building(retryAfter: 10), .ready(try sampleGeojson(), origin: .network, stale: false)])
         let log = SleepLog()
-        let model = TerminalMapModel(request: TerminalMapRequest(iata: "DEL", gate: "12"), source: source, sleep: { log.add($0) })
+        let model = TerminalMapModel(request: TerminalMapRequest(iata: "DEL", gate: "12", terminal: "T3"), source: source, sleep: { log.add($0) })
         var phases: [TerminalMapPhase] = []
         model.onChange = { phases.append($0.phase) }
         await model.load()

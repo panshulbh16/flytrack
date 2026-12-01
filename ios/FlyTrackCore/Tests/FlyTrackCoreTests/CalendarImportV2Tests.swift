@@ -937,7 +937,8 @@ final class CalendarImportV2ModelTests: XCTestCase {
         XCTAssertEqual(r.finds.past.first?.state, .inPassport)
         XCTAssertEqual(r.primaryAction, .addAll(2))
         XCTAssertFalse(r.showsCapNote)
-        XCTAssertEqual(Set(pickup.state.seen.map(\.id)), ["device:u1", "device:p1", "device:p2"])
+        // Pickup history keeps only recent flights, even after a full calendar scan.
+        XCTAssertEqual(pickup.state.seen.map(\.id), ["device:u1"])
 
         await m.addSelected()
         r = try results(m)
