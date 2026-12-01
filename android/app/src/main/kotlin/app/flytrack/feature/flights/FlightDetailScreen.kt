@@ -228,7 +228,7 @@ private fun DetailSnackbar(
         FlightDetailMessage.OFFLINE -> stringResource(R.string.flights_message_offline)
         FlightDetailMessage.REFRESH_FAILED -> stringResource(R.string.flights_message_refresh_failed)
         FlightDetailMessage.ACTION_FAILED -> stringResource(R.string.flights_message_action_failed)
-        FlightDetailMessage.TRACKING_LIMIT_REACHED -> stringResource(R.string.flights_message_tracking_limit)
+        FlightDetailMessage.TRACKING_LIMIT_REACHED -> trackingLimitMessage()
         FlightDetailMessage.SHARE_FAILED -> stringResource(R.string.share_message_failed)
         FlightDetailMessage.SHARE_NOT_TRACKED -> stringResource(R.string.share_message_not_tracked)
     }

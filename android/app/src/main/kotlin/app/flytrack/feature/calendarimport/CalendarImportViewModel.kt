@@ -3,6 +3,7 @@ package app.flytrack.feature.calendarimport
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.data.repo.FlightRepository
+import app.flytrack.data.repo.TrackingQuotaRepository
 import app.flytrack.feature.passport.PassportRepository
 import app.flytrack.feature.passport.PassportResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,12 +82,13 @@ class CalendarImportViewModel @Inject constructor(
     private val passport: PassportRepository,
     private val store: CalendarImportStore,
     private val clock: Clock,
+    quota: TrackingQuotaRepository = TrackingQuotaRepository.None,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<CalendarImportState>(CalendarImportState.Intro)
     val state: StateFlow<CalendarImportState> = _state.asStateFlow()
 
-    private val runner = CalendarBulkRunner(flights, logbook)
+    private val runner = CalendarBulkRunner(flights, logbook, quota)
     private var started = false
     private var stopRequested = false
 

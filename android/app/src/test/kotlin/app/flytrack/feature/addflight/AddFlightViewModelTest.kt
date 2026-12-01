@@ -724,37 +724,63 @@ class AddFlightViewModelTest {
     }
 
     @Test
-    fun `the tracking cap names the free cap and never sells Pro`() = runTest {
-        assertEquals(TrackProblem.LimitReached(limit = 100), problemFor(TrackResult.TrackingLimitReached("hint")))
+    fun `the free limit names 5 and offers Pro`() = runTest {
+        assertEquals(TrackProblem.LimitReached(limit = 5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
     }
 
     @Test
-    fun `the pro tracking cap names its own number`() = runTest {
+    fun `an old server without a hint is the free limit for a free profile`() = runTest {
+        assertEquals(TrackProblem.LimitReached(limit = 5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
+    }
+
+    @Test
+    fun `the abuse cap hint never sells Pro, even with a free profile`() = runTest {
+        // A family member's own plan is free, but the server's is_pro gives them the Pro cap of 300.
+        assertEquals(TrackProblem.LimitReached(limit = 300, canUpgrade = false), problemFor(TrackResult.TrackingLimitReached("abuse_cap")))
+    }
+
+    @Test
+    fun `the pro tracking cap names its own number and never sells Pro`() = runTest {
         profiles.profile.value = TestData.profile(plan = Plan.PRO)
 
-        assertEquals(TrackProblem.LimitReached(limit = 300), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(limit = 300, canUpgrade = false), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(limit = 300, canUpgrade = false), problemFor(TrackResult.TrackingLimitReached("free_limit")))
+    }
+
+    @Test
+    fun `the lifetime pro grant (no end date) has the pro cap`() = runTest {
+        profiles.profile.value = TestData.profile(plan = Plan.PRO, proUntil = null)
+
+        assertEquals(TrackProblem.LimitReached(limit = 300, canUpgrade = false), problemFor(TrackResult.TrackingLimitReached("abuse_cap")))
     }
 
     @Test
     fun `a cap above the profile's (family Pro on the server) names the active flights instead`() = runTest {
-        // A family member's own plan is free, but the server's is_pro gives them the Pro cap of 300.
-        val active = (1..300).map { i -> TestData.tracked(TestData.flight(id = "active-$i", flightNumber = "$i")) }
+        val active = (1..301).map { i -> TestData.tracked(TestData.flight(id = "active-$i", flightNumber = "$i")) }
         val archived = (1..5).map { i ->
             val f = TestData.flight(id = "old-$i", flightNumber = "9$i")
             TestData.tracked(f, TestData.tracking(f.id, archivedAt = TestData.NOW))
         }
         fake.setTracked(*(active + archived).toTypedArray())
 
-        assertEquals(TrackProblem.LimitReached(300), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(301, canUpgrade = false), problemFor(TrackResult.TrackingLimitReached("abuse_cap")))
     }
 
     @Test
     fun `an expired pro plan counts as free, and so does an unknown profile`() = runTest {
         profiles.profile.value = TestData.profile(plan = Plan.PRO, proUntil = TestData.NOW - 1.days)
-        assertEquals(TrackProblem.LimitReached(100), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
 
         profiles.profile.value = null
-        assertEquals(TrackProblem.LimitReached(100), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
+    }
+
+    @Test
+    fun `a grandfathered free user over the limit still sees the free limit of 5`() = runTest {
+        val active = (1..7).map { i -> TestData.tracked(TestData.flight(id = "active-$i", flightNumber = "$i")) }
+        fake.setTracked(*active.toTypedArray())
+
+        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
     }
 
     @Test

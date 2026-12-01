@@ -152,6 +152,8 @@ public final class RouteSearchModel {
     private let autoSearch: Bool
     private var generation = 0
     private var trackedByFlightId: [String: TrackedFlight] = [:]
+    /// Picks the free-plan upsell or the archive notice when tracking hits the limit (docs/PRO_TIERS.md section 4).
+    private var profile: UserProfile?
 
     /// `prefill.routeFrom` / `routeTo` / `date` (a calendar suggestion) fill the form and search at `start()`.
     public init(
@@ -187,6 +189,8 @@ public final class RouteSearchModel {
         )
         autoSearch = from != nil && prefill.date != nil && wanted == date
     }
+
+    public func noteProfile(_ profile: UserProfile?) { self.profile = profile }
 
     public func start() async {
         await reloadTracked()
@@ -298,8 +302,8 @@ public final class RouteSearchModel {
             finish(flightId)
         case .alreadyTracked:
             finish(flightId)
-        case .trackingLimitReached:
-            fail(flightId, .limitReached(limit: UserProfile.freeTrackingLimit, proLimit: nil))
+        case .trackingLimitReached(let hint):
+            fail(flightId, trackingLimitProblem(hint: hint, profile: profile, now: clock.now()))
         case .invalidInput:
             fail(flightId, .failed)
         case .flightNotFound:

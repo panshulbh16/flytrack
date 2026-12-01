@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
+import app.flytrack.core.model.UserProfile
 import app.flytrack.feature.billing.ActivityPurchaseHost
 import app.flytrack.feature.billing.BillingContract
 import app.flytrack.feature.billing.PlanKind
@@ -180,10 +181,16 @@ fun PaywallScreen(
 @Composable
 private fun Benefits() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // Pro tiers (docs/PRO_TIERS.md 4.5): the free plan follows 5 active flights at the lite cadence.
+        val freeLimit = UserProfile.FREE_TRACKING_LIMIT
+        Benefit(R.drawable.ic_ticket, stringResource(R.string.billing_benefit_trips_title), stringResource(R.string.billing_benefit_trips_body, freeLimit))
+        Benefit(R.drawable.ic_refresh, stringResource(R.string.billing_benefit_fast_title), stringResource(R.string.billing_benefit_fast_body))
         Benefit(R.drawable.ic_plane, stringResource(R.string.billing_benefit_inbound_title), stringResource(R.string.billing_benefit_inbound_body))
         Benefit(R.drawable.ic_bell, stringResource(R.string.billing_benefit_late_title), stringResource(R.string.billing_benefit_late_body))
         Benefit(R.drawable.ic_clock, stringResource(R.string.billing_benefit_live_title), stringResource(R.string.billing_benefit_live_body))
-        // P3 A1: tracking is unlimited for everyone, so the number of flights is no longer a Pro benefit.
+        Benefit(R.drawable.ic_landing, stringResource(R.string.billing_benefit_predict_title), stringResource(R.string.billing_benefit_predict_body))
+        Benefit(R.drawable.ic_social_family, stringResource(R.string.billing_benefit_family_title), stringResource(R.string.billing_benefit_family_body))
+        Benefit(R.drawable.ic_add, stringResource(R.string.billing_benefit_more_title), stringResource(R.string.billing_benefit_more_body))
     }
 }
 

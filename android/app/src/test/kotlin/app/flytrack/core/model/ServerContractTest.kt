@@ -148,8 +148,11 @@ class ServerContractTest {
         assertTrue("null pro_until is a lifetime grant", TestData.profile(plan = Plan.PRO, proUntil = null).isPro(now))
         assertTrue(TestData.profile(plan = Plan.PRO, proUntil = now + 1.days).isPro(now))
         assertFalse(TestData.profile(plan = Plan.PRO, proUntil = now - 1.days).isPro(now))
-        assertEquals(100, TestData.profile().trackingLimit(now))
+        // Pro tiers (migration 40 tracking_cap): free 5 active flights, Pro 300 (anti-abuse), lifetime grant included.
+        assertEquals(5, TestData.profile().trackingLimit(now))
         assertEquals(300, TestData.profile(plan = Plan.PRO).trackingLimit(now))
+        assertEquals(300, TestData.profile(plan = Plan.PRO, proUntil = null).trackingLimit(now))
+        assertEquals(5, TestData.profile(plan = Plan.PRO, proUntil = now - 1.days).trackingLimit(now))
     }
 
     @Test

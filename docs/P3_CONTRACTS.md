@@ -10,7 +10,10 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 
 ## A. Partial features → complete
 
-### A1. Unlimited free tracking
+### A1. Unlimited free tracking (SUPERSEDED)
+> **Superseded by `docs/PRO_TIERS.md` and migration 40 (`20261202000040_pro_tiers.sql`):** free tracks up to
+> **5 active** flights, Pro keeps the 300 anti-abuse cap. The text below is kept for history only.
+
 * There is no longer a free *product* limit.
 * `enforce_tracking_limit` keeps an anti-abuse cap of **100 active flights for free, 300 for Pro** (migration 21).
 * The apps show no count-based upsell any more.
@@ -137,12 +140,17 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 
 ### B5. Search by route or airport (free, rate-limited)
 **Edge Function `search-route`** (JWT)
-* Body: `{ "dep": "DEL", "arr": "BOM"?, "date": "2026-11-28", "airline": "6E"? }`.
-* It returns that day's departures from the airport, filtered by `arr` and `airline`.
-* Provider method `getAirportDepartures(iata, fromLocal, toLocal)`: AeroDataBox `GET /flights/airports/iata/{iata}/{from}/{to}`, in 12-hour windows, with codeshares removed.
-* Results are cached in `route_search_cache(dep, date, payload, fetched_at)` for 6 h.
-* Each call costs **2** units of the search quota.
-* Response: `{ "flights": [<search-flight row shape>] }`, so the apps reuse the add-flight result list.
+* Body: `{ "dep": "DEL", "arr": "BOM"?, "date": "2026-11-28", "airline": "6E"?, "limit": 200?, "offset": 0? }`.
+* It returns that day's departures from the airport, filtered by `arr` and `airline`, earliest first.
+* Provider method `getAirportDepartures(iata, fromLocal, toLocal, { signal }?)`: AeroDataBox `GET /flights/airports/iata/{iata}/{from}/{to}`, in 12-hour windows fetched **in parallel**, with codeshares removed. A whole day is one route-search provider fetch (2 AeroDataBox requests). A window answered 429 (e.g. a per-second rate limit tripped by the parallel pair) is retried once after 1.1 s; 429s are not billed.
+* Results are cached in `route_search_cache(dep, date, payload, fetched_at)` for 6 h. Filters, pages and other arrival airports of the same airport-day are served from the cache.
+* Each provider fetch costs **2** units of the search quota (`reserve_search_units`). A cache hit costs nothing. Out of quota, provider error or timeout → a stale cached day is served if there is one, else `rate_limited` (429) / `provider_error` (502).
+* **Paging.** `limit` is 1–200 (default **200**, the list size the shipped apps always got: they send no `limit` and have no "show more"), `offset` ≥ 0. At most 500 departures of a day are listed. Out-of-range values → `bad_input` (400).
+* Response: `{ "flights": [<search-flight row shape>], "total": 321, "next_offset": 200 | null }`. `flights` keeps the add-flight result shape, so the apps reuse that list. `total` and `next_offset` are new and optional: older apps ignore them and show the first 200, as before paging existed. "Show more" sends the same body with `offset = next_offset`. That page comes from the cache: no quota, no provider call.
+* **No ingest at search time.** Results are built from the provider snapshot. A route search never writes status history, never evaluates alerts, never pushes and never schedules a poll. Rows that already exist in `flights` are never modified. The list shows whichever is newer, the stored row or the snapshot, for display only.
+* **One bulk write per request.** So that every result carries a real `flights.id`, the returned page (≤ 200 legs) is written in one `insert … on conflict (carrier_iata, flight_number, flight_date, dep_iata) do nothing` and read back with one select. These rows are inert: `next_poll_at = null`, `last_polled_at = null`, `tracker_count = 0`, `alert_state` = the snapshot baseline. `claim_due_flights` never picks them up. DB round trips per request are constant: cache read, at most one quota reservation, at most one cache write, the bulk insert + read, and the response joins (airports, profile, `is_pro`). They do not grow with the number of departures.
+* **Track from a result (unchanged for the apps).** The apps track a result with the usual `user_flights` insert of its `id`, exactly like a flight-number result. The `user_flights` trigger (`refresh_flight_trackers`) sets `next_poll_at = now()` because `last_polled_at` is null. The next poll cycle fetches the flight (one provider call) and ingests it normally, alerting only on changes since the search snapshot. A later `search-flight` for the same flight number and date treats the inert row as stale, so it fetches and ingests it. Number + date through `search-flight` is therefore an equivalent way to track. Neither app needs a change.
+* **Time budget.** The function answers within ~9 s (`ROUTE_SEARCH_BUDGET_MS`). The provider gets the budget left minus a 2 s reserve for the database (`providerBudgetMs`). It is then aborted (stale cache if any, else `provider_error`). With under 1 s left, the provider is not called and no quota is reserved. A timed-out fetch keeps its 2 reserved units.
 * Add-flight gets a "By route" tab with from/to airport pickers (the bundled airports list) and a date.
 
 ### B6. Past flight search (free)

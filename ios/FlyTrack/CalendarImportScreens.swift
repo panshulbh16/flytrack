@@ -117,7 +117,8 @@ struct CalendarImportScreen: View {
                     finish: finish,
                     openPassport: { shell.path.append(Route.passport) },
                     done: { shell.path = NavigationPath() },
-                    reviewRest: { store.model.reviewRest() }
+                    reviewRest: { store.model.reviewRest() },
+                    openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
                 )
             } else {
                 CalendarResultsView(shell: shell, store: store, results: results)
@@ -313,7 +314,8 @@ private struct CalendarResultsView: View {
                 prefill: results.tapPrefill(find),
                 running: results.isRunning,
                 toggle: { store.model.toggle(find.id) },
-                openAdd: { prefill in shell.path.append(Route.add(prefill)) }
+                openAdd: { prefill in shell.path.append(Route.add(prefill)) },
+                upsellsHidden: shell.p3.crewMode
             )
         }
     }
@@ -392,6 +394,8 @@ private struct CalendarFindRow: View {
     let running: Bool
     let toggle: () -> Void
     let openAdd: (AddFlightPrefill) -> Void
+    /// Crew mode: no Pro mentions.
+    var upsellsHidden = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -527,6 +531,13 @@ private struct CalendarFindRow: View {
         case .offline: line(String(localized: "You're offline. Try again."), "wifi.slash", FlyColor.delayed)
         case .failed: line(String(localized: "Couldn't check this one. Try again."), "exclamationmark.circle", FlyColor.cancelled)
         case .trackingLimit: line(String(localized: "You're tracking the most flights allowed. Stop tracking one first."), "exclamationmark.circle", FlyColor.cancelled)
+        // Pro tiers: the free plan is full. Not an error: the accent colour (crew mode: the "stop tracking one" wording).
+        case .needsPro:
+            if upsellsHidden {
+                line(String(localized: "You're tracking the most flights allowed. Stop tracking one first."), "minus.circle", FlyColor.accent)
+            } else {
+                line(String(localized: "Free plan is full. Go Pro to track this one."), "star.circle", FlyColor.accent)
+            }
         case .failedPast: line(String(localized: "Couldn't add: check the airports"), "exclamationmark.circle", FlyColor.cancelled)
         }
     }
@@ -561,6 +572,8 @@ private struct CalendarFinishView: View {
     let openPassport: () -> Void
     let done: () -> Void
     let reviewRest: () -> Void
+    /// Rows left because the free plan is full: "See Pro plans". Nil in crew mode (no Pro mentions).
+    var openPaywall: (() -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
     @State private var celebrate = false
@@ -591,9 +604,25 @@ private struct CalendarFinishView: View {
                     if counts.pick > 0 {
                         finishLine(String(localized: "\(counts.pick) flights need a quick pick"), "hand.tap", FlyColor.accent)
                     }
-                    if counts.retry > 0 {
-                        finishLine(String(localized: "\(counts.retry) flights couldn't be added yet"), "arrow.clockwise", FlyColor.delayed)
+                    // Crew mode has no upsell: rows left by the free plan count as "not added yet".
+                    let retry = counts.retry + (openPaywall == nil ? counts.needsPro : 0)
+                    if retry > 0 {
+                        finishLine(String(localized: "\(retry) flights couldn't be added yet"), "arrow.clockwise", FlyColor.delayed)
                     }
+                }
+                // Pro tiers: the free plan's limit is not an error. The existing notice in the accent colour.
+                if counts.needsPro > 0, let openPaywall {
+                    VStack(alignment: .leading, spacing: 8) {
+                        InlineNotice(
+                            title: String(localized: "\(counts.needsPro) flights not tracked yet"),
+                            message: String(localized: "The free plan tracks \(UserProfile.freeTrackingLimit) upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands."),
+                            systemImage: "star.circle",
+                            color: FlyColor.accent
+                        )
+                        Button(String(localized: "See Pro plans"), action: openPaywall)
+                            .hitTarget()
+                    }
+                    .flyCard(padding: 12)
                 }
                 if let teaser = finish.teaser {
                     teaserCard(teaser)
@@ -707,6 +736,8 @@ struct CalendarPickupBanner: View {
     let openAdd: (AddFlightPrefill) -> Void
     let review: () -> Void
     let tracked: () -> Void
+    /// The free plan is full: "See Pro plans". Nil in crew mode (no Pro mentions).
+    var openPaywall: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -723,7 +754,7 @@ struct CalendarPickupBanner: View {
                 if center.bannerEntries.count == 1, let entry = center.bannerEntries.first {
                     Button {
                         Task {
-                            if let prefill = await center.track(entry) {
+                            if let prefill = await center.track(entry, upsellsHidden: openPaywall == nil) {
                                 openAdd(prefill)
                             } else {
                                 tracked()
@@ -759,6 +790,11 @@ struct CalendarPickupBanner: View {
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
                     .transition(.opacity)
+                if center.bannerOffersPro, let openPaywall {
+                    Button(String(localized: "See Pro plans"), action: openPaywall)
+                        .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+                        .hitTarget()
+                }
             }
         }
         .motionAnimation(FlyMotion.standard, value: center.bannerMessage)

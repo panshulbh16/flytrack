@@ -13,6 +13,14 @@ public protocol FlightRepository: AnyObject {
     func updateTrackingDetails(flightId: String, extras: TrackExtras) async -> ActionResult
     func refresh() async -> ActionResult
     func applyServerSync(flightId: String, compactFlightJSON: String?) async -> ActionResult
+    /// `tracking_quota()` (migration 40). Nil when it cannot be read (offline, old server): callers keep the flow
+    /// they had before, and the server's refusal still stops them at the limit.
+    func trackingQuota() async -> TrackingQuota?
+}
+
+extension FlightRepository {
+    /// Fakes and repositories without the RPC: the quota is unknown.
+    public func trackingQuota() async -> TrackingQuota? { nil }
 }
 
 @MainActor

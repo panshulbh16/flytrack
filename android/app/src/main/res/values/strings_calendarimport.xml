@@ -173,4 +173,17 @@
     </plurals>
     <string name="calendarimport_none_title">No flights in your calendar</string>
     <string name="calendarimport_none_add_number">Add a flight by number</string>
+
+    <!-- Pro tiers: the free plan's active-flight limit stopped "Track all" (an upsell, not an error) -->
+    <string name="calendarimport_status_needs_pro">Free plan is full. Go Pro to track this one.</string>
+    <!-- %1$d is the number of rows that were not tracked -->
+    <plurals name="calendarimport_free_limit_title">
+        <item quantity="one">%1$d flight not tracked yet</item>
+        <item quantity="other">%1$d flights not tracked yet</item>
+    </plurals>
+    <!-- %1$d is the free plan's limit -->
+    <plurals name="calendarimport_free_limit_body">
+        <item quantity="one">The free plan tracks %1$d upcoming flight at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands.</item>
+        <item quantity="other">The free plan tracks %1$d upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands.</item>
+    </plurals>
 </resources>

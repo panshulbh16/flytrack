@@ -67,7 +67,10 @@ sealed interface TrackResult {
     /** The user already tracks this flight; nothing was changed. */
     data class AlreadyTracked(val tracking: TrackedFlight) : TrackResult
 
-    /** Free: 10 active flights, Pro: 50. [limitHint] is the server's English hint, for logs only. */
+    /**
+     * Free: 5 active flights, Pro: 300 (anti-abuse). [limitHint] is the server's machine-readable hint:
+     * `free_limit` (the free plan is full, Pro would help) or `abuse_cap` (the 300 cap); null from an old server.
+     */
     data class TrackingLimitReached(val limitHint: String? = null) : TrackResult
 
     data class InvalidInput(val field: TrackField) : TrackResult

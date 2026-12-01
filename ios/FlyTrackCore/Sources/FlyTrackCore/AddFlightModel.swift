@@ -362,8 +362,8 @@ public final class AddFlightModel {
             await finish(flightId)
         case .alreadyTracked(let tracking):
             await saveDetailsAndFinish(tracking, extras)
-        case .trackingLimitReached:
-            fail(flightId, limitReached())
+        case .trackingLimitReached(let hint):
+            fail(flightId, trackingLimitProblem(hint: hint, profile: profile, now: clock.now()))
         case .invalidInput(let field):
             reject(flightId, field)
         case .flightNotFound:
@@ -503,15 +503,6 @@ public final class AddFlightModel {
         state.seatInvalid = state.seatInvalid || field == .seat
         state.trackNotice = TrackNotice(flightId: flightId, problem: field == .note ? .failed : .invalidDetails)
         publish()
-    }
-
-    private func limitReached() -> TrackProblem {
-        let now = clock.now()
-        let isPro = profile?.isPro(now: now) == true
-        return .limitReached(
-            limit: profile?.trackingLimit(now: now) ?? UserProfile.freeTrackingLimit,
-            proLimit: isPro ? nil : UserProfile.proTrackingLimit
-        )
     }
 
     private func applyFlightInput(_ input: String) {

@@ -29,7 +29,7 @@ enum FlightLiveActivities {
         guard let activity = try? FlightActivity.request(attributes: attributes, content: content, pushType: .token) else {
             return false
         }
-        follow(activity, client: client, push: push)
+        follow(activity, client: client, push: push, fresh: true)
         return true
     }
 
@@ -65,14 +65,24 @@ enum FlightLiveActivities {
         FlightActivity.activities.first { $0.attributes.flightId == flightId && $0.activityState == .active }
     }
 
-    private static func follow(_ activity: FlightActivity, client: SupabaseClient?, push: LivePush) {
+    /// `fresh`: started in this process. Pro tiers (migration 40): the backend refuses a new activity without Pro for
+    /// the flight (`pro_required`), so a fresh one it refuses is ended at once. An activity picked up again at launch is
+    /// left running: the backend keeps updating the one it already has until the flight ends (docs/PRO_TIERS.md 8.5).
+    private static func follow(_ activity: FlightActivity, client: SupabaseClient?, push: LivePush, fresh: Bool = false) {
         guard let client else { return }
         let flightId = activity.attributes.flightId
         Task {
             // The current token too: the backend drops the row when this phone's FCM token is replaced.
-            if let token = activity.pushToken { await register(hex(token), flightId: flightId, client: client, push: push) }
+            if let token = activity.pushToken,
+               await register(hex(token), flightId: flightId, client: client, push: push) == .proRequired, fresh {
+                await stop(flightId)
+                return
+            }
             for await token in activity.pushTokenUpdates {
-                await register(hex(token), flightId: flightId, client: client, push: push)
+                if await register(hex(token), flightId: flightId, client: client, push: push) == .proRequired, fresh {
+                    await stop(flightId)
+                    return
+                }
             }
         }
         Task {
@@ -86,10 +96,18 @@ enum FlightLiveActivities {
         }
     }
 
-    private static func register(_ token: String, flightId: String, client: SupabaseClient, push: LivePush) async {
-        guard let fcmToken = await push.currentToken() else { return }
+    private enum Registration { case sent, proRequired }
+
+    /// Other errors are swallowed as before (the next token update tries again).
+    private static func register(_ token: String, flightId: String, client: SupabaseClient, push: LivePush) async -> Registration {
+        guard let fcmToken = await push.currentToken() else { return .sent }
         let params = RegisterLiveActivityParams(p_fcm_token: fcmToken, p_flight_id: flightId, p_activity_token: token)
-        _ = try? await client.rpc("register_live_activity", params: params).execute()
+        do {
+            _ = try await client.rpc("register_live_activity", params: params).execute()
+        } catch let error as PostgrestError where error.message.contains("pro_required") {
+            return .proRequired
+        } catch {}
+        return .sent
     }
 
     private static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }

@@ -21,8 +21,12 @@ public enum CalendarRowStatus: String, Sendable, Equatable {
     case limit
     case offline
     case failed
+    /// The Pro anti-abuse cap is reached: only archiving helps.
     case trackingLimit
     case failedPast
+    /// Pro tiers (docs/PRO_TIERS.md section 4.3): the free plan's active-flight limit is full, so this row was not
+    /// searched (no provider cost). Not a failure: Pro, or a flight landing, makes it trackable. Retryable.
+    case needsPro
 
     /// Finished for good: no longer selectable.
     public var isDone: Bool { self == .trackedNow || self == .added || self == .inPassport }
@@ -33,6 +37,7 @@ public enum CalendarRowStatus: String, Sendable, Equatable {
     /// The row can be retried with the primary button.
     public var isRetry: Bool {
         self == .limit || self == .offline || self == .failed || self == .trackingLimit || self == .failedPast
+            || self == .needsPro
     }
 }
 
@@ -109,21 +114,53 @@ public final class CalendarBulkRunner {
     /// Section 5.3: `rows` in order (the caller passes at most `calendarMaxTrackPerRun`, soonest first). `shouldStop`
     /// is checked before each row: a Stop ends the run after the current row and leaves the rest untouched.
     /// `onProgress` gets the rows done of the rows in the run.
+    ///
+    /// Pro tiers (docs/PRO_TIERS.md section 4.3): `tracking_quota()` is asked once first. On the free plan rows run
+    /// until `remaining` flights have been newly tracked; the rest become `.needsPro` without a search. Rows that end
+    /// otherwise (not found, pick one, failed, already tracked) use no slot, so they never push a later row to
+    /// `.needsPro` while slots are free (same rule as Android). When the quota is unknown (offline, old server) every
+    /// row runs as before, and the server's refusal still stops the run.
     public func trackUpcoming(
         _ rows: [CalendarUpcomingRow],
         shouldStop: () -> Bool = { false },
         onProgress: (Int, Int) -> Void = { _, _ in },
         onStatus: (String, CalendarRowStatus) -> Void
     ) async {
+        if rows.isEmpty {
+            onProgress(0, 0)
+            return
+        }
+        let free = await freePlanQuota()
+        await trackRows(rows, knownFree: free != nil, slots: free.map { max($0.remaining, 0) },
+                        shouldStop: shouldStop, onProgress: onProgress, onStatus: onStatus)
+    }
+
+    /// `slots`: new active flights the free plan still allows; nil = not limited here (Pro, or unknown).
+    private func trackRows(
+        _ rows: [CalendarUpcomingRow],
+        knownFree: Bool,
+        slots: Int?,
+        shouldStop: () -> Bool,
+        onProgress: (Int, Int) -> Void,
+        onStatus: (String, CalendarRowStatus) -> Void
+    ) async {
         var failures = 0
+        var used = 0
         onProgress(0, rows.count)
         for (index, row) in rows.enumerated() {
             if shouldStop() { return }
+            if let slots, used >= slots {
+                // The free plan is full: this row and the rest wait for Pro, with no search (no provider cost).
+                for r in rows[index...] { onStatus(r.id, .needsPro) }
+                onProgress(rows.count, rows.count)
+                return
+            }
             onStatus(row.id, .searching)
-            let outcome = await resolveOutcome(row)
+            let outcome = await resolveOutcome(row, knownFree: knownFree)
             let rest = rows[(index + 1)...]
             switch outcome {
-            case .row(let status):
+            case .row(let status, let usedSlot):
+                if usedSlot { used += 1 }
                 onStatus(row.id, status)
                 failures = status == .failed ? failures + 1 : 0
             case .stopAll(let status):
@@ -141,20 +178,30 @@ public final class CalendarBulkRunner {
         }
     }
 
-    /// One row on its own (the banner's Track): the status it ends with.
+    /// One row on its own (the banner's Track): the status it ends with. A full free plan answers `.needsPro`
+    /// without a search.
     public func resolve(_ row: CalendarUpcomingRow) async -> CalendarRowStatus {
-        switch await resolveOutcome(row) {
-        case .row(let status), .stopAll(let status): return status
+        let free = await freePlanQuota()
+        if let free, free.remaining <= 0 { return .needsPro }
+        switch await resolveOutcome(row, knownFree: free != nil) {
+        case .row(let status, _), .stopAll(let status): return status
         }
     }
 
+    /// The caller's quota when they are on the free plan; nil for Pro or when it is unknown.
+    private func freePlanQuota() async -> TrackingQuota? {
+        guard let quota = await flights.trackingQuota(), quota.isFree else { return nil }
+        return quota
+    }
+
     private enum Outcome {
-        case row(CalendarRowStatus)
+        /// `usedSlot`: a new active row was created (a re-track of an already tracked flight uses none).
+        case row(CalendarRowStatus, usedSlot: Bool = false)
         /// This row and every later row of the run get the status; the run stops.
         case stopAll(CalendarRowStatus)
     }
 
-    private func resolveOutcome(_ row: CalendarUpcomingRow) async -> Outcome {
+    private func resolveOutcome(_ row: CalendarUpcomingRow, knownFree: Bool) async -> Outcome {
         let leg: Flight
         switch await flights.search(flightText: row.flight, date: row.date) {
         case .found(let legs):
@@ -170,8 +217,9 @@ public final class CalendarBulkRunner {
         case .notConfigured: return .stopAll(.failed)
         }
         switch await flights.track(flightId: leg.id, extras: TrackExtras(source: .calendar)) {
-        case .tracked, .alreadyTracked: return .row(.trackedNow)
-        case .trackingLimitReached: return .stopAll(.trackingLimit)
+        case .tracked: return .row(.trackedNow, usedSlot: true)
+        case .alreadyTracked: return .row(.trackedNow)
+        case .trackingLimitReached(let hint): return .stopAll(calendarLimitStatus(hint: hint, knownFree: knownFree))
         case .flightNotFound: return .row(.notFound)
         case .offline: return .stopAll(.offline)
         case .invalidInput, .notConfigured, .failed: return .row(.failed)
@@ -179,35 +227,47 @@ public final class CalendarBulkRunner {
     }
 }
 
-/// The finish lines of section 5.5.
+/// The row status for a tracking-limit refusal: the free plan's limit is an upsell (`.needsPro`); the Pro
+/// anti-abuse cap, or an old server's refusal without a hint for a user not known to be free, is `.trackingLimit`.
+public func calendarLimitStatus(hint: String?, knownFree: Bool) -> CalendarRowStatus {
+    if hint == TrackingLimitHint.abuseCap { return .trackingLimit }
+    if hint == TrackingLimitHint.freeLimit || knownFree { return .needsPro }
+    return .trackingLimit
+}
+
+/// The finish lines of section 5.5. `retry` does not include `needsPro`: those rows get the free-plan upsell
+/// instead of the "try again" line.
 public struct CalendarFinishCounts: Hashable, Sendable {
     public var tracked: Int
     public var added: Int
     public var pick: Int
     public var retry: Int
+    /// Rows left untracked because the free plan is full (docs/PRO_TIERS.md section 4.3).
+    public var needsPro: Int
 
-    public init(tracked: Int, added: Int, pick: Int, retry: Int) {
+    public init(tracked: Int, added: Int, pick: Int, retry: Int, needsPro: Int = 0) {
         self.tracked = tracked
         self.added = added
         self.pick = pick
         self.retry = retry
+        self.needsPro = needsPro
     }
 
     public init<S: Sequence>(statuses: S) where S.Element == CalendarRowStatus {
-        var t = 0, a = 0, p = 0, r = 0
+        var t = 0, a = 0, p = 0, r = 0, n = 0
         for s in statuses {
             if s == .trackedNow { t += 1 }
             if s == .added { a += 1 }
             if s.needsPick { p += 1 }
-            if s.isRetry { r += 1 }
+            if s == .needsPro { n += 1 } else if s.isRetry { r += 1 }
         }
-        self.init(tracked: t, added: a, pick: p, retry: r)
+        self.init(tracked: t, added: a, pick: p, retry: r, needsPro: n)
     }
 
     /// "You're all set!" rather than "Nothing new to add".
     public var anything: Bool { tracked > 0 || added > 0 }
     /// "Review the rest" is offered.
-    public var hasRest: Bool { pick > 0 || retry > 0 }
+    public var hasRest: Bool { pick > 0 || retry > 0 || needsPro > 0 }
 }
 
 /// The sticky primary button of the results screen (section 5.1).

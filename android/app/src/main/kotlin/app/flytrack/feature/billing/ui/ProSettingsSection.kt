@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.flytrack.R
+import app.flytrack.core.model.UserProfile
 import app.flytrack.feature.billing.ProRepository
 import app.flytrack.feature.billing.ProSource
 import app.flytrack.feature.billing.ProState
@@ -100,7 +101,7 @@ fun ProSettingsContent(
             }
         } else {
             Text(
-                text = stringResource(R.string.billing_settings_free_unlimited),
+                text = stringResource(R.string.billing_settings_free_plan, UserProfile.FREE_TRACKING_LIMIT),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

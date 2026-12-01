@@ -1,5 +1,5 @@
 /* Airbourne share page. Palette and type follow HeyTurbulence (Roamly): ivory page, forest ink,
-   vermilion routes, Instrument Serif for the editorial voice, DM Sans for facts. */
+   vermilion routes, DM Sans throughout. */
 :root {
   --paper: #f6f5ef;
   --card: #fbfaf5;
@@ -11,7 +11,7 @@
   --ok: #2f6b4a;
   --warn: #a85a1c;
   --bad: #a3372a;
-  --serif: "Instrument Serif", Georgia, serif;
+  --serif: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* one sans everywhere */
   --sans: "DM Sans", system-ui, sans-serif;
   color-scheme: light;
 }

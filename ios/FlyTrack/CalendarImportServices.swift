@@ -88,6 +88,8 @@ final class CalendarImportCenter: ObservableObject {
     @Published private(set) var trackingBannerId: String?
     /// A short message under the banner (the iOS stand-in for Android's snackbar).
     @Published private(set) var bannerMessage: String?
+    /// The message is the free plan's limit: the banner offers "See Pro plans" under it.
+    @Published private(set) var bannerOffersPro = false
 
     init(calendar: DeviceCalendar, airports: BundledAirports, flights: LiveFlightRepository, backend: Wave2Backend, clock: FlyClock) {
         self.calendar = calendar
@@ -157,7 +159,8 @@ final class CalendarImportCenter: ObservableObject {
     }
 
     /// The banner's Track for one entry (section 6.4). Returns Add flight's prefill when the user must pick.
-    func track(_ entry: CalendarPendingFind) async -> AddFlightPrefill? {
+    /// `upsellsHidden` (crew mode): a full free plan gets the "stop tracking one" wording, never Pro.
+    func track(_ entry: CalendarPendingFind, upsellsHidden: Bool = false) async -> AddFlightPrefill? {
         guard trackingBannerId == nil else { return nil }
         trackingBannerId = entry.id
         defer { trackingBannerId = nil }
@@ -176,6 +179,11 @@ final class CalendarImportCenter: ObservableObject {
             show(String(localized: "You're offline. Try again."))
         case .trackingLimit:
             show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
+        case .needsPro where upsellsHidden:
+            show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
+        case .needsPro:
+            // Pro tiers: the free plan is full. Not an error: say so and offer the plans.
+            show(String(localized: "Free plan is full. Go Pro to track this one."), offersPro: true)
         case .failed, .failedPast, .searching, .added, .inPassport:
             show(String(localized: "Couldn't check this one. Try again."))
         }
@@ -187,13 +195,16 @@ final class CalendarImportCenter: ObservableObject {
         bannerEntries.removeAll { $0.id == id }
     }
 
-    private func show(_ message: String) {
+    private func show(_ message: String, offersPro: Bool = false) {
         bannerMessage = message
+        bannerOffersPro = offersPro
         messageTask?.cancel()
         messageTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            // The upsell stays longer: it carries a button.
+            try? await Task.sleep(for: .seconds(offersPro ? 10 : 4))
             guard !Task.isCancelled else { return }
             self?.bannerMessage = nil
+            self?.bannerOffersPro = false
         }
     }
 
@@ -214,6 +225,7 @@ final class CalendarImportCenter: ObservableObject {
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil
+        bannerOffersPro = false
         reload()
     }
 }

@@ -8,6 +8,7 @@ import {
   ATTRIBUTION,
   buildFromOverpass,
   buildQuery,
+  etagOf,
   type FetchLike,
   LICENSE,
   OVERPASS_URLS,
@@ -19,14 +20,18 @@ import {
 export const OK_TTL_MS = 30 * 86_400_000; // an 'ok' map is fresh for 30 days
 export const EMPTY_TTL_MS = 7 * 86_400_000; // "OSM has no terminal data" is re-checked after 7 days
 export const FOREGROUND_MS = 40_000; // a request never waits longer than this for a build (then 202)
-export const BUILD_DEADLINE_MS = 110_000; // a build (both Overpass instances) gives up after this
-export const OVERPASS_TIMEOUT_MS = 60_000; // per Overpass request (and [timeout:60] in the query)
+export const BUILD_DEADLINE_MS = 110_000; // a build (all Overpass attempts) gives up after this
+// Per Overpass request. The query's own [timeout:] is 5 s less, so Overpass gives up (and frees its slot) before
+// we abort. A small [timeout:] also gets the query scheduled sooner: Overpass admits queries by their declared
+// cost, and from Supabase's shared egress IPs [timeout:60] queued until the client timed out.
+export const OVERPASS_TIMEOUT_MS = 35_000;
+export const OVERPASS_QUERY_TIMEOUT_S = 30;
 export const LEASE_SECONDS = 150; // > BUILD_DEADLINE_MS, so a live build never loses its lease
 export const BUILDING_RETRY_S = 10;
 export const PREFETCH_LIMIT = 5;
 export const PREFETCH_BUDGET_MS = 130_000; // whole cron run, under the Edge wall-clock limit (150 s)
 const PREFETCH_MIN_BUILD_MS = 30_000; // no new prefetch build starts with less time left
-const MIN_FALLBACK_MS = 15_000; // only try the second instance with at least this much time left
+const MIN_FALLBACK_MS = 15_000; // only try another attempt with at least this much time left
 
 export type MapStatus = "ok" | "empty" | "error";
 
@@ -115,11 +120,8 @@ export function parseIata(url: URL): string | null {
   return /^[A-Z0-9]{3}$/.test(iata) ? iata : null;
 }
 
-/** Strong ETag of the stored map: first 32 hex chars of its SHA-256. */
-export async function etagOf(json: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json)));
-  return Array.from(digest.slice(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
-}
+/** Strong ETag of the stored map: first 32 hex chars of its SHA-256 (shared with the CI prebuild script). */
+export { etagOf };
 
 function ageMs(iso: string | null, now: Date): number {
   return iso ? now.getTime() - Date.parse(iso) : Infinity;
@@ -155,7 +157,36 @@ function metaBody(meta: MapMeta | null, iata: string, icao: string | null, now: 
 // ---------- building --------------------------------------------------------------------------------
 
 /**
- * Fetches Overpass (first instance, then the fallback while time allows), converts, and stores the result.
+ * The Overpass attempts of one build, in order: the full query on each instance until one times out, then the
+ * lite query (terminals + gates + baggage claim, no POIs) on the remaining instances. A timeout means the full
+ * query is too heavy for the instance right now, so the next attempt asks for less; any other retryable
+ * failure (network error, 403/406/429, other 5xx) tries the full query on the next instance. When the full
+ * query timed out on the last instance (e.g. OVERPASS_URLS lists only one), the lite query gets one try on the
+ * first instance. The caller still stops early on the build deadline and on non-retryable errors.
+ * Pure, for tests: `next(previousError)` returns the next attempt or null when the plan is used up.
+ */
+export function attemptPlan(urls: readonly string[]) {
+  let i = 0;
+  let lite = false;
+  let liteTried = false;
+  return {
+    next(previous: unknown): { url: string; lite: boolean } | null {
+      if (previous instanceof OverpassError && previous.timedOut) lite = true;
+      if (i < urls.length) {
+        liteTried ||= lite;
+        return { url: urls[i++], lite };
+      }
+      if (lite && !liteTried && urls.length) {
+        liteTried = true;
+        return { url: urls[0], lite: true };
+      }
+      return null;
+    },
+  };
+}
+
+/**
+ * Fetches Overpass (see attemptPlan) while time allows, converts, and stores the result.
  * Always releases the lease (the save RPCs do; unlock on unexpected errors). Never throws.
  */
 export async function buildMap(
@@ -172,20 +203,31 @@ export async function buildMap(
     }
     const deadline = started + (deps.buildDeadlineMs ?? BUILD_DEADLINE_MS);
     const perRequest = deps.overpassTimeoutMs ?? OVERPASS_TIMEOUT_MS;
-    const query = buildQuery(icao, { timeoutS: Math.round(perRequest / 1000) });
     let raw: OverpassResponse | null = null;
     let lastError: unknown = null;
-    for (const url of deps.overpassUrls ?? OVERPASS_URLS) {
+    let usedLite = false;
+    const plan = attemptPlan(deps.overpassUrls ?? OVERPASS_URLS);
+    for (let attempt = plan.next(null); attempt && !raw; attempt = plan.next(lastError)) {
       const left = deadline - Date.now();
-      if (raw || (lastError && left < MIN_FALLBACK_MS)) break;
+      if (lastError && left < MIN_FALLBACK_MS) break;
+      const timeoutMs = Math.max(1_000, Math.min(perRequest, left));
+      // Overpass's own limit stays below ours so it answers "timed out" instead of us aborting a running query.
+      const timeoutS = Math.max(10, Math.min(OVERPASS_QUERY_TIMEOUT_S, Math.floor(timeoutMs / 1000) - 5));
       try {
-        raw = await postOverpass(url, query, {
+        raw = await postOverpass(attempt.url, buildQuery(icao, { timeoutS, lite: attempt.lite }), {
           fetchImpl: deps.fetch,
-          timeoutMs: Math.max(1_000, Math.min(perRequest, left)),
+          timeoutMs,
         });
+        usedLite = attempt.lite;
+        if (attempt.lite) deps.log("overpass lite query used", { iata, url: attempt.url });
       } catch (e) {
         lastError = e;
-        deps.log("overpass failed", { iata, url, error: e instanceof OverpassError ? e.detail : String(e) });
+        deps.log("overpass failed", {
+          iata,
+          url: attempt.url,
+          lite: attempt.lite,
+          error: e instanceof OverpassError ? e.detail : String(e),
+        });
         if (e instanceof OverpassError && !e.retryable) break; // a 400 is our query's fault: same everywhere
       }
     }
@@ -195,6 +237,17 @@ export async function buildMap(
       return { kind: "failed", error: message, nextAttemptAt: next };
     }
     const outcome = buildFromOverpass(iata, icao, raw, deps.now());
+    if (usedLite && outcome.status === "ok") {
+      // A lite map has no POIs. Never let it replace a full map on a refresh: record the timeout as a failed
+      // refresh instead (the row keeps its map and status, and gets the normal retry back-off).
+      const existing = await deps.loadMeta(iata);
+      if (existing?.status === "ok" && (existing.feature_counts?.pois ?? 0) > 0) {
+        const message = "full Overpass query timed out; kept the existing map (lite result has no POIs)";
+        const next = await deps.saveFailure(iata, icao, token, message);
+        deps.log("overpass lite result discarded", { iata, pois: existing.feature_counts.pois });
+        return { kind: "failed", error: message, nextAttemptAt: next };
+      }
+    }
     if (outcome.status === "empty") {
       await deps.saveEmpty(iata, icao, token, outcome.reason, outcome.osmTimestamp);
       deps.log("terminal map empty", { iata, reason: outcome.reason, ms: Date.now() - started });

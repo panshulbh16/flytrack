@@ -263,4 +263,10 @@
     <string name="flights_your_trip">Your trip</string>
     <string name="flights_row_landed_at">Landed %1$s</string>
     <string name="flights_row_a11y">%1$s, %2$s, %3$s, %4$s</string>
+
+    <!-- Pro tiers: restoring or re-tracking hit the free plan's limit. %1$d is the free limit -->
+    <plurals name="flights_message_tracking_limit_free">
+        <item quantity="one">The free plan tracks %1$d flight at a time. Hide one from your list or go Pro.</item>
+        <item quantity="other">The free plan tracks %1$d flights at a time. Hide one from your list or go Pro.</item>
+    </plurals>
 </resources>

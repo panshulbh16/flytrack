@@ -65,6 +65,17 @@
     <!-- Settings -->
     <string name="billing_settings_section">Airbourne Pro</string>
     <string name="billing_settings_go_pro">Pro लें</string>
-    <!-- P3 A1: tracking is unlimited for everyone, so the free plan is described by what Pro adds, never by a count. -->
-    <string name="billing_settings_free_unlimited">मुफ़्त प्लान: जितनी चाहें उतनी फ़्लाइट्स ट्रैक करें। Pro में \"मेरा विमान कहाँ है\", विमान लेट होने के अलर्ट और लाइव नोटिफ़िकेशन भी मिलते हैं।</string>
+    <!-- Pro tiers: the free plan tracks a number of active flights. %1$d is the free limit -->
+    <string name="billing_settings_free_plan">मुफ़्त प्लान: एक साथ %1$d आने वाली फ़्लाइट्स तक, सभी ज़रूरी अलर्ट के साथ। Pro में आपकी सभी ट्रिप्स ट्रैक होती हैं, अपडेट जल्दी मिलते हैं, और लाइव नोटिफ़िकेशन, \"मेरा विमान कहाँ है\" और देरी का अनुमान भी मिलते हैं।</string>
+    <!-- Pro tiers (docs/PRO_TIERS.md 4.5). %1$d is the free plan's limit -->
+    <string name="billing_benefit_trips_title">हर ट्रिप ट्रैक करें</string>
+    <string name="billing_benefit_trips_body">मुफ़्त प्लान में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। Pro में सभी।</string>
+    <string name="billing_benefit_fast_title">तेज़ अपडेट</string>
+    <string name="billing_benefit_fast_body">Pro टेक-ऑफ़ और लैंडिंग के आसपास हर कुछ मिनट में आपकी फ़्लाइट जाँचता है, ताकि गेट और बेल्ट के अलर्ट जल्दी मिलें।</string>
+    <string name="billing_benefit_predict_title">देरी का अनुमान</string>
+    <string name="billing_benefit_predict_body">आपकी फ़्लाइट कितनी लेट हो सकती है, और आप असल में कब पहुँचेंगे।</string>
+    <string name="billing_benefit_family_title">फ़ैमिली शेयरिंग</string>
+    <string name="billing_benefit_family_body">सालाना प्लान पर, Pro को परिवार के पाँच सदस्यों तक के साथ शेयर करें।</string>
+    <string name="billing_benefit_more_title">और भी बहुत कुछ</string>
+    <string name="billing_benefit_more_body">कब निकलें, कनेक्शन में मदद, एयरपोर्ट ट्रेंड्स, टर्मिनल मैप, आसपास के विमान, विमान बदलने के अलर्ट, पूरा पासपोर्ट और ईमेल से इम्पोर्ट।</string>
 </resources>

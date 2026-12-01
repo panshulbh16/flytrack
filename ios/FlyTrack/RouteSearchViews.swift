@@ -23,6 +23,8 @@ final class RouteStore {
 struct RouteSearchSection: View {
     let store: RouteStore
     let airports: AirportList
+    /// The free plan's tracking limit offers "See Pro plans". Nil in crew mode (no Pro mentions).
+    var openPaywall: (() -> Void)? = nil
     @State private var picking: RouteEnd?
 
     enum RouteEnd: String, Identifiable {
@@ -111,7 +113,8 @@ struct RouteSearchSection: View {
                     tracked: store.state.trackedFlightIds.contains(leg.id),
                     busy: store.state.trackingFlightId == leg.id,
                     notice: store.state.trackNotice?.flightId == leg.id ? store.state.trackNotice?.problem : nil,
-                    track: { Task { await store.model.track(flightId: leg.id) } }
+                    track: { Task { await store.model.track(flightId: leg.id) } },
+                    openPaywall: openPaywall
                 )
             }
         case .notFound: Text(String(localized: "No departures found for that day."))
@@ -138,6 +141,7 @@ private struct RouteResultRow: View {
     let busy: Bool
     let notice: TrackProblem?
     let track: () -> Void
+    var openPaywall: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -154,15 +158,23 @@ private struct RouteResultRow: View {
                 .hitTarget()
                 .disabled(busy)
             if let notice {
-                Text(routeTrackText(notice)).foregroundStyle(FlyColor.cancelled)
+                // Pro tiers: the free plan's limit is not an error (accent colour, "See Pro plans").
+                let upsell = notice.offersPro ? openPaywall : nil
+                Text(routeTrackText(notice, upsellsHidden: openPaywall == nil))
+                    .foregroundStyle(upsell == nil ? FlyColor.cancelled : FlyColor.accent)
+                if let upsell {
+                    Button(String(localized: "See Pro plans"), action: upsell)
+                        .hitTarget()
+                }
             }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-private func routeTrackText(_ problem: TrackProblem) -> String {
+private func routeTrackText(_ problem: TrackProblem, upsellsHidden: Bool) -> String {
     switch problem {
+    case .limitReached(let limit, let proLimit) where proLimit != nil && !upsellsHidden: trackingLimitUpsellText(limit)
     case .limitReached: String(localized: "You're tracking the most flights allowed. Stop tracking one you no longer need, then try again.")
     case .offline: FlyStateText.offline
     case .flightGone: String(localized: "That flight is no longer available. Search again.")

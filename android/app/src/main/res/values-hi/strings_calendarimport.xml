@@ -173,4 +173,17 @@
     </plurals>
     <string name="calendarimport_none_title">आपके कैलेंडर में कोई फ़्लाइट नहीं मिली</string>
     <string name="calendarimport_none_add_number">फ़्लाइट नंबर से जोड़ें</string>
+
+    <!-- Pro tiers: the free plan's active-flight limit stopped "Track all" (an upsell, not an error) -->
+    <string name="calendarimport_status_needs_pro">मुफ़्त प्लान भर गया है। इसे ट्रैक करने के लिए Pro लें।</string>
+    <!-- %1$d is the number of rows that were not tracked -->
+    <plurals name="calendarimport_free_limit_title">
+        <item quantity="one">%1$d फ़्लाइट अभी ट्रैक नहीं हुई</item>
+        <item quantity="other">%1$d फ़्लाइट्स अभी ट्रैक नहीं हुईं</item>
+    </plurals>
+    <!-- %1$d is the free plan's limit -->
+    <plurals name="calendarimport_free_limit_body">
+        <item quantity="one">मुफ़्त प्लान में एक साथ %1$d आने वाली फ़्लाइट ट्रैक होती है, इसलिए हम वहीं रुक गए। बाकी अभी ट्रैक करने के लिए Pro लें, या किसी फ़्लाइट के लैंड होने के बाद फिर आएँ।</item>
+        <item quantity="other">मुफ़्त प्लान में एक साथ %1$d आने वाली फ़्लाइट्स ट्रैक होती हैं, इसलिए हम वहीं रुक गए। बाकी अभी ट्रैक करने के लिए Pro लें, या किसी फ़्लाइट के लैंड होने के बाद फिर आएँ।</item>
+    </plurals>
 </resources>

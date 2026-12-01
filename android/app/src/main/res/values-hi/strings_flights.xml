@@ -254,4 +254,10 @@
     <string name="flights_your_trip">आपकी यात्रा</string>
     <string name="flights_row_landed_at">%1$s पर उतरी</string>
     <string name="flights_row_a11y">%1$s, %2$s, %3$s, %4$s</string>
+
+    <!-- Pro tiers: restoring or re-tracking hit the free plan's limit. %1$d is the free limit -->
+    <plurals name="flights_message_tracking_limit_free">
+        <item quantity="one">मुफ़्त प्लान में एक साथ %1$d फ़्लाइट ट्रैक होती है। किसी एक को अपनी सूची से छिपाएँ या Pro लें।</item>
+        <item quantity="other">मुफ़्त प्लान में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। किसी एक को अपनी सूची से छिपाएँ या Pro लें।</item>
+    </plurals>
 </resources>

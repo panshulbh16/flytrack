@@ -1,10 +1,17 @@
 package app.flytrack.feature.calendarimport
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.flytrack.feature.billing.ui.LocalPaywallLauncher
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
+import app.flytrack.feature.billing.ui.PaywallLauncher
 import app.flytrack.ui.theme.FlyTrackTheme
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -96,5 +103,75 @@ class CalendarImportScreenTest {
         compose.onNodeWithText("Review the rest").assertExists()
         compose.waitForIdle()
         compose.onNodeWithText("47 flights · 82,000 km · 19 airports").assertExists()
+    }
+
+    private fun finishWaiting(crew: Boolean, onPaywall: () -> Unit) {
+        val state = CalendarImportState.Results(
+            upcoming = listOf(find("u3", "2343", "2026-12-12", FindKind.UPCOMING), find("u4", "2344", "2026-12-13", FindKind.UPCOMING)),
+            past = emptyList(),
+            eventsRead = 4,
+            truncated = false,
+            finish = FinishState(FinishCounts(tracked = 2, added = 0, pick = 0, retry = 0, needsPro = 2), null, moreLeft = true),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalUpsellsHidden provides crew, LocalPaywallLauncher provides PaywallLauncher(onPaywall)) {
+                FlyTrackTheme(darkTheme = false) {
+                    CalendarImportScreen(
+                        state = state, onScan = {}, onOpenAppSettings = {}, onToggle = {}, onSelectAll = { _, _ -> },
+                        onAdd = {}, onStop = {}, onOpen = {}, onOpenPassport = {}, onDone = {}, onReviewRest = {}, onBack = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the free limit ends the run with an upsell that opens the paywall`() {
+        var paywall = 0
+        finishWaiting(crew = false) { paywall++ }
+        compose.onNodeWithText("Tracking 2 new flights").assertExists()
+        compose.onNodeWithText("2 flights not tracked yet").assertExists()
+        compose.onNodeWithText(
+            "The free plan tracks 5 upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands.",
+        ).assertExists()
+        compose.onNodeWithText("Review the rest").assertExists()
+        compose.onNodeWithText("2 flights couldn't be added yet").assertDoesNotExist()
+        compose.onNodeWithText("See Pro plans").performClick()
+        assertEquals(1, paywall)
+    }
+
+    @Test
+    fun `crew mode shows no free-limit upsell`() {
+        finishWaiting(crew = true) {}
+        compose.onNodeWithText("Tracking 2 new flights").assertExists()
+        compose.onNodeWithText("2 flights not tracked yet").assertDoesNotExist()
+        compose.onNodeWithText("See Pro plans").assertDoesNotExist()
+        // The waiting rows are still accounted for, without mentioning Pro.
+        compose.onNodeWithText("2 flights couldn't be added yet").assertExists()
+    }
+
+    @Test
+    fun `a NEEDS_PRO row says the free plan is full, in crew mode the stop-tracking text`() {
+        val rows = listOf(find("u1", "2341", "2026-12-12", FindKind.UPCOMING))
+        val state = CalendarImportState.Results(
+            upcoming = rows, past = emptyList(), eventsRead = 1, truncated = false,
+            statuses = mapOf("u1" to RowStatus.NEEDS_PRO),
+        )
+        var crew by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalUpsellsHidden provides crew) {
+                FlyTrackTheme(darkTheme = false) {
+                    CalendarImportScreen(
+                        state = state, onScan = {}, onOpenAppSettings = {}, onToggle = {}, onSelectAll = { _, _ -> },
+                        onAdd = {}, onStop = {}, onOpen = {}, onOpenPassport = {}, onDone = {}, onReviewRest = {}, onBack = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Free plan is full. Go Pro to track this one.").assertExists()
+        crew = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Free plan is full. Go Pro to track this one.").assertDoesNotExist()
+        compose.onNodeWithText("You're tracking the most flights allowed. Stop tracking one first.").assertExists()
     }
 }

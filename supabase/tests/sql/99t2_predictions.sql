@@ -64,7 +64,9 @@ values ('a3b3b3b3-0000-0000-0000-000000000001', 'ZZ', '7001', '2031-01-01', 'IXA
         now() + interval '24 hours', now() + interval '26 hours', null, null);
 insert into public.user_flights (user_id, flight_id)
 select u, f.id from unnest(array['00000000-0000-0000-0000-0000000a3b01', '00000000-0000-0000-0000-0000000a3b02']::uuid[]) u,
-                    public.flights f where f.id::text like 'a3b3b3b3-%';
+                    public.flights f where f.id::text like 'a3b3b3b3-%'
+ -- the free user stays within the free limit of 5 active flights (migration 40): no P6
+ and not (u = '00000000-0000-0000-0000-0000000a3b02' and f.id = 'a3b3b3b3-0000-0000-0000-000000000006');
 insert into public.airport_weather (iata, icao, observed_at, raw_metar, visibility_m, fog, wx)
 values ('IXA', 'VEAT', now(), 'VEAT 000000Z 00000KT 0800 FG', 800, true, 'FG')
 on conflict (iata) do update set observed_at = excluded.observed_at, visibility_m = 800, fog = true, wx = 'FG';

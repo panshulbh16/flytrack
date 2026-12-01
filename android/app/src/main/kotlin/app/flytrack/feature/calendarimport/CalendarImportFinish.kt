@@ -41,6 +41,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
 import app.flytrack.ui.motion.animationsOff
+import app.flytrack.core.model.UserProfile
+import app.flytrack.feature.billing.ui.LocalPaywallLauncher
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.ui.components.PrimaryButton
 import app.flytrack.ui.components.SecondaryButton
 import kotlinx.coroutines.launch
@@ -75,6 +78,7 @@ fun CalendarImportFinish(
         }
     }
     val counts = finish.counts
+    val upsellsHidden = LocalUpsellsHidden.current
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,10 +108,17 @@ fun CalendarImportFinish(
             counts.tracked.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.calendarimport_done_tracked, it, it) },
             counts.added.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.calendarimport_done_added, it, it) },
             counts.pick.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.calendarimport_done_pick, it, it) },
-            counts.retry.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.calendarimport_done_retry, it, it) },
+            // Crew mode hides the free-plan upsell, so the rows it would name count as "couldn't be added yet".
+            (counts.retry + if (upsellsHidden) counts.needsPro else 0).takeIf { it > 0 }
+                ?.let { pluralStringResource(R.plurals.calendarimport_done_retry, it, it) },
         )
         lines.forEach { line ->
             Text(line, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 2.dp))
+        }
+        // Pro tiers: the free plan's limit stopped the run. An upsell, not an error (never in crew mode).
+        if (counts.needsPro > 0 && !upsellsHidden) {
+            Spacer(Modifier.height(16.dp))
+            FreeLimitUpsell(waiting = counts.needsPro)
         }
         finish.teaser?.let { teaser ->
             Spacer(Modifier.height(24.dp))
@@ -128,10 +139,32 @@ fun CalendarImportFinish(
         PrimaryButton(text = stringResource(R.string.calendarimport_done_open_passport), onClick = onOpenPassport, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         SecondaryButton(text = stringResource(R.string.calendarimport_done_close), onClick = onDone, modifier = Modifier.fillMaxWidth())
-        if (counts.pick > 0 || counts.retry > 0 || finish.moreLeft) {
+        if (counts.pick > 0 || counts.retry > 0 || counts.needsPro > 0 || finish.moreLeft) {
             TextButton(onClick = onReviewRest, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.calendarimport_done_review))
             }
+        }
+    }
+}
+
+/** "2 flights not tracked yet": the same tertiary card as the other Pro upsells; opens the paywall. */
+@Composable
+private fun FreeLimitUpsell(waiting: Int) {
+    val paywall = LocalPaywallLauncher.current
+    val limit = UserProfile.FREE_TRACKING_LIMIT
+    Surface(
+        onClick = paywall::openPaywall,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(pluralStringResource(R.plurals.calendarimport_free_limit_title, waiting, waiting), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(pluralStringResource(R.plurals.calendarimport_free_limit_body, limit, limit), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(R.string.billing_action_see_plans), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

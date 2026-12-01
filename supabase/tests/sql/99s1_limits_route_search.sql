@@ -1,4 +1,4 @@
--- P3 A1 / A3 / B5 (docs/P3_CONTRACTS.md): the anti-abuse tracking cap (100 free / 300 Pro), the 'calendar'
+-- P3 A1 / A3 / B5 (docs/P3_CONTRACTS.md): the tracking cap (5 free since migration 40, docs/PRO_TIERS.md / 300 Pro), the 'calendar'
 -- source, route_search_cache access, and reserve_search_units (route searches cost 2 quota units).
 \set QUIET on
 set client_min_messages = warning;
@@ -14,7 +14,7 @@ update public.profiles set plan = 'pro', pro_until = now() + interval '30 days',
 
 -- ===== tracking cap =====
 do $$ begin
-  assert public.tracking_cap('00000000-0000-0000-0000-00000099a101') = 100, 'free cap 100';
+  assert public.tracking_cap('00000000-0000-0000-0000-00000099a101') = 5, 'free cap 5';
   assert public.tracking_cap('00000000-0000-0000-0000-00000099a102') = 300, 'pro cap 300';
 end $$;
 
@@ -31,15 +31,15 @@ do $$ begin
          'Pro user tracks 101 active flights';
 end $$;
 
--- the free user tracks 100; the 101st fails with the same error the apps already handle
+-- the free user tracks 5; the 6th fails with the same error the apps already handle
 insert into public.user_flights (user_id, flight_id)
 select '00000000-0000-0000-0000-00000099a101', ('99a1a1a1-0000-0000-0000-00000000' || lpad(i::text, 4, '0'))::uuid
-  from generate_series(0, 99) i;
+  from generate_series(0, 4) i;
 do $$ begin
   begin
     insert into public.user_flights (user_id, flight_id)
     values ('00000000-0000-0000-0000-00000099a101', '99a1a1a1-0000-0000-0000-000000000100');
-    raise exception 'FAIL: 101st active flight allowed for a free user';
+    raise exception 'FAIL: 6th active flight allowed for a free user';
   exception when raise_exception then
     assert sqlerrm = 'tracking_limit_reached', sqlerrm;
   end;
@@ -125,5 +125,45 @@ do $$ begin
   assert not public.reserve_search_units('00000000-0000-0000-0000-00000099a103', 1, 2), 'cost above the limit';
   assert not public.reserve_search_units(null, 30, 2), 'no user';
 end $$;
+
+
+-- ===== search-route result rows are inert until someone tracks them =====
+-- search-route writes its page with one "insert ... on conflict do nothing" of rows with next_poll_at and
+-- last_polled_at null. The poller must never claim them; tracking one (the apps' user_flights insert with the
+-- result's id) must schedule the first poll at once via refresh_flight_trackers.
+begin;
+set local role service_role;
+insert into public.flights (id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, sched_dep, sched_arr,
+                            status, last_polled_at, next_poll_at)
+select ('99a1b5b5-0000-0000-0000-00000000' || lpad(i::text, 4, '0'))::uuid, '6E', (5000 + i)::text, current_date + 1,
+       'DEL', 'BOM', now() + interval '1 day', now() + interval '1 day 2 hours', 'scheduled', null, null
+  from generate_series(1, 60) i
+on conflict (carrier_iata, flight_number, flight_date, dep_iata) do nothing;
+-- the same bulk insert again (a second search of the day) changes nothing
+insert into public.flights (carrier_iata, flight_number, flight_date, dep_iata, arr_iata, status)
+select '6E', (5000 + i)::text, current_date + 1, 'DEL', 'BOM', 'cancelled'
+  from generate_series(1, 60) i
+on conflict (carrier_iata, flight_number, flight_date, dep_iata) do nothing;
+do $$ begin
+  assert (select count(*) from public.flights where id::text like '99a1b5b5-%' and status = 'scheduled') = 60,
+         'existing rows are never overwritten by a later search';
+  assert not exists (select 1 from public.claim_due_flights(500, 60) c where c.id::text like '99a1b5b5-%'),
+         'untracked search rows are never polled';
+end $$;
+reset role;
+insert into public.user_flights (user_id, flight_id)
+values ('00000000-0000-0000-0000-00000099a103', '99a1b5b5-0000-0000-0000-000000000007');
+do $$ begin
+  assert (select next_poll_at <= now() and tracker_count = 1 from public.flights
+           where id = '99a1b5b5-0000-0000-0000-000000000007'), 'tracking a search row schedules its first poll now';
+  assert (select count(*) from public.flights where id::text like '99a1b5b5-%' and next_poll_at is not null) = 1,
+         'the other search rows stay unpolled';
+end $$;
+set local role service_role;
+do $$ begin
+  assert (select array_agg(c.id) from public.claim_due_flights(500, 60) c where c.id::text like '99a1b5b5-%')
+         = array['99a1b5b5-0000-0000-0000-000000000007'::uuid], 'only the tracked one is claimed';
+end $$;
+rollback;
 
 select '99s1 limits + route search: ok' as result;

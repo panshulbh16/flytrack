@@ -647,6 +647,8 @@ struct SearchResultCard: View {
     var busy: Bool
     var disabled: Bool
     var problem: String?
+    /// The problem is the free plan's limit (not an error): the accent colour and "See Pro plans".
+    var openPaywall: (() -> Void)? = nil
     /// Tracked: the icon turns into a bouncing checkmark just before the screen opens the flight.
     var done = false
     var action: () -> Void
@@ -728,9 +730,13 @@ struct SearchResultCard: View {
                 .hitTarget()
             }
             if let problem {
-                Label(problem, systemImage: "exclamationmark.circle")
+                Label(problem, systemImage: openPaywall == nil ? "exclamationmark.circle" : "star.circle")
                     .font(FlyFont.sans(14, relativeTo: .footnote))
-                    .foregroundStyle(FlyColor.cancelled)
+                    .foregroundStyle(openPaywall == nil ? FlyColor.cancelled : FlyColor.accent)
+                if let openPaywall {
+                    Button(String(localized: "See Pro plans"), action: openPaywall)
+                        .hitTarget()
+                }
             }
         }
         .padding(.vertical, 8)

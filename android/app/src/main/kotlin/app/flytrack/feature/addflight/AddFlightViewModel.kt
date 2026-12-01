@@ -15,6 +15,7 @@ import app.flytrack.core.result.TrackField
 import app.flytrack.core.result.TrackResult
 import app.flytrack.core.time.today
 import app.flytrack.data.remote.BackendConfig
+import app.flytrack.data.remote.PgErrors
 import app.flytrack.data.repo.AuthRepository
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.data.repo.ProfileRepository
@@ -359,7 +360,7 @@ class AddFlightViewModel @AssistedInject constructor(
                 }
                 // The local list was stale. The flight is tracked, but the details typed here are not on it yet.
                 is TrackResult.AlreadyTracked -> saveDetailsAndFinish(result.tracking, extras)
-                is TrackResult.TrackingLimitReached -> trackFailed(flightId, limitReached())
+                is TrackResult.TrackingLimitReached -> trackFailed(flightId, limitReached(result.limitHint))
                 is TrackResult.InvalidInput -> detailsRejected(flightId, result.field)
                 TrackResult.FlightNotFound -> trackFailed(flightId, TrackProblem.FlightGone)
                 TrackResult.Offline -> trackFailed(flightId, TrackProblem.Offline)
@@ -458,14 +459,18 @@ class AddFlightViewModel @AssistedInject constructor(
     }
 
     /**
-     * A1: the cap only names its number; there is no "go Pro for more" any more. The server refused, so the
-     * user follows at least the cap: the profile's cap, or more when the server's cap is higher than the
-     * profile shows (a family member is Pro on the server with a free `plan`, so their cap is 300).
+     * Pro tiers: the free plan follows [UserProfile.FREE_TRACKING_LIMIT] active flights, so its limit is an
+     * upsell ([TrackProblem.LimitReached.canUpgrade]). The server's hint decides: `abuse_cap` is the Pro cap
+     * (only archiving helps; a family member is Pro on the server with a free `plan`, so their cap is 300).
+     * Anything else (`free_limit`, or no hint from an old server) is the free limit unless the profile is Pro.
      */
-    private fun limitReached(): TrackProblem.LimitReached {
-        val profileCap = profile?.trackingLimit(clock.now()) ?: UserProfile.FREE_TRACKING_LIMIT
+    private fun limitReached(hint: String?): TrackProblem.LimitReached {
+        val now = clock.now()
+        val canUpgrade = hint != PgErrors.HINT_ABUSE_CAP && profile?.isPro(now) != true
+        if (canUpgrade) return TrackProblem.LimitReached(limit = UserProfile.FREE_TRACKING_LIMIT, canUpgrade = true)
+        val profileCap = if (hint == PgErrors.HINT_ABUSE_CAP) UserProfile.PRO_TRACKING_LIMIT else profile?.trackingLimit(now) ?: UserProfile.PRO_TRACKING_LIMIT
         val active = trackedByFlightId.values.count { !it.isArchived }
-        return TrackProblem.LimitReached(limit = maxOf(profileCap, active))
+        return TrackProblem.LimitReached(limit = maxOf(profileCap, active), canUpgrade = false)
     }
 }
 

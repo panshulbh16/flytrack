@@ -71,8 +71,15 @@ final class ScriptedFlights: FlightRepository {
     var defaultTrack: TrackResult = .tracked(TrackedFlight(id: "t", userId: "u", flightId: "x"))
     var searches: [String] = []
     var tracks: [(String, TrackSource)] = []
+    /// `tracking_quota()`; nil = unknown (offline, old server).
+    var quota: TrackingQuota?
+    var quotaCalls = 0
 
     func trackedFlights() async -> [TrackedFlightDetails] { tracked }
+    func trackingQuota() async -> TrackingQuota? {
+        quotaCalls += 1
+        return quota
+    }
     func trackedFlight(flightId: String) async -> TrackedFlightDetails? { nil }
     func flight(id: String) async -> Flight? { nil }
     func search(flightText: String, date: LocalDate) async -> SearchResult {
@@ -421,12 +428,138 @@ final class CalendarBulkRunnerTests: XCTestCase {
     }
 
     func testTrackingLimitStops() async {
+        // Unknown quota and no hint (an old server): today's red "most flights allowed".
         let flights = ScriptedFlights()
         flights.defaultSearch = .found([leg("a")])
         flights.defaultTrack = .trackingLimitReached(nil)
         let result = await run([row("1", "6E 1"), row("2", "6E 2")], flights)
         XCTAssertEqual(flights.searches.count, 1)
         XCTAssertEqual(result.statuses, ["1": .trackingLimit, "2": .trackingLimit])
+    }
+
+    // MARK: Pro tiers (docs/PRO_TIERS.md section 4.3)
+
+    private func freeQuota(remaining: Int, active: Int = 0) -> TrackingQuota {
+        TrackingQuota(plan: "free", limit: 5, active: active, remaining: remaining, overLimit: active > 5)
+    }
+
+    func testFreeQuotaStopsAtTheLimitWithoutSearchingTheRest() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = freeQuota(remaining: 2, active: 3)
+        let result = await run([row("1", "6E 1"), row("2", "6E 2"), row("3", "6E 3"), row("4", "6E 4")], flights)
+        XCTAssertEqual(flights.quotaCalls, 1, "asked once per run")
+        XCTAssertEqual(flights.searches, ["6E 1", "6E 2"], "rows past the limit cost no search")
+        XCTAssertEqual(result.statuses, ["1": .trackedNow, "2": .trackedNow, "3": .needsPro, "4": .needsPro])
+        XCTAssertEqual(result.progress, [0, 1, 2, 4])
+    }
+
+    func testFullFreePlanSearchesNothing() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = freeQuota(remaining: 0, active: 7) // grandfathered above the limit
+        let result = await run([row("1", "6E 1"), row("2", "6E 2")], flights)
+        XCTAssertTrue(flights.searches.isEmpty)
+        XCTAssertTrue(flights.tracks.isEmpty)
+        XCTAssertEqual(result.statuses, ["1": .needsPro, "2": .needsPro])
+    }
+
+    func testProQuotaRunsEveryRow() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = TrackingQuota(plan: "pro", limit: 300, active: 299, remaining: 1, overLimit: false)
+        let result = await run([row("1", "6E 1"), row("2", "6E 2")], flights)
+        XCTAssertEqual(flights.searches.count, 2, "Pro is never cut short by the app; the server's cap decides")
+        XCTAssertEqual(result.statuses, ["1": .trackedNow, "2": .trackedNow])
+    }
+
+    func testUnknownQuotaKeepsTheOldFlow() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        let result = await run([row("1", "6E 1"), row("2", "6E 2"), row("3", "6E 3")], flights)
+        XCTAssertEqual(flights.quotaCalls, 1)
+        XCTAssertEqual(flights.searches.count, 3)
+        XCTAssertEqual(result.statuses.values.filter { $0 == .trackedNow }.count, 3)
+    }
+
+    func testRaceAtTheFreeLimitBecomesNeedsPro() async {
+        // Another device took the last slot after the quota was read.
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = freeQuota(remaining: 3)
+        flights.defaultTrack = .trackingLimitReached(nil)
+        let result = await run([row("1", "6E 1"), row("2", "6E 2"), row("3", "6E 3")], flights)
+        XCTAssertEqual(flights.searches.count, 1)
+        XCTAssertEqual(result.statuses, ["1": .needsPro, "2": .needsPro, "3": .needsPro])
+    }
+
+    func testLimitHintDecidesWhenTheQuotaIsUnknown() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.defaultTrack = .trackingLimitReached(TrackingLimitHint.freeLimit)
+        var result = await run([row("1", "6E 1"), row("2", "6E 2")], flights)
+        XCTAssertEqual(result.statuses, ["1": .needsPro, "2": .needsPro])
+        let cap = ScriptedFlights()
+        cap.defaultSearch = .found([leg("a")])
+        cap.quota = freeQuota(remaining: 5) // stale: the user went Pro meanwhile and is at the cap
+        cap.defaultTrack = .trackingLimitReached(TrackingLimitHint.abuseCap)
+        result = await run([row("1", "6E 1")], cap)
+        XCTAssertEqual(result.statuses, ["1": .trackingLimit])
+        XCTAssertEqual(calendarLimitStatus(hint: nil, knownFree: false), .trackingLimit)
+        XCTAssertEqual(calendarLimitStatus(hint: nil, knownFree: true), .needsPro)
+        XCTAssertEqual(calendarLimitStatus(hint: TrackingLimitHint.abuseCap, knownFree: true), .trackingLimit)
+        XCTAssertEqual(calendarLimitStatus(hint: TrackingLimitHint.freeLimit, knownFree: false), .needsPro)
+    }
+
+    func testNeedsProIsNotAFailureInARow() async {
+        // Rows that fail use no free slot, and rows never searched do not count as failures.
+        let flights = ScriptedFlights()
+        flights.searchResults = ["6E 1": .providerError, "6E 2": .providerError]
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = freeQuota(remaining: 1)
+        let result = await run((1...5).map { row("\($0)", "6E \($0)") }, flights)
+        XCTAssertEqual(flights.searches, ["6E 1", "6E 2", "6E 3"])
+        XCTAssertEqual(result.statuses["1"], .failed)
+        XCTAssertEqual(result.statuses["2"], .failed)
+        XCTAssertEqual(result.statuses["3"], .trackedNow)
+        XCTAssertEqual(result.statuses["4"], .needsPro)
+        XCTAssertEqual(result.statuses["5"], .needsPro)
+        XCTAssertTrue(CalendarRowStatus.needsPro.isRetry)
+        XCTAssertFalse(CalendarRowStatus.needsPro.isDone)
+        XCTAssertFalse(CalendarRowStatus.needsPro.needsPick)
+    }
+
+    func testRowsThatAreNotTrackedUseNoFreeSlot() async {
+        // Review fix: a not-found, pick-one or already tracked row must not push a later row to "Free plan is full"
+        // while a slot is still free (same rule as Android's CalendarBulkRunner).
+        let flights = ScriptedFlights()
+        flights.searchResults = [
+            "6E 1": .notFound,
+            "6E 2": .found([leg("b", "6E", "2")]),
+            "6E 3": .found([leg("c", "6E", "3")]),
+            "6E 4": .found([leg("d", "6E", "4")]),
+        ]
+        flights.trackResults = ["b": .alreadyTracked(TrackedFlight(id: "t", userId: "u", flightId: "b"))]
+        flights.quota = freeQuota(remaining: 1, active: 4)
+        let result = await run([row("1", "6E 1"), row("2", "6E 2"), row("3", "6E 3"), row("4", "6E 4")], flights)
+        XCTAssertEqual(flights.searches, ["6E 1", "6E 2", "6E 3"], "the row after the last free slot is not searched")
+        XCTAssertEqual(result.statuses, ["1": .notFound, "2": .trackedNow, "3": .trackedNow, "4": .needsPro])
+    }
+
+    func testSingleRowResolveOnAFullFreePlan() async {
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("a")])
+        flights.quota = freeQuota(remaining: 0, active: 5)
+        let runner = CalendarBulkRunner(flights: flights, logbook: FakeLogbook())
+        let status = await runner.resolve(row("1"))
+        XCTAssertEqual(status, .needsPro)
+        XCTAssertTrue(flights.searches.isEmpty, "no search for a row that cannot be tracked")
+        flights.quota = freeQuota(remaining: 1, active: 4)
+        let tracked = await runner.resolve(row("1"))
+        XCTAssertEqual(tracked, .trackedNow)
+        flights.defaultTrack = .trackingLimitReached(nil)
+        let raced = await runner.resolve(row("1"))
+        XCTAssertEqual(raced, .needsPro)
     }
 
     func testThreeProviderErrorsInARowStop() async {
@@ -479,6 +612,10 @@ final class CalendarBulkRunnerTests: XCTestCase {
         XCTAssertEqual(counts, CalendarFinishCounts(tracked: 1, added: 2, pick: 2, retry: 2))
         XCTAssertTrue(counts.anything)
         XCTAssertTrue(counts.hasRest)
+        // Pro tiers: rows left by the free plan get the upsell, not the "try again" line.
+        let free = CalendarFinishCounts(statuses: [CalendarRowStatus.trackedNow, .needsPro, .needsPro, .offline])
+        XCTAssertEqual(free, CalendarFinishCounts(tracked: 1, added: 0, pick: 0, retry: 1, needsPro: 2))
+        XCTAssertTrue(CalendarFinishCounts(statuses: [CalendarRowStatus.needsPro]).hasRest)
         XCTAssertFalse(CalendarFinishCounts(statuses: [CalendarRowStatus.inPassport]).anything)
         XCTAssertEqual(CalendarPrimaryAction(upcoming: 3, past: 0), .trackAll(3))
         XCTAssertEqual(CalendarPrimaryAction(upcoming: 0, past: 12), .addPast(12))
@@ -839,6 +976,30 @@ final class CalendarImportV2ModelTests: XCTestCase {
         XCTAssertEqual(r.selectedUpcoming.count, 5, "the rest stay selected")
         XCTAssertEqual(r.primaryAction, .trackAll(5))
         XCTAssertFalse(r.showsCapNote)
+    }
+
+    func testFreePlanTrackAllStopsWithAnUpsellNotAnError() async throws {
+        let device = FakeDeviceCalendar()
+        device.auth = .fullAccess
+        device.read = .events((1...4).map { i in
+            event("u\(i)", "Flight 6E \(1000 + i) DEL → BOM", LocalDate(year: 2026, month: 12, day: 2).adding(days: i).iso + "T06:00:00+05:30")
+        } + [event("p1", "Flight 6E 101 DEL → BOM", "2026-06-05T06:00:00+05:30")], truncated: false)
+        let flights = ScriptedFlights()
+        flights.defaultSearch = .found([leg("f")])
+        flights.quota = TrackingQuota(plan: "free", limit: 5, active: 3, remaining: 2, overLimit: false)
+        let logbook = FakeLogbook()
+        let m = model(device, flights: flights, logbook: logbook)
+        await m.start()
+        XCTAssertEqual(try results(m).primaryAction, .addAll(5))
+        await m.addSelected()
+        let r = try results(m)
+        XCTAssertEqual(logbook.batches.first?.count, 1, "past flights go to the logbook and never count")
+        XCTAssertEqual(flights.searches, ["6E 1001", "6E 1002"], "soonest first, then the free limit")
+        XCTAssertEqual(r.statuses["device:u3"], .needsPro)
+        XCTAssertEqual(r.statuses["device:u4"], .needsPro)
+        XCTAssertEqual(r.finish?.counts, CalendarFinishCounts(tracked: 2, added: 1, pick: 0, retry: 0, needsPro: 2))
+        XCTAssertEqual(r.selectedUpcoming.map(\.id), ["device:u3", "device:u4"], "the rest stay selected for later")
+        XCTAssertEqual(r.primaryAction, .trackAll(2))
     }
 
     func testPickOneRowOpensAddFlightByNumberAndRetryRowsStaySelected() async throws {

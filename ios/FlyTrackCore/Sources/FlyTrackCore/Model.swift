@@ -427,9 +427,10 @@ public func normalizePnr(_ input: String?) -> String? {
 }
 
 public struct UserProfile: Hashable, Sendable {
-    /// P3 A1: no product limit any more, only the server's anti-abuse cap (`enforce_tracking_limit`, migration 21).
-    /// The apps never upsell on a count.
-    public static let freeTrackingLimit = 100
+    /// Pro tiers (docs/PRO_TIERS.md, migration 40): the free plan follows this many active (upcoming or in-progress,
+    /// not archived) flights at a time; Pro follows up to `proTrackingLimit`, an anti-abuse cap. The server enforces
+    /// both (`enforce_tracking_limit`); the app only names them.
+    public static let freeTrackingLimit = 5
     public static let proTrackingLimit = 300
 
     public var id: String

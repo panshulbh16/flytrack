@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,8 +54,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
+import app.flytrack.core.model.UserProfile
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.feature.calendarimport.CalendarCardsViewModel
+import app.flytrack.feature.billing.ui.LocalPaywallLauncher
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.calendarimport.CalendarFlightsCards
 import app.flytrack.feature.onboarding.FirstRunLaunch
 import app.flytrack.feature.onboarding.FirstRunTourScreen
@@ -307,31 +311,56 @@ private fun FlightsSnackbar(
         FlightsMessage.Offline -> stringResource(R.string.flights_message_offline)
         FlightsMessage.RefreshFailed -> stringResource(R.string.flights_message_refresh_failed)
         FlightsMessage.ActionFailed -> stringResource(R.string.flights_message_action_failed)
-        FlightsMessage.TrackingLimitReached -> stringResource(R.string.flights_message_tracking_limit)
+        FlightsMessage.TrackingLimitReached -> trackingLimitMessage()
     }
     val undoLabel = stringResource(R.string.flights_action_undo)
     val retryLabel = stringResource(R.string.action_retry)
+    // Pro tiers: the free plan's limit offers "Go Pro" (never in crew mode).
+    val goProLabel = stringResource(R.string.billing_settings_go_pro).takeIf { trackingLimitOffersPro() }
+    val paywall = LocalPaywallLauncher.current
     LaunchedEffect(message) {
         if (message == null || text == null) return@LaunchedEffect
         val undoable = message is FlightsMessage.Archived || message is FlightsMessage.Untracked
         // Offline and a failed refresh say what to do next: one "Try again" action.
         val retryable = message == FlightsMessage.Offline || message == FlightsMessage.RefreshFailed
+        val goPro = message == FlightsMessage.TrackingLimitReached && goProLabel != null
         val result = snackbars.showSnackbar(
             message = text,
             actionLabel = when {
                 undoable -> undoLabel
                 retryable -> retryLabel
+                goPro -> goProLabel
                 else -> null
             },
             // Long, not Short: the action must stay reachable for TalkBack and switch users.
-            duration = if (undoable || retryable) SnackbarDuration.Long else SnackbarDuration.Short,
+            duration = if (undoable || retryable || goPro) SnackbarDuration.Long else SnackbarDuration.Short,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            if (undoable) onUndo(message) else if (retryable) onRetry()
+            when {
+                undoable -> onUndo(message)
+                retryable -> onRetry()
+                goPro -> paywall.openPaywall()
+            }
         }
         onMessageShown(message)
     }
 }
+
+/** The free plan's tracking limit is an upsell: the user is not Pro and crew mode does not hide upsells. */
+@Composable
+internal fun trackingLimitOffersPro(): Boolean = !LocalProState.current.isPro && !LocalUpsellsHidden.current
+
+/**
+ * Restoring or re-tracking a flight hit the active-flight limit: "Free tracks 5 flights at a time" on the
+ * free plan, the archive-only text for Pro (anti-abuse cap) and in crew mode.
+ */
+@Composable
+internal fun trackingLimitMessage(): String =
+    if (trackingLimitOffersPro()) {
+        pluralStringResource(R.plurals.flights_message_tracking_limit_free, UserProfile.FREE_TRACKING_LIMIT, UserProfile.FREE_TRACKING_LIMIT)
+    } else {
+        stringResource(R.string.flights_message_tracking_limit)
+    }
 
 /** Scrollable so that pull-to-refresh also works on the empty list. */
 @Composable
