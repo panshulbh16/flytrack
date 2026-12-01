@@ -1,9 +1,21 @@
-# Passport v2 plan (from the owner's Flighty screen recording, 1 Dec 2026)
+# Air Time plan (from the owner's Flighty screen recording, 1 Dec 2026)
 
 The owner recorded a 19-second walk through Flighty's Passport tab and asked that every function in it
 is built in the next sprint. This file lists what the video shows, what Airbourne has today, and what to
 build. We build the same **functions** with our own design (Midnight & Pearl, system font): we do not copy
 Flighty's artwork, colours, layouts, wording or airline tail illustrations.
+
+## Name and look (owner decisions, 1 Dec 2026)
+
+- The feature is called **Air Time** in Airbourne ("Your Air Time: 11 days in the air"). The word
+  "Passport" is not used anywhere a user can see it: tab, screens, share cards, paywall, website, store text.
+  Existing user-facing "Passport" strings are renamed (English and Hindi) as the first task of this work;
+  internal names (`passport_core`, `feature/passport`, `PassportScreen.swift`) may stay.
+- Screen names: **Air Time** (tab), **Flight log** (past flights list), **Route map**, **Delay report**,
+  **Year in the air** (yearly share card).
+- Our own concept, no passport imagery at all: no passport-page header, no stamp, no machine-readable code
+  line, no "pass/pasaporte" wording. A clean flight-log look in Midnight & Pearl: big tabular numbers, a
+  route map, and a boarding-pass style share card.
 
 ## What the video shows
 
@@ -75,6 +87,9 @@ Flighty's artwork, colours, layouts, wording or airline tail illustrations.
 
 ## What to build (Sprint 2)
 
+First task
+- [ ] Rename every user-facing "Passport" to **Air Time** (apps en + hi, share cards, paywall lists, website, portfolio card, docs that users see). Add a guard test so the word does not come back. (S)
+
 Backend
 - [ ] `passport_core` additions: `long_haul` count (legs over 4,000 km or 6 h), `earth_laps`
       (distance / 40,075 km, one decimal), `aircraft_top` (model + count), `delayed` (count and percent of
@@ -87,19 +102,20 @@ Backend
       airline's main colour). No third-party logos until licensed. (S)
 
 Apps (iOS and Android, English + Hindi where shown)
-- [ ] Bottom navigation: My flights, Friends, Passport, plus a round Search/Add button; profile button
+- [ ] Bottom navigation: My flights, Friends, Air Time, plus a round Search/Add button; profile button
       with a menu (Edit profile, Manage friends, Settings). Share button per tab. (M)
 - [ ] Edit profile: display name and initials avatar. (S)
-- [ ] Passport tab: year chips (All-time + each year with flights); summary card with long-haul and
+- [ ] Air Time tab: year chips (All-time + each year with flights); summary card with long-haul and
       "x around the world"; delay card; most-flown aircraft card; rolling numbers on year change;
       per-card share. (M)
 - [ ] Past flights: grouped by year with counts, search, sort/group by Date, From, To, Airline, Aircraft,
       Registration; compact/comfortable toggle; airline monogram tiles. (M)
-- [ ] Passport details screen: route map of all flights (MapLibre / MapKit, our own style) with airport
-      dots and arcs per year, flags row for countries, stats block, member line; share as an image. (L)
+- [ ] Route map screen: map of all flights (MapLibre / MapKit, our own style) with airport dots and arcs
+      per year, flags row for countries, stats block, "flying with Airbourne since" line; share as a
+      boarding-pass style image. (L)
 - [ ] Delay report screen: percent delayed, hours lost counter, average delay, worst delay, airline
       ranking bar; share as an image. (M)
-- [ ] Globe view behind the Passport sheet: iOS MapKit globe (hybrid/imagery elevation) with route arcs;
+- [ ] Globe view behind the Air Time sheet: iOS MapKit globe (hybrid/imagery elevation) with route arcs;
       Android MapLibre globe projection, falling back to the flat route map on older devices. (L)
 - [ ] Empty states in the same friendly voice ("Let's fly somewhere", "Add friends' flights"). (S)
 - [ ] Promotion banner slot at the top of a tab, driven by `app_config` (off by default). (S)
@@ -107,7 +123,8 @@ Apps (iOS and Android, English + Hindi where shown)
 Exit criteria
 - Every item in sections A to E above has a working counterpart on both platforms, checked against the
   recording frame by frame.
-- Numbers on the Passport tab, the details screen and the delay report agree with `passport_core` for
+- Numbers on the Air Time tab, the route map screen and the delay report agree with `passport_core` for
   All-time and for each year, for a Pro user and a free user (12-month limit).
+- No user-facing text says "Passport" (guard test on both platforms and the website).
 - Share produces an image for the summary card, the route map and the delay report.
 - Reduce Motion / animator scale 0 turns the rolling numbers and the globe spin off.

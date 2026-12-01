@@ -119,7 +119,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 - [ ] [iOS][Android] Debug builds use staging with the mock provider. Release builds use prod. (S)
 - [ ] [CI] Nightly `supabase db dump` to an encrypted private Cloudflare R2 bucket. iOS Hindi check script. (S)
 
-- [ ] [Backend][iOS][Android] **Passport v2** (owner's Flighty recording, 1 Dec; full list and exit checks in `docs/PASSPORT_V2_PLAN.md`): bottom tabs + Search button + profile menu; year tabs; summary card with long-haul and "x around the world"; delay card and full Delay report (percent delayed, hours lost, worst delay, airline ranking); most-flown aircraft; Past flights with search, sort/group and density toggle; route map with flags; 3D globe; share images. (L)
+- [ ] [Backend][iOS][Android] **Air Time** (the stats and history feature, renamed from Passport; owner's Flighty recording, 1 Dec; full list and exit checks in `docs/AIR_TIME_PLAN.md`): rename every user-facing "Passport": bottom tabs + Search button + profile menu; year tabs; summary card with long-haul and "x around the world"; delay card and full Delay report (percent delayed, hours lost, worst delay, airline ranking); most-flown aircraft; Past flights with search, sort/group and density toggle; route map with flags; 3D globe; share images. (L)
 - [ ] [Backend][iOS][Android] Country setting and India-only Hindi/Hinglish (`docs/GLOBAL_COUNTRY.md`), global wording everywhere. (M)
 
 **Exit criteria**
