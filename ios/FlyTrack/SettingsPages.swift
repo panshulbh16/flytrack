@@ -143,7 +143,7 @@ struct SettingsScreen: View {
         case .travel:
             return shell.p3.crewMode ? String(localized: "Crew mode on") : String(localized: "Crew mode and planes near me")
         case .appearance:
-            return "\(appearanceName(appearance)) · \(appLanguageName)"
+            return appearanceName(appearance)
         }
     }
 
@@ -203,7 +203,7 @@ func settingsPageTitle(_ page: SettingsPage) -> String {
     case .imports: String(localized: "Imports & calendar")
     case .privacy: String(localized: "Friends & privacy")
     case .travel: String(localized: "Travel tools")
-    case .appearance: String(localized: "Appearance & language")
+    case .appearance: String(localized: "Appearance")
     }
 }
 
@@ -235,13 +235,6 @@ private func appearanceName(_ appearance: Appearance) -> String {
     }
 }
 
-/// The app's language in its own script ("English", "हिन्दी").
-private var appLanguageName: String {
-    let code = Bundle.main.preferredLocalizations.first ?? "en"
-    let locale = Locale(identifier: code)
-    return locale.localizedString(forLanguageCode: code)?.capitalized(with: locale) ?? code
-}
-
 // MARK: - subscreens
 
 struct SettingsPageScreen: View {
@@ -255,7 +248,6 @@ struct SettingsPageScreen: View {
     /// docs/UI_FRIENDLY_PASS.md 5: Sign out asks first (a guest loses their flights).
     @State private var confirmSignOut = false
     @AppStorage(Appearance.storageKey) private var appearance = Appearance.system
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         PaperScreen {
@@ -480,7 +472,7 @@ struct SettingsPageScreen: View {
         .listRowBackground(FlyColor.paperRaised)
     }
 
-    // MARK: Appearance & language
+    // MARK: Appearance
 
     @ViewBuilder
     private var appearanceSections: some View {
@@ -493,24 +485,6 @@ struct SettingsPageScreen: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             settingsFootnote(String(localized: "Light, dark, or follow your phone."))
-        }
-        .listRowBackground(FlyColor.paperRaised)
-        Section {
-            Button {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            } label: {
-                HStack {
-                    Text(String(localized: "App language"))
-                    Spacer()
-                    Text(verbatim: appLanguageName).foregroundStyle(FlyColor.muted)
-                }
-            }
-            .hitTarget()
-            NavigationLink(value: SettingsPage.alerts) {
-                Text(String(localized: "Language for alerts"))
-            }
-        } footer: {
-            Text(String(localized: "Opens your phone's settings"))
         }
         .listRowBackground(FlyColor.paperRaised)
     }

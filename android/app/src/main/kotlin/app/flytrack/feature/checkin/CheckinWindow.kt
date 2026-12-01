@@ -48,8 +48,9 @@ val Flight.checkinBaseDeparture: Instant? get() = estDep ?: schedDep
 
 /**
  * International when the two airports are in different time zones. The app has no airport
- * country, and for India-first traffic "same zone" is "same country" (every Indian airport is
- * Asia/Kolkata). Unknown zones count as international, which only makes the close earlier.
+ * country, so "same zone" stands in for "same country" (true for single-zone countries such as India;
+ * a domestic flight across zones counts as international). Unknown zones count as international. Both
+ * only make the close earlier.
  */
 val Flight.isInternationalForCheckin: Boolean
     get() {

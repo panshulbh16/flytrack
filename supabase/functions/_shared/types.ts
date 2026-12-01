@@ -218,8 +218,8 @@ export interface FlightRow {
   updated_at?: string;
 }
 
-/** Language of push texts (profiles.alert_language). Hinglish exists only for alerts. */
-export const ALERT_LANGUAGES = ["en", "hi", "hinglish"] as const;
+/** Language of push texts (profiles.alert_language). English only since 2026-12-01. */
+export const ALERT_LANGUAGES = ["en"] as const;
 export type AlertLanguage = typeof ALERT_LANGUAGES[number];
 
 /** One row of get_flight_recipients(). The language and quiet-hours fields come from profiles. */
@@ -229,7 +229,7 @@ export interface Recipient {
   notify_prefs: Record<string, boolean>;
   device_id: string;
   fcm_token: string;
-  alert_language?: AlertLanguage | string | null; // unknown values render in English
+  alert_language?: AlertLanguage | string | null; // always rendered in English, whatever an old row holds
   quiet_hours_enabled?: boolean | null;
   quiet_start?: string | null; // Postgres time, "23:00:00"
   quiet_end?: string | null; // "07:00:00"

@@ -1,5 +1,7 @@
 # Airbourne UI pass: "user friendly" (binding)
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+
 Status: binding for the two parallel builders (iOS, Android). Branch `feat/ui-lively`, on top of the Midnight & Pearl pass (`docs/UI_LIVELY_SPEC.md`).
 Where the two documents disagree, **this one wins**. Typography in `UI_LIVELY_SPEC.md` 2.2 has been rewritten to match section 1 below.
 
@@ -268,7 +270,7 @@ Hindi style: simple spoken Hindi in Devanagari. Common English loanwords stay in
 
 Rules for both builders:
 
-- **Android**: change the value in `values/strings_*.xml` **and** `values-hi/strings_*.xml`, keep the key name and placeholders. A new key goes in both locales. Run `python3 scripts/check-android-translations.py`: it must report 0 missing / 0 mismatched.
+- **Android**: change the value in `values/strings_*.xml`, keep the key name and placeholders. (English only since 2026-12-01: there is no `values-hi` and no translation check script.)
 - **iOS**: the key **is** the English text. To change English, add a new key (en entry when it has positional args, plus a `hi` `stringUnit` `translated`), switch every `String(localized:)` call site to it, then delete the old key **only if** a grep finds no other user. Keep the format: 2-space indent, `" : "`, case-insensitive alphabetical insertion, no trailing newline (`UI_LIVELY_SPEC.md` 10). Validate with `python3 -c "import json;json.load(open(p))"`. A hi-only change edits the hi value in place.
 - The same English text in two iOS catalogs (app, `FlightActivity`, `FlyTrackWidget`, `FlyTrackWatch`, `FlyTrackWatchComplication`) changes in **each** catalog that has it.
 
@@ -613,7 +615,7 @@ Each row below gets a footnote (iOS `Text(...).font(.footnote).foregroundStyle(m
 
 ## 9. Tests
 
-Android (`cd android && ./gradlew -I <mirror.init.gradle> --continue -q :app:testDebugUnitTest :app:assembleDebug`, then `python3 scripts/check-android-translations.py` → 0):
+Android (`cd android && ./gradlew -I <mirror.init.gradle> --continue -q :app:testDebugUnitTest :app:assembleDebug`):
 
 - `app/src/test/kotlin/app/flytrack/feature/onboarding/FirstRunTourTest.kt`: the table in 7.4 (seen → none; nil count → wait; count 3 → markSeenSilently; 0 + link → none; 0 → show), `tourPrimaryAction(0/1/2)`, `tourShowsSkip(0/1/2)`, `TOUR_PAGES == 3`.
 - `app/src/test/kotlin/app/flytrack/ui/FriendlyCopyTest.kt` (reads the files from the module directory):

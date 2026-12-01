@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -144,10 +143,9 @@ class FlightIntelViewModel @AssistedInject constructor(
 
     private suspend fun load(f: Flight) {
         val now = clock.now()
-        val language = predictionLanguage(Locale.getDefault().language)
         coroutineScope {
             val timeline = async { repository.timeline(flightId) }
-            val delay = async { if (f.isPredictionWindowOpen(now)) repository.delayPrediction(flightId, language) else null }
+            val delay = async { if (f.isPredictionWindowOpen(now)) repository.delayPrediction(flightId) else null }
             val gate = async { if (f.wantsGatePrediction()) repository.gatePrediction(flightId) else null }
             val taxiOut = async { if (f.wantsTaxiOut()) repository.taxiStats(f.depIata) else null }
             val taxiIn = async { if (f.wantsTaxiIn()) repository.taxiStats(f.arrIata) else null }

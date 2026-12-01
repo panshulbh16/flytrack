@@ -201,7 +201,7 @@ fun SettingsScreen(
     proSection: @Composable () -> Unit = {},
     /** Redeem a gift code, My gifts, Gift Pro (P4). */
     giftSection: @Composable () -> Unit = {},
-    /** Quiet hours and alert language (P2); stateful, so previews leave it empty. */
+    /** Quiet hours (P2); stateful, so previews leave it empty. */
     alertExtrasSection: @Composable () -> Unit = {},
     /** Calendar import, calendar feed, import by email, TripIt. */
     importsSection: @Composable () -> Unit = {},
@@ -291,10 +291,6 @@ fun SettingsScreen(
                             modifier = Modifier.padding(top = 8.dp),
                         )
                         Spacer(Modifier.height(8.dp))
-                    }
-                    SettingsGroup(null) {
-                        AppLanguageRow()
-                        SettingsLinkRow(stringResource(R.string.settings_alert_language_link)) { onOpenPage(SettingsPageKind.ALERTS) }
                     }
                 }
             }

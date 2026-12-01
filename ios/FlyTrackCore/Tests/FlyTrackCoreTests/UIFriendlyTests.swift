@@ -89,15 +89,6 @@ private let bannedEnglish = [
     #"following"#, #"provider"#, #"takeoff"#, #"cloud reading"#, #"anonymous account"#, #"\baircraft\b"#,
 ]
 
-/// Hindi words section 2 retires. iOS spells the taxi words with a space as well as a hyphen.
-private let bannedHindi = [
-    "पुशबैक", "टैक्सी-आउट", "टैक्सी आउट", "टैक्सी-इन", "टैक्सी इन", "टेल नंबर", "ICAO", "अकाउंट", "प्लेन", "सिंक", "फ़ीड",
-    "आर्काइव", "दिखावट", "क्लाउड",
-]
-
-/// Crew mode keeps "block time" in brackets (open issue U4).
-private let crewKeyPrefix = "For pilots and cabin crew:"
-
 /// Every `stringUnit` value under a localization, plural and device variations included.
 private func unitValues(_ node: Any?) -> [String] {
     guard let object = node as? [String: Any] else { return [] }
@@ -111,7 +102,8 @@ private struct CatalogEntry {
     let file: String
     let key: String
     let english: [String]
-    let hindi: [String]
+    /// The languages the entry has values for ("en" at most: the app is English only).
+    let languages: [String]
 }
 
 private func catalogEntries() throws -> [CatalogEntry] {
@@ -124,7 +116,7 @@ private func catalogEntries() throws -> [CatalogEntry] {
             let localizations = (value as? [String: Any])?["localizations"] as? [String: Any]
             entries.append(CatalogEntry(
                 file: url.deletingLastPathComponent().lastPathComponent, key: key,
-                english: [key] + unitValues(localizations?["en"]), hindi: unitValues(localizations?["hi"])
+                english: [key] + unitValues(localizations?["en"]), languages: (localizations ?? [:]).keys.sorted()
             ))
         }
     }
@@ -159,59 +151,57 @@ final class FriendlyCopyTests: XCTestCase {
         XCTAssertEqual(found, [], found.joined(separator: "\n"))
     }
 
-    func testHindiCopyUsesPlainWords() throws {
+    /// English only since 2026-12-01: no catalog carries another language, no Devanagari, no Hinglish lines.
+    func testTheAppIsEnglishOnly() throws {
         try requireSources()
         var found: [String] = []
+        for url in catalogs {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+            XCTAssertEqual(root["sourceLanguage"] as? String, "en", url.path)
+            if text.unicodeScalars.contains(where: { (0x0900...0x097F).contains($0.value) }) {
+                found.append("\(url.deletingLastPathComponent().lastPathComponent): Devanagari text")
+            }
+        }
         for entry in try catalogEntries() {
-            for text in entry.hindi {
-                for word in bannedHindi where text.contains(word) {
-                    found.append("\(entry.file): \"\(entry.key)\" uses \(word)")
-                }
-                if text.contains("ब्लॉक टाइम") && !entry.key.hasPrefix(crewKeyPrefix) {
-                    found.append("\(entry.file): \"\(entry.key)\" uses ब्लॉक टाइम outside crew mode")
-                }
+            for language in entry.languages where language != "en" {
+                found.append("\(entry.file): \"\(entry.key)\" has a \(language) value")
+            }
+            for text in entry.english where text.range(of: #"\b(karo|kiya hai|aapko|dekho)\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+                found.append("\(entry.file): \"\(entry.key)\" is not English")
             }
         }
         XCTAssertEqual(found, [], found.joined(separator: "\n"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: iosRoot.appendingPathComponent("FlyTrack/hi.lproj").path))
+        for file in ["FlyTrack/Info.plist", "FlyTrackWidget/Info.plist", "FlyTrackWatch/Info.plist", "FlyTrackWatchComplication/Info.plist"] {
+            let text = try String(contentsOf: iosRoot.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains("<string>en</string>"), file)
+            XCTAssertFalse(text.contains("<string>hi</string>"), file)
+        }
     }
 
-    func testTheNewWordsAreTranslated() throws {
+    func testTheNewWordsAreInTheCatalog() throws {
         try requireSources()
         let app = try catalogEntries().filter { $0.file == "FlyTrack" }
         let byKey = Dictionary(app.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        let expected: [String: String] = [
-            "Leaves the gate": "गेट से निकलेगी",
-            "Reached the gate": "गेट पर पहुँची",
-            "Where's my plane": "मेरा विमान कहाँ है",
-            "Tracking": "ट्रैक हो रही है",
-            "Stop tracking": "ट्रैक करना बंद करें",
-            "Update now": "अभी अपडेट करें",
-            "Read tickets online": "टिकट ऑनलाइन पढ़ें",
-            "Guest on this phone": "इस फ़ोन पर मेहमान",
-            "Appearance": "रूप",
-            "Try again": "फिर से कोशिश करें",
-            "Which flight do you want to track?": "आप कौन-सी फ़्लाइट ट्रैक करना चाहते हैं?",
-            "Add a flight": "फ़्लाइट जोड़ें",
-            "Skip": "छोड़ें",
-            "Next": "आगे",
-            "Plane": "विमान",
-            "Planes": "विमान",
-        ]
-        for (key, hindi) in expected {
-            XCTAssertEqual(byKey[key]?.hindi.first, hindi, key)
-        }
-        // The tour, confirmations and shared states all have Hindi.
+        // Section 2's words, the tour, confirmations and shared states.
         for key in [
+            "Leaves the gate", "Reached the gate", "Where's my plane", "Tracking", "Stop tracking", "Update now",
+            "Read tickets online", "Guest on this phone", "Appearance", "Try again", "Which flight do you want to track?",
+            "Add a flight", "Skip", "Next", "Plane", "Planes",
             "Type your flight number and date. Airbourne keeps an eye on it for you.",
             "Get alerts — gate, delay, belt", "Find my flights from your calendar", "Card %lld of %lld",
             "Stop tracking this flight?", "Sign out?", "Disconnect Gmail?", "Back to my flights",
             "You're offline. Connect to the internet and try again.",
             "Something went wrong on our side. Try again in a minute.",
         ] {
-            XCTAssertFalse(byKey[key]?.hindi.isEmpty ?? true, key)
+            XCTAssertNotNil(byKey[key], key)
         }
-        // The keys that styled one word differently are gone (one plain string each, so Hindi word order is free).
-        for key in ["Which flight are we %@?", "Is this %@?", "tracking", "your flight", "Aircraft", "We'll try again in a moment."] {
+        // The keys that styled one word differently are gone (one plain string each), and so is the language setting.
+        for key in [
+            "Which flight are we %@?", "Is this %@?", "tracking", "your flight", "Aircraft", "We'll try again in a moment.",
+            "Language for alerts", "App language", "Appearance & language",
+        ] {
             XCTAssertNil(byKey[key], key)
         }
     }

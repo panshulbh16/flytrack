@@ -97,10 +97,9 @@ targets:
       path: FlyTrack/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
-        # English and Hindi. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/{en,hi}.lproj/InfoPlist.strings.
+        # English only. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/en.lproj/InfoPlist.strings.
         CFBundleLocalizations:
           - en
-          - hi
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -233,7 +232,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
@@ -278,7 +276,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
     entitlements:
@@ -318,7 +315,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

@@ -401,6 +401,3 @@ fun AirportTrends.toUi(): TrendsUiModel? {
 
 /** Bar height 0..1 against [max]; early (negative) averages draw as 0. */
 fun barFraction(value: Int?, max: Int): Float = if (value == null || max <= 0) 0f else (value.coerceAtLeast(0).toFloat() / max).coerceIn(0f, 1f)
-
-/** "hi" for a Hindi phone, else English: the prediction labels exist in en, hi and hinglish. */
-fun predictionLanguage(languageTag: String?): String = if (languageTag?.lowercase()?.startsWith("hi") == true) "hi" else "en"

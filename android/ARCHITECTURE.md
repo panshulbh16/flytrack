@@ -858,7 +858,7 @@ Contracts other features can rely on (docs/P3_CONTRACTS.md A1, A3, B5, B6, B10, 
   INAPP, after logging RevenueCat in as the Supabase user; `NoopGiftStore` without a key). The paywall shows a "Get Pro | Gift Pro"
   tab row (`PaywallScreen(giftTab = …)`, hidden in crew mode; `GiftTabRequest.request()` opens it on the gift tab). After a
   purchase `GiftRepository.awaitNewCode` polls `my_gifts()` (~25 s) for the webhook's code, then `GiftCodeCard` offers
-  WhatsApp / Share / Copy (Hinglish + English text). `redeem_gift` normalises like the server and refreshes the profile on success.
+  WhatsApp / Share / Copy (English text). `redeem_gift` normalises like the server and refreshes the profile on success.
 * **Terminal maps (`feature/terminalmap`).** `TerminalMapRepository` reads `assets/terminal-maps/{IATA}.geojson` (parsed once per
   process); the style reads the asset directly (`asset://terminal-maps/…`). `AirportMapButtons` under the departure and arrival
   blocks of flight detail ("Terminal map" for airports with a file or in `PLANNED_AIRPORTS`, "Ground radar"). The user's gate

@@ -16,8 +16,7 @@
     <string name="friends_action_invite_more">Share…</string>
     <string name="friends_action_copy_code">Copy code</string>
     <string name="friends_action_enter_code">Have a code? Enter it</string>
-    <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". Both lines are sent together. -->
-    <string name="friends_invite_text_hinglish">Airbourne pe mujhe add karo, meri flights live dekho. Code: %1$s</string>
+    <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". -->
     <string name="friends_invite_text_english">Add me on Airbourne to follow my flights: Settings → Friends → Enter a code: %1$s</string>
     <string name="friends_invite_subject">See my flights on Airbourne</string>
     <string name="friends_invite_chooser">Invite a friend</string>

@@ -69,10 +69,10 @@ private struct PassportParams: Encodable {
     private enum CodingKeys: String, CodingKey { case p_year }
 }
 
-/// `profiles` quiet hours and `alert_language` (migration 15 column grants).
+/// `profiles` quiet hours (migration 15 column grants). `alert_language` is left alone: alerts are always English.
 @MainActor
 final class LiveAlertPrefs: AlertPrefsRepository {
-    private static let columns = "quiet_hours_enabled,quiet_start,quiet_end,quiet_tz,alert_language"
+    private static let columns = "quiet_hours_enabled,quiet_start,quiet_end,quiet_tz"
     private let stack: SupabaseStack
     init(stack: SupabaseStack) { self.stack = stack }
 
@@ -101,24 +101,6 @@ final class LiveAlertPrefs: AlertPrefsRepository {
             return .failure(.offline)
         } catch {
             return .failure(.failed)
-        }
-    }
-
-    /// The contract's default for a profile that never chose: Hindi when the phone's language is Hindi. Written once
-    /// per install, only while the server still has the column default `en`, so a later choice is never overwritten.
-    func applyDeviceDefaultOnce(defaults: UserDefaults = .standard) async {
-        let key = "alert_language_default_applied"
-        guard !defaults.bool(forKey: key) else { return }
-        let language = defaultAlertLanguage(deviceLanguage: Locale.preferredLanguages.first)
-        guard language != .en else {
-            defaults.set(true, forKey: key)
-            return
-        }
-        guard case .success(let prefs?) = await load() else { return }
-        if prefs.language == .en, case .success = await save(.language(language), deviceTz: TimeZone.current.identifier) {
-            defaults.set(true, forKey: key)
-        } else if prefs.language != .en {
-            defaults.set(true, forKey: key)
         }
     }
 }

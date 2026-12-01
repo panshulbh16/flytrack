@@ -24,16 +24,11 @@ fun shareUrl(baseUrl: String, token: String): String {
 }
 
 /**
- * The message sent to WhatsApp or the share sheet: the Hinglish line, then the English line with
- * the link. Both templates take `%1$s` carrier, `%2$s` number, `%3$s` departure IATA, `%4$s`
+ * The message sent to WhatsApp or the share sheet, with the link. The template takes `%1$s` carrier, `%2$s` number, `%3$s` departure IATA, `%4$s`
  * arrival IATA and `%5$s` the url (strings_share.xml).
  */
-fun shareMessage(hinglishTemplate: String, englishTemplate: String, flight: ShareFlight, url: String): String {
-    val args = arrayOf(flight.carrierIata, flight.flightNumber, flight.depIata, flight.arrIata, url)
-    val hinglish = String.format(Locale.ROOT, hinglishTemplate, *args).trim()
-    val english = String.format(Locale.ROOT, englishTemplate, *args).trim()
-    return listOf(hinglish, english).filter { it.isNotEmpty() }.joinToString("\n")
-}
+fun shareMessage(template: String, flight: ShareFlight, url: String): String =
+    String.format(Locale.ROOT, template, flight.carrierIata, flight.flightNumber, flight.depIata, flight.arrIata, url).trim()
 
 /** A link is ready: the screen builds the localised text and hands it to [target]. */
 data class ShareRequest(val flight: ShareFlight, val url: String, val target: ShareTarget)

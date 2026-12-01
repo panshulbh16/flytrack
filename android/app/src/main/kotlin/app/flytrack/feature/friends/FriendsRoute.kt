@@ -95,7 +95,6 @@ fun FriendsRoute(onEnterCode: () -> Unit, onBack: () -> Unit) {
 @Composable
 private fun InviteShareEffect(request: InviteShareRequest?, onHandled: (InviteShareRequest) -> Unit) {
     val context = LocalContext.current
-    val hinglish = stringResource(R.string.friends_invite_text_hinglish)
     val english = stringResource(R.string.friends_invite_text_english)
     val subject = stringResource(R.string.friends_invite_subject)
     val chooserTitle = stringResource(R.string.friends_invite_chooser)
@@ -107,7 +106,7 @@ private fun InviteShareEffect(request: InviteShareRequest?, onHandled: (InviteSh
         if (target == null) {
             copyText(context, copyLabel, code, R.string.friends_code_copied)
         } else {
-            val text = inviteMessage(hinglish, english, code)
+            val text = inviteMessage(english, code)
             if (!shareFlightText(context, text, subject, chooserTitle, target)) {
                 Toast.makeText(context, R.string.share_message_no_app, Toast.LENGTH_LONG).show()
             }
@@ -329,12 +328,8 @@ private fun sinceText(since: Instant): String = FlightTimeFormat.fullDate(Flight
 @Composable
 fun friendName(displayName: String?): String = displayName ?: stringResource(R.string.friends_name_fallback)
 
-/** The invite text: Hinglish line, then English line. Templates take `%1$s` = the code ("ABCD-EFGH"). */
-fun inviteMessage(hinglishTemplate: String, englishTemplate: String, code: String): String =
-    listOf(hinglishTemplate, englishTemplate)
-        .map { String.format(java.util.Locale.ROOT, it, code).trim() }
-        .filter { it.isNotEmpty() }
-        .joinToString("\n")
+/** The invite text. The template takes `%1$s` = the code ("ABCD-EFGH"). */
+fun inviteMessage(template: String, code: String): String = String.format(java.util.Locale.ROOT, template, code).trim()
 
 @Preview(showBackground = true, heightDp = 900)
 @Composable

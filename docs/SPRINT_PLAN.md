@@ -1,5 +1,7 @@
 # Airbourne sprint plan (Dec 2026 to Mar 2027), reviewed version
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+
 ## What I changed from the draft, and why
 
 I checked the draft against the repo (read only) and the four audits. These are the changes that matter most.

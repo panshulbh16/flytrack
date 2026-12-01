@@ -1,5 +1,7 @@
 # Airbourne UI pass: "lively + premium" spec (binding)
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+
 Status: binding for the two parallel builders (iOS, Android). Branch `feat/ui-lively`.
 Inputs: owner screenshots 14-17, the four audit lenses (visual, UX, motion, premium) and the owner follow-up.
 
@@ -659,7 +661,7 @@ Server-like items (build with `TimelineItem` / `TimelineStep`, then `timelineRow
 
 Commands:
 
-- Android: `cd android && ./gradlew -I /tmp/claude-0/-home-user/a05ceee5-e4ef-5f64-9183-cd14abd4f310/scratchpad/mirror.init.gradle --continue -q :app:testDebugUnitTest :app:assembleDebug`, then `python3 scripts/check-android-translations.py` from the repo root.
+- Android: `cd android && ./gradlew -I /tmp/claude-0/-home-user/a05ceee5-e4ef-5f64-9183-cd14abd4f310/scratchpad/mirror.init.gradle --continue -q :app:testDebugUnitTest :app:assembleDebug`. (The translation check script was removed with Hindi on 2026-12-01.)
 - iOS: no toolchain here. Put the logic in FlyTrackCore, write the XCTests, and self-review for Swift 6 strict concurrency (all new core types `Sendable`, no `@MainActor` in core) and iOS 26 API availability (`.sensoryFeedback`, `.contentTransition(.numericText())`, and `TimelineView(.animation(minimumInterval:))` are fine on iOS 17+). Validate every `.xcstrings` with `python3 -c "import json;json.load(open(p))"`.
 
 ---

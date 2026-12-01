@@ -549,25 +549,13 @@ export async function emailTicketText(e: InboundEmail): Promise<string> {
 
 // ---- push ("Added 2 flights from your email") ----------------------------------------------------------
 
-export function importPushText(count: number, lang: string | null | undefined): { title: string; body: string } {
+/** Always English; `lang` is accepted and ignored (old profiles may still hold "hi" or "hinglish"). */
+export function importPushText(count: number, _lang?: string | null): { title: string; body: string } {
   const one = count === 1;
-  switch (lang) {
-    case "hi":
-      return {
-        title: "ईमेल से फ़्लाइट जोड़ी गई",
-        body: `आपके ईमेल से ${count} फ़्लाइट ${one ? "जोड़ी गई" : "जोड़ी गईं"}`,
-      };
-    case "hinglish":
-      return {
-        title: "Email se flight add hui",
-        body: `Aapke email se ${count} ${one ? "flight" : "flights"} add ho gayi`,
-      };
-    default:
-      return {
-        title: "Flights added from email",
-        body: `Added ${count} ${one ? "flight" : "flights"} from your email`,
-      };
-  }
+  return {
+    title: "Flights added from email",
+    body: `Added ${count} ${one ? "flight" : "flights"} from your email`,
+  };
 }
 
 /** kind="import": a visible, non-urgent notification; tapping opens the first added flight. */

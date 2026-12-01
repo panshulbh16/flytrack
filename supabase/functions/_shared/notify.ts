@@ -46,8 +46,8 @@ function tagGroup(t: EventType): string {
 export type { Tz };
 
 /**
- * Title and body of one alert in the recipient's language (profiles.alert_language).
- * Templates live in alert-text.ts; every event type has one in en, hi and hinglish.
+ * Title and body of one alert. Templates live in alert-text.ts and are English only; `lang`
+ * (profiles.alert_language) is accepted and ignored so old rows and callers keep working.
  */
 export function renderEvent(e: FlightEvent, tz: Tz, lang: AlertLanguage | string | null = "en"): { title: string; body: string } {
   return renderAlert(e, tz, lang);
@@ -140,7 +140,7 @@ function apnsSync(collapse: string, extra: Record<string, string>): Record<strin
  * services itself → the user sees the gate change even if our app is dead.
  */
 export interface AlertOptions {
-  /** profiles.alert_language of the recipient; unknown → English. */
+  /** profiles.alert_language of the recipient. Ignored: alerts are always English. */
   lang?: AlertLanguage | string | null;
   /** The recipient is inside their quiet hours (see quiet-hours.ts). Only info alerts get quieter. */
   quiet?: boolean;

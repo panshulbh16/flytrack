@@ -346,7 +346,7 @@ do $$ declare n int; r record; begin
     assert r.user_id = '00000000-0000-0000-0000-0000000097b1', 'friend row is B';
     assert r.friend_name = 'Asha', 'friend_name is the tracker''s name';
     assert r.is_pro = false and r.notify_prefs = '{}'::jsonb, 'friend rows are never Pro';
-    assert r.alert_language = 'hi' and r.quiet_hours_enabled, 'the friend''s own language and quiet hours';
+    assert r.alert_language = 'en' and r.quiet_hours_enabled, 'language is always en; the friend''s own quiet hours';
   end loop;
   -- E tracks the flight AND is Asha's friend: one tracker row, no friend row
   assert (select count(*) from public.get_flight_recipients('97979797-0000-0000-0000-000000000001')

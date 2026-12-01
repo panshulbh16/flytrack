@@ -195,11 +195,9 @@ private fun GiftOptionCard(option: GiftOption, selected: Boolean, enabled: Boole
 fun GiftCodeCard(code: String, onStartOver: (() -> Unit)?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val description = stringResource(R.string.gift_cd_code, code.toList().joinToString(" "))
-    val hinglish = stringResource(R.string.gift_share_hinglish, code)
-    val english = stringResource(R.string.gift_share_english, code)
+    val text = stringResource(R.string.gift_share_english, code)
     val subject = stringResource(R.string.gift_share_subject)
     val chooser = stringResource(R.string.gift_share_chooser)
-    val text = "$hinglish\n$english"
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,

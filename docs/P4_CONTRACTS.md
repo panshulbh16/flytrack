@@ -1,5 +1,7 @@
 # P4 contracts: the last Flighty features
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+
 Renamed to Airbourne on 2026-12-01; old names below are historical.
 
 P4 builds four features: radar, TripIt sync, Gift Pro and terminal maps. Android Auto and CarPlay stay out: both stores only accept certain app types (navigation, media, messaging, parking/charging, weather) and would reject a flight tracker. Alerts already reach the car screen through the phone.

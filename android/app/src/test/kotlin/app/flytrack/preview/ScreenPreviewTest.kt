@@ -89,7 +89,6 @@ import app.flytrack.feature.passport.PassportUiState
 import app.flytrack.feature.passport.TopRoute
 import app.flytrack.feature.passport.WorstDelay
 import app.flytrack.feature.settings.AccountUi
-import app.flytrack.feature.settings.AlertLanguage
 import app.flytrack.feature.settings.AlertPrefs
 import app.flytrack.feature.settings.AlertPrefsContent
 import app.flytrack.feature.settings.AlertPrefsUiState
@@ -283,10 +282,10 @@ class ScreenPreviewTest {
             alertExtrasSection = {
                 AlertPrefsContent(
                     state = AlertPrefsUiState(
-                        prefs = AlertPrefs(quietHoursEnabled = true, quietStart = LocalTime.of(23, 0), quietEnd = LocalTime.of(7, 0), language = AlertLanguage.HINGLISH),
+                        prefs = AlertPrefs(quietHoursEnabled = true, quietStart = LocalTime.of(23, 0), quietEnd = LocalTime.of(7, 0)),
                         loading = false,
                     ),
-                    onQuietEnabled = {}, onQuietStart = {}, onQuietEnd = {}, onLanguage = {},
+                    onQuietEnabled = {}, onQuietStart = {}, onQuietEnd = {},
                 )
             },
         )
@@ -318,18 +317,6 @@ class ScreenPreviewTest {
             PreviewFlights.listState(),
             FriendsFlightsUiState(friendFlightCards(friendFlights, NOW)),
         )
-    }
-
-    // ---- 9. Hindi -------------------------------------------------------------------------------------
-
-    @Test
-    @Config(qualifiers = "hi-$PHONE_W-h1550dp-xxhdpi")
-    fun flightsListHindi() = shoot("09-flights-list-hindi") { FlightsList(PreviewFlights.listState()) }
-
-    @Test
-    @Config(qualifiers = "hi-$PHONE_W-h3850dp-xxhdpi")
-    fun flightDetailHindi() = shoot("09b-flight-detail-hindi", owner = detailViewModels(pro = false)) {
-        Detail(PreviewFlights.detail(), checkin())
     }
 
     // ---- helpers --------------------------------------------------------------------------------------

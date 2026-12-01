@@ -13,6 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import java.text.Normalizer
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -115,12 +116,19 @@ private val COMBINING_MARKS = Regex("[\\u0300-\\u036f]")
 
 /**
  * Airports for the picker's query: an exact IATA code first, then airports whose city starts with the
- * query, then whose city or name contains it (Indian airports first within each group, as the app is
- * India-first). A blank query lists the Indian airports. At most [limit] results.
+ * query, then whose city or name contains it (airports in [homeCountry] first within each group). A
+ * blank query lists the airports of [homeCountry], or every airport by city when it has none. At most
+ * [limit] results.
+ *
+ * @param homeCountry the traveller's country as the catalogue names it ("India", "United States");
+ *   by default the country of the phone's region.
  */
-fun AirportList.search(query: String, limit: Int = 30): List<CatalogAirport> {
+fun AirportList.search(query: String, limit: Int = 30, homeCountry: String? = deviceCountryName()): List<CatalogAirport> {
     val q = foldForSearch(query.trim())
-    if (q.isEmpty()) return airports.filter { it.country == HOME_COUNTRY }.sortedBy { it.city }.take(limit)
+    if (q.isEmpty()) {
+        val home = airports.filter { it.country == homeCountry }
+        return home.ifEmpty { airports }.sortedBy { it.city }.take(limit)
+    }
     val exact = if (q.length == 3) this[q.uppercase()] else null
     val ranked = airports.asSequence()
         .filter { it !== exact }
@@ -134,7 +142,7 @@ fun AirportList.search(query: String, limit: Int = 30): List<CatalogAirport> {
                 q.length <= 3 && a.iata.startsWith(q.uppercase()) -> 3
                 else -> return@mapNotNull null
             }
-            Triple(rank, if (a.country == HOME_COUNTRY) 0 else 1, a)
+            Triple(rank, if (a.country == homeCountry) 0 else 1, a)
         }
         .sortedWith(compareBy({ it.first }, { it.second }, { it.third.city }, { it.third.iata }))
         .map { it.third }
@@ -143,4 +151,6 @@ fun AirportList.search(query: String, limit: Int = 30): List<CatalogAirport> {
     return listOfNotNull(exact) + ranked.take(limit - (if (exact != null) 1 else 0))
 }
 
-private const val HOME_COUNTRY = "India"
+/** The English name of the phone's region ("IN" → "India"), which is how the catalogue names countries; null when unset. */
+fun deviceCountryName(locale: Locale = Locale.getDefault()): String? =
+    locale.country.takeIf { it.isNotEmpty() }?.let { Locale("", it).getDisplayCountry(Locale.ENGLISH) }?.takeIf { it.isNotBlank() }

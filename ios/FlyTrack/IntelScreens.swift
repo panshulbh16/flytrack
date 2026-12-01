@@ -129,10 +129,7 @@ final class FlightIntelStore {
         self.flightId = flightId
         flights = shell.flights
         clock = shell.clock
-        model = FlightIntelModel(
-            flightId: flightId, source: shell.intel,
-            language: predictionLanguage(preferredLanguages: Bundle.main.preferredLocalizations)
-        )
+        model = FlightIntelModel(flightId: flightId, source: shell.intel)
         model.onChange = { [weak self] in self?.state = $0 }
     }
 

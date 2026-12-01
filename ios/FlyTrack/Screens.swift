@@ -694,7 +694,7 @@ struct AddFlightScreen: View {
             } header: {
                 VStack(alignment: .leading, spacing: 4) {
                     FlyCaption(text: "\(query.flight) · \(FlightTimeFormat.weekdayDayMonth(query.date))")
-                    // One plain string, so Hindi word order is free (docs/UI_FRIENDLY_PASS.md 3.6).
+                    // One plain string per case (docs/UI_FRIENDLY_PASS.md 3.6).
                     Group {
                         if legs.count == 1 {
                             Text(String(localized: "Is this your flight?"))
@@ -1449,11 +1449,10 @@ enum WhatsApp {
     }
 }
 
-/// Hinglish line first, then the English line with the link (P1 contract section 2).
+/// One line with the link (P1 contract section 2).
 private func composeShareText(_ ready: FlightShareReady) -> String {
     let f = ready.flight
     return shareMessage(lines: [
-        String(localized: "Meri flight live track karo: \(f.carrierIata) \(f.flightNumber) \(f.depIata)→\(f.arrIata)"),
         String(localized: "Track my flight \(f.carrierIata) \(f.flightNumber) \(f.depIata)→\(f.arrIata) live: \(ready.url)"),
     ])
 }
