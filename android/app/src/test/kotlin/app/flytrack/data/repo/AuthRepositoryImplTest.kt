@@ -22,9 +22,14 @@ class AuthRepositoryImplTest {
     private val scope = TestScope()
     private var localDataWipes = 0
 
+    private var wipeFails = false
+
     private fun repo(gateway: FakeAuthGateway) = AuthRepositoryImpl(
         gateway = gateway,
-        localUserData = { localDataWipes++ },
+        localUserData = {
+            localDataWipes++
+            if (wipeFails) error("gmail revoke failed")
+        },
         scope = scope.backgroundScope,
         io = UnconfinedTestDispatcher(scope.testScheduler),
     )
@@ -173,6 +178,77 @@ class AuthRepositoryImplTest {
         assertEquals(AuthResult.Success, repo.signOut())
 
         assertEquals(1, gateway.signOuts)
+        assertEquals(1, localDataWipes)
+        assertEquals("anon-1", repo.currentUserId)
+    }
+
+    // ---- account deletion (launch core B.5) -------------------------------------------------------
+
+    @Test
+    fun `after a deletion the dead session is dropped without a server sign-out and a guest session starts`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        val repo = repo(gateway)
+
+        assertEquals(AuthResult.Success, repo.resetAfterAccountDeletion())
+
+        assertEquals("the server would only refuse a sign-out of a deleted user", 0, gateway.signOuts)
+        assertEquals(1, gateway.localClears)
+        assertEquals(1, localDataWipes)
+        assertEquals("anon-1", repo.currentUserId)
+    }
+
+    @Test
+    fun `the local wipe happens even when the new guest session cannot be started`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        gateway.failure = BackendException.Network(IOException("offline"))
+        val repo = repo(gateway)
+
+        assertEquals(AuthResult.Offline, repo.resetAfterAccountDeletion())
+
+        assertEquals(1, localDataWipes)
+        assertNull("the old user is gone from this phone", repo.currentUserId)
+        // The next call that needs a session creates the guest.
+        gateway.failure = null
+        assertEquals(AuthResult.Success, repo.ensureSignedIn())
+        assertEquals("anon-1", repo.currentUserId)
+    }
+
+    @Test
+    fun `a session the server renews is alive, one it refuses is gone, and offline cannot tell`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        val repo = repo(gateway)
+        assertEquals(true, repo.sessionStillValid())
+        assertEquals(1, gateway.refreshes)
+
+        gateway.sessionRevoked = true
+        assertEquals(false, repo.sessionStillValid())
+
+        gateway.sessionRevoked = false
+        gateway.failure = BackendException.Network(IOException("offline"))
+        assertNull(repo.sessionStillValid())
+        gateway.failure = BackendException.Http(503, null, "busy")
+        assertNull("a busy server is not a refusal", repo.sessionStillValid())
+        gateway.failure = BackendException.Http(429, null, "slow down")
+        assertNull(repo.sessionStillValid())
+        assertEquals("checking never creates a user", 0, gateway.anonymousSignIns)
+        assertEquals(TestData.USER_ID, repo.currentUserId)
+    }
+
+    @Test
+    fun `no session on the phone means there is no account left to protect`() = scope.runTest {
+        val gateway = FakeAuthGateway()
+        assertEquals(false, repo(gateway).sessionStillValid())
+        assertEquals(0, gateway.anonymousSignIns)
+    }
+
+    @Test
+    fun `a failing part of the wipe still leaves the phone with a fresh guest session`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        val repo = repo(gateway)
+        wipeFails = true
+
+        assertEquals(AuthResult.Success, repo.resetAfterAccountDeletion())
+
         assertEquals(1, localDataWipes)
         assertEquals("anon-1", repo.currentUserId)
     }

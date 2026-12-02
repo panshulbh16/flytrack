@@ -131,6 +131,16 @@ import dagger.hilt.android.internal.builders.ViewModelComponentBuilder
 import dagger.hilt.internal.GeneratedComponent
 import dagger.hilt.internal.GeneratedComponentManager
 import java.lang.reflect.Proxy
+import app.flytrack.feature.account.DeleteAccountProblem
+import app.flytrack.feature.account.DeleteAccountScreen
+import app.flytrack.feature.account.DeleteAccountUiState
+import app.flytrack.feature.airtime.FlightLogDensity
+import app.flytrack.feature.forwarding.EmailForwardingScreen
+import app.flytrack.feature.forwarding.ForwardingConfirmation
+import app.flytrack.feature.forwarding.ForwardingImport
+import app.flytrack.feature.forwarding.ForwardingUiState
+import app.flytrack.feature.status.ProviderState
+import app.flytrack.feature.status.ProviderStatusBanner
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
@@ -294,6 +304,67 @@ class ScreenPreviewTest {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
         }
+    }
+
+    // ---- Launch core: density, paused lookups, delete account, import by email ------------------------
+
+    @Test
+    fun flightLogCompact() = shoot("05d-flight-log-compact", pro = PRO) { FlightLog(FlightLogDensity.COMPACT) }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
+    fun addFlightLookupsPaused() = shoot("06c-add-flight-lookups-paused") {
+        val state = addFlightState().copy(flightInput = "6E 2341", normalisedFlight = "6E 2341", search = SearchUiState.ProviderBudget)
+        AddFlightScreen(state = state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1300dp-xxhdpi")
+    fun deleteAccount() = shoot("07c-delete-account") { DeleteAccount() }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1300dp-xxhdpi")
+    fun deleteAccountDark() = shoot("07c-delete-account-dark", dark = true) { DeleteAccount() }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1900dp-xxhdpi")
+    fun emailForwarding() = shoot("07d-import-by-email", pro = PRO) { Forwarding() }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1900dp-xxhdpi")
+    fun emailForwardingDark() = shoot("07d-import-by-email-dark", dark = true, pro = PRO) { Forwarding() }
+
+    @Test
+    fun providerStatusNotice() = shoot("01c-live-updates-paused") {
+        androidx.compose.foundation.layout.Column {
+            ProviderStatusBanner(ProviderState.LIMITED)
+            ProviderStatusBanner(ProviderState.PAUSED)
+        }
+    }
+
+    @Composable
+    private fun DeleteAccount() {
+        DeleteAccountScreen(
+            state = DeleteAccountUiState(confirmText = "DELETE", showSubscriptionNotice = true, ownsFamily = true, problem = DeleteAccountProblem.FAILED),
+            onBack = {}, onConfirmTextChange = {}, onDelete = {}, onDialogConfirm = {}, onDialogDismiss = {}, onManageSubscription = {},
+        )
+    }
+
+    @Composable
+    private fun Forwarding() {
+        EmailForwardingScreen(
+            state = ForwardingUiState.Ready(
+                address = "trips+ab3kq7mz2x@in.airbourne.voylark.com",
+                confirmation = ForwardingConfirmation(12, "123456789", "https://mail-settings.google.com/mail/vf-example", "as•••@gmail.com"),
+                imports = listOf(
+                    ForwardingImport(88, Instant.parse("2026-12-05T09:00:11Z"), "example.com", "added", 2, null),
+                    ForwardingImport(87, Instant.parse("2026-12-04T19:00:11Z"), "example.org", "no_flights", 0, null),
+                    ForwardingImport(86, Instant.parse("2026-12-03T09:00:11Z"), "example.net", "error", 0, "search_provider_budget"),
+                ),
+            ),
+            onBack = {}, onRetry = {},
+            now = Instant.parse("2026-12-05T10:00:00Z"),
+        )
     }
 
     // ---- 6. Add flight --------------------------------------------------------------------------------
@@ -480,7 +551,7 @@ class ScreenPreviewTest {
     }
 
     @Composable
-    private fun FlightLog() {
+    private fun FlightLog(density: FlightLogDensity = FlightLogDensity.COMFORTABLE) {
         val page = samplePastFlights
         FlightLogScreen(
             state = FlightLogUiState(
@@ -490,6 +561,7 @@ class ScreenPreviewTest {
             chips = airTimeState(sampleAirTime).chips(isPro = true),
             onBack = {}, onSelectYear = {}, onQueryChange = {}, onSortChip = {}, onRefresh = {}, onLoadMore = {}, onRetryMore = {},
             onOpenFlight = {}, onAddFlight = {}, onUpgrade = {},
+            density = density, showDensityToggle = true,
         )
     }
 

@@ -351,6 +351,9 @@ function harness(over: Partial<InboundDeps> = {}, opts: {
       return Promise.resolve();
     },
     log: (msg, extra) => h.logs.push(JSON.stringify({ msg, ...extra })),
+    // This file exercises the import machinery and the model path. The rule parsers, which run first in
+    // production, have their own tests (ticket-rules.test.ts, email-cloudflare.test.ts) on the same fixtures.
+    rules: () => null,
     ...over,
   };
   return h;

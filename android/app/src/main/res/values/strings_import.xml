@@ -27,4 +27,7 @@
     <string name="scan_not_a_boarding_pass">That barcode is not a boarding pass.</string>
     <string name="scan_unavailable">The barcode scanner isn\'t available right now. Try importing the ticket instead.</string>
     <string name="scan_choose_flight">This boarding pass has several flights. Choose one.</string>
+
+    <!-- Launch core A.9: a bulk import stopped because flight lookups are paused on the server. -->
+    <string name="import_budget_notice">We couldn\'t check the rest right now. Try again later.</string>
 </resources>

@@ -1,3 +1,4 @@
+import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
 import type { FlightKey, FlightSnapshot, FlightStatus, LivePosition } from "../types.ts";
 import { type AircraftInfo, type FlightDataProvider, ProviderError, type ProviderCallInfo } from "./provider.ts";
 
@@ -242,17 +243,42 @@ export class MockProvider implements FlightDataProvider {
   readonly name = "mock";
   readonly supportsWebhooks = false;
   onCall?: (info: ProviderCallInfo) => void;
-  calls = 0;
+  beforeCall?: (info: { endpoint: string; ctx: ProviderCallContext | null }) => Promise<BudgetDecision | void>;
+  /** Set on a scoped view; null on the provider itself. */
+  ctx: ProviderCallContext | null = null;
+  lastDecision: BudgetDecision | null = null;
+  /** Shared by the provider and all its scoped views. */
+  private readonly counter = { calls: 0 };
 
   constructor(private readonly now: () => Date = () => new Date()) {}
 
-  private record(endpoint: string) {
-    this.calls++;
-    this.onCall?.({ endpoint, status: 200, units: 1, durationMs: 0 });
+  /** Requests "sent" (a request refused by beforeCall is not one). */
+  get calls(): number {
+    return this.counter.calls;
+  }
+  set calls(n: number) {
+    this.counter.calls = n;
   }
 
-  getFlight(key: FlightKey): Promise<FlightSnapshot[]> {
-    this.record("flight_by_number");
+  /** Same provider, requests carry `ctx` (see AeroDataBoxProvider.scoped). */
+  scoped(ctx: ProviderCallContext): MockProvider {
+    const view = Object.create(this) as MockProvider;
+    view.ctx = ctx;
+    view.lastDecision = null;
+    return view;
+  }
+
+  /** The budget gate first (it may throw), exactly as the real adapter does before each HTTP request. */
+  private async record(endpoint: string): Promise<void> {
+    const ctx = this.ctx;
+    const decision = await this.beforeCall?.({ endpoint, ctx });
+    if (decision) this.lastDecision = decision;
+    this.counter.calls++;
+    this.onCall?.({ endpoint, status: 200, units: 1, durationMs: 0, ctx, reservedUnits: decision?.units ?? 0 });
+  }
+
+  async getFlight(key: FlightKey): Promise<FlightSnapshot[]> {
+    await this.record("flight_by_number");
     const n = Number.parseInt(key.number, 10);
     const now = this.now().getTime();
     let snaps: FlightSnapshot[] = [];
@@ -269,8 +295,8 @@ export class MockProvider implements FlightDataProvider {
     return Promise.resolve(snaps);
   }
 
-  getFlightsByRegistration(reg: string, date: string): Promise<FlightSnapshot[]> {
-    this.record("flight_by_registration");
+  async getFlightsByRegistration(reg: string, date: string): Promise<FlightSnapshot[]> {
+    await this.record("flight_by_registration");
     const m = /^VT-M(\d{4})$/.exec(reg);
     if (!m) return Promise.resolve([]);
     const n = Number(m[1]);
@@ -286,13 +312,13 @@ export class MockProvider implements FlightDataProvider {
     return Promise.resolve(legs);
   }
 
-  getAirportDepartures(
+  async getAirportDepartures(
     iata: string,
     fromLocal: string,
     toLocal: string,
     _opts?: { signal?: AbortSignal },
   ): Promise<FlightSnapshot[]> {
-    this.record("airport_departures");
+    await this.record("airport_departures");
     const from = parseLocalIst(fromLocal), to = parseLocalIst(toLocal);
     if (from == null || to == null || to < from) {
       return Promise.reject(new ProviderError("bad local time range", null, false));
@@ -312,8 +338,8 @@ export class MockProvider implements FlightDataProvider {
     return Promise.resolve(out);
   }
 
-  getAircraft(reg: string): Promise<AircraftInfo | null> {
-    this.record("aircraft_by_registration");
+  async getAircraft(reg: string): Promise<AircraftInfo | null> {
+    await this.record("aircraft_by_registration");
     const r = reg.trim().toUpperCase();
     if (!/^[A-Z0-9-]{2,10}$/.test(r)) return Promise.resolve(null);
     const first = Date.parse(`${MOCK_AIRCRAFT.firstFlightDate}T00:00:00Z`);

@@ -1,5 +1,6 @@
 package app.flytrack.feature.flights
 
+import app.flytrack.feature.status.ProviderStatusNotice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,5 +45,7 @@ fun FlightDetailRoute(
         onCabinChange = viewModel::onCabinChange,
         onShare = viewModel::share,
         onShareHandled = viewModel::shareHandled,
+        // Launch core A.9: asked when the detail opens (at most once per ten minutes per app session).
+        notice = { ProviderStatusNotice() },
     )
 }

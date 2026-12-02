@@ -22,7 +22,7 @@ Deno.test("parse-ticket asks Haiku with no thinking and ignores instructions in 
   const bodies: string[] = [];
   const fetchImpl = (async (_url: string | URL | Request, init?: RequestInit) => {
     bodies.push(String(init?.body ?? ""));
-    return anthropic('{"pnr":"ABC123","flights":[{"flight":"6E 2341","date":"2026-11-25","from":"DEL","to":"BOM"}]}');
+    return await Promise.resolve(anthropic('{"pnr":"ABC123","flights":[{"flight":"6E 2341","date":"2026-11-25","from":"DEL","to":"BOM"}]}'));
   }) as typeof fetch;
 
   const d = deps(fetchImpl);
@@ -49,7 +49,9 @@ Deno.test("parse-ticket falls back to Sonnet when Haiku is overloaded", async ()
     const model = JSON.parse(String(init?.body)).model as string;
     models.push(model);
     if (model === HAIKU) return new Response("overloaded", { status: 529 });
-    return anthropic('{"pnr":null,"flights":[{"flight":"ai-101a","date":"2026-12-02","from":"del","to":"bom"}]}');
+    return await Promise.resolve(
+      anthropic('{"pnr":null,"flights":[{"flight":"ai-101a","date":"2026-12-02","from":"del","to":"bom"}]}'),
+    );
   }) as typeof fetch;
 
   const result = await parseTicket(deps(fetchImpl), "user-1", "Air India AI 101A");
@@ -62,7 +64,7 @@ Deno.test("parse-ticket drops flights the parser rejects and does not call the m
   let called = false;
   const fetchImpl = (async () => {
     called = true;
-    return anthropic("{}");
+    return await Promise.resolve(anthropic("{}"));
   }) as typeof fetch;
   const limited = await parseTicket(deps(fetchImpl, { usedToday: () => Promise.resolve(20) }), "user-1", "6E 2341");
   assertEquals(limited, { ok: false, error: "rate_limited" });

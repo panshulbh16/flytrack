@@ -10,7 +10,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SearchError } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
-import { cors, json, log } from "../_shared/http.ts";
+import { budgetResponse, cors, json, log } from "../_shared/http.ts";
 import { type RouteCacheEntry, type RouteSearchStore, searchRoute } from "../_shared/route-search.ts";
 import { saveLegsBulk } from "./save-legs.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
@@ -23,6 +23,7 @@ const STATUS: Record<SearchError["code"], number> = {
   rate_limited: 429,
   not_found: 404,
   provider_error: 502,
+  provider_budget: 503,
 };
 
 Deno.serve(async (req) => {
@@ -55,6 +56,7 @@ Deno.serve(async (req) => {
     return json({ error: "bad_input", message: "JSON body required" }, 400);
   }
 
+  let settle: (() => Promise<void>) | undefined;
   try {
     const db = serviceClient();
     const limit = user.is_anonymous ? 10 : 30; // same daily quota as search-flight
@@ -86,7 +88,8 @@ Deno.serve(async (req) => {
       saveLegs: (rows) => saveLegsBulk(db, rows),
     };
 
-    const deps = buildDeps({ userId: user.id });
+    const deps = buildDeps({ userId: user.id, budgetClass: "route_search" });
+    settle = deps.settle;
     if (deps.provider.name === "unconfigured") {
       // Hosted project without real flight data: never show the mock's invented flights.
       return json({ error: "not_configured", message: NOT_CONFIGURED_MESSAGE }, 503);
@@ -98,12 +101,17 @@ Deno.serve(async (req) => {
       airline: body.airline ?? null,
       limit: body.limit ?? null,
       offset: body.offset ?? null,
-    }, { startedAt });
+    }, { startedAt, userId: user.id });
     const res = await searchResponse(db, user.id, page.rows);
     return json({ ...res, total: page.total, next_offset: page.nextOffset });
   } catch (e) {
-    if (e instanceof SearchError) return json({ error: e.code, message: e.message }, STATUS[e.code]);
+    if (e instanceof SearchError) {
+      if (e.code === "provider_budget") return budgetResponse(e.message, e.retryAfterS);
+      return json({ error: e.code, message: e.message }, STATUS[e.code]);
+    }
     log("route search failed", { error: String(e) });
     return json({ error: "internal" }, 500);
+  } finally {
+    await settle?.().catch(() => {}); // the breaker reports and the cost-log rows of this request
   }
 });

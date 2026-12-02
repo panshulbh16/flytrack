@@ -10,7 +10,7 @@ import { SearchError, searchFlight } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
 import { searchPastFlight } from "../_shared/past-search.ts";
-import { cors, json, log } from "../_shared/http.ts";
+import { budgetResponse, cors, json, log } from "../_shared/http.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
 import { searchResponse } from "./respond.ts";
@@ -21,6 +21,7 @@ const STATUS: Record<SearchError["code"], number> = {
   rate_limited: 429,
   not_found: 404,
   provider_error: 502,
+  provider_budget: 503,
 };
 
 Deno.serve(async (req) => {
@@ -45,10 +46,12 @@ Deno.serve(async (req) => {
     return json({ error: "bad_input", message: "JSON body required" }, 400);
   }
 
+  let settle: (() => Promise<void>) | undefined;
   try {
     const db = serviceClient();
     const limit = user.is_anonymous ? 10 : 30; // anonymous accounts are cheap to create → lower limit
-    const deps = buildDeps({ userId: user.id });
+    const deps = buildDeps({ userId: user.id, budgetClass: "search" });
+    settle = deps.settle;
     if (deps.provider.name === "unconfigured") {
       // Hosted project without real flight data: never show the mock's invented flights.
       return json({ error: "not_configured", message: NOT_CONFIGURED_MESSAGE }, 503);
@@ -70,8 +73,13 @@ Deno.serve(async (req) => {
 
     return json(await searchResponse(db, user.id, rows));
   } catch (e) {
-    if (e instanceof SearchError) return json({ error: e.code, message: e.message }, STATUS[e.code]);
+    if (e instanceof SearchError) {
+      if (e.code === "provider_budget") return budgetResponse(e.message, e.retryAfterS);
+      return json({ error: e.code, message: e.message }, STATUS[e.code]);
+    }
     log("search failed", { error: String(e) });
     return json({ error: "internal" }, 500);
+  } finally {
+    await settle?.().catch(() => {}); // the breaker report and the cost-log row of this request
   }
 });

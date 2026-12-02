@@ -29,7 +29,7 @@ export async function buildTripItDeps(): Promise<TripItDeps> {
       return data === true;
     },
     async search(userId, flight, date) {
-      const deps = buildDeps({ userId });
+      const deps = buildDeps({ userId, budgetClass: "search" });
       deps.repo = withSearchQuota(deps.repo, async () => {
         const { data, error } = await db.rpc("reserve_search_quota", { p_user: userId, p_limit: SEARCH_LIMIT });
         if (error) throw new Error(`reserve_search_quota: ${error.message}`);
@@ -44,6 +44,8 @@ export async function buildTripItDeps(): Promise<TripItDeps> {
       } catch (e) {
         if (e instanceof SearchError) return { ok: false, error: e.code };
         throw e;
+      } finally {
+        await deps.settle?.().catch(() => {});
       }
     },
     async track(userId, flightId) {

@@ -99,4 +99,41 @@ class DataStoreSettingsStoreTest {
         store.setAppearance(Appearance.SYSTEM)
         assertEquals(Appearance.SYSTEM, store.appearance.first())
     }
+
+    // ---- launch core: flight log density (D1) and the account-deletion wipe (B.5) ------------------
+
+    @Test
+    fun `flight log density is unset by default, stored and removable`() = scope.runTest {
+        val file = File(folder.root, "density.preferences_pb")
+        val store = store(file)
+        assertNull(store.flightLogDensity.first())
+        store.setFlightLogDensity("compact")
+        assertEquals("compact", store.flightLogDensity.first())
+        store.setFlightLogDensity(null)
+        assertNull(store.flightLogDensity.first())
+    }
+
+    @Test
+    fun `clearing user preferences keeps only what belongs to the phone`() = scope.runTest {
+        val store = store()
+        store.setCloudTicketParsingConsent(true)
+        store.setFlightLogDensity("compact")
+        store.setGmailAccountEmail("someone@example.com")
+        store.setGmailAutoCheck(false)
+        store.setAppearance(Appearance.DARK)
+        store.setFirstRunTourSeen(true)
+        store.setNotificationPermissionAsked(true)
+        store.setLastDeviceRegistration(DeviceRegistration("token-1", "guest-2"))
+
+        store.clearUserPreferences()
+
+        assertFalse(store.cloudTicketParsingConsent.first())
+        assertNull("the density key is cleared (D1)", store.flightLogDensity.first())
+        assertNull(store.gmailAccountEmail.first())
+        assertTrue("back to the default", store.gmailAutoCheck.first())
+        assertEquals(Appearance.DARK, store.appearance.first())
+        assertTrue(store.firstRunTourSeen.first())
+        assertTrue(store.notificationPermissionAsked.first())
+        assertEquals("the new session's push registration stays", DeviceRegistration("token-1", "guest-2"), store.lastDeviceRegistration.first())
+    }
 }

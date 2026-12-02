@@ -297,12 +297,12 @@ begin
            jsonb_build_object('month', y || '-01', 'flights', 2)), format('by_month %s', p -> 'by_month');
   assert p ->> 'first_flight_date' = (y - 2) || '-02-02', format('first %s', p ->> 'first_flight_date');
   -- the whole answer: the 19 old keys and the 11 new ones, nothing else
-  assert (select array_agg(k order by k) from jsonb_object_keys(p) k)
+  assert (select array_agg(k order by k collate "C") from jsonb_object_keys(p) k)
        = array['airborne_minutes', 'aircraft', 'aircraft_top', 'airline_delay', 'airlines', 'airports', 'avg_delay_min',
                'block_minutes', 'by_month', 'co2_kg', 'co2_method', 'countries', 'delay', 'delayed', 'distance_km',
                'earth_laps', 'first_flight_date', 'flights', 'locked_years', 'long_haul', 'longest', 'member_since',
                'pro_limited', 'routes', 'routes_total', 'scope', 'sources', 'top_route', 'year', 'years'],
-    format('keys %s', (select array_agg(k order by k) from jsonb_object_keys(p) k));
+    format('keys %s', (select array_agg(k order by k collate "C") from jsonb_object_keys(p) k));
 
   -- S2 / S3 / S4
   assert jsonb_typeof(p -> 'long_haul') = 'number' and (p ->> 'long_haul')::int = 1, format('long_haul %s', p -> 'long_haul');
@@ -365,7 +365,7 @@ declare
 begin
   -- S14: defaults; the two calendar legs that are tracked flights (a6, a7) are not listed
   r := public.my_past_flights();
-  assert (select array_agg(k2 order by k2) from jsonb_object_keys(r) k2)
+  assert (select array_agg(k2 order by k2 collate "C") from jsonb_object_keys(r) k2)
        = array['groups', 'has_more', 'hidden', 'limit', 'offset', 'pro_limited', 'q', 'rows', 'scope', 'sort', 'total',
                'visible_from', 'year'], 'answer keys';
   assert r ->> 'scope' = 'all' and r -> 'year' = 'null'::jsonb and r ->> 'sort' = 'date_desc' and r -> 'q' = 'null'::jsonb
@@ -551,7 +551,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000042c1"}';
 do $$ declare j jsonb; r jsonb; begin
   j := public.friend_passport('00000000-0000-0000-0000-0000000042a1');
-  assert (select array_agg(k order by k) from jsonb_object_keys(j) k)
+  assert (select array_agg(k order by k collate "C") from jsonb_object_keys(j) k)
        = array['airlines', 'airports', 'countries', 'country_codes', 'display_name', 'distance_km', 'flights', 'friend_id',
                'longest', 'pro_limited', 'scope', 'year'], format('friend keys %s', j);
   assert not j ?| array['long_haul', 'earth_laps', 'aircraft_top', 'delayed', 'avg_delay_min', 'airline_delay', 'routes',

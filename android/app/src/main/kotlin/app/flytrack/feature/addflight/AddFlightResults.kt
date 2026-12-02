@@ -109,6 +109,12 @@ internal fun SearchOutcome(
                 )
             }
 
+            SearchUiState.ProviderBudget -> ErrorState(
+                title = stringResource(R.string.addflight_budget_title),
+                message = stringResource(R.string.addflight_budget_message),
+                onRetry = onRetry,
+            )
+
             SearchUiState.ProviderError -> ErrorState(
                 title = stringResource(R.string.addflight_provider_error_title),
                 message = stringResource(R.string.addflight_provider_error_message),

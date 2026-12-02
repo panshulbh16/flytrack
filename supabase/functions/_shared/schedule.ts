@@ -22,6 +22,12 @@ export interface ScheduleContext {
   errorCount: number;
   /** Row is polled only because it is the INBOUND aircraft of a Pro-tracked flight (no own trackers). */
   inboundOnly?: boolean;
+  /**
+   * Budget pressure (docs/LAUNCH_CORE_SPEC.md A.4): the cadence minutes are multiplied by this (default 1).
+   * Applied after the band-boundary clamp; the hard stops still win; never more than 12 hours from now.
+   * Error back-off and inbound-only rows are not stretched.
+   */
+  stretch?: number;
 }
 
 const MIN = 60_000;
@@ -108,7 +114,7 @@ export function nextPollAt(s: FlightSnapshot, ctx: ScheduleContext): Date | null
   if (ctx.errorCount > 0) {
     // exponential backoff 1,2,4,8,15 min — but never longer than the normal cadence would be
     const backoff = Math.min(2 ** (ctx.errorCount - 1), 15);
-    const normal = nextPollAt(s, { ...ctx, errorCount: 0 });
+    const normal = nextPollAt(s, { ...ctx, errorCount: 0, stretch: 1 });
     const t = now + backoff * MIN;
     return normal ? new Date(Math.min(t, normal.getTime())) : new Date(t);
   }
@@ -156,6 +162,19 @@ export function nextPollAt(s: FlightSnapshot, ctx: ScheduleContext): Date | null
 
   if (minutes == null) return null;
   if (ctx.changedThisPoll && !lite) minutes = Math.min(minutes, CADENCE.burst);
+  const stretch = ctx.stretch != null && Number.isFinite(ctx.stretch) && ctx.stretch > 1 ? ctx.stretch : 1;
+  if (stretch > 1) {
+    const plain = minutes;
+    let stretched = Math.min(plain * stretch, MAX_POLL_AFTER_LAST_KNOWN_H * 60);
+    // A stretched wait never jumps over the hard stop: the last look happens no later than it would have.
+    if (Number.isFinite(lastKnown)) {
+      stretched = Math.min(stretched, (lastKnown + MAX_POLL_AFTER_LAST_KNOWN_H * H - now) / MIN);
+    }
+    // In the air: never sleep past the expected arrival, so "landed" is not hours late under pressure.
+    const airborne = !s.actArr && (s.actDep != null || ["departed", "en_route", "approaching", "diverted"].includes(s.status));
+    if (airborne && arr != null && arr > now) stretched = Math.min(stretched, (arr - now) / MIN);
+    minutes = Math.max(plain, stretched); // stretching never shortens a wait
+  }
   if (ctx.webhookActive && !ctx.changedThisPoll) {
     // Webhooks are best-effort: keep polling, but 2x slower (hot windows max 5 min).
     minutes = minutes <= 5 ? Math.min(minutes * 2, 5) : minutes * 2;

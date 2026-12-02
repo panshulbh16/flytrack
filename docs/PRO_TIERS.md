@@ -1,6 +1,6 @@
 # Airbourne Pro tiers: free vs Pro (owner-approved split)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",
 `docs/P3_CONTRACTS.md`, migration 21). Nothing here is live yet.
@@ -352,24 +352,24 @@ iOS: `TrackProblem.limitReached(limit:, proLimit:)` already has `proLimit` (non-
 `AddFlightModel.swift:76,508-515`; `RouteSearch.swift:301-302` passes `proLimit: nil`; fix it to use the same helper). Text in
 `trackText` (`Screens.swift:1644`) and `RouteSearchViews.swift:166`.
 
-| Android key (new unless noted) | English | Hindi |
-|---|---|---|
-| `addflight_limit_free_title` (plurals, %1$d) | one: "You're tracking %1$d flight" · other: "You're tracking %1$d flights" | one: "आप %1$d फ़्लाइट ट्रैक कर रहे हैं" · other: "आप %1$d फ़्लाइट्स ट्रैक कर रहे हैं" |
-| `addflight_limit_free_message` (plurals, %1$d) | other: "The free plan follows up to %1$d upcoming flights at a time. A slot opens when a flight lands or you archive it. Go Pro to track all your trips." (one: same with "flight") | other: "फ़्री प्लान में एक साथ %1$d आने वाली फ़्लाइट्स तक ट्रैक होती हैं। किसी फ़्लाइट के लैंड होने या उसे आर्काइव करने पर जगह खाली हो जाती है। अपनी सभी ट्रिप्स ट्रैक करने के लिए Pro लें।" |
-| `billing_action_see_plans` (existing) | "See Pro plans" | "Pro प्लान देखें" |
-| `addflight_limit_action` (existing) | "Go to my flights" | "मेरी फ़्लाइट्स पर जाएँ" |
+| Android key (new unless noted) | English |
+|---|---|
+| `addflight_limit_free_title` (plurals, %1$d) | one: "You're tracking %1$d flight" · other: "You're tracking %1$d flights" |
+| `addflight_limit_free_message` (plurals, %1$d) | other: "The free plan follows up to %1$d upcoming flights at a time. A slot opens when a flight lands or you archive it. Go Pro to track all your trips." (one: same with "flight") |
+| `billing_action_see_plans` (existing) | "See Pro plans" |
+| `addflight_limit_action` (existing) | "Go to my flights" |
 
 iOS keys (English = key): `"You're tracking %lld flights"`, `"The free plan follows up to %lld upcoming flights at a time. A slot opens when a flight lands or you archive it. Go Pro to track all your trips."`,
-plus the existing `"See Pro plans"`. Hindi values as above. One plural-variant entry in the xcstrings for `%lld`, as the file already does
+plus the existing `"See Pro plans"`. One plural-variant entry in the xcstrings for `%lld`, as the file already does
 for other counts.
 
 ### 4.2 Flights list and flight detail (un-archive, track from a share link)
 
-| Key | English | Hindi |
-|---|---|---|
-| Android `flights_message_tracking_limit_free` (plurals, %1$d) | "Free tracks %1$d flights at a time. Archive one or go Pro." | "फ़्री प्लान में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। कोई एक आर्काइव करें या Pro लें।" |
-| Android snackbar action: `billing_settings_go_pro` (existing, "Go Pro") | — | existing |
-| iOS `detailMessage(.trackingLimitReached)` (`Screens.swift:1208`): new key `"Free tracks %lld flights at a time. Archive one or go Pro."` | same | same |
+| Key | English |
+|---|---|
+| Android `flights_message_tracking_limit_free` (plurals, %1$d) | "Free tracks %1$d flights at a time. Archive one or go Pro." |
+| Android snackbar action: `billing_settings_go_pro` (existing, "Go Pro") | — |
+| iOS `detailMessage(.trackingLimitReached)` (`Screens.swift:1208`): new key `"Free tracks %lld flights at a time. Archive one or go Pro."` | same |
 
 Android: `FlightsRoute.kt:241` and `FlightDetailScreen.kt:224` pick the free text when not Pro. `FlightsSnackbar`
 (`FlightsRoute.kt:244-253`) gets `actionLabel = Go Pro` for that message (it already supports an action) and opens the paywall.
@@ -389,12 +389,12 @@ Logic (both apps, FlyTrackCore / `CalendarBulk.kt`):
    surface (Android `ProUpsell`-style `Surface`, iOS existing notice) with the copy below.
 4. Past flights → logbook, unchanged and never counted.
 
-| Key | English | Hindi |
-|---|---|---|
-| Android `calendarimport_status_needs_pro` / iOS `"Free plan is full. Go Pro to track this one."` | "Free plan is full. Go Pro to track this one." | "फ़्री प्लान भर गया है। इसे ट्रैक करने के लिए Pro लें।" |
-| Android `calendarimport_free_limit_title` (plurals %1$d = waiting rows) / iOS `"%lld flights not tracked yet"` | one: "%1$d flight not tracked yet" · other: "%1$d flights not tracked yet" | one: "%1$d फ़्लाइट अभी ट्रैक नहीं हुई" · other: "%1$d फ़्लाइट्स अभी ट्रैक नहीं हुईं" |
-| Android `calendarimport_free_limit_body` (plurals %1$d = limit) / iOS `"The free plan tracks %lld upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands."` | as key | "फ़्री प्लान में एक साथ %1$d आने वाली फ़्लाइट्स ट्रैक होती हैं, इसलिए हम वहीं रुक गए। बाकी अभी ट्रैक करने के लिए Pro लें, या किसी फ़्लाइट के लैंड होने के बाद फिर आएँ।" |
-| action: `billing_action_see_plans` / `"See Pro plans"` | existing | existing |
+| Key | English |
+|---|---|
+| Android `calendarimport_status_needs_pro` / iOS `"Free plan is full. Go Pro to track this one."` | "Free plan is full. Go Pro to track this one." |
+| Android `calendarimport_free_limit_title` (plurals %1$d = waiting rows) / iOS `"%lld flights not tracked yet"` | one: "%1$d flight not tracked yet" · other: "%1$d flights not tracked yet" |
+| Android `calendarimport_free_limit_body` (plurals %1$d = limit) / iOS `"The free plan tracks %lld upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands."` | as key |
+| action: `billing_action_see_plans` / `"See Pro plans"` | existing |
 
 Wiring: `CalendarImportBanner.kt:237`, `CalendarImportRoute.kt:375`, `CalendarImportViewModel.kt:181-215`,
 `CalendarBulk.kt:130-175`. iOS: `CalendarBulk.swift:24,35,120-180,215-226`, `CalendarImportScreens.swift:333,485`,
@@ -403,9 +403,9 @@ Wiring: `CalendarImportBanner.kt:237`, `CalendarImportRoute.kt:375`, `CalendarIm
 
 ### 4.4 Settings: free-plan line (replaces "track as many flights as you like")
 
-| Key | English | Hindi |
-|---|---|---|
-| Android `billing_settings_free_plan` (new, %1$d; **delete** `billing_settings_free_unlimited` in `values` and `values-hi`) / iOS replace the `Screens.swift:1226` key | "Free plan: up to %1$d upcoming flights at a time, with all core alerts. Pro tracks all your trips, updates faster and adds the live notification, Where's my plane and delay predictions." (iOS: "…the Live Activity, Where's my plane…") | "फ़्री प्लान: एक साथ %1$d आने वाली फ़्लाइट्स तक, सभी ज़रूरी अलर्ट के साथ। Pro में आपकी सभी ट्रिप्स ट्रैक होती हैं, अपडेट जल्दी मिलते हैं, और लाइव नोटिफ़िकेशन, 'मेरा विमान कहाँ है' और देरी का अनुमान भी मिलते हैं।" (iOS: "…Live Activity, …") |
+| Key | English |
+|---|---|
+| Android `billing_settings_free_plan` (new, %1$d; **delete** `billing_settings_free_unlimited` in `values` and `values-hi`) / iOS replace the `Screens.swift:1226` key | "Free plan: up to %1$d upcoming flights at a time, with all core alerts. Pro tracks all your trips, updates faster and adds the live notification, Where's my plane and delay predictions." (iOS: "…the Live Activity, Where's my plane…") |
 
 Also update the stale code comments that say "unlimited" (`UserProfile.kt:34-37`, `AddFlightUiState.kt:138-141`,
 `AddFlightResults.kt:424`, `PaywallScreen.kt:186`, `strings_billing.xml:72`, `Model.swift:427-428`,
@@ -416,13 +416,13 @@ Also update the stale code comments that say "unlimited" (`UserProfile.kt:34-37`
 Order: Track every trip · Faster updates · Where's my plane (existing) · Late-aircraft alerts (existing) ·
 Live notification / Live Activity (existing) · Delay predictions · Family sharing (iOS existing, Android new) · And more.
 
-| Android key | English title / body | Hindi title / body |
-|---|---|---|
-| `billing_benefit_trips_title` / `_body` (%1$d) | "Track every trip" / "Free follows %1$d flights at a time. Pro follows all of them." | "हर ट्रिप ट्रैक करें" / "फ़्री में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। Pro में सभी।" |
-| `billing_benefit_fast_title` / `_body` | "Faster updates" / "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner." | "तेज़ अपडेट" / "Pro उड़ान और लैंडिंग के आसपास हर कुछ मिनट में आपकी फ़्लाइट जाँचता है, ताकि गेट और बेल्ट के अलर्ट जल्दी मिलें।" |
-| `billing_benefit_predict_title` / `_body` | "Delay predictions" / "How late your flight is likely to be, and when you will really land." | "देरी का अनुमान" / "आपकी फ़्लाइट कितनी लेट हो सकती है, और आप असल में कब पहुँचेंगे।" |
-| `billing_benefit_family_title` / `_body` | "Family sharing" / "On a yearly plan, share Pro with up to five family members." (iOS existing key) | "फ़ैमिली शेयरिंग" / "सालाना प्लान पर, Pro को परिवार के पाँच सदस्यों तक के साथ शेयर करें।" (use the iOS hi value if it already exists) |
-| `billing_benefit_more_title` / `_body` | "And more" / "When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import." | "और भी बहुत कुछ" / "कब निकलें, कनेक्शन में मदद, एयरपोर्ट ट्रेंड्स, टर्मिनल मैप, रडार, विमान बदलने के अलर्ट, पूरा पासपोर्ट और ईमेल से इम्पोर्ट।" |
+| Android key | English title / body |
+|---|---|
+| `billing_benefit_trips_title` / `_body` (%1$d) | "Track every trip" / "Free follows %1$d flights at a time. Pro follows all of them." |
+| `billing_benefit_fast_title` / `_body` | "Faster updates" / "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner." |
+| `billing_benefit_predict_title` / `_body` | "Delay predictions" / "How late your flight is likely to be, and when you will really land." |
+| `billing_benefit_family_title` / `_body` | "Family sharing" / "On a yearly plan, share Pro with up to five family members." (iOS existing key) |
+| `billing_benefit_more_title` / `_body` | "And more" / "When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import." |
 
 iOS: the same English strings as keys in `PaywallScreen.swift:53-60` (icons: `list.bullet`, `bolt`, `chart.line.uptrend.xyaxis`,
 `ellipsis.circle`). The "Track every trip" body uses `%lld`. Prices still come from the stores (₹499/mo, ₹4,999/yr and the ₹99

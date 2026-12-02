@@ -13,6 +13,8 @@ import app.flytrack.feature.social.SocialSettingsPart
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -122,6 +126,7 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
         },
         onSignInWithGoogle = viewModel::signInWithPendingGoogle,
         onSignOut = viewModel::signOut,
+        onDeleteAccount = navigator::openDeleteAccount,
         onAlertGroup = viewModel::setAlertGroup,
         onCloudConsent = viewModel::setCloudConsent,
         onOpenNotifications = viewModel::openNotificationSettings,
@@ -181,6 +186,8 @@ fun SettingsScreen(
     onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
     onAlertGroup: (AlertGroup, Boolean) -> Unit,
+    /** Opens the Delete account screen (launch core B.5). */
+    onDeleteAccount: () -> Unit = {},
     onCloudConsent: (Boolean) -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenCriticalChannel: () -> Unit,
@@ -239,7 +246,7 @@ fun SettingsScreen(
                 null -> SettingsTopLevel(state, summary, appearance, onOpenPage)
                 SettingsPageKind.ACCOUNT -> {
                     SettingsGroup(stringResource(R.string.settings_section_account)) {
-                        AccountSection(state, onLinkGoogle, onSignInWithGoogle, onSignOut)
+                        AccountSection(state, onLinkGoogle, onSignInWithGoogle, onSignOut, onDeleteAccount)
                     }
                     SettingsGroup(null) { proSection() }
                     SettingsGroup(null) { giftSection() }
@@ -322,6 +329,7 @@ private fun AccountSection(
     onLinkGoogle: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
 ) {
     Text(
         text = accountText(state.account),
@@ -385,6 +393,33 @@ private fun AccountSection(
                 },
                 onDismiss = { confirmSignOut = false },
             )
+        }
+        // The last row of the section. Guests and signed-in accounts alike; never without a backend
+        // (the account is then NotConfigured and this block is not drawn).
+        if (showsDeleteAccount(state.account)) {
+            accountIdOf(state.account)?.let { id ->
+                Spacer(Modifier.height(8.dp))
+                SelectionContainer {
+                    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                        Text(
+                            text = stringResource(R.string.settings_account_id),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = id,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            TextButton(
+                onClick = onDeleteAccount,
+                enabled = !state.linking,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+            ) { Text(stringResource(R.string.settings_delete_account)) }
         }
     }
 }

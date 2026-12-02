@@ -90,6 +90,46 @@ final class LiveAuthRepository: AuthRepository {
         }
     }
 
+    /// Account deletion (docs/LAUNCH_CORE_SPEC.md B.5): asks the server whether the stored session can still be
+    /// renewed. True = the account still exists; false = the server refuses the session (the user is gone); nil =
+    /// cannot tell right now (offline, server trouble). Never creates a user.
+    func sessionStillValid() async -> Bool? {
+        guard let client = stack.client else { return nil }
+        // No session on this phone at all: there is nothing left that could be an account.
+        guard client.auth.currentSession != nil else { return false }
+        do {
+            _ = try await client.auth.refreshSession()
+            return true
+        } catch is URLError {
+            return nil
+        } catch let error as AuthError {
+            // A deleted user's refresh token is gone, so the server answers `refresh_token_not_found`. supabase-swift
+            // 2.55.7 then drops the stored session itself and throws `.sessionMissing` (not `.api`): that is the
+            // clearest "gone" there is.
+            if case .sessionMissing = error { return false }
+            // Only a clear refusal of the session counts as "gone". A busy or broken server does not.
+            if case .api(_, _, _, let response) = error {
+                let status = response.statusCode
+                return (400...499).contains(status) && status != 408 && status != 429 ? false : nil
+            }
+            return nil
+        } catch {
+            return nil
+        }
+    }
+
+    /// The server has deleted this account. Drops the stored session, wipes all locally cached user data exactly as
+    /// `signOut()` does, and starts a fresh guest session. The wipe always happens; the result only says whether the
+    /// new guest session could be started (`ensureSignedIn()` starts it later otherwise).
+    func resetAfterAccountDeletion() async -> AuthResult {
+        guard let client = stack.client else { return .notConfigured }
+        // The local session is removed before the SDK tells the server, and the server's refusal of a deleted
+        // user's token is not an error for it; any other failure here must not stop the wipe.
+        try? await client.auth.signOut(scope: .local)
+        await wipeUserData()
+        return await ensureSignedIn()
+    }
+
     private func google(idToken: String, nonce: String?, link: Bool) async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
         let credentials = OpenIDConnectCredentials(provider: .google, idToken: idToken, nonce: nonce)
@@ -356,18 +396,11 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
         }
     }
 
+    /// The error answer of `search-flight` / `search-route`; the mapping is `searchFailureResult` in FlyTrackCore.
     func searchFailure(_ error: FunctionsError) -> SearchResult {
         guard case .httpError(let status, let data) = error else { return .providerError }
         let body = (try? JSONDecoder().decode(FunctionErrorBody.self, from: data))
-        if body?.error == "not_found" { return .notFound }
-        if body?.error == "rate_limited" || status == 429 { return .rateLimited }
-        if body?.error == "bad_input" {
-            let message = body?.message ?? ""
-            if message.localizedCaseInsensitiveContains("date") { return .badInput(.date) }
-            if message.localizedCaseInsensitiveContains("flight") { return .badInput(.flightNumber) }
-            return .badInput(.other)
-        }
-        return .providerError
+        return searchFailureResult(status: status, code: body?.error, message: body?.message)
     }
 }
 

@@ -27,6 +27,9 @@ public enum SearchResult: Sendable, Equatable {
     case found([Flight])
     case notFound
     case rateLimited
+    /// The server's shared flight-data budget is paused for searches (`provider_budget`, HTTP 503;
+    /// docs/LAUNCH_CORE_SPEC.md A.9). Nothing the user did and not their own limit: worth trying again later.
+    case providerBudget
     case badInput(BadInputReason)
     case providerError
     case offline

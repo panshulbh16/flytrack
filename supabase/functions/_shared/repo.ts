@@ -15,6 +15,9 @@ export interface ProviderCallLog {
   durationMs: number;
   flightId?: string | null;
   userId?: string | null;
+  /** Budget class the request was reserved under, and the units reserved (migration 43). */
+  budgetClass?: string | null;
+  reservedUnits?: number | null;
 }
 
 export interface PushLogRow {

@@ -34,15 +34,19 @@ struct RouteSearchSection: View {
 
     var body: some View {
         Section {
-            airportButton(.from, code: store.state.from)
-            HStack {
-                Spacer()
+            HStack(spacing: 12) {
+                VStack(spacing: 0) {
+                    airportButton(.from, code: store.state.from)
+                    Divider()
+                    airportButton(.to, code: store.state.to)
+                }
                 Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") { store.model.swap() }
                     .labelStyle(.iconOnly)
-                    .hitTarget()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                     .disabled(store.state.isTracking)
             }
-            airportButton(.to, code: store.state.to)
+            .buttonStyle(.borderless)
             DatePicker(String(localized: "Date"), selection: Binding(
                 get: { store.state.date.startOfDayUTC() },
                 set: { store.model.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
@@ -119,6 +123,13 @@ struct RouteSearchSection: View {
             }
         case .notFound: Text(String(localized: "No departures found for that day."))
         case .rateLimited: Text(String(localized: "You've used today's searches. Linking Google raises the limit."))
+        case .providerBudget:
+            // Launch core A.9: lookups are paused on the server. The Search departures button above tries again.
+            InlineNotice(
+                title: String(localized: "Flight lookups are paused"),
+                message: String(localized: "We can't look up flights right now. Please try again in a little while."),
+                systemImage: "pause.circle", color: FlyColor.muted
+            )
         case .providerError: Text(String(localized: "The flight service did not answer. Try again in a moment."))
         case .offline: Text(FlyStateText.offline)
         case .notConfigured: Text(String(localized: "Backend not configured."))

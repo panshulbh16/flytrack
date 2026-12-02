@@ -1,3 +1,4 @@
+import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
 import type { FlightKey, FlightSnapshot } from "../types.ts";
 
 /** Thrown by adapters so the poller can back off correctly. */
@@ -17,6 +18,13 @@ export interface ProviderCallInfo {
   status: number | null;
   units: number; // billing units consumed (provider-specific), for cost tracking
   durationMs: number;
+  /** Class, user and flight the request was made for (null: an unscoped call). */
+  ctx?: ProviderCallContext | null;
+  /** Units reserved from the budget for this request (0 when no gate is installed). */
+  reservedUnits?: number;
+  /** The provider's own "requests remaining" / "requests limit" figures, when its answer carried them. */
+  remaining?: number | null;
+  limit?: number | null;
 }
 
 /** One aircraft (table public.aircraft, docs/P3_CONTRACTS.md A5). Dates are "YYYY-MM-DD". */
@@ -73,4 +81,11 @@ export interface FlightDataProvider {
 
   /** Called after every network call (for the provider_calls cost log). */
   onCall?: (info: ProviderCallInfo) => void;
+
+  /** Called before every HTTP request; throws ProviderBudgetError to stop it. */
+  beforeCall?: (info: { endpoint: string; ctx: ProviderCallContext | null }) => Promise<BudgetDecision | void>;
+  /** A view of the same provider whose requests carry `ctx` (class, user, flight). */
+  scoped?(ctx: ProviderCallContext): FlightDataProvider;
+  /** The decision of the last granted reservation made through this (scoped) view; null before any. */
+  readonly lastDecision?: BudgetDecision | null;
 }

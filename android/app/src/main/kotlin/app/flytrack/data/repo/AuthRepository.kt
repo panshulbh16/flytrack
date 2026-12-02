@@ -6,6 +6,7 @@ import app.flytrack.data.remote.BackendException
 import app.flytrack.data.remote.RemoteAuthState
 import app.flytrack.di.ApplicationScope
 import app.flytrack.di.IoDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +68,21 @@ interface AuthRepository {
      * app always has a user. Unregister the device token (DeviceRepository) BEFORE calling this.
      */
     suspend fun signOut(): AuthResult
+
+    /**
+     * Account deletion (launch core B.5): asks the server whether the stored session can still be renewed.
+     * True = the account still exists; false = the server refuses the session (the user is gone);
+     * null = cannot tell right now (offline, server trouble). Never creates a user.
+     */
+    suspend fun sessionStillValid(): Boolean?
+
+    /**
+     * The server has deleted this account. Drops the stored session without calling the server, wipes all
+     * locally cached user data exactly as [signOut] does, and starts a fresh guest session. The wipe always
+     * happens; the result only says whether the new guest session could be started (it is started later by
+     * [ensureSignedIn] otherwise).
+     */
+    suspend fun resetAfterAccountDeletion(): AuthResult
 }
 
 /** Wipes everything cached for the signed-in user (tracked flights, profile, flight cache, Gmail import state). */
@@ -130,6 +146,54 @@ class AuthRepositoryImpl @Inject constructor(
             gateway.signOut()
             localUserData.clear()
             gateway.signInAnonymously()
+        }
+    }
+
+    override suspend fun sessionStillValid(): Boolean? {
+        if (!gateway.isConfigured) return null
+        return withContext(io) {
+            mutex.withLock {
+                try {
+                    when (gateway.awaitState()) {
+                        is RemoteAuthState.SignedIn -> {
+                            gateway.refreshSession()
+                            true
+                        }
+                        // No session on this phone at all: there is nothing left that could be an account.
+                        RemoteAuthState.SignedOut -> false
+                        RemoteAuthState.Initializing -> null
+                    }
+                } catch (e: BackendException) {
+                    // Only a clear refusal of the session counts as "gone". A busy or broken server does not.
+                    if (e is BackendException.Http && e.status in 400..499 && e.status != 408 && e.status != 429) false else null
+                }
+            }
+        }
+    }
+
+    override suspend fun resetAfterAccountDeletion(): AuthResult {
+        if (!gateway.isConfigured) return AuthResult.NotConfigured
+        return withContext(io) {
+            mutex.withLock {
+                try {
+                    gateway.clearLocalSession()
+                } catch (_: BackendException) {
+                    // The local wipe below must still happen.
+                }
+                try {
+                    localUserData.clear()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A failing part of the wipe (Gmail revoke, say) must not leave the phone without a session.
+                }
+                try {
+                    gateway.signInAnonymously()
+                    AuthResult.Success
+                } catch (e: BackendException) {
+                    e.toAuthResult()
+                }
+            }
         }
     }
 

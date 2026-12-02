@@ -140,4 +140,39 @@ class FlightLogTest {
         assertEquals("6E 1248", cleanLogQuery("  6E 1248 "))
         assertEquals(40, cleanLogQuery("x".repeat(60))!!.length)
     }
+
+    // ---- density (docs/AIR_TIME_SPEC.md 3.4; launch core D1) --------------------------------------
+
+    @Test
+    fun `the effective density is compact only when stored so and the text is not large`() {
+        assertEquals(FlightLogDensity.COMPACT, effectiveDensity("compact", largeText = false))
+        assertEquals(FlightLogDensity.COMFORTABLE, effectiveDensity("comfortable", largeText = false))
+        assertEquals("the default", FlightLogDensity.COMFORTABLE, effectiveDensity(null, largeText = false))
+        assertEquals("compact is not offered at accessibility text sizes", FlightLogDensity.COMFORTABLE, effectiveDensity("compact", largeText = true))
+        assertEquals(FlightLogDensity.COMFORTABLE, effectiveDensity("comfortable", largeText = true))
+        listOf("", "COMPACT", "Compact", " compact", "dense", "1").forEach {
+            assertEquals("unknown stored value '$it'", FlightLogDensity.COMFORTABLE, effectiveDensity(it, largeText = false))
+        }
+    }
+
+    @Test
+    fun `the density toggle is hidden at large text, flips between the two, and keeps the spec's wire values`() {
+        assertTrue(showsDensityToggle(largeText = false))
+        assertFalse(showsDensityToggle(largeText = true))
+        assertEquals(FlightLogDensity.COMPACT, FlightLogDensity.COMFORTABLE.toggled)
+        assertEquals(FlightLogDensity.COMFORTABLE, FlightLogDensity.COMPACT.toggled)
+        assertEquals(listOf("comfortable", "compact"), FlightLogDensity.entries.map { it.wire })
+    }
+
+    @Test
+    fun `a compact row shows the year only when the group is not a year`() {
+        assertFalse(compactDateHasYear(FlightLogSort.DATE_DESC))
+        assertFalse(compactDateHasYear(FlightLogSort.DATE_ASC))
+        listOf(FlightLogSort.FROM, FlightLogSort.TO, FlightLogSort.AIRLINE, FlightLogSort.PLANE, FlightLogSort.REG).forEach {
+            assertTrue(it.name, compactDateHasYear(it))
+        }
+        assertEquals("29 Nov", compactDateText("2026-11-29", withYear = false, locale = java.util.Locale.ENGLISH))
+        assertEquals("29 Nov 2026", compactDateText("2026-11-29", withYear = true, locale = java.util.Locale.ENGLISH))
+        assertEquals("not a date", compactDateText("not a date", withYear = false))
+    }
 }

@@ -606,11 +606,14 @@ func spokenLogRow(_ row: PastFlight) -> String {
     return parts.joined(separator: ", ")
 }
 
-/// A comfortable Flight log row: the airline tile, "6E 1248 · SIN → BLR" with the date, and the two cities.
+/// A Flight log row. Comfortable: the airline tile, "6E 1248 · SIN → BLR" with the date, and the two cities.
+/// Compact (3.4, 3.5): one line with a small tile, the flight, the route and a short date.
 /// Tappable only for a tracked flight (`open` is nil for a calendar flight).
 struct FlightLogRowView: View {
     let row: PastFlight
     var sort: FlightLogSort = .dateDesc
+    /// The caller passes the effective density (comfortable at accessibility text sizes).
+    var density: FlightLogDensity = .comfortable
     var open: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -627,13 +630,47 @@ struct FlightLogRowView: View {
         }
     }
 
+    @ViewBuilder
     private var content: some View {
+        if density == .compact && !typeSize.isAccessibilitySize {
+            compactContent
+        } else {
+            comfortableContent
+        }
+    }
+
+    /// One line, at least 44 pt: "6E 1248", "SIN → BLR" and "29 Nov" (with the year when the group is not a year).
+    private var compactContent: some View {
+        HStack(alignment: .center, spacing: 10) {
+            AirlineMonogramTile(carrier: row.carrier, size: 28)
+            if let flight = row.flightLabel {
+                Text(verbatim: flight)
+                    .font(FlyFont.text(.callout, weight: .semibold))
+                    .foregroundStyle(FlyColor.ink)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+            Text(verbatim: row.routeCodes)
+                .font(FlyFont.text(.callout))
+                .foregroundStyle(FlyColor.muted)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            dateLabel(pattern: sort.groupsByYear ? "d MMM" : "d MMM yyyy")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var comfortableContent: some View {
         HStack(alignment: .center, spacing: 12) {
             AirlineMonogramTile(carrier: row.carrier, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 if typeSize.isAccessibilitySize {
                     Text(verbatim: firstLine).font(FlyFont.text(.footnote)).foregroundStyle(FlyColor.muted)
-                    dateLabel
+                    dateLabel()
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(verbatim: firstLine)
@@ -641,7 +678,7 @@ struct FlightLogRowView: View {
                             .foregroundStyle(FlyColor.muted)
                             .lineLimit(1)
                         Spacer(minLength: 8)
-                        dateLabel
+                        dateLabel()
                     }
                 }
                 Text(String(localized: "\(row.depCity ?? row.dep) to \(row.arrCity ?? row.arr)"))
@@ -666,8 +703,8 @@ struct FlightLogRowView: View {
         return parts.joined(separator: " · ")
     }
 
-    @ViewBuilder
-    private var dateLabel: some View {
+    /// The date ("29 Nov 2026" by default), after a calendar glyph for a flight added from the calendar.
+    private func dateLabel(pattern: String = "d MMM yyyy") -> some View {
         HStack(spacing: 4) {
             if row.src == .calendar {
                 Image(systemName: "calendar")
@@ -675,7 +712,7 @@ struct FlightLogRowView: View {
                     .foregroundStyle(FlyColor.faint)
             }
             if let date = row.date {
-                Text(verbatim: airTimeDate(date))
+                Text(verbatim: airTimeDate(date, pattern: pattern))
                     .font(FlyFont.text(.footnote))
                     .foregroundStyle(FlyColor.muted)
                     .monospacedDigit()

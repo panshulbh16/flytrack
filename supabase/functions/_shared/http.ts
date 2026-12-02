@@ -19,3 +19,15 @@ export function safeEqual(a: string, b: string): boolean {
 export function log(msg: string, extra?: Record<string, unknown>) {
   console.log(JSON.stringify({ msg, ...extra, at: new Date().toISOString() }));
 }
+
+/**
+ * The answer of search-flight / search-route when the provider budget refused the lookup
+ * (docs/LAUNCH_CORE_SPEC.md A.4): 503 with Retry-After. Old app builds show their generic "couldn't reach
+ * flight data" state for an unknown 503.
+ */
+export function budgetResponse(message: string, retryAfterS: number | null): Response {
+  const retry = Math.max(1, Math.round(retryAfterS ?? 1800));
+  const res = json({ error: "provider_budget", message, retry_after_s: retry }, 503);
+  res.headers.set("retry-after", String(retry));
+  return res;
+}

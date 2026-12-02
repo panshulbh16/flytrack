@@ -175,6 +175,8 @@ final class CalendarImportCenter: ObservableObject {
             return entry.upcomingRow.numberPrefill
         case .limit:
             show(String(localized: "Daily search limit reached. Try again tomorrow."))
+        case .budget:
+            show(String(localized: "We couldn't check the rest right now. Try again later."))
         case .offline:
             show(String(localized: "You're offline. Try again."))
         case .trackingLimit:

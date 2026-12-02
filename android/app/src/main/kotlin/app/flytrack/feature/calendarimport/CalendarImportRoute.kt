@@ -421,6 +421,7 @@ private fun rowNote(f: CalendarFind, status: RowStatus?, action: FindAction): Pa
             RowStatus.PICK_ONE -> stringResource(R.string.calendarimport_status_pick) to true
             RowStatus.NOT_FOUND -> stringResource(R.string.calendarimport_status_not_found) to false
             RowStatus.LIMIT -> stringResource(R.string.calendarimport_status_limit) to false
+            RowStatus.BUDGET -> stringResource(R.string.import_budget_notice) to false
             RowStatus.OFFLINE -> stringResource(R.string.calendarimport_status_offline) to false
             RowStatus.FAILED -> stringResource(R.string.calendarimport_status_failed) to false
             RowStatus.TRACKING_LIMIT -> stringResource(R.string.calendarimport_status_tracking_limit) to false

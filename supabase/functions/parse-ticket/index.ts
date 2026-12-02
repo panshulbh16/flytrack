@@ -1,8 +1,10 @@
 // POST { "text": "<extracted ticket text>" }  (Authorization: Bearer <user JWT>)
 // Returns { pnr, flights }. The file is never uploaded; only text the phone already extracted.
+// Rule parsers first (no model, no daily quota); the model only when they find nothing and ANTHROPIC_API_KEY
+// is set. Without a key the answer is the empty ticket { pnr: null, flights: [] } (200), never not_configured.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { cors, json, log } from "../_shared/http.ts";
-import { DAILY_LIMIT, parseTicket, type ParseTicketDeps } from "../_shared/parse-ticket.ts";
+import { DAILY_LIMIT, type ParseTicketDeps, parseTicketRulesFirst } from "../_shared/parse-ticket.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
 
 const STATUS: Record<string, number> = { bad_input: 400, rate_limited: 429, not_configured: 503, provider_error: 502 };
@@ -47,7 +49,7 @@ Deno.serve(async (req) => {
   if (typeof body.text !== "string") return json({ error: "bad_input", message: "text required" }, 400);
 
   try {
-    const result = await parseTicket(depsFromEnv(), user.id, body.text);
+    const result = await parseTicketRulesFirst(depsFromEnv(), user.id, body.text);
     if (!result.ok) return json({ error: result.error }, STATUS[result.error]);
     return json(result.ticket);
   } catch (e) {

@@ -175,3 +175,65 @@ Deno.test("review fix: lite, more than 1h past STD and still not departed → ev
   }
   assert(calls <= 40, `never-departing lite flight costs ${calls} calls (was ~60 at 15 min)`);
 });
+
+// ---------- budget pressure (docs/LAUNCH_CORE_SPEC.md A.4) ----------
+
+Deno.test("stretch: the lite gate window goes from 15 to 30 minutes at stretch 2; stretch 1 changes nothing", () => {
+  const lite = { ...ctx(60), hasPro: false };
+  assertEquals(gapMin(nextPollAt(snap(), lite), lite.now), 15);
+  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 1 }), lite.now), 15);
+  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 2 }), lite.now), 30);
+  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 3 }), lite.now), 45);
+  // full cadence at 1.5: gate window 2 → 3
+  assertEquals(gapMin(nextPollAt(snap(), { ...ctx(60), stretch: 1.5 }), ctx(60).now), 3);
+  // junk values are ignored
+  for (const bad of [0, -2, 0.5, NaN, Infinity]) {
+    assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: bad }), lite.now), 15, String(bad));
+  }
+});
+
+Deno.test("stretch: applied after the band-boundary clamp, capped at 12 hours, never shortens a wait", () => {
+  // lite at T-30h: 1440 clamped to the T-24h boundary (360); stretched 2 → 720 = the 12-hour cap
+  const a = { ...ctx(30 * 60), hasPro: false };
+  assertEquals(gapMin(nextPollAt(snap(), a), a.now), 360);
+  assertEquals(gapMin(nextPollAt(snap(), { ...a, stretch: 2 }), a.now), 720);
+  assertEquals(gapMin(nextPollAt(snap(), { ...a, stretch: 3 }), a.now), 720, "capped at 12 h");
+  // lite at T-40h: the plain wait (16 h to the boundary) is already longer than the cap; it stays
+  const b = { ...ctx(40 * 60), hasPro: false };
+  assertEquals(gapMin(nextPollAt(snap(), b), b.now), 960);
+  assertEquals(gapMin(nextPollAt(snap(), { ...b, stretch: 3 }), b.now), 960);
+  // the first poll at T-48h is a fixed time, not a cadence
+  const far = { ...ctx(100 * 60), hasPro: false };
+  assertEquals(nextPollAt(snap(), { ...far, stretch: 3 })!.getTime(), nextPollAt(snap(), far)!.getTime());
+});
+
+Deno.test("stretch: never passes a hard stop; error back-off and inbound-only rows are not stretched", () => {
+  // No arrival time known, 11 h past STD and not departed (lite: every 30 min). The hard stop is 60 min away.
+  const overdue = snap({ schedArr: null });
+  const c = { ...ctx(-11 * 60), hasPro: false };
+  assertEquals(gapMin(nextPollAt(overdue, c), c.now), 30);
+  assertEquals(gapMin(nextPollAt(overdue, { ...c, stretch: 3 }), c.now), 60, "stops at the hard stop, not 90");
+  // 10 minutes before the stop: the plain wait already passes it; stretching adds nothing
+  const late = { ...ctx(-(11 * 60 + 50)), hasPro: false };
+  assertEquals(gapMin(nextPollAt(overdue, { ...late, stretch: 3 }), late.now), gapMin(nextPollAt(overdue, late), late.now));
+  // past the hard stop: still stopped
+  assertEquals(nextPollAt(overdue, { ...ctx(-13 * 60), hasPro: false, stretch: 3 }), null);
+  // landed and the belt window closed: still stopped
+  const landed = snap({ status: "landed", actDep: "2026-11-25T13:25:00Z", actArr: "2026-11-25T15:30:00Z" });
+  const after = { ...ctx(0), hasPro: false, now: new Date(Date.parse("2026-11-25T15:30:00Z") + 31 * 60_000), stretch: 3 };
+  assertEquals(nextPollAt(landed, after), null);
+
+  const err = { ...ctx(60), hasPro: false, errorCount: 2 };
+  assertEquals(gapMin(nextPollAt(snap(), { ...err, stretch: 3 }), err.now), gapMin(nextPollAt(snap(), err), err.now));
+  const inbound = { ...ctx(120), inboundOnly: true };
+  assertEquals(gapMin(nextPollAt(snap(), { ...inbound, stretch: 3 }), inbound.now), 15);
+});
+
+Deno.test("stretch: an airborne flight is looked at again no later than its expected arrival", () => {
+  const air = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z", estArr: "2026-11-25T15:30:00Z" });
+  const c = { ...ctx(0), hasPro: false, now: new Date("2026-11-25T13:30:00Z") };
+  assertEquals(gapMin(nextPollAt(air, c), c.now), 80, "plain: wakes at ETA-40");
+  assertEquals(gapMin(nextPollAt(air, { ...c, stretch: 3 }), c.now), 120, "stretched: at the ETA, not 240 min later");
+  const approach = { ...c, now: new Date("2026-11-25T15:00:00Z") };
+  assertEquals(gapMin(nextPollAt(air, { ...approach, stretch: 2 }), approach.now), 30, "20 → 40, cut at the ETA");
+});

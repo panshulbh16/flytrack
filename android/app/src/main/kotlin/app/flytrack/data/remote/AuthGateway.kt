@@ -70,6 +70,12 @@ interface AuthGateway {
 
     suspend fun signOut()
 
+    /**
+     * Drops the stored session on this phone without telling the server. For a session the server no longer
+     * accepts (the account was deleted): a normal [signOut] would only fail there.
+     */
+    suspend fun clearLocalSession()
+
     companion object {
         /** [BackendException.Http.code] when the Google account is already linked to another user. */
         const val CODE_IDENTITY_ALREADY_EXISTS = "identity_already_exists"
@@ -161,6 +167,11 @@ class SupabaseAuthGateway(
     }
 
     override suspend fun signOut() = call { auth().signOut() }
+
+    override suspend fun clearLocalSession() = call {
+        auth().clearSession()
+        lastKnown = null
+    }
 
     private fun UserInfo?.toRemoteSession(): RemoteSession? = this?.let {
         RemoteSession(userId = it.id, isAnonymous = it.isAnonymous == true, email = it.email?.takeIf(String::isNotBlank))

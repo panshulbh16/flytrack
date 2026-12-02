@@ -90,6 +90,47 @@ private func uniqueFlags(_ countries: [String]) -> [CountryFlag] {
     return flags
 }
 
+/// The countries row (4.3): one flag per country, in the server's order: up to 12, then "+N". The flags wrap at large
+/// text sizes. Shared by the Route map and the globe's sheet.
+struct AirTimeCountriesRow: View {
+    let countries: [String]
+
+    var body: some View {
+        let flags = uniqueFlags(countries)
+        if !flags.isEmpty {
+            let shown = Array(flags.prefix(12))
+            let extra = flags.count - shown.count
+            let names = flags.map { countryName($0.id) }.joined(separator: ", ")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    FlyCaption(text: String(localized: "Countries"))
+                    Text(verbatim: flags.count.formatted())
+                        .font(FlyFont.caption)
+                        .foregroundStyle(FlyColor.muted)
+                        .monospacedDigit()
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 36), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+                    ForEach(shown) { item in
+                        Text(verbatim: item.flag)
+                            .font(FlyFont.text(.title2))
+                    }
+                    if extra > 0 {
+                        Text(String(localized: "+\(extra)"))
+                            .font(FlyFont.caption)
+                            .foregroundStyle(FlyColor.muted)
+                            .monospacedDigit()
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(FlyColor.paperSunken, in: .rect(cornerRadius: 8))
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(localized: "Countries: \(names)"))
+        }
+    }
+}
+
 /// The existing map dot (paper fill, pearl ring), small.
 private struct RouteDot: View {
     var size: CGFloat
@@ -147,6 +188,8 @@ struct RouteMapScreen: View {
     /// Calendar import v2 section 7.7: flights added from the calendar (`my_logbook()`), loaded with the screen.
     @State private var logbookLegs: [LogbookLeg] = []
     @State private var logbookMessage: String?
+    @State private var shareItem: ShareImageItem?
+    @State private var shareFailed = false
 
     private var store: AirTimeStore { shell.airTimeStore }
 
@@ -180,12 +223,37 @@ struct RouteMapScreen: View {
         }
         .navigationTitle(String(localized: "Route map"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Share (docs/AIR_TIME_SPEC.md 4.5): only once there is something to share.
+            if let airTime = state.airTime, !airTime.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Share route map"), systemImage: "square.and.arrow.up") { share(airTime) }
+                }
+            }
+        }
+        .sheet(item: $shareItem) { item in
+            ImageActivitySheet(image: item.image, text: item.text).ignoresSafeArea()
+        }
+        .alert(String(localized: "Couldn't share the card. Try again."), isPresented: $shareFailed) {
+            Button(String(localized: "OK"), role: .cancel) {}
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .airTimeAnnouncement(state)
         .task {
             await store.load()
             await loadLogbook()
         }
+    }
+
+    /// The route map image with the same text as the Air Time card.
+    private func share(_ airTime: AirTime) {
+        guard let image = renderRouteMapCard(airTime) else {
+            shareFailed = true
+            return
+        }
+        shareItem = ShareImageItem(
+            image: image, text: airTimeShareText(flights: airTime.base.flights, distanceKm: airTime.base.distanceKm)
+        )
     }
 
     private func loadLogbook() async {
@@ -219,7 +287,7 @@ struct RouteMapScreen: View {
             }
             mapCard(airTime)
             if !airTime.isEmpty {
-                countriesRow(airTime.base.countries)
+                AirTimeCountriesRow(countries: airTime.base.countries)
                 airportsRow(airTime.base.airports)
                 AirTimeFieldGrid(fields: airTimeFields(airTime, crewMode: shell.p3.crewMode, includesTime: true))
                     .flyCard()
@@ -280,43 +348,6 @@ struct RouteMapScreen: View {
             .foregroundStyle(FlyColor.muted)
             .monospacedDigit()
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// One flag per country, in the server's order: up to 12, then "+N". The flags wrap at large text sizes.
-    @ViewBuilder
-    private func countriesRow(_ countries: [String]) -> some View {
-        let flags = uniqueFlags(countries)
-        if !flags.isEmpty {
-            let shown = Array(flags.prefix(12))
-            let extra = flags.count - shown.count
-            let names = flags.map { countryName($0.id) }.joined(separator: ", ")
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    FlyCaption(text: String(localized: "Countries"))
-                    Text(verbatim: flags.count.formatted())
-                        .font(FlyFont.caption)
-                        .foregroundStyle(FlyColor.muted)
-                        .monospacedDigit()
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 36), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(shown) { item in
-                        Text(verbatim: item.flag)
-                            .font(FlyFont.text(.title2))
-                    }
-                    if extra > 0 {
-                        Text(String(localized: "+\(extra)"))
-                            .font(FlyFont.caption)
-                            .foregroundStyle(FlyColor.muted)
-                            .monospacedDigit()
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(FlyColor.paperSunken, in: .rect(cornerRadius: 8))
-                    }
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(String(localized: "Countries: \(names)"))
-        }
     }
 
     /// Up to 12 airports, most visited first: "BLR 31". The row scrolls sideways; it does not move by itself.

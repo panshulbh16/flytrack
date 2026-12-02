@@ -84,6 +84,8 @@
         <item quantity="one">%1$d older flight is in Pro</item>
         <item quantity="other">%1$d older flights are in Pro</item>
     </plurals>
+    <string name="flightlog_density_compact_a11y">Show compact rows</string>
+    <string name="flightlog_density_comfortable_a11y">Show larger rows</string>
     <string name="flightlog_more_failed">Couldn\'t load more flights.</string>
 
     <!-- Route map -->

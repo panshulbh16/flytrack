@@ -28,6 +28,9 @@ enum class RowStatus {
     PICK_ONE,
     NOT_FOUND,
     LIMIT,
+
+    /** Launch core A.9: flight lookups are paused on the server (`provider_budget`). Not the user's limit. */
+    BUDGET,
     OFFLINE,
     FAILED,
     /** The Pro anti-abuse cap (300) is reached: only archiving helps. */
@@ -48,7 +51,7 @@ enum class RowStatus {
     val needsPick: Boolean get() = this == PICK_ONE || this == NOT_FOUND
 
     /** The row can be retried with the primary button. */
-    val retry: Boolean get() = this == LIMIT || this == OFFLINE || this == FAILED || this == TRACKING_LIMIT || this == FAILED_PAST || this == NEEDS_PRO
+    val retry: Boolean get() = this == LIMIT || this == BUDGET || this == OFFLINE || this == FAILED || this == TRACKING_LIMIT || this == FAILED_PAST || this == NEEDS_PRO
 }
 
 /** What the resolver needs of an upcoming row (a [CalendarFind] or a banner entry). */
@@ -194,6 +197,7 @@ class CalendarBulkRunner(
             }
             SearchResult.NotFound -> return Outcome.Row(RowStatus.NOT_FOUND)
             SearchResult.RateLimited -> return Outcome.StopAll(RowStatus.LIMIT)
+            SearchResult.ProviderBudget -> return Outcome.StopAll(RowStatus.BUDGET)
             SearchResult.Offline -> return Outcome.StopAll(RowStatus.OFFLINE)
             SearchResult.ProviderError, is SearchResult.BadInput -> return Outcome.Row(RowStatus.FAILED)
             SearchResult.NotConfigured -> return Outcome.StopAll(RowStatus.FAILED)

@@ -262,12 +262,12 @@ do $$ declare j jsonb; legs jsonb; begin
                                                'distance_km', 367, 'source', 'calendar'), format('leg 1 %s', legs -> 1);
 
   -- known: logbook legs + tracked flights (archived too) of the last 400 days; distinct and sorted
-  assert j -> 'known' -> 'n' = (select jsonb_agg(k order by k) from unnest(array[
+  assert j -> 'known' -> 'n' = (select jsonb_agg(k order by k collate "C") from unnest(array[
            'n:6E2341:' || public.test_v1_day(60), 'n:6E101:' || public.test_v1_day(90),
            'n:6E205:' || public.test_v1_day(90), 'n:6E2343A:' || public.test_v1_day(100),
            'n:6E777:' || public.test_v1_day(20), 'n:UK999:' || public.test_v1_day(30)]) k),
     format('known.n %s', j -> 'known' -> 'n');
-  assert j -> 'known' -> 'r_any' = (select jsonb_agg(k order by k) from unnest(array[
+  assert j -> 'known' -> 'r_any' = (select jsonb_agg(k order by k collate "C") from unnest(array[
            'r:DEL-BOM:' || public.test_v1_day(60), 'r:BLR-COK:' || public.test_v1_day(61),
            'r:DEL-BOM:' || public.test_v1_day(90), 'r:DEL-BOM:' || public.test_v1_day(100),
            'r:DEL-BOM:' || public.test_v1_day(20), 'r:BOM-DEL:' || public.test_v1_day(30)]) k),

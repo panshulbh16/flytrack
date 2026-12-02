@@ -26,6 +26,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -169,6 +170,18 @@ class CalendarBulkTest {
         val statuses = run(repo, (1..4).map(::row))
         assertEquals(listOf("6E 1", "6E 2"), repo.searches)
         assertEquals(mapOf("r1" to RowStatus.TRACKED_NOW, "r2" to RowStatus.LIMIT, "r3" to RowStatus.LIMIT, "r4" to RowStatus.LIMIT), statuses)
+    }
+
+    @Test
+    fun `paused flight lookups stop the run with their own status, not the limit`() = runTest {
+        val repo = Scripted()
+        repo.answer("6E 1", SearchResult.Found(listOf(leg("f1", "6E 1"))))
+        repo.answer("6E 2", SearchResult.ProviderBudget)
+        val statuses = run(repo, (1..4).map(::row))
+        assertEquals("no search after the refusal", listOf("6E 1", "6E 2"), repo.searches)
+        assertEquals(mapOf("r1" to RowStatus.TRACKED_NOW, "r2" to RowStatus.BUDGET, "r3" to RowStatus.BUDGET, "r4" to RowStatus.BUDGET), statuses)
+        assertTrue("the rows can be tried again later", RowStatus.BUDGET.retry)
+        assertFalse(RowStatus.BUDGET.isDone)
     }
 
     @Test

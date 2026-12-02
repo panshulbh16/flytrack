@@ -38,8 +38,9 @@ class FlightLogViewModelTest {
         pastFlightsAnswer = { year, sort, query, limit, offset -> page(year, sort, query, limit, offset) }
     }
     private val logbook = FakeLogbook()
+    private val settings = app.flytrack.testing.FakeSettingsStore()
 
-    private fun vm() = FlightLogViewModel(SupabaseAirTimeRepository(api, FakeAuthRepository(), UnconfinedTestDispatcher()), logbook)
+    private fun vm() = FlightLogViewModel(SupabaseAirTimeRepository(api, FakeAuthRepository(), UnconfinedTestDispatcher()), logbook, settings)
 
     /** A page as the server builds it: ids by position, one group per sort, counts over the whole set. */
     private fun page(year: Int?, sort: String, query: String?, limit: Int, offset: Int): JsonObject {
@@ -325,5 +326,25 @@ class FlightLogViewModelTest {
         }
 
         override suspend fun myLogbook(): LogbookResult = LogbookResult.NotConfigured
+    }
+
+    @Test
+    fun `the density choice is kept on the phone and needs no new page`() = runTest {
+        val vm = vm()
+        vm.setYear(null)
+        runCurrent()
+        val calls = api.calls.size
+        assertNull(vm.storedDensity.value)
+
+        vm.setDensity(FlightLogDensity.COMPACT)
+        runCurrent()
+        assertEquals("compact", vm.storedDensity.value)
+        assertEquals("compact", settings.density.value)
+        assertEquals("a new view model reads the stored choice", "compact", vm().storedDensity.value)
+
+        vm.setDensity(FlightLogDensity.COMFORTABLE)
+        runCurrent()
+        assertEquals("comfortable", settings.density.value)
+        assertEquals("the server is not asked again", calls, api.calls.size)
     }
 }

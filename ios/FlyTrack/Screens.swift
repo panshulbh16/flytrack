@@ -49,6 +49,12 @@ struct FlightsScreen: View {
                 store = FlightsStore(model: model)
             }
             await store?.reload(session: shell.session)
+            // At most once per ten minutes per app session; failures are ignored (launch core A.9).
+            // Unstructured, so it never holds up the list.
+            if shell.session != .notConfigured {
+                let status = shell.providerStatus
+                Task { await status.checkIfDue() }
+            }
             if AppConfig.isGmailImportEnabled {
                 if gmail == nil { gmail = GmailImportStore(model: shell.gmailModel()) }
                 await gmail?.refresh()
@@ -94,6 +100,12 @@ struct FlightsScreen: View {
                     if showsDeveloperBanner {
                         banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
                     }
+                    // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                    if shell.providerStatus.state != .ok {
+                        ProviderStatusNotice(state: shell.providerStatus.state)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 16)
+                    }
                     if let gmail, !gmail.state.suggestions.isEmpty {
                         FoundInGmailCard(shell: shell, store: gmail)
                             .flyCard(padding: 12)
@@ -115,6 +127,10 @@ struct FlightsScreen: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if showsDeveloperBanner {
                         banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                    }
+                    // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                    if shell.providerStatus.state != .ok {
+                        ProviderStatusNotice(state: shell.providerStatus.state)
                     }
                     if let gmail, !gmail.state.suggestions.isEmpty {
                         FoundInGmailCard(shell: shell, store: gmail)
@@ -174,6 +190,7 @@ struct FlightsScreen: View {
             }
             .refreshable {
                 await store.refresh(session: shell.session)
+                await shell.providerStatus.checkIfDue()
                 await gmail?.refresh()
                 await shell.calendarImport.refreshBanner()
             }
@@ -444,6 +461,16 @@ struct AddFlightScreen: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         }
         Section {
+            LabeledInput(
+                label: String(localized: "PNR (optional)"),
+                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
+                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
+            ) {
+                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
+                          prompt: Text(verbatim: "QX7RTL"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
             if store.state.canAddPastFlights {
                 Toggle(String(localized: "Add a past flight (for Air Time)"), isOn: Binding(
                     get: { store.state.pastMode },
@@ -474,16 +501,6 @@ struct AddFlightScreen: View {
         }
         .listRowBackground(FlyColor.paperRaised)
         Section {
-            LabeledInput(
-                label: String(localized: "PNR (optional)"),
-                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
-                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
-            ) {
-                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
-                          prompt: Text(verbatim: "QX7RTL"))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-            }
             LabeledInput(
                 label: String(localized: "Seat (optional)"),
                 helper: String(localized: "Like 12A"),
@@ -688,6 +705,18 @@ struct AddFlightScreen: View {
                     : String(localized: "You've used today's searches. Try again tomorrow."),
                 systemImage: "hourglass", color: FlyColor.delayed
             )
+        case .providerBudget:
+            // Launch core A.9: lookups are paused on the server. Not the user's limit: no paywall, one Try again.
+            Section {
+                InlineNotice(
+                    title: String(localized: "Flight lookups are paused"),
+                    message: String(localized: "We can't look up flights right now. Please try again in a little while."),
+                    systemImage: "pause.circle", color: FlyColor.muted
+                )
+                Button(String(localized: "Try again")) { Task { await store.search() } }
+                    .hitTarget()
+            }
+            .listRowBackground(FlyColor.paperRaised)
         case .providerError:
             noticeSection(
                 String(localized: "We can't get flight details right now"),
@@ -758,6 +787,10 @@ struct DetailScreen: View {
             if let store, let detail = store.state.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        // Launch core A.9: times may be out of date while live updates are slower or paused.
+                        if shell.providerStatus.state != .ok {
+                            ProviderStatusNotice(state: shell.providerStatus.state)
+                        }
                         if let message = store.state.message {
                             HStack(alignment: .top) {
                                 Text(detailMessage(message, freePlan: !shell.pro.state.isPro && !shell.p3.crewMode)).font(FlyFont.sans(14, relativeTo: .footnote))
@@ -886,6 +919,12 @@ struct DetailScreen: View {
             }
             await store?.load()
             live = await FlightLiveActivities.offer(flightId, flights: shell.flights)
+            // Unstructured: the status check must not hold up the minute loop below, and it is asked at most once per
+            // ten minutes per app session (launch core A.9).
+            if shell.session != .notConfigured {
+                let status = shell.providerStatus
+                Task { await status.checkIfDue() }
+            }
             // Keeps the check-in countdown, the trip-pass expiry, the plane on the map and the offline estimate
             // current while the screen is open.
             while !Task.isCancelled {
@@ -1183,51 +1222,59 @@ struct DetailScreen: View {
     private func alertsCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
         let showsLive = detail.trackingState == .tracked && live != nil
         if !detail.alerts.isEmpty || showsLive {
-            VStack(alignment: .leading, spacing: 8) {
-                FlyCaption(text: String(localized: "Alerts for this flight"))
-                ForEach(alertJourneySections(detail.alerts)) { section in
-                    Text(journeyTitle(section.journey))
-                        .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                        .foregroundStyle(FlyColor.muted)
-                        .padding(.top, 8)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(section.toggles, id: \.group) { toggle in
-                        AlertToggleRow(
-                            toggle: toggle,
-                            set: { value in Task { await store.setAlert(toggle.group, value) } },
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
-                        )
-                        if toggle.group != section.toggles.last?.group { Hairline() }
-                    }
-                }
-                if detail.alerts.contains(where: \.locked) {
-                    Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        .hitTarget()
-                }
-                // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
-                // removed.
-                if showsLive, let live {
-                    Hairline().padding(.vertical, 4)
-                    if live || store.state.proAccess.unlocked {
-                        Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
-                            Task { await toggleLive(live) }
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(alertJourneySections(detail.alerts)) { section in
+                        Text(journeyTitle(section.journey))
+                            .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+                            .foregroundStyle(FlyColor.muted)
+                            .padding(.top, 8)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(section.toggles, id: \.group) { toggle in
+                            AlertToggleRow(
+                                toggle: toggle,
+                                set: { value in Task { await store.setAlert(toggle.group, value) } },
+                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            )
+                            if toggle.group != section.toggles.last?.group { Hairline() }
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        .hitTarget()
-                    } else {
-                        Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
+                    }
+                    if detail.alerts.contains(where: \.locked) {
+                        Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
                             .tint(FlyColor.primary)
                             .hitTarget()
                     }
+                    // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
+                    // removed.
+                    if showsLive, let live {
+                        Hairline().padding(.vertical, 4)
+                        if live || store.state.proAccess.unlocked {
+                            Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
+                                Task { await toggleLive(live) }
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .tint(FlyColor.primary)
+                            .hitTarget()
+                        } else {
+                            Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .tint(FlyColor.primary)
+                                .hitTarget()
+                        }
+                    }
                 }
+            } label: {
+                Text(String(localized: "Alerts for this flight"))
+                    .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
+                    .foregroundStyle(FlyColor.primary)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
+            .tint(FlyColor.muted)
             .flyCard()
         }
     }

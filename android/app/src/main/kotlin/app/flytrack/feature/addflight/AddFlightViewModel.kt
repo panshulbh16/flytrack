@@ -332,6 +332,7 @@ class AddFlightViewModel @AssistedInject constructor(
             copy(search = if (result.legs.isEmpty()) SearchUiState.NotFound(query) else SearchUiState.Results(query, result.legs))
         SearchResult.NotFound -> copy(search = SearchUiState.NotFound(query))
         SearchResult.RateLimited -> copy(search = SearchUiState.RateLimited)
+        SearchResult.ProviderBudget -> copy(search = SearchUiState.ProviderBudget)
         SearchResult.ProviderError -> copy(search = SearchUiState.ProviderError)
         SearchResult.Offline -> copy(search = SearchUiState.Offline)
         SearchResult.NotConfigured -> copy(search = SearchUiState.NotConfigured)

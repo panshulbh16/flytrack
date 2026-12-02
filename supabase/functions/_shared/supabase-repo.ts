@@ -153,6 +153,7 @@ export class SupabaseRepo implements Repo {
     const { error } = await this.db.from("provider_calls").insert({
       provider: c.provider, endpoint: c.endpoint, status_code: c.status, units: c.units,
       duration_ms: c.durationMs, flight_id: c.flightId ?? null, user_id: c.userId ?? null,
+      budget_class: c.budgetClass ?? null, reserved_units: c.reservedUnits ?? null,
     });
     if (error) console.error("logProviderCall", error.message); // never fail a poll because of metering
   }

@@ -118,6 +118,9 @@ class FlightRepositoryImplTest {
         assertEquals(SearchResult.ProviderError, failing(500, null))
         assertEquals("a 404 without the function's code means the function is missing", SearchResult.ProviderError, failing(404, null))
         assertEquals("the platform's own rate limit", SearchResult.RateLimited, failing(429, null))
+        // Launch core A.9: the paused budget is its own state, checked before the generic 5xx branch.
+        assertEquals(SearchResult.ProviderBudget, failing(503, "search_error_provider_budget.json"))
+        assertEquals("a plain 503 stays a provider error", SearchResult.ProviderError, failing(503, null))
     }
 
     @Test

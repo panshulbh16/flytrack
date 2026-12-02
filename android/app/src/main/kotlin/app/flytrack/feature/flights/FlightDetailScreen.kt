@@ -144,6 +144,8 @@ fun FlightDetailScreen(
     onCabinChange: (Cabin?) -> Unit = {},
     onShare: (ShareTarget) -> Unit = {},
     onShareHandled: (ShareRequest) -> Unit = {},
+    /** A one-line notice under the top bar ("Live updates are paused for now"); the Route passes it in. */
+    notice: @Composable () -> Unit = {},
 ) {
     val snackbars = remember { SnackbarHostState() }
     DetailSnackbar(state.message, snackbars, onMessageShown)
@@ -170,18 +172,20 @@ fun FlightDetailScreen(
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         val detail = state.detail
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        notice()
         when {
-            state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize().padding(padding))
+            state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
             detail == null -> ErrorState(
                 title = stringResource(R.string.flights_detail_not_found_title),
                 message = stringResource(R.string.flights_detail_not_found_message),
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
                 onRetry = onRefresh,
             )
             else -> PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 DetailContent(
                     detail = detail,
@@ -197,6 +201,7 @@ fun FlightDetailScreen(
                     onEditBooking = onEditBooking,
                 )
             }
+        }
         }
     }
 

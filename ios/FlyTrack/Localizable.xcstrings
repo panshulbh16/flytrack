@@ -4931,16 +4931,6 @@
         }
       }
     },
-    "Tip: in Gmail or Mail, add this address as a contact, then forward each booking as it arrives." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Tip: in Gmail or Mail, add this address as a contact, then forward each booking as it arrives."
-          }
-        }
-      }
-    },
     "today" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6556,6 +6546,755 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld flights have no arrival time and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Flight lookups are paused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flight lookups are paused"
+          }
+        }
+      }
+    },
+    "We can't look up flights right now. Please try again in a little while." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We can't look up flights right now. Please try again in a little while."
+          }
+        }
+      }
+    },
+    "We couldn't check the rest right now. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We couldn't check the rest right now. Try again later."
+          }
+        }
+      }
+    },
+    "Live updates are slower than usual right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live updates are slower than usual right now."
+          }
+        }
+      }
+    },
+    "Live updates are paused for now. Times may be out of date." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live updates are paused for now. Times may be out of date."
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account"
+          }
+        }
+      }
+    },
+    "This deletes your Airbourne account and everything in it. It can't be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes your Airbourne account and everything in it. It can't be undone."
+          }
+        }
+      }
+    },
+    "What is deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is deleted"
+          }
+        }
+      }
+    },
+    "Your flights, your flight log and your Air Time numbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your flights, your flight log and your Air Time numbers"
+          }
+        }
+      }
+    },
+    "Your friends, family sharing and share links" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your friends, family sharing and share links"
+          }
+        }
+      }
+    },
+    "Your forwarding address, calendar link and TripIt connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your forwarding address, calendar link and TripIt connection"
+          }
+        }
+      }
+    },
+    "Your alert settings and notifications on all your phones" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your alert settings and notifications on all your phones"
+          }
+        }
+      }
+    },
+    "Flight times that other people also track stay. Nothing in them points to you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flight times that other people also track stay. Nothing in them points to you."
+          }
+        }
+      }
+    },
+    "Deleting your account does not cancel a subscription. Cancel it in the App Store first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your account does not cancel a subscription. Cancel it in the App Store first."
+          }
+        }
+      }
+    },
+    "Your family group is removed and its members lose Pro from your plan." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your family group is removed and its members lose Pro from your plan."
+          }
+        }
+      }
+    },
+    "Type DELETE to confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type DELETE to confirm"
+          }
+        }
+      }
+    },
+    "Delete my account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete my account"
+          }
+        }
+      }
+    },
+    "Delete your account?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete your account?"
+          }
+        }
+      }
+    },
+    "Your flights and settings will be gone for good." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your flights and settings will be gone for good."
+          }
+        }
+      }
+    },
+    "Delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Deleting your account…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your account…"
+          }
+        }
+      }
+    },
+    "Your account was deleted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your account was deleted"
+          }
+        }
+      }
+    },
+    "Couldn't delete your account. Please try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't delete your account. Please try again."
+          }
+        }
+      }
+    },
+    "Account ID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account ID"
+          }
+        }
+      }
+    },
+    "Share address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share address"
+          }
+        }
+      }
+    },
+    "Your forwarding address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your forwarding address"
+          }
+        }
+      }
+    },
+    "Forward automatically from Gmail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward automatically from Gmail"
+          }
+        }
+      }
+    },
+    "On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\"." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\"."
+          }
+        }
+      }
+    },
+    "Choose \"Add a forwarding address\" and paste your Airbourne address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose \"Add a forwarding address\" and paste your Airbourne address."
+          }
+        }
+      }
+    },
+    "Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail."
+          }
+        }
+      }
+    },
+    "In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject."
+          }
+        }
+      }
+    },
+    "In the filter, choose \"Forward it to\" and pick your Airbourne address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the filter, choose \"Forward it to\" and pick your Airbourne address."
+          }
+        }
+      }
+    },
+    "Gmail is waiting for you to confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail is waiting for you to confirm"
+          }
+        }
+      }
+    },
+    "Gmail wants to forward mail from %@. Open the link to confirm, or enter this code in Gmail settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail wants to forward mail from %@. Open the link to confirm, or enter this code in Gmail settings."
+          }
+        }
+      }
+    },
+    "Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings."
+          }
+        }
+      }
+    },
+    "Confirmation code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmation code"
+          }
+        }
+      }
+    },
+    "Confirm in Gmail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm in Gmail"
+          }
+        }
+      }
+    },
+    "Copy code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy code"
+          }
+        }
+      }
+    },
+    "I've confirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I've confirmed"
+          }
+        }
+      }
+    },
+    "Recent imports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent imports"
+          }
+        }
+      }
+    },
+    "Nothing forwarded yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing forwarded yet."
+          }
+        }
+      }
+    },
+    "Already in your flights" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already in your flights"
+          }
+        }
+      }
+    },
+    "No flights found in this email" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No flights found in this email"
+          }
+        }
+      }
+    },
+    "Arrived while you weren't on Pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrived while you weren't on Pro"
+          }
+        }
+      }
+    },
+    "Flight limit reached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flight limit reached"
+          }
+        }
+      }
+    },
+    "The email was too large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The email was too large"
+          }
+        }
+      }
+    },
+    "Couldn't check this one. Forward it again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't check this one. Forward it again later."
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        }
+      }
+    },
+    "How it works" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How it works"
+          }
+        }
+      }
+    },
+    "Open a booking confirmation from your airline or travel site in your email app." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open a booking confirmation from your airline or travel site in your email app."
+          }
+        }
+      }
+    },
+    "Forward it to your address above. PDF tickets work too." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forward it to your address above. PDF tickets work too."
+          }
+        }
+      }
+    },
+    "In a minute, the flights appear in Airbourne with alerts turned on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In a minute, the flights appear in Airbourne with alerts turned on."
+          }
+        }
+      }
+    },
+    "Show compact rows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show compact rows"
+          }
+        }
+      }
+    },
+    "Show larger rows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show larger rows"
+          }
+        }
+      }
+    },
+    "Share route map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share route map"
+          }
+        }
+      }
+    },
+    "Share delay report" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share delay report"
+          }
+        }
+      }
+    },
+    "of my flights arrived late" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of my flights arrived late"
+          }
+        }
+      }
+    },
+    "%@ lost to delays" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lost to delays"
+          }
+        }
+      }
+    },
+    "Open globe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open globe"
+          }
+        }
+      }
+    },
+    "The numbers are in the sheet below" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The numbers are in the sheet below"
+          }
+        }
+      }
+    },
+    "Flat map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flat map"
+          }
+        }
+      }
+    },
+    "Globe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe"
+          }
+        }
+      }
+    },
+    "Longest delay: %@ · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest delay: %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "My delay report on Airbourne: %lld%% of my flights arrived late, %@ lost." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My delay report on Airbourne: %1$lld%% of my flights arrived late, %2$@ lost."
+          }
+        }
+      }
+    },
+    "Globe with your routes: %lld routes between %lld airports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globe with your routes: %1$lld routes between %2$lld airports"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%lld flights added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights added"
                 }
               }
             }

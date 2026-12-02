@@ -28,6 +28,8 @@ struct ShareBar: View {
 struct DelayReportScreen: View {
     @ObservedObject var shell: AppShell
     @State private var screenWidth: CGFloat = 0
+    @State private var shareItem: ShareImageItem?
+    @State private var shareFailed = false
 
     private var store: AirTimeStore { shell.airTimeStore }
 
@@ -52,9 +54,31 @@ struct DelayReportScreen: View {
         }
         .navigationTitle(String(localized: "Delay report"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Share (docs/AIR_TIME_SPEC.md 5.4): only once there is a report (a flight with a known arrival).
+            if let airTime = state.airTime, airTime.delayed.known > 0 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Share delay report"), systemImage: "square.and.arrow.up") { share(airTime) }
+                }
+            }
+        }
+        .sheet(item: $shareItem) { item in
+            ImageActivitySheet(image: item.image, text: item.text).ignoresSafeArea()
+        }
+        .alert(String(localized: "Couldn't share the card. Try again."), isPresented: $shareFailed) {
+            Button(String(localized: "OK"), role: .cancel) {}
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .airTimeAnnouncement(state)
         .task { await store.load() }
+    }
+
+    private func share(_ airTime: AirTime) {
+        guard let image = renderDelayReportCard(airTime) else {
+            shareFailed = true
+            return
+        }
+        shareItem = ShareImageItem(image: image, text: delayReportShareText(airTime))
     }
 
     @ViewBuilder

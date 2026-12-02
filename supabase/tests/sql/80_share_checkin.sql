@@ -135,7 +135,7 @@ do $$ declare t text; j jsonb; txt text; begin
    where flight_id = '88888888-0000-0000-0000-0000000000a1' and revoked_at is null;
   j := public.get_shared_flight(t);
   assert j is not null, 'active token resolves';
-  assert (select array_agg(k order by k) from jsonb_object_keys(j) k) = array[
+  assert (select array_agg(k order by k collate "C") from jsonb_object_keys(j) k) = array[
     'act_arr','act_dep','aircraft','airline','arr','carrier','date','dep','est_arr','est_dep','live','number',
     'sched_arr','sched_dep','status','updated_at'], 'top-level keys: ' || j::text;
   assert j #>> '{dep,iata}' = 'DEL' and j #>> '{dep,gate}' = '42B' and j #>> '{dep,tz}' = 'Asia/Kolkata', 'dep block';
@@ -183,7 +183,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000008a2"}';
 do $$ declare j jsonb; begin
   assert (select count(*) from public.checkin_rules) = 5, 'seeded 5 carriers';
   select to_jsonb(r) into j from public.checkin_rules r where carrier_iata = '6E';
-  assert (select array_agg(k order by k) from jsonb_object_keys(j) k) = array[
+  assert (select array_agg(k order by k collate "C") from jsonb_object_keys(j) k) = array[
     'carrier_iata','checkin_url','closes_minutes_before','closes_minutes_before_intl','notes','opens_hours_before',
     'updated_at','verified'], 'columns: ' || j::text;
   assert (j ->> 'opens_hours_before')::int = 48 and (j ->> 'closes_minutes_before')::int = 60

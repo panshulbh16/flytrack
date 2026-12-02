@@ -528,6 +528,8 @@ private struct CalendarFindRow: View {
         case .pickOne: line(String(localized: "Pick one · tap to choose"), "hand.tap", FlyColor.accent)
         case .notFound: line(String(localized: "Not found for this date · tap to check"), "questionmark.circle", FlyColor.delayed)
         case .limit: line(String(localized: "Daily search limit reached. Try again tomorrow."), "clock", FlyColor.delayed)
+        // Launch core A.9: lookups are paused on the server; the rows not checked wait. Never "limit", never Pro.
+        case .budget: line(String(localized: "We couldn't check the rest right now. Try again later."), "pause.circle", FlyColor.muted)
         case .offline: line(String(localized: "You're offline. Try again."), "wifi.slash", FlyColor.delayed)
         case .failed: line(String(localized: "Couldn't check this one. Try again."), "exclamationmark.circle", FlyColor.cancelled)
         case .trackingLimit: line(String(localized: "You're tracking the most flights allowed. Stop tracking one first."), "exclamationmark.circle", FlyColor.cancelled)

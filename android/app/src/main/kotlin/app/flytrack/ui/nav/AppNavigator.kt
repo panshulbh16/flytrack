@@ -52,6 +52,9 @@ interface AppNavigator {
     /** "Enter a friend code" (P2 wave 2). */
     fun openAcceptFriendInvite(prefillCode: String? = null) = Unit
 
+    /** Delete account (launch core B.5). */
+    fun openDeleteAccount() = Unit
+
     /** Email forwarding address (P2 wave 2). */
     fun openEmailForwarding() = Unit
 

@@ -80,3 +80,6 @@ verify_jwt = true # deletes the caller's connection; allowed without Pro
 
 [functions.terminal-map]
 verify_jwt = false # checked in the function: user JWT (GET ?iata=, Pro; &meta=1 free) or x-cron-secret (prefetch every 30 min, migration 36). Calls Overpass (OSM, ODbL)
+
+[functions.delete-account]
+verify_jwt = true # account deletion (App Store 5.1.1(v), Google Play): deletes the caller's own account; the function verifies the JWT itself as well
