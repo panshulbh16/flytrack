@@ -187,7 +187,9 @@ private func terminalShape(type: TerminalGeometryType, coordinates: Any?) -> (an
         guard let outer = (coordinates as? [Any])?.first, let bounds = GeoBounds.of(positions(outer)) else { return nil }
         return (bounds.center, bounds)
     case .multiPolygon:
-        let outers = (coordinates as? [Any] ?? []).compactMap { ($0 as? [Any])?.first }.map(positions).filter { !$0.isEmpty }
+        let polygons = coordinates as? [[Any]] ?? []
+        let exteriorRings: [Any] = polygons.compactMap { $0.first }
+        let outers = exteriorRings.map(positions).filter { !$0.isEmpty }
         guard let bounds = GeoBounds.of(outers.flatMap { $0 }) else { return nil }
         // The largest part holds the label.
         let largest = outers.compactMap(GeoBounds.of).max { area($0) < area($1) }
