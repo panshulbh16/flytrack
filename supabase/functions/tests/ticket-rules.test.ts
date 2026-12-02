@@ -257,7 +257,7 @@ Deno.test("common: layout engine — header per journey, block per flight, table
 
 Deno.test("gmail confirmation: code, link and masked account from the fixture", () => {
   assertEquals(detectGmailConfirmation(GMAIL), GMAIL.expect);
-  assertEquals(GMAIL.expect.account, "as•••@gmail.com");
+  assertEquals(GMAIL.expect.account, "as•••@example.com");
   // the plain address is never in the result
   assert(!JSON.stringify(detectGmailConfirmation(GMAIL)).includes("asha.example"));
 });

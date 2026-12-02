@@ -421,6 +421,8 @@ table.compare { width: 100%; border-collapse: collapse; font-size: 15.5px; }
 .prose li { margin: 6px 0; }
 .prose li::marker { color: var(--accent); }
 .prose .callout { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+.prose .callout { margin: 0 0 18px; }
+.prose .callout > :last-child { margin-bottom: 0; }
 .prose table { width: 100%; border-collapse: collapse; font-size: 15.5px; margin: 8px 0 18px; }
 .prose th, .prose td { text-align: left; padding: 11px 12px; border-top: 1px solid var(--line); vertical-align: top; }
 .prose thead th { border-top: none; font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }

@@ -39,14 +39,14 @@
         <p class="eyebrow">Privacy policy</p>
         <h1>Your flights, kept to the minimum.</h1>
         <p class="lede">What Airbourne collects, why, who helps us run it, and how to get it deleted. Written to be read, not skimmed past.</p>
-        <p class="muted"><strong class="ink">Last updated 1 Dec 2026.</strong> This is version 1, written before launch.</p>
+        <p class="muted"><strong class="ink">Last updated 2 Dec 2026.</strong> Version 2: adds email forwarding through Cloudflare and deleting your account in the app.</p>
         <ul class="toc" aria-label="On this page">
           <li><a href="#who">Who we are</a></li>
           <li><a href="#collect">What we collect</a></li>
           <li><a href="#not">What we don't</a></li>
           <li><a href="#processors">Who processes it</a></li>
           <li><a href="#retention">How long we keep it</a></li>
-          <li><a href="#rights">Your rights</a></li>
+          <li><a href="#rights">Your rights and deletion</a></li>
           <li><a href="#grievance">Grievance officer</a></li>
         </ul>
       </header>
@@ -66,7 +66,8 @@
               <tr><td data-label="Data"><strong>Your device's push token</strong> (from Apple or Google), app language and alert settings. On iPhone, a Live Activity token while one is running.</td><td data-label="Why">To deliver notifications to your phone and lock screen.</td></tr>
               <tr><td data-label="Data"><strong>Calendar-derived flight fields</strong>, only if you use "Find my flights". The app reads your calendar on your phone and sends us just the flight number and date it found.</td><td data-label="Why">To add those flights for you. <strong>Calendar event text, titles, attendees and notes never leave your phone.</strong></td></tr>
               <tr><td data-label="Data"><strong>Tickets, screenshots and boarding passes you import</strong>.</td><td data-label="Why">To read the flight details out of them. We keep the flight details, not the file.</td></tr>
-              <tr><td data-label="Data"><strong>Booking emails you forward</strong> to your private Airbourne address (Pro).</td><td data-label="Why">To find the flights in them. The email body is processed to extract flights and is not stored. We keep a small record of each attempt (sender's domain, a one-way hash of the subject, and the result) to prevent abuse and fix errors.</td></tr>
+              <tr><td data-label="Data"><strong>Booking emails you forward</strong> to your private Airbourne address (Pro). Mail to that address is received by Cloudflare and passed straight to our server.</td><td data-label="Why">To find the flights in them. The email is read once to find flight numbers, dates and the booking reference, and is then discarded: neither Cloudflare nor we store it. We keep a small record of each attempt (the sender's domain, a one-way hash of the email's message ID, which reader found the flights, and the result) to stop duplicates and abuse and to fix errors.</td></tr>
+              <tr><td data-label="Data"><strong>Gmail forwarding confirmations</strong>, only if you set up automatic forwarding from Gmail.</td><td data-label="Why">Gmail sends your Airbourne address a confirmation before it starts forwarding. We keep its confirmation link and code, and your Gmail address shortened to its first two letters and domain, for up to 7 days so the app can show them to you.</td></tr>
               <tr><td data-label="Data"><strong>Friends and share links</strong> you create.</td><td data-label="Why">So the people you choose can see your flight. Shared pages show public flight information only: never your PNR, seat or account.</td></tr>
               <tr><td data-label="Data"><strong>Purchase status</strong> (whether you have Pro, a Trip Pass or a family plan) from RevenueCat.</td><td data-label="Why">To unlock the features you paid for. We never see your card or UPI details.</td></tr>
               <tr><td data-label="Data"><strong>Basic technical logs</strong> (time, which function ran, errors).</td><td data-label="Why">To keep the service running and secure.</td></tr>
@@ -89,13 +90,14 @@
           <table>
             <thead><tr><th scope="col">Provider</th><th scope="col">What for</th><th scope="col">Data involved</th></tr></thead>
             <tbody>
+              <tr><td data-label="Provider">Cloudflare (Email Routing and Workers)</td><td data-label="What for">Receiving emails forwarded to your Airbourne address and passing them to our server</td><td data-label="Data involved">The forwarded email, while it is passed on. It is not stored. Mail to any other address on that domain is refused.</td></tr>
               <tr><td data-label="Provider">Supabase (Singapore region)</td><td data-label="What for">Database, accounts and server functions</td><td data-label="Data involved">Everything listed above that we store</td></tr>
               <tr><td data-label="Provider">AeroDataBox, via RapidAPI</td><td data-label="What for">Live flight status</td><td data-label="Data involved">Flight number and date only, never who is tracking it</td></tr>
               <tr><td data-label="Provider">Firebase Cloud Messaging (Google)</td><td data-label="What for">Delivering notifications</td><td data-label="Data involved">Push token and the notification text</td></tr>
               <tr><td data-label="Provider">Apple Push Notification service</td><td data-label="What for">Notifications and Live Activities on iPhone</td><td data-label="Data involved">Push token and the notification text</td></tr>
               <tr><td data-label="Provider">RevenueCat</td><td data-label="What for">Managing subscriptions</td><td data-label="Data involved">Anonymous account ID and purchase status</td></tr>
               <tr><td data-label="Provider">Apple App Store and Google Play</td><td data-label="What for">Payments and app delivery</td><td data-label="Data involved">Handled under their own privacy policies</td></tr>
-              <tr><td data-label="Provider">Anthropic</td><td data-label="What for">Reading flights out of imported tickets and forwarded emails</td><td data-label="Data involved">The ticket or email content you send for import. Under Anthropic's commercial terms, this content is not used to train its models.</td></tr>
+              <tr><td data-label="Provider">Anthropic</td><td data-label="What for">Reading flights out of imported tickets and screenshots, and out of forwarded emails that our own built-in rules can't read. Most booking emails are read by our rules alone and never reach Anthropic.</td><td data-label="Data involved">The ticket or email content, only in those cases. Under Anthropic's commercial terms, this content is not used to train its models.</td></tr>
               <tr><td data-label="Provider">OpenStreetMap</td><td data-label="What for">Map data for routes and terminal maps</td><td data-label="Data involved">No personal data; map tiles and data are requested by airport or area</td></tr>
             </tbody>
           </table>
@@ -104,17 +106,21 @@
 
         <h2 id="retention">How long we keep it</h2>
         <ul>
-          <li><strong>Your account and tracked flights</strong>: until you ask us to delete them. Past flights stay so Air Time can show your history.</li>
+          <li><strong>Your account and tracked flights</strong>: until you delete your account. Past flights stay so Air Time can show your history.</li>
           <li><strong>Notification logs</strong>: 30 days.</li>
           <li><strong>Raw flight status history</strong> for flights nobody tracks any more: 90 days.</li>
           <li><strong>Share links</strong>: stop working two days after the flight lands, or as soon as you turn them off.</li>
-          <li><strong>Forwarded email bodies, ticket files and calendar text</strong>: not stored.</li>
+          <li><strong>Forwarded emails, ticket files and calendar text</strong>: not stored.</li>
+          <li><strong>Records of forwarded emails</strong> (sender's domain, hash and result): until you delete your account.</li>
+          <li><strong>Gmail forwarding confirmations</strong>: 7 days, or until you tap "I've confirmed".</li>
+          <li><strong>After you delete your account</strong>: everything above is deleted at once. We keep only a record that an account was deleted, holding a one-way hash instead of your account ID, so we can confirm a deletion if you ask.</li>
           <li><strong>Backups</strong>: our database provider keeps short-term backups; deleted data leaves them as they roll over.</li>
         </ul>
 
         <h2 id="rights">Your rights and deleting your data</h2>
-        <p>Under the DPDP Act you can ask to access, correct or erase your personal data, withdraw consent, and nominate someone to exercise these rights for you. To do any of these, email <a href="mailto:hello@voylark.com?subject=Airbourne%20data%20request">hello@voylark.com</a>. Because accounts are anonymous, include the account ID shown in the app's settings so we can find your data. We aim to reply within 7 days and to finish deletion within 30 days.</p>
-        <p>You can also remove a flight, turn off a share link or stop calendar access at any time in the app, and revoke notification or calendar permission in your phone's settings.</p>
+        <p>Under the DPDP Act you can ask to access, correct or erase your personal data, withdraw consent, and nominate someone to exercise these rights for you, or delete your account yourself: see <a href="../delete-account/">how to delete your account</a>. To do any of the others, email <a href="mailto:hello@voylark.com?subject=Airbourne%20data%20request">hello@voylark.com</a>. Because accounts are anonymous, include the account ID shown in the app's settings so we can find your data. We aim to reply within 7 days and to finish deletion within 30 days.</p>
+        <p>In the app you can delete your whole account under Settings → Account &amp; plan → Delete account. It takes effect straight away; only the deletion record described above is kept, and copies in backups disappear as the backups roll over. Deleting your account does not cancel a subscription; cancel it in the App Store or Google Play.</p>
+        <p>You can also remove a flight, turn off a share link or stop calendar access at any time in the app, and revoke notification or calendar permission in your phone's settings. To stop email forwarding, remove the forwarding rule or filter in your email app.</p>
 
         <h2 id="children">Age</h2>
         <p>Airbourne is meant for people aged 18 and over. We don't knowingly collect data from children. If you believe a child is using Airbourne, write to us and we'll delete the data.</p>
@@ -143,6 +149,7 @@
           <a href="../privacy/">Privacy</a>
           <a href="../terms/">Terms</a>
           <a href="../support/">Support</a>
+          <a href="../delete-account/">Delete account</a>
           <a href="mailto:hello@voylark.com">hello@voylark.com</a>
         </nav>
       </div>

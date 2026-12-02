@@ -103,6 +103,10 @@ final class LiveAuthRepository: AuthRepository {
         } catch is URLError {
             return nil
         } catch let error as AuthError {
+            // A deleted user's refresh token is gone, so the server answers `refresh_token_not_found`. supabase-swift
+            // 2.55.7 then drops the stored session itself and throws `.sessionMissing` (not `.api`): that is the
+            // clearest "gone" there is.
+            if case .sessionMissing = error { return false }
             // Only a clear refusal of the session counts as "gone". A busy or broken server does not.
             if case .api(_, _, _, let response) = error {
                 let status = response.statusCode

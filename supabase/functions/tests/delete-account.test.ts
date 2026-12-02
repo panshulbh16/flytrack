@@ -161,6 +161,21 @@ Deno.test("delete-account: auth delete fails → 500 stage auth; verify finds ro
   assertEquals([res3.status, await res3.json()], [500, { error: "delete_failed", stage: "verify" }]);
 });
 
+Deno.test("delete-account: a row written during the deletion is cleaned by a second data pass, then verified", async () => {
+  let checks = 0;
+  const f = fake({
+    rowsRemaining: () => {
+      f.calls.push("verify");
+      // first check: a provider call logged by a search that was still running; after the second pass: none
+      const left: Record<string, number> = ++checks === 1 ? { "provider_calls.user_id": 1 } : {};
+      return Promise.resolve(left);
+    },
+  });
+  const res = await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps);
+  assertEquals([res.status, await res.json()], [200, { ok: true, deleted: true }]);
+  assertEquals(f.calls, ["getUser", "data", "auth", "verify", "data", "verify", "mark"]);
+});
+
 Deno.test("delete-account: storage prefixes are cleared between the data step and the auth delete", async () => {
   const f = fake({ storagePrefixes: ["tickets/{user}", "avatars/{user}"] });
   assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps)).status, 200);

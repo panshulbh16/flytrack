@@ -441,17 +441,24 @@ struct ForwardingScreen: View {
                     Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
                         .font(FlyFont.text(.body))
                         .fixedSize(horizontal: false, vertical: true)
-                    switch load {
-                    case .loading:
-                        addressSkeleton
-                    case .ready(let status):
-                        ready(status)
-                    case .offline:
-                        retry(String(localized: "You're offline. Your address will show when you're back online."))
-                    case .notConfigured:
-                        Text(String(localized: "This build has no server address."))
-                    case .failed:
-                        retry(String(localized: "Couldn't get your address."))
+                    if !shell.pro.state.isPro {
+                        // Launch core C.9: free users keep the teaser; no address, no Gmail confirmation, no imports
+                        // (as Android's Locked state). Forwarded mail is not read without Pro.
+                        proTeaser
+                        howItWorks
+                    } else {
+                        switch load {
+                        case .loading:
+                            addressSkeleton
+                        case .ready(let status):
+                            ready(status)
+                        case .offline:
+                            retry(String(localized: "You're offline. Your address will show when you're back online."))
+                        case .notConfigured:
+                            Text(String(localized: "This build has no server address."))
+                        case .failed:
+                            retry(String(localized: "Couldn't get your address."))
+                        }
                     }
                     Text(String(localized: "We read each email only to find flights, and don't keep it. Emails over 5 MB are skipped."))
                         .font(FlyFont.text(.footnote))
@@ -464,11 +471,13 @@ struct ForwardingScreen: View {
         }
         .navigationTitle(String(localized: "Import by email"))
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(String(localized: "Refresh"), systemImage: "arrow.clockwise") {
-                    Task { await store?.model.reload() }
+            if shell.pro.state.isPro {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Refresh"), systemImage: "arrow.clockwise") {
+                        Task { await store?.model.reload() }
+                    }
+                    .disabled(store?.isRefreshing == true || load == .loading)
                 }
-                .disabled(store?.isRefreshing == true || load == .loading)
             }
         }
         .sheet(item: $shareText) { item in TextShareSheet(text: item.text).ignoresSafeArea() }
@@ -487,21 +496,25 @@ struct ForwardingScreen: View {
         if status.detailsAvailable, let confirmation = status.confirmation {
             confirmationCard(confirmation)
         }
-        if !shell.pro.state.isPro && !shell.p3.crewMode {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
-                    .font(FlyFont.text(.subheadline))
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                    .hitTarget()
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.accentLine, lineWidth: 1))
-        }
         gmailSteps
         howItWorks
         if status.detailsAvailable { recentImports(status.imports) }
+    }
+
+    /// The free user's teaser: what Pro adds here, and the way to the plans (hidden in crew mode, P3 B12).
+    private var proTeaser: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
+                .font(FlyFont.text(.subheadline))
+                .fixedSize(horizontal: false, vertical: true)
+            if !shell.p3.crewMode {
+                Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
+                    .hitTarget()
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.accentLine, lineWidth: 1))
     }
 
     /// The address, wrapping, with Copy and Share side by side.

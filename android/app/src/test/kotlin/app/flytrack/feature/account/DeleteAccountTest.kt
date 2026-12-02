@@ -10,6 +10,7 @@ import app.flytrack.feature.family.FamilyResult
 import app.flytrack.feature.family.FamilyRole
 import app.flytrack.feature.family.JoinedFamily
 import app.flytrack.feature.settings.AccountUi
+import app.flytrack.feature.settings.accountIdOf
 import app.flytrack.feature.settings.showsDeleteAccount
 import app.flytrack.testing.FakeAuthRepository
 import app.flytrack.testing.FakeBackendApi
@@ -76,6 +77,14 @@ class DeleteAccountTest {
         assertFalse("no backend", showsDeleteAccount(AccountUi.NotConfigured))
         assertFalse(showsDeleteAccount(AccountUi.Loading))
         assertFalse(showsDeleteAccount(AccountUi.SignedOut))
+    }
+
+    @Test
+    fun `the account ID shown above Delete account is the session user id`() {
+        assertEquals("u1", accountIdOf(AccountUi.Anonymous("u1")))
+        assertEquals("u2", accountIdOf(AccountUi.Google("a@example.com", "u2")))
+        assertEquals(null, accountIdOf(AccountUi.NotConfigured))
+        assertEquals(null, accountIdOf(AccountUi.SignedOut))
     }
 
     // ---- the request ------------------------------------------------------------------------------
@@ -162,7 +171,26 @@ class DeleteAccountTest {
             assertEquals(error.message, DeleteAccountOutcome.FAILED, deletion().delete())
         }
         assertEquals(0, resets)
-        assertEquals("only 401 unauthorized asks about the session", 0, auth.sessionChecks)
+        assertEquals("only a 401 asks about the session (here it is still renewed)", 1, auth.sessionChecks)
+    }
+
+    @Test
+    fun `a 401 from the gateway after the dead account's token expired still ends as deleted`() = runTest {
+        // The first attempt deleted the user but its answer was lost. An hour later the access token has expired,
+        // the refresh is refused, and the gateway answers "Invalid JWT" before the function runs.
+        auth.nextResult = AuthResult.Failed("refresh refused")
+        auth.sessionValid = false
+        answer { throw BackendException.Http(401, null, "Invalid JWT") }
+        assertEquals(DeleteAccountOutcome.DELETED, deletion().delete())
+        assertEquals(1, resets)
+    }
+
+    @Test
+    fun `every clean-up step runs even when an earlier one throws`() = runTest {
+        val ran = mutableListOf<Int>()
+        resetStep { ran += 1; error("first fails") }
+        resetStep { ran += 2 }
+        assertEquals(listOf(1, 2), ran)
     }
 
     @Test

@@ -151,8 +151,21 @@ five string catalogs and every string literal under `ios/FlyTrack`.
 | Share image (2.9) | | `AirTimeShareCards.swift`: fixed dark `SharePalette`, `renderAirTimeCard` (`ImageRenderer`, 360 × 450 pt at 3×) |
 | Profile (section 7) | `Initials.swift`: `cleanDisplayName`, `initials`, `EditProfileModel` | `EditProfileScreen.swift`, `LiveDisplayName` (an update of the caller's own `profiles.display_name`) |
 
-Not built yet (after the MVP line of the spec): the globe, the share images of the Route map and the Delay report,
-compact rows in the Flight log, and the step 12 extras.
+Built after the MVP line (docs/LAUNCH_CORE_SPEC.md D): the globe (`AirTimeGlobe.swift`, a `fullScreenCover` from
+the Air Time tab's leading toolbar button; MapKit imagery, geodesic `MapPolyline`s, no auto-spin, Reduce Motion sets
+the camera directly), the Route map and Delay report share images (`renderRouteMapCard`, `renderDelayReportCard` in
+`AirTimeShareCards.swift`, drawn on a `Canvas` from the bundled `Resources/land-110m.json`), and compact rows in the
+Flight log (`@AppStorage("flightLogDensity")`). Pure parts in `AirTimeExtras.swift` (`effectiveDensity`,
+`projectEquirect`, `ShareMap`, `parseLandRings`, `routeMapShareContent`, `delayShareContent`, `globeCentre`). Not
+built yet: the step 12 extras.
+
+## Launch core (docs/LAUNCH_CORE_SPEC.md)
+
+| Area | FlyTrackCore | App |
+|---|---|---|
+| Paused lookups (A.9) | `ProviderBudget.swift`: `searchFailureResult` (`provider_budget` before the generic 5xx), `SearchResult.providerBudget`, `SearchUiState` / `RouteSearchUi.providerBudget`, `CalendarRowStatus.budget`; `ProviderStatusModel` (RPC `provider_status`, at most once per 10 minutes, failures ignored) | Add flight and route search show "Flight lookups are paused" with Try again; calendar import stops with the budget line; `ProviderStatus.swift` (`ProviderStatusStore` on `AppShell`, `ProviderStatusNotice` on My flights and flight detail); `LiveProviderStatus` (`Wave2Services.swift`) |
+| Account deletion (B.5) | `AccountDeletion.swift`: `deleteConfirmMatches`, `deleteAccountOutcome`, `AccountDeletionService` (a 401 `unauthorized` is confirmed by a session refresh before the wipe), `DeleteAccountModel` | `AccountDeletionScreen.swift`: `LiveAccountDeletion` (Edge Function `delete-account`), `DeleteAccountScreen` (Settings → Account & plan → Delete account), `AppShell.finishAccountDeletion()` (the sign-out wipe plus preferences, reminders, notifications, Pro, widgets; back to My flights with a one-time toast) |
+| Forwarding (C.9) | `Forwarding.swift`: `parseForwardingStatus`, `forwardingOutcome`, `isGmailConfirmLink`, `ForwardingModel` | `ForwardingScreen` (`Wave2Screens.swift`): free users see only the Pro teaser and How it works (no address); Pro: address card with Copy / Share, pending Gmail confirmation, Gmail steps, recent imports; `LiveForwarding` falls back to `my_forwarding_address` when `my_forwarding_status` is missing (PGRST202) |
 
 ## Language (English only)
 

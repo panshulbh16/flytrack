@@ -55,11 +55,19 @@ sealed interface AccountUi {
     data object NotConfigured : AccountUi
     data object SignedOut : AccountUi
     data class Anonymous(val userId: String) : AccountUi
-    data class Google(val email: String?) : AccountUi
+    /** [userId] is shown as the account ID (a deletion request by email quotes it). */
+    data class Google(val email: String?, val userId: String? = null) : AccountUi
 }
 
 /** "Delete account" is offered to guests and signed-in accounts, and hidden when there is no backend or no session. */
 fun showsDeleteAccount(account: AccountUi): Boolean = account is AccountUi.Anonymous || account is AccountUi.Google
+
+/** The account ID shown above "Delete account" (web /delete-account/ asks for it in an email request). */
+fun accountIdOf(account: AccountUi): String? = when (account) {
+    is AccountUi.Anonymous -> account.userId
+    is AccountUi.Google -> account.userId
+    else -> null
+}
 
 sealed interface SettingsMessage {
     data object NoGoogleCredential : SettingsMessage
@@ -262,7 +270,7 @@ private fun SessionState.toAccount(): AccountUi = when (this) {
     SessionState.Loading -> AccountUi.Loading
     SessionState.NotConfigured -> AccountUi.NotConfigured
     SessionState.SignedOut -> AccountUi.SignedOut
-    is SessionState.SignedIn -> if (isAnonymous) AccountUi.Anonymous(userId) else AccountUi.Google(email)
+    is SessionState.SignedIn -> if (isAnonymous) AccountUi.Anonymous(userId) else AccountUi.Google(email, userId)
 }
 
 private fun AuthResult.toMessage(success: SettingsMessage): SettingsMessage = when (this) {

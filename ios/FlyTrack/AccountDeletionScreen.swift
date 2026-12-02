@@ -41,6 +41,11 @@ final class LiveAccountDeletion: AccountDeletionGateway {
             return DeleteAccountAnswer(status: status, errorCode: body?.error)
         } catch is URLError {
             return DeleteAccountAnswer(status: nil)
+        } catch is AuthError {
+            // The SDK could not renew the session before the call: what a retry gets once an earlier attempt deleted
+            // the account but its answer was lost. Handled as the function's own 401, so `AccountDeletionService`
+            // asks whether the session is really refused before anything on this phone is wiped.
+            return DeleteAccountAnswer(status: 401, errorCode: deleteAccountUnauthorizedCode)
         } catch {
             return DeleteAccountAnswer(status: 500)
         }

@@ -22,9 +22,14 @@ class AuthRepositoryImplTest {
     private val scope = TestScope()
     private var localDataWipes = 0
 
+    private var wipeFails = false
+
     private fun repo(gateway: FakeAuthGateway) = AuthRepositoryImpl(
         gateway = gateway,
-        localUserData = { localDataWipes++ },
+        localUserData = {
+            localDataWipes++
+            if (wipeFails) error("gmail revoke failed")
+        },
         scope = scope.backgroundScope,
         io = UnconfinedTestDispatcher(scope.testScheduler),
     )
@@ -234,5 +239,17 @@ class AuthRepositoryImplTest {
         val gateway = FakeAuthGateway()
         assertEquals(false, repo(gateway).sessionStillValid())
         assertEquals(0, gateway.anonymousSignIns)
+    }
+
+    @Test
+    fun `a failing part of the wipe still leaves the phone with a fresh guest session`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        val repo = repo(gateway)
+        wipeFails = true
+
+        assertEquals(AuthResult.Success, repo.resetAfterAccountDeletion())
+
+        assertEquals(1, localDataWipes)
+        assertEquals("anon-1", repo.currentUserId)
     }
 }

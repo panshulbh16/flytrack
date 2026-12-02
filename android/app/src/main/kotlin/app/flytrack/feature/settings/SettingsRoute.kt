@@ -13,6 +13,8 @@ import app.flytrack.feature.social.SocialSettingsPart
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -395,6 +397,23 @@ private fun AccountSection(
         // The last row of the section. Guests and signed-in accounts alike; never without a backend
         // (the account is then NotConfigured and this block is not drawn).
         if (showsDeleteAccount(state.account)) {
+            accountIdOf(state.account)?.let { id ->
+                Spacer(Modifier.height(8.dp))
+                SelectionContainer {
+                    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                        Text(
+                            text = stringResource(R.string.settings_account_id),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = id,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
             TextButton(
                 onClick = onDeleteAccount,
                 enabled = !state.linking,

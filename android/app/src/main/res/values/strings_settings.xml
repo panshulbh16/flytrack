@@ -109,6 +109,7 @@
 
     <!-- Account deletion (docs/LAUNCH_CORE_SPEC.md B.5). -->
     <string name="settings_delete_account">Delete account</string>
+    <string name="settings_account_id">Account ID</string>
     <string name="delete_account_title">Delete account</string>
     <string name="delete_account_intro">This deletes your Airbourne account and everything in it. It can\'t be undone.</string>
     <string name="delete_account_list_title">What is deleted</string>

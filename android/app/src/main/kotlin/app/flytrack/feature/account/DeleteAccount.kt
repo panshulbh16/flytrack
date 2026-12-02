@@ -12,6 +12,7 @@ import app.flytrack.feature.billing.ProSource
 import app.flytrack.feature.billing.ProState
 import app.flytrack.feature.live.LiveDismissals
 import app.flytrack.feature.live.LiveUpdates
+import java.io.File
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -19,6 +20,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -85,7 +87,9 @@ class BackendAccountDeletion @Inject constructor(
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : AccountDeletion {
 
-    override suspend fun delete(): DeleteAccountOutcome = withContext(io) {
+    // NonCancellable: once the request is out, leaving the screen (or the view model being cleared) must not
+    // stop the answer from being read or the phone from being reset; a half-done reset leaves a dead session.
+    override suspend fun delete(): DeleteAccountOutcome = withContext(io + NonCancellable) {
         // A fresh access token first, so a 401 below can only mean "this user no longer exists".
         when (auth.ensureSignedIn()) {
             AuthResult.Offline -> return@withContext DeleteAccountOutcome.OFFLINE
@@ -100,11 +104,11 @@ class BackendAccountDeletion @Inject constructor(
         } catch (e: BackendException) {
             when (e) {
                 is BackendException.Network -> deleteAccountOutcome(null, null)
-                is BackendException.Http -> if (e.status == 401 && e.code == CODE_UNAUTHORIZED) {
-                    confirmGone()
-                } else {
-                    deleteAccountOutcome(e.status, e.code)
-                }
+                // Any 401: the function's own `unauthorized` (the user is gone) and also the gateway's "Invalid
+                // JWT" once the dead account's last access token has expired, which can never be renewed again.
+                // Without this a phone whose first attempt deleted the account but missed the answer would
+                // stay on a dead session for good. The session check decides, so a living account is never wiped.
+                is BackendException.Http -> if (e.status == 401) confirmGone() else deleteAccountOutcome(e.status, e.code)
                 is BackendException.NotConfigured, is BackendException.Malformed -> DeleteAccountOutcome.FAILED
             }
         }
@@ -121,7 +125,7 @@ class BackendAccountDeletion @Inject constructor(
     }
 
     /**
-     * 401 `unauthorized` means deleted. Wiping a phone is not undoable, and a guest account cannot be signed in
+     * A 401 may mean deleted. Wiping a phone is not undoable, and a guest account cannot be signed in
      * to again, so the app makes sure first: a session the server still renews belongs to a living account.
      */
     private suspend fun confirmGone(): DeleteAccountOutcome = when (auth.sessionStillValid()) {
@@ -139,8 +143,14 @@ class BackendAccountDeletion @Inject constructor(
 /**
  * The local reset of B.5: the sign-out wipe (Room, Gmail access and import state, calendar import state, the
  * stored push registration) plus what sign-out leaves behind: the user's preferences, swiped-away live
- * notifications, every notification on screen, the ongoing live notification, the widget and the watch.
+ * notifications, shared card images, every notification on screen, the
+ * ongoing live notification, the widget and the watch.
+ * Scheduled "time to leave" reminders stay queued: at fire time they find no tracked flight and send nothing.
  * The push token itself is not unregistered on the server: the server removed the device rows with the account.
+ *
+ * Every step runs even when an earlier one fails, and the user's preferences go BEFORE the fresh guest session
+ * starts, so nothing the new guest stores (its push registration) is wiped and nothing of the old account is
+ * read by it.
  */
 class AndroidAccountLocalReset @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -150,13 +160,30 @@ class AndroidAccountLocalReset @Inject constructor(
     private val live: LiveUpdates,
 ) : AccountLocalReset {
     override suspend fun run() {
+        resetStep { settings.clearUserPreferences() }
+        resetStep { dismissals.clear() }
+        resetStep { File(context.cacheDir, SHARED_CARD_DIR).deleteRecursively() }
         // Drops the dead session without a server call, wipes like sign-out, starts a fresh guest session.
-        auth.resetAfterAccountDeletion()
-        settings.clearUserPreferences()
-        dismissals.clear()
-        context.getSystemService(NotificationManager::class.java)?.cancelAll()
+        resetStep { auth.resetAfterAccountDeletion() }
+        resetStep { context.getSystemService(NotificationManager::class.java)?.cancelAll() }
         // Room is empty now: this ends the ongoing notification and blanks the widget and the watch.
-        live.refreshNow()
+        resetStep { live.refreshNow() }
+    }
+
+    private companion object {
+        /** Where share images are written (PassportCardSharer, res/xml/passport_share_paths.xml). */
+        const val SHARED_CARD_DIR = "shared_cards"
+    }
+}
+
+/** Runs one clean-up step; a failure is swallowed so the next step still runs. Cancellation is not swallowed. */
+internal suspend fun resetStep(block: suspend () -> Unit) {
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // The other steps still run.
     }
 }
 

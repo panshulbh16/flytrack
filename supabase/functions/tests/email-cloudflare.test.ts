@@ -68,7 +68,8 @@ function harness(over: Partial<InboundDeps> = {}): Harness {
     notify: () => Promise.resolve(),
     log: (msg, extra) => h.logs.push(JSON.stringify({ msg, ...extra })),
     // email_imports, as the Edge Function reads it
-    seenMessage: (userId, hash) => Promise.resolve(h.records.some((r) => r.userId === userId && r.messageHash === hash)),
+    seenMessage: (userId, hash) =>
+      Promise.resolve(h.records.some((r) => r.userId === userId && r.messageHash === hash && r.status !== "error")),
     countToday: (userId) => Promise.resolve(h.today + h.records.filter((r) => r.userId === userId).length),
     storeConfirmation: (userId, c) => {
       h.confirmations.push({ userId, c });
@@ -299,6 +300,15 @@ Deno.test("inbound-email: the same Message-ID twice is a duplicate; nothing is r
   assertEquals(await messageHash(a), await messageHash(parseInboundEmail(workerBody({ message_id: "" }))!));
   assert(await messageHash(a) !== await messageHash(b));
   assertEquals(await messageHash(parseInboundEmail({ to: TO, from: "x@y.example", subject: "s" })!), null, "no id and no date: no hash");
+  // an import that ended in an error is not a duplicate: the same message can be forwarded again
+  const failed = harness({ search: () => Promise.resolve({ ok: false as const, error: "provider_budget" as const }) });
+  const f1 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
+  assertEquals(f1.status, "error");
+  failed.deps.search = harness().deps.search;
+  const f2 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
+  assertEquals(f2.status, "added", "a failed import may be forwarded again");
+  const f3 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
+  assertEquals(f3.status, "duplicate", "once it worked, the same message is a duplicate again");
   // a failing duplicate check never blocks an import
   const broken = harness({ seenMessage: () => Promise.reject(new Error("db")) });
   assertEquals((await (await handleInboundEmail(await signed(workerBody()), broken.deps)).json()).status, "added");

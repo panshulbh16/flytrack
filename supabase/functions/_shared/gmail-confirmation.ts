@@ -9,7 +9,7 @@ export interface GmailConfirmation {
   link: string;
   /** The 6 to 12 digit confirmation code, or null. */
   code: string | null;
-  /** The Gmail account that asked, masked ("as•••@gmail.com"), or null. */
+  /** The Gmail account that asked, masked ("as•••@example.com"), or null. */
   account: string | null;
 }
 
@@ -24,7 +24,7 @@ export function fromAddress(from: string): string {
   return inner.trim().toLowerCase();
 }
 
-/** "asha.example@gmail.com" → "as•••@gmail.com". Null when it is not an address. */
+/** "asha.example@example.com" → "as•••@example.com". Null when it is not an address. */
 export function maskAccount(address: string): string | null {
   const m = /^([^\s@<>]+)@([A-Za-z0-9.-]+\.[A-Za-z]{2,})$/.exec(address.trim().replace(/[.,;:)>\]]+$/, ""));
   if (!m) return null;

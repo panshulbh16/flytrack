@@ -110,7 +110,9 @@ begin
   v_counts := v_counts || jsonb_build_object('search_quota_usage', n);
 
   -- the event id stays, so a replayed store webhook is still recognised; nothing in the row names the user
-  update public.billing_events set app_user_id = null, payload = '{}'::jsonb where app_user_id = p_user::text;
+  -- also events of another app user id whose payload names this one (RevenueCat aliases, transfers)
+  update public.billing_events set app_user_id = null, payload = '{}'::jsonb
+   where app_user_id = p_user::text or strpos(payload::text, p_user::text) > 0;
   get diagnostics n = row_count;
   v_counts := v_counts || jsonb_build_object('billing_events', n);
 
@@ -131,8 +133,9 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 
 -- ---------- user_rows_remaining ------------------------------------------------------------------------
--- Scans EVERY table of schema public for uuid columns equal to p_user and text columns equal to its text
--- form; returns { "table.column": count } for the non-zero ones. The tests and the function's last step use
+-- Scans EVERY table of schema public for uuid columns equal to p_user, text columns equal to its text
+-- form, and json / jsonb / array columns that contain its text form anywhere (a store event's aliases, an
+-- event payload); returns { "table.column": count } for the non-zero ones. The tests and the function's last step use
 -- it, so a table added later without a deletion rule cannot go unnoticed.
 create or replace function public.user_rows_remaining(p_user uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -148,12 +151,15 @@ begin
       join information_schema.tables t
         on t.table_schema = c.table_schema and t.table_name = c.table_name
      where c.table_schema = 'public' and t.table_type = 'BASE TABLE'
-       and c.data_type in ('uuid', 'text', 'character varying')
+       and c.data_type in ('uuid', 'text', 'character varying', 'json', 'jsonb', 'ARRAY')
      order by c.table_name, c.ordinal_position
   loop
     if r.data_type = 'uuid' then
       execute format('select count(*) from public.%I where %I = $1', r.table_name, r.column_name)
         into n using p_user;
+    elsif r.data_type in ('json', 'jsonb', 'ARRAY') then
+      execute format('select count(*) from public.%I where strpos(%I::text, $1) > 0', r.table_name, r.column_name)
+        into n using p_user::text;
     else
       execute format('select count(*) from public.%I where %I = $1', r.table_name, r.column_name)
         into n using p_user::text;

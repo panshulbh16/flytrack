@@ -110,7 +110,9 @@ Deno.serve((req) =>
 
     async seenMessage(userId, messageHash, sinceIso) {
       const res = await db().from("email_imports").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).eq("message_hash", messageHash).gte("received_at", sinceIso);
+        .eq("user_id", userId).eq("message_hash", messageHash).gte("received_at", sinceIso)
+        // An import that ended in an error (provider budget, internal) may be forwarded again (C.5.3).
+        .neq("status", "error");
       if (res.error) throw new Error(res.error.message);
       return (res.count ?? 0) > 0;
     },

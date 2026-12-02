@@ -685,7 +685,8 @@ export interface InboundDeps {
   now?: () => Date;
   /** The rule parsers (default: parseTicketRules). They run before `parse` and cost no quota. */
   rules?: (input: RuleInput, now: Date) => RuleResult | null;
-  /** True when this user already sent a message with this hash since `sinceIso`. Absent: no de-duplication. */
+  /** True when this user already sent a message with this hash since `sinceIso` whose import did not end in
+   *  `status: "error"` (so a Gmail auto-forward of a failed import can be retried). Absent: no de-duplication. */
   seenMessage?(userId: string, messageHash: string, sinceIso: string): Promise<boolean>;
   /** Emails of this user in the current UTC day (forwarding_recent_count). Absent: no daily limit. */
   countToday?(userId: string): Promise<number>;

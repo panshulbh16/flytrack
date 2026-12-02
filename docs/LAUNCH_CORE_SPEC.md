@@ -793,7 +793,8 @@ against. The check is therefore:
    `MAX_LEGS` 8 stays). Over the limit → recorded as `status: "error", error: "sender_rate"`; nothing parsed.
    Counted from `email_imports`.
 3. De-duplication: `message_hash = sha256(message_id)` (or of `from + subject + date` when there is no
-   Message-ID); the same hash for the same user within 7 days → `status: "duplicate"`, nothing recorded twice.
+   Message-ID); the same hash for the same user within 7 days → `status: "duplicate"`, nothing recorded twice. Rows that
+   ended in `status: "error"` do not count, so a failed import (e.g. `provider_budget`) can be forwarded again.
 4. Pro gate unchanged (`not_pro` is recorded; **the Gmail confirmation of C.6 is handled before the Pro gate**
    so a user can finish Gmail's setup at any time).
 5. The email is never stored or logged; `email_imports` keeps only the sender's domain, hashes and the outcome.

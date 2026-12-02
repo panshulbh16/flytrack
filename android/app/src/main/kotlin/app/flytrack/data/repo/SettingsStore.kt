@@ -201,8 +201,8 @@ class DataStoreSettingsStore @Inject constructor(
 
         /**
          * What survives [clearUserPreferences]: facts about this phone, not about the account. The push
-         * registration is the current session's: the sign-out wipe already dropped the old user's, and the
-         * new guest session may have stored its own by the time this runs.
+         * registration is dropped by the sign-out wipe (LocalUserData) that account deletion runs right after
+         * this; keeping it here means a guest session that registered first is never made to forget its own.
          */
         val DEVICE_KEYS: List<Preferences.Key<*>> =
             listOf(APPEARANCE, FIRST_RUN_TOUR_SEEN, NOTIFICATION_PERMISSION_ASKED, FCM_TOKEN, FCM_USER_ID)

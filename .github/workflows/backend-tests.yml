@@ -55,7 +55,6 @@ jobs:
 
   email-worker:
     name: Cloudflare email worker (node --test)
-    if: ${{ hashFiles('cloudflare/email-worker/package.json') != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

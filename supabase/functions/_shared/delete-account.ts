@@ -123,9 +123,16 @@ export async function handleDeleteAccount(req: Request, deps: DeleteAccountDeps)
   }
 
   // 4. nothing of the user may be left, in any table
+  // A row written while steps 1 to 3 ran (a search still in flight logs a provider call; a forwarded email)
+  // has no foreign key to take it, and after step 3 the JWT no longer works, so the app cannot retry:
+  // one more pass of step 1 cleans it up before anything is reported as failed.
   let remaining: Record<string, number>;
   try {
     remaining = await deps.rowsRemaining(user.id);
+    if (Object.keys(remaining).length) {
+      await deps.deleteUserData(user.id, platform, user.isAnonymous);
+      remaining = await deps.rowsRemaining(user.id);
+    }
   } catch (e) {
     return fail("verify", { error: errName(e) });
   }

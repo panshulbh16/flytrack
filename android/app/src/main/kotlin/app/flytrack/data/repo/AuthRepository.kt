@@ -6,6 +6,7 @@ import app.flytrack.data.remote.BackendException
 import app.flytrack.data.remote.RemoteAuthState
 import app.flytrack.di.ApplicationScope
 import app.flytrack.di.IoDispatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -179,7 +180,13 @@ class AuthRepositoryImpl @Inject constructor(
                 } catch (_: BackendException) {
                     // The local wipe below must still happen.
                 }
-                localUserData.clear()
+                try {
+                    localUserData.clear()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A failing part of the wipe (Gmail revoke, say) must not leave the phone without a session.
+                }
                 try {
                     gateway.signInAnonymously()
                     AuthResult.Success

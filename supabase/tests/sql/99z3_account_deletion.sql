@@ -92,7 +92,10 @@ insert into public.search_quota_usage (user_id, day, uses) values
 insert into public.billing_events (id, type, app_user_id, product_id, payload, processed_at) values
   ('z3-evt-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-0000000044a1', 'pro_year',
    '{"app_user_id":"00000000-0000-0000-0000-0000000044a1","price":1}', now()),
-  ('z3-evt-2', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-0000000044b1', 'pro_year', '{"price":1}', now());
+  ('z3-evt-2', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-0000000044b1', 'pro_year', '{"price":1}', now()),
+  -- another app user id whose payload names A (a RevenueCat transfer / alias): A's id must go too
+  ('z3-evt-3', 'TRANSFER', '$RCAnonymousID:z3', null,
+   '{"transferred_from":["00000000-0000-0000-0000-0000000044a1"],"transferred_to":["$RCAnonymousID:z3"]}', now());
 
 -- ---------- before ----------
 do $$
@@ -109,7 +112,8 @@ begin
     'radar_quota.user_id', 'tripit_connections.user_id', 'tripit_segments.user_id', 'gift_attempts.user_id',
     'gift_codes.purchaser_id', 'gift_codes.redeemed_by', 'logbook_legs.user_id', 'push_log.user_id',
     'provider_calls.user_id', 'ticket_parse_usage.user_id', 'search_quota_usage.user_id',
-    'billing_events.app_user_id'], format('scanner misses a table: %s', r);
+    'billing_events.app_user_id', 'billing_events.payload'], format('scanner misses a table: %s', r);
+  assert (r ->> 'billing_events.payload')::int = 2, 'jsonb payloads are scanned too';
   assert (r ->> 'provider_calls.user_id')::int = 2 and (r ->> 'user_flights.user_id')::int = 2;
   assert public.user_rows_remaining('00000000-0000-0000-0000-00000000dead') = '{}'::jsonb, 'unknown user: nothing';
 end $$;
@@ -124,14 +128,14 @@ begin
   c := public.delete_user_data('00000000-0000-0000-0000-0000000044a1', 'ios', true);
   assert c = '{"devices":2,"live_activities":1,"user_flights":2,"flight_shares":1,"families":1,
                "tripit_connections":1,"tripit_segments":1,"push_log":1,"provider_calls":2,
-               "ticket_parse_usage":1,"search_quota_usage":1,"billing_events":1}'::jsonb, format('counts: %s', c);
+               "ticket_parse_usage":1,"search_quota_usage":1,"billing_events":2}'::jsonb, format('counts: %s', c);
 
   -- what is left before the auth delete is exactly what the foreign keys will take
   r := public.user_rows_remaining('00000000-0000-0000-0000-0000000044a1');
   assert not (r ?| array['devices.user_id', 'live_activities.user_id', 'user_flights.user_id', 'flight_shares.user_id',
     'families.owner_id', 'tripit_connections.user_id', 'tripit_segments.user_id', 'push_log.user_id',
     'provider_calls.user_id', 'ticket_parse_usage.user_id', 'search_quota_usage.user_id',
-    'billing_events.app_user_id']), format('not cleaned: %s', r);
+    'billing_events.app_user_id', 'billing_events.payload']), format('not cleaned: %s', r);
   assert r ? 'profiles.id', 'the profile goes with the auth user, not before';
 
   -- the audit row: a hash, no id
@@ -167,6 +171,8 @@ begin
   assert (select app_user_id is null and payload = '{}'::jsonb and type = 'INITIAL_PURCHASE'
             from public.billing_events where id = 'z3-evt-1'), 'billing event anonymised, id kept';
   assert (select app_user_id is not null and payload <> '{}'::jsonb from public.billing_events where id = 'z3-evt-2');
+  assert (select app_user_id is null and payload = '{}'::jsonb from public.billing_events where id = 'z3-evt-3'),
+    'an event that names A only in its payload is anonymised too';
 end $$;
 
 -- ---------- the auth delete (what the Auth admin API does) ----------

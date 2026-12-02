@@ -1,0 +1,25 @@
+# Airbourne email worker (docs/LAUNCH_CORE_SPEC.md C.3). Deploy steps: README.md.
+name = "airbourne-email"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# No routes: mail reaches the worker through Email Routing (catch-all of in.airbourne.voylark.com).
+workers_dev = false
+
+[vars]
+INBOUND_DOMAIN = "in.airbourne.voylark.com"
+# The owner replaces <project-ref> with the Supabase project reference before deploying. While the
+# placeholder is here the worker refuses mail with "Temporary problem" instead of losing it.
+INBOUND_URL = "https://<project-ref>.supabase.co/functions/v1/inbound-email"
+MAX_RAW_BYTES = "5242880"
+
+# Secret, never in this file:  npx wrangler secret put INBOUND_EMAIL_SECRET
+
+[observability]
+enabled = true
+
+# Our own console.log lines (outcome, status, sizes, 6-character token reference) are kept. Cloudflare's
+# per-invocation log line is turned off: for an email event it records the envelope sender and recipient
+# (rcptTo = trips+<token>@..., the user's capability) and would store them in Workers Logs.
+[observability.logs]
+enabled = true
+invocation_logs = false

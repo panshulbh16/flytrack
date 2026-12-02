@@ -122,6 +122,9 @@ struct AirTimeGlobeScreen: View {
             .accessibilitySortPriority(1)
         }
         .background(Color.black.ignoresSafeArea())
+        // VoiceOver's escape gesture closes the globe like the Close button.
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { close() }
         .onChange(of: routes, initial: true) {
             layers = GlobeLayers(routes: routes)
         }
@@ -150,7 +153,7 @@ struct AirTimeGlobeScreen: View {
         }
         // Closing the cover dismisses the sheet first: the sheet goes, then its `onDismiss` closes the cover.
         .sheet(isPresented: $showsSheet, onDismiss: { dismiss() }) {
-            GlobeSheet(shell: shell, compact: detent == .height(globeSmallDetent))
+            GlobeSheet(shell: shell, compact: detent == .height(globeSmallDetent)) { close() }
                 .presentationDetents([.height(globeSmallDetent), .medium, .large], selection: $detent)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 .presentationDragIndicator(.visible)
@@ -204,6 +207,9 @@ private struct GlobeSheet: View {
     @ObservedObject var shell: AppShell
     /// At the smallest detent only the chips and the one line show; the rest would be cut by the sheet's edge.
     var compact: Bool
+    /// Closes the globe. The sheet cannot be swiped away, so at the large detent (where Close is covered) VoiceOver's
+    /// escape gesture needs this.
+    var close: () -> Void
 
     private var store: AirTimeStore { shell.airTimeStore }
 
@@ -225,6 +231,8 @@ private struct GlobeSheet: View {
             .padding(.bottom, 24)
         }
         .scrollDisabled(compact)
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { close() }
     }
 
     @ViewBuilder

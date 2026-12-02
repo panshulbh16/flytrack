@@ -75,6 +75,17 @@ class ForwardingTest {
     // ---- JSON -------------------------------------------------------------------------------------
 
     @Test
+    fun `timestamps in the shape Postgres writes into jsonb are read`() {
+        // to_jsonb(timestamptz) gives microseconds and a +00:00 offset, not a Z.
+        val status = parse(
+            full.replace("2026-12-05T08:14:02Z", "2026-12-05T08:14:02.123456+00:00")
+                .replace("2026-12-05T09:00:11Z", "2026-12-05T14:30:11.5+05:30"),
+        )
+        assertEquals(Instant.parse("2026-12-05T08:14:02.123456Z"), status.confirmation!!.receivedAt)
+        assertEquals(Instant.parse("2026-12-05T09:00:11.5Z"), status.imports.first().receivedAt)
+    }
+
+    @Test
     fun `status with a confirmation and imports, unknown fields ignored`() {
         val status = parse(full)
         assertEquals(address, status.address)
