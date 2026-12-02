@@ -337,6 +337,12 @@ fun mediumDateText(iso: String?, locale: Locale = Locale.getDefault()): String {
     return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withDecimalStyle(DecimalStyle.STANDARD).format(date)
 }
 
+/** "2026-11-29" → "29 Nov", or "29 Nov 2026" [withYear]: the date of a compact Flight log row. */
+fun compactDateText(iso: String?, withYear: Boolean, locale: Locale = Locale.getDefault()): String {
+    val date = parseIsoDate(iso) ?: return iso.orEmpty()
+    return DateTimeFormatter.ofPattern(if (withYear) "d MMM yyyy" else "d MMM", locale).withDecimalStyle(DecimalStyle.STANDARD).format(date)
+}
+
 /** "2026-11-29" → "29 November 2026" (long style), for screen readers. */
 fun longDateText(iso: String?, locale: Locale = Locale.getDefault()): String {
     val date = parseIsoDate(iso) ?: return iso.orEmpty()

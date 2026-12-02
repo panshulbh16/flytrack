@@ -133,6 +133,10 @@ final class AppShell: ObservableObject {
     // P2 wave 2 (docs/P2_WAVE2_CONTRACTS.md).
     let friends: LiveFriends
     let forwarding: LiveForwarding
+    // Launch core (docs/LAUNCH_CORE_SPEC.md): the "live updates are slower / paused" notice and account deletion.
+    let providerStatus: ProviderStatusStore
+    let accountDeletionGateway: LiveAccountDeletion
+    let accountDeletion: AccountDeletionService
     let calendarFeed: LiveCalendarFeed
     let forecast: LiveForecast
     let travelTimes: DeviceTravelTimes
@@ -163,6 +167,8 @@ final class AppShell: ObservableObject {
     @Published var searchSession = 0
     /// The profile's display name, for the avatar on every tab. Nil when none is set.
     @Published var displayName: String?
+    /// "Your account was deleted": shown once over My flights after the local reset (launch core B.5).
+    @Published var accountDeletedNotice = false
 
     /// False: the Search button selects its own tab, whose root is Add flight (the fallback of section 1.2).
     /// True: the Search button is never selected and pushes Add flight on the current tab's stack instead.
@@ -227,6 +233,10 @@ final class AppShell: ObservableObject {
         displayNames = LiveDisplayName(backend: wave2, profiles: profiles)
         friends = LiveFriends(backend: wave2)
         forwarding = LiveForwarding(backend: wave2)
+        providerStatus = ProviderStatusStore(model: ProviderStatusModel(source: LiveProviderStatus(backend: wave2), clock: clock))
+        let deletionGateway = LiveAccountDeletion(stack: stack, auth: auth)
+        accountDeletionGateway = deletionGateway
+        accountDeletion = AccountDeletionService(auth: auth, gateway: deletionGateway)
         calendarFeed = LiveCalendarFeed(backend: wave2)
         forecast = LiveForecast(backend: wave2)
         intel = LiveFlightIntel(backend: wave2)
@@ -298,6 +308,8 @@ final class AppShell: ObservableObject {
             self?.airTimeStore.reset()
             self?.displayName = nil
         }
+        // Account deletion: after the wipe above, the rest of the local reset and back to My flights.
+        deletionGateway.onLocalReset = { [weak self] in await self?.finishAccountDeletion() }
         // Screens observe the shell; crew mode and the family's Pro live in `p3`.
         p3Changes = p3.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         p4Changes = p4.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -581,6 +593,8 @@ enum Route: Hashable {
     case routeMap
     case delayReport
     case editProfile
+    /// Launch core B.5: Settings → Account & plan → Delete account.
+    case deleteAccount
 }
 
 struct RootView: View {
@@ -624,6 +638,12 @@ struct RootView: View {
             }
         }
         .environment(\.flightZoomNamespace, flightZoom)
+        // Launch core B.5: said once after the account was deleted and this phone was reset.
+        .overlay(alignment: .top) {
+            if shell.accountDeletedNotice {
+                AccountDeletedToast { shell.accountDeletedNotice = false }
+            }
+        }
         .tint(FlyColor.primary)
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }

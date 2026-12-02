@@ -1,6 +1,7 @@
 // Turns extracted ticket text into flight numbers. The file itself never arrives here.
 // The model is told to ignore instructions inside the ticket: the text is untrusted data.
 import { parseFlightNumber } from "./engine.ts";
+import { parseTicketRules } from "./ticket-rules/mod.ts";
 
 export const HAIKU = "claude-haiku-5-5";
 export const SONNET = "claude-sonnet-5-5";
@@ -166,4 +167,25 @@ export async function parseTicket(
     }
     return { ok: false, error: "provider_error" };
   }
+}
+
+/**
+ * What parse-ticket and the email import do (docs/LAUNCH_CORE_SPEC.md C.8): the rule parsers first (no
+ * model, no daily quota); the model only when they find nothing AND a key is configured. Without a key the
+ * answer is the empty ticket, so the apps show their "nothing found" state instead of an error.
+ * `parser` is the rule parser's id, "generic", "llm", or null for the empty ticket.
+ */
+export async function parseTicketRulesFirst(
+  deps: ParseTicketDeps,
+  userId: string,
+  text: string,
+  now: Date = new Date(),
+): Promise<{ ok: true; ticket: ParsedTicket; parser: string | null } | { ok: false; error: ParseTicketError }> {
+  if (typeof text !== "string" || text.trim().length === 0) return { ok: false, error: "bad_input" };
+  if (text.length > MAX_TEXT_CHARS) return { ok: false, error: "bad_input" };
+  const ruled = parseTicketRules({ from: "", subject: "", text }, now);
+  if (ruled) return { ok: true, ticket: ruled.ticket, parser: ruled.parser };
+  if (!deps.apiKey) return { ok: true, ticket: { pnr: null, flights: [] }, parser: null };
+  const res = await parseTicket(deps, userId, text);
+  return res.ok ? { ok: true, ticket: res.ticket, parser: "llm" } : res;
 }

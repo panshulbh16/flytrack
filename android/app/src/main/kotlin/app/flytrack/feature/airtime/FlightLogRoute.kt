@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,8 +106,13 @@ fun FlightLogRoute(
         airTime.onPlan(isPro)
         viewModel.onPlan(isPro)
     }
+    val storedDensity by viewModel.storedDensity.collectAsStateWithLifecycle()
+    val largeText = isLargeText()
     FlightLogScreen(
         state = state,
+        density = effectiveDensity(storedDensity, largeText),
+        showDensityToggle = showsDensityToggle(largeText),
+        onDensity = viewModel::setDensity,
         chips = shared.chips(isPro),
         chipsKnown = shared.chipsKnown,
         onBack = onBack,
@@ -137,10 +144,33 @@ fun FlightLogScreen(
     onAddFlight: () -> Unit,
     onUpgrade: () -> Unit,
     chipsKnown: Boolean = true,
+    /** What the rows are drawn with (already resolved against the text size). */
+    density: FlightLogDensity = FlightLogDensity.COMFORTABLE,
+    /** False at accessibility text sizes: compact rows are not offered there. */
+    showDensityToggle: Boolean = false,
+    onDensity: (FlightLogDensity) -> Unit = {},
 ) {
     val snackbars = remember { SnackbarHostState() }
     Scaffold(
-        topBar = { FlyTrackTopBar(title = stringResource(R.string.airtime_log_title), onBack = onBack) },
+        topBar = {
+            FlyTrackTopBar(
+                title = stringResource(R.string.airtime_log_title),
+                onBack = onBack,
+                actions = {
+                    if (showDensityToggle) {
+                        // The icon shows the layout the tap switches to; the label names that action.
+                        val compact = density == FlightLogDensity.COMPACT
+                        IconAction(
+                            icon = painterResource(if (compact) R.drawable.ic_density_comfortable else R.drawable.ic_density_compact),
+                            contentDescription = stringResource(
+                                if (compact) R.string.flightlog_density_comfortable_a11y else R.string.flightlog_density_compact_a11y,
+                            ),
+                            onClick = { onDensity(density.toggled) },
+                        )
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -180,7 +210,7 @@ fun FlightLogScreen(
                             )
                             if (state.showsHiddenRow) HiddenFlightsRow(state.hidden, onUpgrade)
                         }
-                        else -> FlightList(state, onLoadMore, onRetryMore, onOpenFlight, onUpgrade)
+                        else -> FlightList(state, density, onLoadMore, onRetryMore, onOpenFlight, onUpgrade)
                     }
                 }
             }
@@ -192,6 +222,7 @@ fun FlightLogScreen(
 @Composable
 private fun FlightList(
     state: FlightLogUiState,
+    density: FlightLogDensity,
     onLoadMore: () -> Unit,
     onRetryMore: () -> Unit,
     onOpenFlight: (String) -> Unit,
@@ -229,8 +260,9 @@ private fun FlightList(
                     bottomEnd = if (index == section.rows.lastIndex) radius else 0.dp,
                 )
                 Column(Modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    if (index > 0) HairlineDivider(Modifier.padding(start = 68.dp))
-                    FlightLogRow(row, state.sort, onClick = row.flightId?.let { id -> { onOpenFlight(id) } })
+                    val compact = density == FlightLogDensity.COMPACT
+                    if (index > 0) HairlineDivider(Modifier.padding(start = if (compact) 52.dp else 68.dp))
+                    FlightLogRow(row, state.sort, onClick = row.flightId?.let { id -> { onOpenFlight(id) } }, density = density)
                 }
             }
         }
@@ -316,7 +348,13 @@ private fun SectionHeader(section: FlightLogSection, sort: FlightLogSort) {
  * cities. A flight added from the calendar shows a small calendar glyph. Tappable only with [onClick].
  */
 @Composable
-fun FlightLogRow(row: PastFlight, sort: FlightLogSort, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun FlightLogRow(
+    row: PastFlight,
+    sort: FlightLogSort,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    density: FlightLogDensity = FlightLogDensity.COMFORTABLE,
+) {
     val route = "${row.dep} → ${row.arr}"
     val extra = when (sort) {
         FlightLogSort.PLANE -> row.aircraftModel
@@ -340,10 +378,12 @@ fun FlightLogRow(row: PastFlight, sort: FlightLogSort, onClick: (() -> Unit)?, m
     }
     val interaction = remember { MutableInteractionSource() }
     val large = isLargeText()
+    // Compact is never drawn at accessibility text sizes, whatever the caller passes.
+    val compact = density == FlightLogDensity.COMPACT && !large
     Row(
         modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 64.dp)
+            .defaultMinSize(minHeight = if (compact) 48.dp else 64.dp)
             .then(
                 if (onClick != null) {
                     Modifier.pressScale(interaction).clickable(interactionSource = interaction, indication = ripple(), role = Role.Button, onClick = onClick)
@@ -352,9 +392,13 @@ fun FlightLogRow(row: PastFlight, sort: FlightLogSort, onClick: (() -> Unit)?, m
                 },
             )
             .clearAndSetSemantics { contentDescription = spoken }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = if (compact) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (compact) {
+            CompactRowContent(row, route, compactDateText(row.date, withYear = compactDateHasYear(sort)))
+            return@Row
+        }
         AirlineMonogramTile(row.carrier, size = 40.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -377,6 +421,33 @@ fun FlightLogRow(row: PastFlight, sort: FlightLogSort, onClick: (() -> Unit)?, m
             if (large) DateLabel(date, row.isCalendar)
         }
     }
+}
+
+/** The compact row, one line: small tile, "6E 1248", "SIN → BLR", and the short date at the end. */
+@Composable
+private fun RowScope.CompactRowContent(row: PastFlight, route: String, date: String) {
+    AirlineMonogramTile(row.carrier, size = 28.dp)
+    Spacer(Modifier.width(12.dp))
+    row.designator?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Spacer(Modifier.width(8.dp))
+    }
+    Text(
+        route,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+    )
+    Spacer(Modifier.width(8.dp))
+    DateLabel(date, row.isCalendar)
 }
 
 @Composable

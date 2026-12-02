@@ -59,6 +59,19 @@ extension DeviceSettings: GmailSettingsStoring {
     }
     func setGmailLastAppOpenCheck(_ value: Int64?) async { defaults.set(value, forKey: "gmail_last_app_open_check") }
 
+    /// Account deletion (docs/LAUNCH_CORE_SPEC.md B.5): removes the preferences that belong to the user and that
+    /// sign-out leaves behind: the online ticket-reading consent, the alert defaults, the Flight log's row density
+    /// and the travel times to each airport. What belongs to the phone stays (appearance, the first-run tour, the
+    /// notification permission question).
+    func clearUserPreferences() {
+        for key in ["cloud_ticket_consent", "default_muted_alerts", flightLogDensityKey] {
+            defaults.removeObject(forKey: key)
+        }
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("leave_travel_minutes_") {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
     func clearGmail() {
         for key in Self.gmailKeys { defaults.removeObject(forKey: key) }
     }

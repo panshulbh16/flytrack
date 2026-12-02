@@ -103,6 +103,8 @@ struct AirTimeScreen: View {
     @State private var screenWidth: CGFloat = 0
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
+    /// The globe (section 6), a full-screen cover over the tab.
+    @State private var showsGlobe = false
 
     private var store: AirTimeStore { shell.airTimeStore }
 
@@ -127,6 +129,12 @@ struct AirTimeScreen: View {
         }
         .navigationTitle(String(localized: "Air Time"))
         .toolbar {
+            // The globe opens from the tab's leading side (a pushed copy of this screen has its back button there).
+            if isTabRoot {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(String(localized: "Open globe"), systemImage: "globe.europe.africa") { showsGlobe = true }
+                }
+            }
             // Share (hidden while there is nothing to share), then the profile button.
             if let airTime = state.airTime, !airTime.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -144,6 +152,9 @@ struct AirTimeScreen: View {
         }
         .alert(String(localized: "Couldn't share the card. Try again."), isPresented: $shareFailed) {
             Button(String(localized: "OK"), role: .cancel) {}
+        }
+        .fullScreenCover(isPresented: $showsGlobe) {
+            AirTimeGlobeScreen(shell: shell)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         .airTimeAnnouncement(state)

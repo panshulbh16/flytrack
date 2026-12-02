@@ -80,6 +80,8 @@ struct AppDestinations: ViewModifier {
             DelayReportScreen(shell: shell)
         case .editProfile:
             EditProfileScreen(shell: shell)
+        case .deleteAccount:
+            DeleteAccountScreen(shell: shell)
         }
     }
 }

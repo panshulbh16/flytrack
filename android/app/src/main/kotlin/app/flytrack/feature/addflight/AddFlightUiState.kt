@@ -121,6 +121,9 @@ sealed interface SearchUiState {
     /** The per-user search limit (counted over the last 24 hours) is used up. */
     data object RateLimited : SearchUiState
 
+    /** Flight lookups are paused on the server for everyone (`provider_budget`). Never a paywall, never "limit". */
+    data object ProviderBudget : SearchUiState
+
     /** The flight-data provider or our backend failed; retrying later helps. */
     data object ProviderError : SearchUiState
 

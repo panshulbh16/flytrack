@@ -49,6 +49,12 @@ struct FlightsScreen: View {
                 store = FlightsStore(model: model)
             }
             await store?.reload(session: shell.session)
+            // At most once per ten minutes per app session; failures are ignored (launch core A.9).
+            // Unstructured, so it never holds up the list.
+            if shell.session != .notConfigured {
+                let status = shell.providerStatus
+                Task { await status.checkIfDue() }
+            }
             if AppConfig.isGmailImportEnabled {
                 if gmail == nil { gmail = GmailImportStore(model: shell.gmailModel()) }
                 await gmail?.refresh()
@@ -94,6 +100,12 @@ struct FlightsScreen: View {
                     if showsDeveloperBanner {
                         banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
                     }
+                    // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                    if shell.providerStatus.state != .ok {
+                        ProviderStatusNotice(state: shell.providerStatus.state)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 16)
+                    }
                     if let gmail, !gmail.state.suggestions.isEmpty {
                         FoundInGmailCard(shell: shell, store: gmail)
                             .flyCard(padding: 12)
@@ -115,6 +127,10 @@ struct FlightsScreen: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if showsDeveloperBanner {
                         banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                    }
+                    // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                    if shell.providerStatus.state != .ok {
+                        ProviderStatusNotice(state: shell.providerStatus.state)
                     }
                     if let gmail, !gmail.state.suggestions.isEmpty {
                         FoundInGmailCard(shell: shell, store: gmail)
@@ -174,6 +190,7 @@ struct FlightsScreen: View {
             }
             .refreshable {
                 await store.refresh(session: shell.session)
+                await shell.providerStatus.checkIfDue()
                 await gmail?.refresh()
                 await shell.calendarImport.refreshBanner()
             }
@@ -688,6 +705,18 @@ struct AddFlightScreen: View {
                     : String(localized: "You've used today's searches. Try again tomorrow."),
                 systemImage: "hourglass", color: FlyColor.delayed
             )
+        case .providerBudget:
+            // Launch core A.9: lookups are paused on the server. Not the user's limit: no paywall, one Try again.
+            Section {
+                InlineNotice(
+                    title: String(localized: "Flight lookups are paused"),
+                    message: String(localized: "We can't look up flights right now. Please try again in a little while."),
+                    systemImage: "pause.circle", color: FlyColor.muted
+                )
+                Button(String(localized: "Try again")) { Task { await store.search() } }
+                    .hitTarget()
+            }
+            .listRowBackground(FlyColor.paperRaised)
         case .providerError:
             noticeSection(
                 String(localized: "We can't get flight details right now"),
@@ -758,6 +787,10 @@ struct DetailScreen: View {
             if let store, let detail = store.state.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        // Launch core A.9: times may be out of date while live updates are slower or paused.
+                        if shell.providerStatus.state != .ok {
+                            ProviderStatusNotice(state: shell.providerStatus.state)
+                        }
                         if let message = store.state.message {
                             HStack(alignment: .top) {
                                 Text(detailMessage(message, freePlan: !shell.pro.state.isPro && !shell.p3.crewMode)).font(FlyFont.sans(14, relativeTo: .footnote))
@@ -886,6 +919,12 @@ struct DetailScreen: View {
             }
             await store?.load()
             live = await FlightLiveActivities.offer(flightId, flights: shell.flights)
+            // Unstructured: the status check must not hold up the minute loop below, and it is asked at most once per
+            // ten minutes per app session (launch core A.9).
+            if shell.session != .notConfigured {
+                let status = shell.providerStatus
+                Task { await status.checkIfDue() }
+            }
             // Keeps the check-in countdown, the trip-pass expiry, the plane on the map and the offline estimate
             // current while the screen is open.
             while !Task.isCancelled {

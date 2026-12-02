@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.model.UserProfile
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.status.ProviderStatusBanner
+import app.flytrack.feature.status.ProviderStatusViewModel
 import app.flytrack.feature.calendarimport.CalendarCardsViewModel
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
@@ -122,7 +124,13 @@ fun FlightsRoute(
     val navigator = LocalAppNavigator.current
     var choosingImport by rememberSaveable { mutableStateOf(false) }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
+    val providerStatus: ProviderStatusViewModel = hiltViewModel()
+    val providerState by providerStatus.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onScreenResumed()
+        // The list refreshes when the screen comes back; the status is asked with it (throttled).
+        providerStatus.checkIfDue()
+    }
 
     // First-run tour: once per install, only with no flights, never on a launch from a link or a push.
     val tourViewModel: FirstRunTourViewModel = hiltViewModel()
@@ -167,6 +175,8 @@ fun FlightsRoute(
                 onRefresh = {
                     viewModel.refresh()
                     connections.refresh()
+                    // Launch core A.9: at most one status call per ten minutes; failures are ignored.
+                    providerStatus.checkIfDue()
                 },
                 onArchive = viewModel::archive,
                 onUntrack = viewModel::untrack,
@@ -175,7 +185,11 @@ fun FlightsRoute(
                 onAddGmailSuggestion = navigator::openAddFlightFromGmail,
                 onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
                 // The notification ask waits until the tour is closed (or known not to show).
-                topContent = { NotificationPermissionPrompt(suppressed = tour != TourDecision.NONE) },
+                topContent = {
+                    // "Live updates are slower / paused": nothing while the server says ok.
+                    ProviderStatusBanner(providerState)
+                    NotificationPermissionPrompt(suppressed = tour != TourDecision.NONE)
+                },
                 // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
                 calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
                 onFindMyFlights = navigator::openCalendarImport,

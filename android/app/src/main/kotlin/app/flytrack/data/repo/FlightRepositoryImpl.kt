@@ -146,6 +146,8 @@ class FlightRepositoryImpl @Inject constructor(
             code == "bad_input" -> SearchResult.BadInput(badInputReason(message))
             // Only the function's own code: a bare 404 means the function is not deployed, not "no such flight".
             code == "not_found" -> SearchResult.NotFound
+            // Before the generic 5xx branch: the server answers 503 with this code while lookups are paused.
+            code == "provider_budget" -> SearchResult.ProviderBudget
             code == "rate_limited" || status == 429 -> SearchResult.RateLimited
             else -> SearchResult.ProviderError
         }

@@ -143,6 +143,44 @@ final class LiveForwarding: ForwardingAddressSource {
     }
 }
 
+private struct ConfirmationParams: Encodable { var p_id: Int }
+
+/// `my_forwarding_status()` and `dismiss_forwarding_confirmation(p_id)` (docs/LAUNCH_CORE_SPEC.md C.7, C.9).
+extension LiveForwarding: ForwardingStatusSource {
+    func status() async -> RemoteResult<ForwardingStatus> {
+        let result: RemoteResult<ForwardingStatus> = await backend.call { client, _ in
+            guard let status = parseForwardingStatus(try await client.rpc("my_forwarding_status").execute().data) else {
+                throw UnexpectedAnswer()
+            }
+            return status
+        }
+        // A server without the RPC yet (PostgREST: 404, code PGRST202): only the address parts are shown.
+        guard case .refused(let code, _) = result, isMissingRpc(status: nil, code: code) else { return result }
+        return await address().mapValue { ForwardingStatus(address: $0, detailsAvailable: false) }
+    }
+
+    func dismissConfirmation(id: Int) async -> RemoteResult<Bool> {
+        await backend.call { client, _ in
+            _ = try await client.rpc("dismiss_forwarding_confirmation", params: ConfirmationParams(p_id: id)).execute()
+            return true
+        }
+    }
+}
+
+/// The RPC `provider_status` (docs/LAUNCH_CORE_SPEC.md A.9). Every failure is nil: the notice then stays as it is.
+@MainActor
+final class LiveProviderStatus: ProviderStatusSource {
+    private let backend: Wave2Backend
+    init(backend: Wave2Backend) { self.backend = backend }
+
+    func providerState() async -> ProviderState? {
+        let result: RemoteResult<ProviderState> = await backend.call { client, _ in
+            parseProviderState(try await client.rpc("provider_status").execute().data)
+        }
+        return result.value
+    }
+}
+
 /// `my_calendar_url()` / `rotate_calendar_token()` (contract section 3).
 @MainActor
 final class LiveCalendarFeed: CalendarFeedSource {

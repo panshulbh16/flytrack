@@ -64,11 +64,11 @@ I checked the draft against the repo (read only) and the four audits. These are 
 - [ ] Run `scripts/ios-build-all.sh` for each iOS drop and paste the log.
 
 **Build work**
-- [ ] [CI] Linux CI on GitHub Actions: `deno check`, `deno test`, the SQL tests in a postgres container, Android unit tests plus `assembleDebug`, and the Android Hindi check. (M)
+- [ ] [CI] Linux CI on GitHub Actions: `deno check`, `deno test`, the SQL tests in a postgres container, Android unit tests plus `assembleDebug`, and the Android Hindi check. (M) **Backend part done 2026-12-02**: `.github/workflows/backend-tests.yml` runs `deno test`, the SQL suite and the budget concurrency test in a postgres container; `mobile-builds.yml` already covers the apps. The Hindi check is obsolete (English only).
 - [ ] [CI] `scripts/ios-build-all.sh`: `xcodegen`, `swift test` in FlyTrackCore, and Debug and Release builds of every remaining target with signing off. It prints a short summary to paste back. Use it to find and fix "Command Ld failed", which is often Firebase linked into an extension. (M)
 - [ ] [Backend] Account-merge SQL (one-off, reviewed before it runs): move user_flights, friends, shares, forwarding, calendar and tripit tokens, and plan/pro_until from the old user id to the new one. (S)
-- [ ] [Backend] Global AeroDataBox budget. Daily and monthly units in `app_config`, and a `reserve_provider_units` RPC before every provider call. Priority order: tracked polls, then search, then route search, then aircraft lookup. Add a kill switch, a circuit breaker on 429s, and a Telegram message at 50/80/100% plus a heartbeat ping from poll-flights. (M)
-- [ ] [Backend] Record units per endpoint in `provider_calls` using your measured weights, and save the RapidAPI `x-ratelimit-*` headers. (S)
+- [x] [Backend] Global AeroDataBox budget. Daily and monthly units in `app_config`, and a `reserve_provider_units` RPC before every provider call. Priority order: tracked polls, then search, then route search, then aircraft lookup. Add a kill switch, a circuit breaker on 429s, and a Telegram message at 50/80/100% plus a heartbeat ping from poll-flights. (M) **Done 2026-12-02 on `feat/launch-core`** (migration 43, `docs/LAUNCH_CORE_SPEC.md` A; alerts through `OPS_ALERT_WEBHOOK_URL`). Not included: the heartbeat ping.
+- [x] [Backend] Record units per endpoint in `provider_calls` using your measured weights, and save the RapidAPI `x-ratelimit-*` headers. (S) **Done 2026-12-02** (`provider_calls.budget_class` / `reserved_units`, weights in `app_config` `provider_unit_weights`, the rate-limit headers go to `budget_status()`).
 - [ ] [Backend] Fix the search-route timeout. Return results from the snapshot and ingest only the flight the user taps Track on (or use one bulk upsert RPC). No alert fan-out from search. Default cap of 50, and a test that DB calls are O(1). (M)
 - [ ] [Backend] Per-IP rate limit on anonymous sign-ins (Supabase Auth rate limits). Beta allowlist so testers get the 30-a-day search limit. (S)
 - [ ] [Backend][iOS] Server feature flags. Radar, TripIt, email forwarding, Gmail, gifts and the paywall stay off until configured. (S)
@@ -112,9 +112,9 @@ I checked the draft against the repo (read only) and the four audits. These are 
 - [ ] [Android] Remove `:wear` from the release bundle for v1. (S)
 - [ ] [Android] Release signing from `local.properties` or env, plus automatic versionCode. Check 16 KB page alignment of the native libraries (ML Kit) with APK Analyzer. (S)
 - [ ] [Android] Google sign-in through Credential Manager, linking to the anonymous user. Test-push button, plus a battery and autostart guide for each OEM. Crashlytics. A connectivity listener so the app refreshes when the network comes back. (M)
-- [ ] [Backend] `delete-account` Edge Function: revoke the Apple token, delete the auth user (FK cascades exist), clear the leftovers, delete the RevenueCat customer, log it. Add an SQL test that no user rows are left. (M)
-- [ ] [iOS][Android] In-app "Delete account", with a note that subscriptions must be cancelled in the store. This is iOS drop 2. (S)
-- [ ] [Web] Web page for account-deletion requests (the URL Play asks for). (S)
+- [x] [Backend] `delete-account` Edge Function: revoke the Apple token, delete the auth user (FK cascades exist), clear the leftovers, delete the RevenueCat customer, log it. Add an SQL test that no user rows are left. (M) **Done 2026-12-02 on `feat/launch-core`** (migration 44; RevenueCat deletion runs when `REVENUECAT_SECRET_API_KEY` is set; the Apple token revocation hook is in place and empty until Sign in with Apple exists).
+- [x] [iOS][Android] In-app "Delete account", with a note that subscriptions must be cancelled in the store. This is iOS drop 2. (S) **Built 2026-12-02 on `feat/launch-core`** (`docs/LAUNCH_CORE_SPEC.md` B.5).
+- [x] [Web] Web page for account-deletion requests (the URL Play asks for). (S) **Done 2026-12-02**: `web/delete-account/` → https://airbourne.voylark.com/delete-account/.
 - [ ] [Backend] Lite cadence for free flights (about 20 to 25 calls per flight) and full cadence for Pro and trial. On-demand refresh when a free user opens a flight. Update the simulator. (M)
 - [ ] [Backend] Free cap of 20 active flights, and the trial only for signed-in users (Decision 3). Update the "unlimited" wording in both apps. (S)
 - [ ] [Backend] Fog v2: TAF forecast so warnings come **before** fog arrives (DEL, LKO, JAI, VNS, ATQ), plus RVR groups from Indian METARs. (M)
@@ -176,8 +176,8 @@ I checked the draft against the repo (read only) and the four audits. These are 
 
 **Build work**
 - [ ] [Backend] Cloudflare Email Worker adapter that sends mail to `inbound-email`. (M)
-- [ ] [Backend] Detect `forwarding-noreply@google.com` and push the Gmail confirmation code to the user. (S)
-- [ ] [Backend] Sender check on forwarding addresses. Gmail auto-forward keeps the original `From`, so check the envelope sender or DKIM against the user's verified address. (S)
+- [x] [Backend] Detect `forwarding-noreply@google.com` and push the Gmail confirmation code to the user. (S) **Done 2026-12-02** without a push: the link and code are stored and shown in the app (`my_forwarding_status()`, migration 45).
+- [x] [Backend] Sender check on forwarding addresses. Gmail auto-forward keeps the original `From`, so check the envelope sender or DKIM against the user's verified address. (S) **Done 2026-12-02 in the form that works for anonymous users** (`docs/LAUNCH_CORE_SPEC.md` C.5): bounces and auto-replies ignored, 30 emails a day per user, duplicates by Message-ID dropped, the worker rejects every other address. A per-user allow-list of senders is not built.
 - [ ] [Backend] Parsers and fixtures for each OTA: rules first, LLM as fallback. Signed-in users only, plus a global daily parse cap. (M)
 - [ ] [iOS][Android] When calendar import finds 0 flights, offer "Forward your booking email" with Gmail filter steps. DPDP consent screen for forwarding. Turn the forwarding flag on. This is iOS drop 4. (S)
 - [ ] [Backend] Schedule leave-by reminders for every Pro flight, not only after the detail screen is opened. (S)

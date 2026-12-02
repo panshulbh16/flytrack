@@ -31,6 +31,14 @@ struct FlightLogScreen: View {
     @State private var query = ""
     @State private var screenWidth: CGFloat = 0
     @State private var sortTicks = 0
+    /// Row density (docs/AIR_TIME_SPEC.md 3.4), kept on the device: `comfortable` or `compact`.
+    @AppStorage(flightLogDensityKey) private var storedDensity = FlightLogDensity.comfortable.rawValue
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Comfortable at accessibility text sizes, whatever is stored (the toggle is hidden there).
+    private var density: FlightLogDensity {
+        effectiveDensity(stored: storedDensity, largeText: typeSize.isAccessibilitySize)
+    }
 
     /// 16 pt, or 20 pt on wide phones (400 pt and up).
     private var gutter: CGFloat { screenWidth >= 400 ? 20 : 16 }
@@ -60,6 +68,19 @@ struct FlightLogScreen: View {
         }
         .navigationTitle(String(localized: "Flight log"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // The compact layout is not offered at accessibility text sizes. The label names the action.
+            if !typeSize.isAccessibilitySize {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(
+                        density == .comfortable ? String(localized: "Show compact rows") : String(localized: "Show larger rows"),
+                        systemImage: density == .comfortable ? "list.bullet" : "rectangle.grid.1x2"
+                    ) {
+                        storedDensity = density.toggled.rawValue
+                    }
+                }
+            }
+        }
         .searchable(
             text: $query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: Text(String(localized: "Search flights, cities, airlines"))
@@ -196,10 +217,12 @@ struct FlightLogScreen: View {
             topLeadingRadius: isFirst ? 14 : 0, bottomLeadingRadius: isLast ? 14 : 0,
             bottomTrailingRadius: isLast ? 14 : 0, topTrailingRadius: isFirst ? 14 : 0
         )
-        return FlightLogRowView(row: row, sort: sort, open: openAction(row))
+        let rowDensity = density
+        return FlightLogRowView(row: row, sort: sort, density: rowDensity, open: openAction(row))
             .background(FlyColor.paperRaised)
             .overlay(alignment: .bottom) {
-                if !isLast { Hairline().padding(.leading, 68) }
+                // The rule starts under the text: after the 40 pt tile, or the compact row's 28 pt one.
+                if !isLast { Hairline().padding(.leading, rowDensity == .compact ? 54 : 68) }
             }
             .clipShape(shape)
     }

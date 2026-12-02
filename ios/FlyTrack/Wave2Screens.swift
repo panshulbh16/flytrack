@@ -376,48 +376,76 @@ final class FlightExtrasStore {
     func proChanged() { forecastModel.invalidate() }
 }
 
-// MARK: - email forwarding (contract section 2)
+// MARK: - email forwarding (contract section 2; docs/LAUNCH_CORE_SPEC.md C.9)
+
+/// The forwarding screen's state for SwiftUI.
+@MainActor
+@Observable
+final class ForwardingStore {
+    var load: ForwardingLoad
+    var isRefreshing = false
+    let model: ForwardingModel
+
+    init(model: ForwardingModel) {
+        self.model = model
+        load = model.load
+        model.onChange = { [weak self] in
+            guard let self else { return }
+            self.load = self.model.load
+            self.isRefreshing = self.model.isRefreshing
+        }
+    }
+}
+
+/// What a row of "Recent imports" says (the table of C.9).
+func forwardingOutcomeText(_ outcome: ForwardingOutcome) -> String {
+    switch outcome {
+    case .added(let flights): return String(localized: "\(flights) flights added")
+    case .alreadyTracked: return String(localized: "Already in your flights")
+    case .noFlights: return String(localized: "No flights found in this email")
+    case .notPro: return String(localized: "Arrived while you weren't on Pro")
+    case .trackingLimit: return String(localized: "Flight limit reached")
+    case .tooLarge: return String(localized: "The email was too large")
+    case .retry: return String(localized: "Couldn't check this one. Forward it again later.")
+    }
+}
+
+private func forwardingOutcomeIcon(_ outcome: ForwardingOutcome) -> (name: String, color: Color) {
+    switch outcome {
+    case .added: return ("checkmark.circle.fill", FlyColor.onTime)
+    case .alreadyTracked: return ("checkmark.circle", FlyColor.onTime)
+    case .noFlights: return ("envelope.open", FlyColor.muted)
+    case .notPro: return ("star.circle", FlyColor.accent)
+    case .trackingLimit, .tooLarge: return ("exclamationmark.circle", FlyColor.delayed)
+    case .retry: return ("arrow.clockwise", FlyColor.delayed)
+    }
+}
 
 struct ForwardingScreen: View {
     @ObservedObject var shell: AppShell
-    @State private var load: LinkLoad = .loading
+    @State private var store: ForwardingStore?
     @State private var copied = false
+    @State private var codeCopied = false
     @State private var shareText: ShareText?
+    @State private var showsGmailSteps = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
+        let load = store?.load ?? .loading
         PaperScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(String(localized: "Forward your booking emails"))
                         .font(FlyFont.text(.title, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
-                        .font(FlyFont.sans(16, relativeTo: .body))
+                        .font(FlyFont.text(.body))
+                        .fixedSize(horizontal: false, vertical: true)
                     switch load {
                     case .loading:
-                        ProgressView()
-                    case .ready(let address):
-                        Text(verbatim: address)
-                            .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                            .textSelection(.enabled)
-                            .padding(14)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
-                            .accessibilityLabel(String(localized: "Your forwarding address, \(address)"))
-                        HStack(spacing: 12) {
-                            Button(copied ? String(localized: "Copied") : String(localized: "Copy address")) {
-                                UIPasteboard.general.string = address
-                                copied = true
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .foregroundStyle(FlyColor.paper)
-                            .hitTarget()
-                            Button(String(localized: "Share…")) { shareText = ShareText(text: address) }
-                                .buttonStyle(.bordered)
-                                .hitTarget()
-                        }
-                        Text(String(localized: "Tip: in Gmail or Mail, add this address as a contact, then forward each booking as it arrives."))
-                            .font(FlyFont.sans(14, relativeTo: .subheadline))
-                            .foregroundStyle(FlyColor.muted)
+                        addressSkeleton
+                    case .ready(let status):
+                        ready(status)
                     case .offline:
                         retry(String(localized: "You're offline. Your address will show when you're back online."))
                     case .notConfigured:
@@ -425,40 +453,261 @@ struct ForwardingScreen: View {
                     case .failed:
                         retry(String(localized: "Couldn't get your address."))
                     }
-                    if !shell.pro.state.isPro {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
-                                .font(FlyFont.sans(15, relativeTo: .body))
-                            Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                                .hitTarget()
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.accentLine, lineWidth: 1))
-                    }
                     Text(String(localized: "We read each email only to find flights, and don't keep it. Emails over 5 MB are skipped."))
-                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(20)
             }
+            .refreshable { await store?.model.reload() }
         }
         .navigationTitle(String(localized: "Import by email"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(String(localized: "Refresh"), systemImage: "arrow.clockwise") {
+                    Task { await store?.model.reload() }
+                }
+                .disabled(store?.isRefreshing == true || load == .loading)
+            }
+        }
         .sheet(item: $shareText) { item in TextShareSheet(text: item.text).ignoresSafeArea() }
-        .task { await reload() }
+        .task {
+            if store == nil { store = ForwardingStore(model: ForwardingModel(source: shell.forwarding)) }
+            await store?.model.reload()
+        }
+    }
+
+    // MARK: sections
+
+    @ViewBuilder
+    private func ready(_ status: ForwardingStatus) -> some View {
+        addressCard(status.address)
+        // A server without `my_forwarding_status` only gave the address: no confirmation, no recent imports.
+        if status.detailsAvailable, let confirmation = status.confirmation {
+            confirmationCard(confirmation)
+        }
+        if !shell.pro.state.isPro && !shell.p3.crewMode {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
+                    .font(FlyFont.text(.subheadline))
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
+                    .hitTarget()
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.accentLine, lineWidth: 1))
+        }
+        gmailSteps
+        howItWorks
+        if status.detailsAvailable { recentImports(status.imports) }
+    }
+
+    /// The address, wrapping, with Copy and Share side by side.
+    private func addressCard(_ address: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FlyCaption(text: String(localized: "Your forwarding address"))
+            Text(verbatim: address)
+                .font(FlyFont.text(.body, weight: .medium).monospacedDigit())
+                .foregroundStyle(FlyColor.ink)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(String(localized: "Your forwarding address, \(address)"))
+            HStack(spacing: 12) {
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy address")) {
+                    UIPasteboard.general.string = address
+                    copied = true
+                }
+                .buttonStyle(.borderedProminent)
+                .foregroundStyle(FlyColor.paper)
+                .hitTarget()
+                Button(String(localized: "Share address")) { shareText = ShareText(text: address) }
+                    .buttonStyle(.bordered)
+                    .hitTarget()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .flyCard()
+    }
+
+    private var addressSkeleton: some View {
+        RoundedRectangle(cornerRadius: 14)
+            .fill(FlyColor.paperSunken)
+            .frame(height: 132)
+            .shimmering()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(String(localized: "Loading…"))
+    }
+
+    /// Gmail asked to forward to this address and waits for the user: the code, the link and "I've confirmed".
+    private func confirmationCard(_ confirmation: ForwardingConfirmation) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(String(localized: "Gmail is waiting for you to confirm"))
+                .font(FlyFont.text(.headline))
+                .foregroundStyle(FlyColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: confirmationBody(confirmation))
+                .font(FlyFont.text(.subheadline))
+                .foregroundStyle(FlyColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let code = confirmation.code {
+                VStack(alignment: .leading, spacing: 2) {
+                    FlyCaption(text: String(localized: "Confirmation code"))
+                    Text(verbatim: code)
+                        .numeralFont(30)
+                        .foregroundStyle(FlyColor.ink)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        // Read digit by digit, not as one large number.
+                        .accessibilityLabel(code.map { String($0) }.joined(separator: " "))
+                }
+                Button(codeCopied ? String(localized: "Code copied") : String(localized: "Copy code")) {
+                    UIPasteboard.general.string = code
+                    codeCopied = true
+                }
+                .buttonStyle(.bordered)
+                .hitTarget()
+            }
+            // Only Google's own two mail hosts are ever opened.
+            if confirmation.canOpenLink, let url = URL(string: confirmation.link) {
+                Button {
+                    openURL(url)
+                } label: {
+                    Text(String(localized: "Confirm in Gmail"))
+                        .font(FlyFont.text(.headline))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.paper)
+            }
+            Button(String(localized: "I've confirmed")) {
+                Task { await store?.model.dismissConfirmation() }
+            }
+            .font(FlyFont.text(.subheadline, weight: .semibold))
+            .hitTarget()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(FlyColor.accentLine, lineWidth: 1))
+    }
+
+    private func confirmationBody(_ confirmation: ForwardingConfirmation) -> String {
+        if let account = confirmation.account {
+            return String(localized: "Gmail wants to forward mail from \(account). Open the link to confirm, or enter this code in Gmail settings.")
+        }
+        return String(localized: "Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings.")
+    }
+
+    /// The five steps of Gmail's automatic forwarding, closed until asked for.
+    private var gmailSteps: some View {
+        DisclosureGroup(isExpanded: $showsGmailSteps) {
+            VStack(alignment: .leading, spacing: 10) {
+                step(1, String(localized: "On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\"."))
+                step(2, String(localized: "Choose \"Add a forwarding address\" and paste your Airbourne address."))
+                step(3, String(localized: "Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail."))
+                step(4, String(localized: "In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject."))
+                step(5, String(localized: "In the filter, choose \"Forward it to\" and pick your Airbourne address."))
+            }
+            .padding(.top, 8)
+        } label: {
+            Text(String(localized: "Forward automatically from Gmail"))
+                .font(FlyFont.text(.headline))
+                .foregroundStyle(FlyColor.ink)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44, alignment: .leading)
+        }
+        .tint(FlyColor.muted)
+        .flyCard()
+    }
+
+    private var howItWorks: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FlyCaption(text: String(localized: "How it works"))
+            step(1, String(localized: "Open a booking confirmation from your airline or travel site in your email app."))
+            step(2, String(localized: "Forward it to your address above. PDF tickets work too."))
+            step(3, String(localized: "In a minute, the flights appear in Airbourne with alerts turned on."))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .flyCard()
+    }
+
+    private func step(_ number: Int, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(verbatim: "\(number).")
+                .font(FlyFont.text(.subheadline, weight: .semibold))
+                .foregroundStyle(FlyColor.muted)
+                .monospacedDigit()
+            Text(verbatim: text)
+                .font(FlyFont.text(.subheadline))
+                .foregroundStyle(FlyColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Up to ten forwarded emails and what became of each.
+    private func recentImports(_ imports: [ForwardingImport]) -> some View {
+        let now = shell.clock.now()
+        return VStack(alignment: .leading, spacing: 10) {
+            FlyCaption(text: String(localized: "Recent imports"))
+            if imports.isEmpty {
+                Text(String(localized: "Nothing forwarded yet."))
+                    .font(FlyFont.text(.subheadline))
+                    .foregroundStyle(FlyColor.muted)
+            } else {
+                ForEach(imports) { row in
+                    let outcome = row.outcome
+                    let icon = forwardingOutcomeIcon(outcome)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: icon.name)
+                            .font(.system(size: 15))
+                            .foregroundStyle(icon.color)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: forwardingOutcomeText(outcome))
+                                .font(FlyFont.text(.subheadline, weight: .medium))
+                                .foregroundStyle(FlyColor.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            let detail = importDetail(row, now: now)
+                            if !detail.isEmpty {
+                                Text(verbatim: detail)
+                                    .font(FlyFont.text(.footnote))
+                                    .foregroundStyle(FlyColor.muted)
+                                    .monospacedDigit()
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .flyCard()
+    }
+
+    /// "goindigo.in · 4 min ago".
+    private func importDetail(_ row: ForwardingImport, now: Date) -> String {
+        var parts: [String] = []
+        if let domain = row.fromDomain { parts.append(domain) }
+        if let received = row.receivedAt {
+            // A clock a little behind the server never reads as "in 1 min".
+            parts.append(relative(relativeTime(target: min(received, now), now: now)))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func retry(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(text).font(FlyFont.sans(15, relativeTo: .body))
-            Button(String(localized: "Try again")) { Task { await reload() } }
+            Text(text).font(FlyFont.text(.subheadline))
+            Button(String(localized: "Try again")) { Task { await store?.model.reload() } }
                 .hitTarget()
         }
-    }
-
-    private func reload() async {
-        load = .loading
-        load = linkLoad(await shell.forwarding.address())
     }
 }
 

@@ -110,6 +110,8 @@ public enum RouteSearchUi: Equatable, Sendable {
     case results(RouteSearchQuery, [Flight])
     case notFound(RouteSearchQuery)
     case rateLimited
+    /// Flight lookups are paused on the server (launch core A.9).
+    case providerBudget
     case providerError
     case offline
     case notConfigured
@@ -278,6 +280,7 @@ public final class RouteSearchModel {
             state.search = sorted.isEmpty ? .notFound(query) : .results(query, sorted)
         case .notFound: state.search = .notFound(query)
         case .rateLimited: state.search = .rateLimited
+        case .providerBudget: state.search = .providerBudget
         case .providerError: state.search = .providerError
         case .offline: state.search = .offline
         case .notConfigured: state.search = .notConfigured

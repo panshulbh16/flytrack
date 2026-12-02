@@ -19,6 +19,9 @@ public enum CalendarRowStatus: String, Sendable, Equatable {
     case pickOne
     case notFound
     case limit
+    /// Launch core A.9: flight lookups are paused on the server (`provider_budget`). Not the user's limit: the run
+    /// stops and the rows not yet checked can be tried again later.
+    case budget
     case offline
     case failed
     /// The Pro anti-abuse cap is reached: only archiving helps.
@@ -36,7 +39,7 @@ public enum CalendarRowStatus: String, Sendable, Equatable {
 
     /// The row can be retried with the primary button.
     public var isRetry: Bool {
-        self == .limit || self == .offline || self == .failed || self == .trackingLimit || self == .failedPast
+        self == .limit || self == .budget || self == .offline || self == .failed || self == .trackingLimit || self == .failedPast
             || self == .needsPro
     }
 }
@@ -212,6 +215,7 @@ public final class CalendarBulkRunner {
             leg = picked
         case .notFound: return .row(.notFound)
         case .rateLimited: return .stopAll(.limit)
+        case .providerBudget: return .stopAll(.budget)
         case .offline: return .stopAll(.offline)
         case .providerError, .badInput: return .row(.failed)
         case .notConfigured: return .stopAll(.failed)

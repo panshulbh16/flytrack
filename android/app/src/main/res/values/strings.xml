@@ -26,6 +26,9 @@
     <string name="state_error_message">Something went wrong on our side. Try again in a minute.</string>
     <string name="state_not_configured_title">Backend not configured</string>
     <string name="state_not_configured_message">This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to android/local.properties and build again.</string>
+    <!-- Launch core A.9: the server's flight-data budget is under pressure. Quiet, one line. -->
+    <string name="state_budget_limited">Live updates are slower than usual right now.</string>
+    <string name="state_budget_paused">Live updates are paused for now. Times may be out of date.</string>
     <string name="state_not_configured_banner">Backend not configured. Flight data can\'t be loaded in this build.</string>
 
     <!-- Relative days (calendar based) -->

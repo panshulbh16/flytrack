@@ -353,7 +353,7 @@ export interface TripItStore {
 
 export type SearchResult =
   | { ok: true; legs: { id: string; dep_iata: string; arr_iata: string | null }[] }
-  | { ok: false; error: "bad_input" | "rate_limited" | "not_found" | "provider_error" };
+  | { ok: false; error: "bad_input" | "rate_limited" | "not_found" | "provider_error" | "provider_budget" };
 
 export interface TripItDeps {
   store: TripItStore;
@@ -587,7 +587,9 @@ export async function syncTripIt(
     try {
       const found = await deps.search(userId, `${seg.carrier} ${seg.number}`, seg.date);
       if (!found.ok) {
-        if (found.error === "rate_limited") {
+        // provider_budget: flight lookups are paused for everyone; like the user's own limit, stop this
+        // sync and try again at the next one (no segment is marked handled).
+        if (found.error === "rate_limited" || found.error === "provider_budget") {
           rateLimited = true;
           stats.skipped++;
           continue; // not recorded: retried on the next run

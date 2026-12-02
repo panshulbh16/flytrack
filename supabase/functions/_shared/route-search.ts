@@ -14,7 +14,8 @@
 //
 // The whole request runs inside a time budget (ROUTE_SEARCH_BUDGET_MS): the provider gets what is left minus
 // a reserve for the database round trips, then is aborted (stale cache if any, else provider_error).
-import { SearchError, snapshotToPatch } from "./engine.ts";
+import { type BudgetDecision, type BudgetGate, ProviderBudgetError, type ProviderCallContext } from "./budget.ts";
+import { budgetSearchError, SearchError, snapshotToPatch } from "./engine.ts";
 import { snapshotState } from "./diff.ts";
 import type { FlightRow, FlightSnapshot } from "./types.ts";
 
@@ -75,6 +76,8 @@ export interface RouteSearchOptions {
   /** Real-time timer used to cut the provider off; tests inject one. */
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** The searching user, for the budget log (class route_search). */
+  userId?: string | null;
 }
 
 /** The deps searchRoute needs: deliberately no Repo, so it cannot fall back to per-flight queries. */
@@ -87,7 +90,18 @@ export interface RouteSearchDeps {
       toLocal: string,
       opts?: { signal?: AbortSignal },
     ): Promise<FlightSnapshot[]>;
+    /** Budget scope (docs/LAUNCH_CORE_SPEC.md A.3): requests of the returned view carry class and user. */
+    scoped?(ctx: ProviderCallContext): {
+      getAirportDepartures(
+        iata: string,
+        fromLocal: string,
+        toLocal: string,
+        opts?: { signal?: AbortSignal },
+      ): Promise<FlightSnapshot[]>;
+    };
   };
+  /** The provider budget gate; asked (read-only) before the user's search units are reserved. */
+  budget?: BudgetGate;
   now: () => Date;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
 }
@@ -263,6 +277,9 @@ export async function searchRoute(
   const q = normalizeRouteQuery(input, now);
   const cached = await store.getCache(q.dep, q.date);
 
+  const provider = deps.provider.scoped?.({ budgetClass: "route_search", userId: opts.userId ?? null }) ??
+    deps.provider;
+  let pre: BudgetDecision | null = null;
   let snaps: FlightSnapshot[];
   // When the snapshots come from the cache, this is when the provider produced them.
   let snapsAt = cached?.fetchedAt ?? null;
@@ -273,6 +290,10 @@ export async function searchRoute(
     if (budget === 0) {
       if (!cached) throw new SearchError("provider_error", "Flight search took too long. Try again.");
       snaps = cached.payload;
+    } else if ((pre = (await deps.budget?.check("route_search")) ?? null) !== null && !pre.granted) {
+      // The global budget says no: the user's daily search units are not touched.
+      if (!cached) throw budgetSearchError(pre);
+      snaps = cached.payload;
     } else if (!(await store.reserveUnits(ROUTE_SEARCH_COST))) {
       if (!cached) throw new SearchError("rate_limited", "Too many searches today. Try again later.");
       snaps = cached.payload; // out of quota: a stale day is better than nothing
@@ -281,12 +302,13 @@ export async function searchRoute(
       try {
         fetched = await withDeadline(
           budget,
-          (signal) => deps.provider.getAirportDepartures(q.dep, `${q.date}T00:00`, `${q.date}T23:59`, { signal }),
+          (signal) => provider.getAirportDepartures(q.dep, `${q.date}T00:00`, `${q.date}T23:59`, { signal }),
           opts.setTimer,
           opts.clearTimer,
         );
       } catch (e) {
         const timedOut = e instanceof RouteTimeoutError;
+        if (!cached && e instanceof ProviderBudgetError) throw budgetSearchError(e.decision);
         if (!cached) {
           throw new SearchError(
             "provider_error",

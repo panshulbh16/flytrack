@@ -246,8 +246,20 @@ class FakeAuthGateway(override var isConfigured: Boolean = true) : AuthGateway {
         _state.value = RemoteAuthState.SignedIn(RemoteSession("anon-$anonymousSignIns", isAnonymous = true, email = null))
     }
 
+    var localClears = 0
+
+    /** When true the server no longer knows the session (deleted account): refresh answers 400. */
+    var sessionRevoked = false
+
+    override suspend fun clearLocalSession() {
+        if (!isConfigured) throw BackendException.NotConfigured()
+        localClears++
+        _state.value = RemoteAuthState.SignedOut
+    }
+
     override suspend fun refreshSession() {
         check()
+        if (sessionRevoked) throw BackendException.Http(400, "refresh_token_not_found", "Invalid Refresh Token")
         refreshes++
         val current = checkNotNull(_state.value as? RemoteAuthState.SignedIn) { "nothing to refresh" }
         _state.value = current.copy(refreshPending = false)

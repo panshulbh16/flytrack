@@ -4,6 +4,10 @@
 // webhook URL https://postmark:<secret>@<project>.supabase.co/functions/v1/inbound-email).
 // POST { to, from, subject, text, html, attachments: [{ filename, content_type, content_base64 }] }, or
 // Postmark's inbound JSON as is (detected by its shape; the inbox token is its MailboxHash).
+// The Cloudflare Email Worker (cloudflare/email-worker) signs its requests instead: x-inbound-source: cloudflare,
+// x-inbound-timestamp, x-inbound-signature = "v1=" + HMAC-SHA256(INBOUND_EMAIL_SECRET, timestamp + "." + body).
+// Flights are found by the rule parsers first; the model is only asked when they find nothing and
+// ANTHROPIC_API_KEY is set. Gmail's forwarding confirmation is stored for the app (my_forwarding_status).
 // Always 200 for a well-formed request (unknown recipient, not Pro and too large are "ignored" / recorded),
 // so the provider never retries an email we have already seen. The email itself is never stored or logged.
 import { buildDeps } from "../_shared/deps.ts";
@@ -60,7 +64,7 @@ Deno.serve((req) =>
       ),
 
     async search(userId, flight, date) {
-      const deps = buildDeps({ userId });
+      const deps = buildDeps({ userId, budgetClass: "search" });
       deps.repo = withSearchQuota(deps.repo, async () => {
         const { data, error } = await db().rpc("reserve_search_quota", { p_user: userId, p_limit: SEARCH_LIMIT });
         if (error) throw new Error(`reserve_search_quota: ${error.message}`);
@@ -78,6 +82,8 @@ Deno.serve((req) =>
       } catch (e) {
         if (e instanceof SearchError) return { ok: false, error: e.code };
         throw e;
+      } finally {
+        await deps.settle?.().catch(() => {});
       }
     },
 
@@ -95,6 +101,32 @@ Deno.serve((req) =>
         status: row.status,
         flights_added: row.flightsAdded,
         error: row.error,
+        message_hash: row.messageHash ?? null,
+        parser: row.parser ?? null,
+        source: row.source ?? "other",
+      });
+      if (error) throw new Error(error.message);
+    },
+
+    async seenMessage(userId, messageHash, sinceIso) {
+      const res = await db().from("email_imports").select("id", { count: "exact", head: true })
+        .eq("user_id", userId).eq("message_hash", messageHash).gte("received_at", sinceIso);
+      if (res.error) throw new Error(res.error.message);
+      return (res.count ?? 0) > 0;
+    },
+
+    async countToday(userId) {
+      const { data, error } = await db().rpc("forwarding_recent_count", { p_user: userId });
+      if (error) throw new Error(error.message);
+      return typeof data === "number" ? data : 0;
+    },
+
+    async storeConfirmation(userId, c) {
+      const { error } = await db().rpc("store_forwarding_confirmation", {
+        p_user: userId,
+        p_link: c.link,
+        p_code: c.code,
+        p_account: c.account,
       });
       if (error) throw new Error(error.message);
     },

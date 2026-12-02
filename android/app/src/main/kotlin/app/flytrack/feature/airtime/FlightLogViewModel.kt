@@ -3,12 +3,15 @@ package app.flytrack.feature.airtime
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.core.result.ActionResult
+import app.flytrack.data.repo.SettingsStore
 import app.flytrack.feature.calendarimport.LogbookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,7 +65,20 @@ data class FlightLogUiState(
 class FlightLogViewModel @Inject constructor(
     private val repository: AirTimeRepository,
     private val logbook: LogbookRepository = LogbookRepository.None,
+    private val settings: SettingsStore,
 ) : ViewModel() {
+
+    /**
+     * The stored row density (`flight_log_density`): `comfortable`, `compact`, or null before the first choice.
+     * The screen turns it into what it draws with [effectiveDensity], which also knows the text size.
+     */
+    val storedDensity: StateFlow<String?> =
+        settings.flightLogDensity.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The toggle in the top bar. Kept on this phone. */
+    fun setDensity(density: FlightLogDensity) {
+        viewModelScope.launch { settings.setFlightLogDensity(density.wire) }
+    }
 
     private val _uiState = MutableStateFlow(FlightLogUiState())
     val uiState: StateFlow<FlightLogUiState> = _uiState.asStateFlow()

@@ -123,6 +123,13 @@ struct RouteSearchSection: View {
             }
         case .notFound: Text(String(localized: "No departures found for that day."))
         case .rateLimited: Text(String(localized: "You've used today's searches. Linking Google raises the limit."))
+        case .providerBudget:
+            // Launch core A.9: lookups are paused on the server. The Search departures button above tries again.
+            InlineNotice(
+                title: String(localized: "Flight lookups are paused"),
+                message: String(localized: "We can't look up flights right now. Please try again in a little while."),
+                systemImage: "pause.circle", color: FlyColor.muted
+            )
         case .providerError: Text(String(localized: "The flight service did not answer. Try again in a moment."))
         case .offline: Text(FlyStateText.offline)
         case .notConfigured: Text(String(localized: "Backend not configured."))

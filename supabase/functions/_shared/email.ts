@@ -4,6 +4,11 @@
 // shape, or Postmark's inbound webhook POSTs its own JSON, which parsePostmarkInbound() maps; every
 // flight found is tracked with source 'email'.
 //
+// Since the launch-core work (docs/LAUNCH_CORE_SPEC.md C) the usual path is the Cloudflare Email Worker
+// (cloudflare/email-worker), which signs each request (see ./email-cloudflare.ts); Postmark keeps working.
+// Flights are found by the rule parsers (./ticket-rules) first; the model is only asked when they find
+// nothing and ANTHROPIC_API_KEY is set. Gmail's forwarding confirmation is kept for the app to show.
+//
 // Data minimisation (DPDP): the body, the addresses and attachments are only held in memory while the
 // request runs. email_imports keeps the sender's domain, a SHA-256 of the subject and the outcome.
 // Logs never contain the body, the subject or an address.
@@ -11,6 +16,18 @@ import { CHANNEL_UPDATES, type FcmMessage } from "./notify.ts";
 import { MAX_TEXT_CHARS, type ParsedFlight, type ParsedTicket, type ParseTicketError } from "./parse-ticket.ts";
 import type { PushResult } from "./fcm.ts";
 import { cors, json, safeEqual } from "./http.ts";
+import {
+  claimsSignature,
+  type InboundMeta,
+  isBounce,
+  parseInboundMeta,
+  readBodyCapped,
+  SOURCE_HEADER,
+  verifyInboundSignature,
+} from "./email-cloudflare.ts";
+import { detectGmailConfirmation, type GmailConfirmation } from "./gmail-confirmation.ts";
+import { parseTicketRules } from "./ticket-rules/mod.ts";
+import type { RuleInput, RuleResult } from "./ticket-rules/types.ts";
 
 export const MAX_EMAIL_BYTES = 5 * 1024 * 1024;
 /** Raw request bodies above this are not even parsed (base64 makes attachments 4/3 larger). */
@@ -18,6 +35,13 @@ export const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
 /** A confirmation rarely has more legs; this caps provider searches per email. */
 export const MAX_LEGS = 8;
 export const MAX_PDFS = 3;
+/** C.5: emails one user may send per UTC day, and provider searches one email may start. */
+export const MAX_EMAILS_PER_DAY = 30;
+export const MAX_SEARCHES_PER_EMAIL = 10;
+/** The same message for the same user within this many days is a duplicate. */
+export const DUPLICATE_WINDOW_DAYS = 7;
+
+export type InboundSource = "postmark" | "cloudflare" | "other";
 /** Inbox tokens: 10 characters, lowercase, no look-alikes (migration 18). */
 export const INBOX_TOKEN_RE = /^[a-hjkmnp-z2-9]{10}$/;
 
@@ -38,6 +62,8 @@ export interface InboundEmail {
   attachments: InboundAttachment[];
   /** The inbox token when the provider names it (Postmark's MailboxHash); else it is read from `to`. */
   token?: string | null;
+  /** Envelope sender, Message-ID and date, when the provider sends them (the worker and Postmark do). */
+  meta?: InboundMeta;
 }
 
 const s = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -65,7 +91,17 @@ export function parseInboundEmail(raw: unknown): InboundEmail | null {
       });
     }
   }
-  return { to, from: s(o.from), subject: s(o.subject), text: s(o.text), html: s(o.html), attachments };
+  return {
+    to,
+    from: s(o.from),
+    subject: s(o.subject),
+    text: s(o.text),
+    html: s(o.html),
+    attachments,
+    // the worker names the token it read from the envelope recipient's +tag; `to` is the fallback
+    token: normaliseInboxToken(o.token),
+    meta: parseInboundMeta(o),
+  };
 }
 
 /** A well-formed inbox token (lowercased), or null. */
@@ -147,6 +183,13 @@ export function parsePostmarkInbound(raw: unknown): InboundEmail | null {
     html: s(o.HtmlBody),
     attachments,
     token: postmarkToken(o),
+    meta: {
+      envelopeFrom: null, // Postmark does not pass the envelope sender
+      messageId: s(o.MessageID).trim() || null,
+      date: s(o.Date).trim() || null,
+      truncated: false,
+      attachmentsDropped: 0,
+    },
   };
 }
 
@@ -607,7 +650,7 @@ export interface FoundLeg {
 
 export type SearchOutcome =
   | { ok: true; legs: FoundLeg[] }
-  | { ok: false; error: "bad_input" | "not_found" | "rate_limited" | "provider_error" };
+  | { ok: false; error: "bad_input" | "not_found" | "rate_limited" | "provider_error" | "provider_budget" };
 
 export interface EmailImportRow {
   userId: string;
@@ -616,6 +659,11 @@ export interface EmailImportRow {
   status: ImportStatus;
   flightsAdded: number;
   error: string | null;
+  /** sha256 of the Message-ID (or of from + subject + date): de-duplication. Never the message itself. */
+  messageHash?: string | null;
+  /** Which parser found the flights: a rule parser's id, "generic" or "llm"; null when nothing was parsed. */
+  parser?: string | null;
+  source?: InboundSource;
 }
 
 export interface InboundDeps {
@@ -634,6 +682,15 @@ export interface InboundDeps {
   /** Sends the import push to the user's devices; failures are logged, never thrown. */
   notify(user: InboundUser, count: number, firstFlightId: string | null): Promise<void>;
   log(msg: string, extra?: Record<string, unknown>): void;
+  now?: () => Date;
+  /** The rule parsers (default: parseTicketRules). They run before `parse` and cost no quota. */
+  rules?: (input: RuleInput, now: Date) => RuleResult | null;
+  /** True when this user already sent a message with this hash since `sinceIso`. Absent: no de-duplication. */
+  seenMessage?(userId: string, messageHash: string, sinceIso: string): Promise<boolean>;
+  /** Emails of this user in the current UTC day (forwarding_recent_count). Absent: no daily limit. */
+  countToday?(userId: string): Promise<number>;
+  /** Stores a Gmail forwarding confirmation for the app to show. Absent: confirmations are not handled. */
+  storeConfirmation?(userId: string, confirmation: GmailConfirmation): Promise<void>;
 }
 
 export interface ImportOutcome {
@@ -641,6 +698,7 @@ export interface ImportOutcome {
   flightsAdded: number;
   error: string | null;
   flightIds: string[];
+  parser?: string | null;
 }
 
 /**
@@ -691,34 +749,52 @@ export function singlePnr(text: string, pnr: string | null): string | null {
 }
 
 export async function importEmail(deps: InboundDeps, user: InboundUser, email: InboundEmail): Promise<ImportOutcome> {
+  let parser: string | null = null;
   const done = (status: ImportStatus, error: string | null, ids: string[] = []): ImportOutcome => ({
     status,
     flightsAdded: ids.length,
     error,
     flightIds: ids,
+    parser,
   });
   const text = await emailTicketText(email);
   if (!text.replace(/^Subject:.*$/m, "").trim()) return done("no_flights", "empty");
 
-  const parsed = await deps.parse(user.userId, text);
-  if (!parsed.ok) return done("error", `parse_${parsed.error}`);
-  const flights = dedupeFlights(parsed.ticket.flights).slice(0, MAX_LEGS);
-  const pnr = singlePnr(text, parsed.ticket.pnr);
+  // 1) The rule parsers: no model, no quota. A result without flights is final too (a cancellation).
+  // 2) Only when they find nothing: the model, if a key is configured (deps.parse answers not_configured
+  //    without one, which simply means "no flights").
+  let ticket: ParsedTicket;
+  const now = deps.now?.() ?? new Date();
+  const ruled = (deps.rules ?? parseTicketRules)({ from: email.from, subject: email.subject, text }, now);
+  if (ruled) {
+    ticket = ruled.ticket;
+    parser = ruled.parser;
+  } else {
+    const parsed = await deps.parse(user.userId, text);
+    if (!parsed.ok) return parsed.error === "not_configured" ? done("no_flights", null) : done("error", `parse_${parsed.error}`);
+    ticket = parsed.ticket;
+    parser = "llm";
+  }
+  const flights = dedupeFlights(ticket.flights).slice(0, MAX_LEGS);
+  const pnr = singlePnr(text, ticket.pnr);
   if (!flights.length) return done("no_flights", null);
 
   const added: string[] = [];
   let exists = 0, limit = 0, notFound = 0, noDate = 0;
   let searchError: string | null = null;
+  let searches = 0;
   for (const f of flights) {
     if (!f.date) {
       noDate++;
       continue;
     }
+    if (++searches > MAX_SEARCHES_PER_EMAIL) break;
     const found = await deps.search(user.userId, f.flight, f.date);
     if (!found.ok) {
-      if (found.error === "rate_limited" || found.error === "provider_error") {
+      if (found.error === "rate_limited" || found.error === "provider_error" || found.error === "provider_budget") {
         searchError = `search_${found.error}`;
-        if (found.error === "rate_limited") break; // no point trying the next legs
+        // the user's daily searches are used up, or flight lookups are paused: no point trying the next legs
+        if (found.error !== "provider_error") break;
       } else notFound++; // not_found, or a date outside yesterday … +1 year
       continue;
     }
@@ -738,68 +814,163 @@ export async function importEmail(deps: InboundDeps, user: InboundUser, email: I
   return done("no_flights", notFound ? "not_found" : noDate ? "no_date" : null);
 }
 
-/** POST handler. 401 on a bad secret; otherwise 200 with what happened (providers must not retry). */
+/** The hash that identifies one message of one sender: of the Message-ID, else of from + subject + date. */
+export async function messageHash(email: InboundEmail): Promise<string | null> {
+  const id = email.meta?.messageId?.trim();
+  if (id) return await sha256Hex(`id:${id}`);
+  const date = email.meta?.date?.trim();
+  if (!date) return null; // without an id or a date two different emails could collide
+  return await sha256Hex(`fsd:${email.from.trim().toLowerCase()}\n${email.subject.trim()}\n${date}`);
+}
+
+/**
+ * POST handler. 401 on a bad secret or signature; otherwise 200 with what happened (providers must not
+ * retry). Order: authentication → size → bounce → recipient → duplicate → daily limit → too large →
+ * Gmail confirmation (before the Pro gate, so the Gmail setup can always be finished) → Pro gate → import.
+ */
 export async function handleInboundEmail(req: Request, deps: InboundDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   if (!deps.secret) return json({ error: "not_configured" }, 503);
-  if (!inboundAuthorized(req.headers, deps.secret)) {
+  const now = deps.now?.() ?? new Date();
+  const unauthorized = (challenge: boolean) => {
+    const res = json({ error: "unauthorized" }, 401);
     // The challenge lets an HTTP client that only sends URL credentials after a 401 (rather than
     // preemptively) retry with Basic auth. It names no secret.
-    const res = json({ error: "unauthorized" }, 401);
-    res.headers.set("www-authenticate", 'Basic realm="inbound-email", charset="UTF-8"');
+    if (challenge) res.headers.set("www-authenticate", 'Basic realm="inbound-email", charset="UTF-8"');
     return res;
+  };
+
+  // A signed request (the Cloudflare worker) is verified over the exact body bytes, so the body is read
+  // first, never more than the cap. Everything else uses the shared secret as before (Postmark, adapters).
+  const signed = claimsSignature(req.headers);
+  let buf: Uint8Array | null = null;
+  if (signed) {
+    buf = await readBodyCapped(req, MAX_REQUEST_BYTES).catch(() => new Uint8Array());
+    // too long to verify: nothing was checked, so it is an authentication failure, not an "ignored"
+    if (buf === null) return unauthorized(false);
+    if (!(await verifyInboundSignature(req.headers, buf, deps.secret, now))) return unauthorized(false);
+  } else if (!inboundAuthorized(req.headers, deps.secret)) {
+    return unauthorized(true);
   }
 
-  const declared = Number(req.headers.get("content-length") ?? "0");
-  if (declared > MAX_REQUEST_BYTES) return json({ ok: true, status: "ignored", reason: "too_large" });
   let raw: unknown;
   try {
-    const buf = new Uint8Array(await req.arrayBuffer());
-    if (buf.length > MAX_REQUEST_BYTES) return json({ ok: true, status: "ignored", reason: "too_large" });
+    if (buf === null) {
+      const declared = Number(req.headers.get("content-length") ?? "0");
+      if (declared > MAX_REQUEST_BYTES) return json({ ok: true, status: "ignored", reason: "too_large" });
+      buf = await readBodyCapped(req, MAX_REQUEST_BYTES);
+      if (buf === null) return json({ ok: true, status: "ignored", reason: "too_large" });
+    }
     raw = JSON.parse(new TextDecoder().decode(buf));
   } catch {
     return json({ error: "bad_input", message: "JSON body required" }, 400);
   }
   const email = parseInboundEmail(raw);
   if (!email) return json({ error: "bad_input", message: "to required" }, 400);
+  const source: InboundSource = signed && (req.headers.get(SOURCE_HEADER) ?? "").trim().toLowerCase() === "cloudflare"
+    ? "cloudflare"
+    : isPostmarkInbound(raw)
+    ? "postmark"
+    : "other";
+
+  // Bounces and auto-replies: nothing to import, nothing to record.
+  if (isBounce(email.meta?.envelopeFrom ?? null, email.from, email.subject)) {
+    return json({ ok: true, status: "ignored", reason: "bounce" });
+  }
 
   const token = normaliseInboxToken(email.token) ?? extractInboxToken(email.to);
   const user = token ? await deps.findUser(token) : null;
   if (!user) return json({ ok: true, status: "ignored", reason: "unknown_recipient" });
 
+  const hash = await messageHash(email);
   const base = {
     userId: user.userId,
     fromDomain: fromDomain(email.from),
     subjectHash: email.subject ? await sha256Hex(email.subject) : null,
+    messageHash: hash,
+    source,
   };
-  let outcome: ImportOutcome;
-  if (emailSizeBytes(email) > MAX_EMAIL_BYTES) {
-    outcome = { status: "error", flightsAdded: 0, error: "too_large", flightIds: [] };
-  } else if (!user.isPro) {
-    outcome = { status: "not_pro", flightsAdded: 0, error: null, flightIds: [] };
-  } else {
+  const record = async (row: Pick<EmailImportRow, "status" | "flightsAdded" | "error" | "parser">) => {
     try {
-      outcome = await importEmail(deps, user, email);
+      await deps.record({ ...base, ...row });
     } catch (e) {
-      deps.log("inbound-email failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
-      outcome = { status: "error", flightsAdded: 0, error: "internal", flightIds: [] };
+      deps.log("inbound-email record failed", { userId: user.userId, error: e instanceof Error ? e.message : "error" });
+    }
+  };
+
+  // The same message again (a mail server's retry, a double forward): nothing is done or recorded twice.
+  if (hash && deps.seenMessage) {
+    try {
+      const since = new Date(now.getTime() - DUPLICATE_WINDOW_DAYS * 86_400_000).toISOString();
+      if (await deps.seenMessage(user.userId, hash, since)) return json({ ok: true, status: "duplicate" });
+    } catch (e) {
+      deps.log("inbound-email duplicate check failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
     }
   }
 
-  try {
-    await deps.record({ ...base, status: outcome.status, flightsAdded: outcome.flightsAdded, error: outcome.error });
-  } catch (e) {
-    deps.log("inbound-email record failed", { userId: user.userId, error: e instanceof Error ? e.message : "error" });
+  // Daily limit per user. The first email over the limit is recorded (so the app can show it); the flood
+  // after it is not, and nothing over the limit is parsed.
+  if (deps.countToday) {
+    let today = 0;
+    try {
+      today = await deps.countToday(user.userId);
+    } catch (e) {
+      deps.log("inbound-email count failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+    }
+    if (today >= MAX_EMAILS_PER_DAY) {
+      if (today === MAX_EMAILS_PER_DAY) await record({ status: "error", flightsAdded: 0, error: "sender_rate", parser: null });
+      deps.log("inbound-email", { userId: user.userId, status: "ignored", error: "sender_rate", from: base.fromDomain });
+      return json({ ok: true, status: "ignored", reason: "sender_rate" });
+    }
   }
+
+  let outcome: ImportOutcome;
+  let confirmation = false;
+  if (emailSizeBytes(email) > MAX_EMAIL_BYTES) {
+    outcome = { status: "error", flightsAdded: 0, error: "too_large", flightIds: [] };
+  } else {
+    // Gmail's "confirm forwarding" email: handled for every user, Pro or not.
+    const gmail = deps.storeConfirmation ? detectGmailConfirmation(email) : null;
+    if (gmail && deps.storeConfirmation) {
+      confirmation = true;
+      try {
+        await deps.storeConfirmation(user.userId, gmail);
+        outcome = { status: "no_flights", flightsAdded: 0, error: "gmail_confirmation", flightIds: [] };
+      } catch (e) {
+        deps.log("inbound-email confirmation failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+        outcome = { status: "error", flightsAdded: 0, error: "internal", flightIds: [] };
+        confirmation = false;
+      }
+    } else if (!user.isPro) {
+      outcome = { status: "not_pro", flightsAdded: 0, error: null, flightIds: [] };
+    } else {
+      try {
+        outcome = await importEmail(deps, user, email);
+      } catch (e) {
+        deps.log("inbound-email failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+        outcome = { status: "error", flightsAdded: 0, error: "internal", flightIds: [] };
+      }
+    }
+  }
+
+  await record({
+    status: outcome.status,
+    flightsAdded: outcome.flightsAdded,
+    error: outcome.error,
+    parser: outcome.parser ?? null,
+  });
   if (outcome.flightsAdded > 0) await deps.notify(user, outcome.flightsAdded, outcome.flightIds[0] ?? null);
   deps.log("inbound-email", {
     userId: user.userId,
-    status: outcome.status,
+    status: confirmation ? "confirmation" : outcome.status,
     added: outcome.flightsAdded,
     error: outcome.error,
     from: base.fromDomain,
+    parser: outcome.parser ?? null,
+    source,
   });
+  if (confirmation) return json({ ok: true, status: "confirmation" });
   return json({ ok: true, status: outcome.status, flights_added: outcome.flightsAdded });
 }
 

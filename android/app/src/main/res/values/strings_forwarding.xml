@@ -9,11 +9,43 @@
     <string name="forwarding_action_copy">Copy address</string>
     <string name="forwarding_copied">Address copied</string>
     <string name="forwarding_howto_title">How it works</string>
-    <string name="forwarding_step_1">Open a booking confirmation from IndiGo, Air India, MakeMyTrip or any airline in your email app.</string>
+    <string name="forwarding_step_1">Open a booking confirmation from your airline or travel site in your email app.</string>
     <string name="forwarding_step_2">Forward it to your address above. PDF tickets work too.</string>
     <string name="forwarding_step_3">In a minute, the flights appear in Airbourne with alerts turned on.</string>
     <string name="forwarding_privacy">Only the flight details are kept; the email itself is not stored. Emails that arrive while you are not on Pro are ignored.</string>
     <string name="forwarding_failed">Couldn\'t get your forwarding address</string>
     <string name="forwarding_teaser_title">Add flights by forwarding an email</string>
     <string name="forwarding_teaser_body">Pro gives you a private email address. Forward any booking to it and the flights are tracked for you.</string>
+
+    <!-- Launch core C.9: share, Gmail auto-forwarding, the pending Gmail confirmation, recent imports. -->
+    <string name="forwarding_action_share">Share address</string>
+    <string name="forwarding_gmail_title">Forward automatically from Gmail</string>
+    <string name="forwarding_gmail_expanded">Steps shown</string>
+    <string name="forwarding_gmail_collapsed">Steps hidden</string>
+    <string name="forwarding_gmail_step_1">On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\".</string>
+    <string name="forwarding_gmail_step_2">Choose \"Add a forwarding address\" and paste your Airbourne address.</string>
+    <string name="forwarding_gmail_step_3">Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail.</string>
+    <string name="forwarding_gmail_step_4">In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject.</string>
+    <string name="forwarding_gmail_step_5">In the filter, choose \"Forward it to\" and pick your Airbourne address.</string>
+    <string name="forwarding_confirm_title">Gmail is waiting for you to confirm</string>
+    <string name="forwarding_confirm_body">Gmail wants to forward mail from %1$s. Open the link to confirm, or enter this code in Gmail settings.</string>
+    <string name="forwarding_confirm_body_no_account">Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings.</string>
+    <string name="forwarding_confirm_code_label">Confirmation code</string>
+    <string name="forwarding_confirm_open">Confirm in Gmail</string>
+    <string name="forwarding_confirm_copy_code">Copy code</string>
+    <string name="forwarding_code_copied">Code copied</string>
+    <string name="forwarding_confirm_done">I\'ve confirmed</string>
+    <string name="forwarding_recent_title">Recent imports</string>
+    <string name="forwarding_recent_empty">Nothing forwarded yet.</string>
+    <plurals name="forwarding_outcome_added">
+        <item quantity="one">%d flight added</item>
+        <item quantity="other">%d flights added</item>
+    </plurals>
+    <string name="forwarding_outcome_already">Already in your flights</string>
+    <string name="forwarding_outcome_none">No flights found in this email</string>
+    <string name="forwarding_outcome_not_pro">Arrived while you weren\'t on Pro</string>
+    <string name="forwarding_outcome_limit">Flight limit reached</string>
+    <string name="forwarding_outcome_too_large">The email was too large</string>
+    <string name="forwarding_outcome_retry">Couldn\'t check this one. Forward it again later.</string>
+    <string name="forwarding_refresh">Refresh</string>
 </resources>

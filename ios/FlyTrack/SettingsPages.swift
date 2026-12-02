@@ -317,12 +317,35 @@ struct SettingsPageScreen: View {
                         Text(String(localized: "Your flights stay in your Google account. Sign in again to see them."))
                     }
                 }
+            // Launch core B.5: for guests and signed-in accounts alike; not without a backend.
+            if let userId = accountUserId {
+                // The account ID is what a deletion request by email quotes (web: /delete-account/).
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(String(localized: "Account ID"))
+                    Text(verbatim: userId)
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(FlyColor.muted)
+                        .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+                Button(String(localized: "Delete account"), role: .destructive) { shell.path.append(Route.deleteAccount) }
+                    .foregroundStyle(FlyColor.cancelled)
+                    .hitTarget()
+            }
         }
         .listRowBackground(FlyColor.paperRaised)
         ProSettingsSection(shell: shell)
             .listRowBackground(FlyColor.paperRaised)
         GiftSettingsSection(shell: shell)
             .listRowBackground(FlyColor.paperRaised)
+    }
+
+    /// The signed-in user's id (guest or Google); nil without a backend or a session.
+    private var accountUserId: String? {
+        switch store.state.account {
+        case .anonymous, .google: return shell.currentUserId
+        case .loading, .notConfigured, .signedOut: return nil
+        }
     }
 
     private func link() async {

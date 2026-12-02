@@ -66,6 +66,8 @@ public enum SearchUiState: Equatable, Sendable {
     case results(SearchQuery, [Flight])
     case notFound(SearchQuery)
     case rateLimited
+    /// Flight lookups are paused on the server (launch core A.9). Never the paywall, never the word "limit".
+    case providerBudget
     case providerError
     case offline
     case notConfigured
@@ -414,6 +416,8 @@ public final class AddFlightModel {
             state.search = .notFound(query)
         case .rateLimited:
             state.search = .rateLimited
+        case .providerBudget:
+            state.search = .providerBudget
         case .providerError:
             state.search = .providerError
         case .offline:

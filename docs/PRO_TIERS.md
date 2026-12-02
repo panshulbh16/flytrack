@@ -1,6 +1,6 @@
 # Airbourne Pro tiers: free vs Pro (owner-approved split)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi column of the string table in 4.5 was deleted on 2026-12-02).** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",
 `docs/P3_CONTRACTS.md`, migration 21). Nothing here is live yet.
@@ -416,13 +416,13 @@ Also update the stale code comments that say "unlimited" (`UserProfile.kt:34-37`
 Order: Track every trip · Faster updates · Where's my plane (existing) · Late-aircraft alerts (existing) ·
 Live notification / Live Activity (existing) · Delay predictions · Family sharing (iOS existing, Android new) · And more.
 
-| Android key | English title / body | Hindi title / body |
-|---|---|---|
-| `billing_benefit_trips_title` / `_body` (%1$d) | "Track every trip" / "Free follows %1$d flights at a time. Pro follows all of them." | "हर ट्रिप ट्रैक करें" / "फ़्री में एक साथ %1$d फ़्लाइट्स ट्रैक होती हैं। Pro में सभी।" |
-| `billing_benefit_fast_title` / `_body` | "Faster updates" / "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner." | "तेज़ अपडेट" / "Pro उड़ान और लैंडिंग के आसपास हर कुछ मिनट में आपकी फ़्लाइट जाँचता है, ताकि गेट और बेल्ट के अलर्ट जल्दी मिलें।" |
-| `billing_benefit_predict_title` / `_body` | "Delay predictions" / "How late your flight is likely to be, and when you will really land." | "देरी का अनुमान" / "आपकी फ़्लाइट कितनी लेट हो सकती है, और आप असल में कब पहुँचेंगे।" |
-| `billing_benefit_family_title` / `_body` | "Family sharing" / "On a yearly plan, share Pro with up to five family members." (iOS existing key) | "फ़ैमिली शेयरिंग" / "सालाना प्लान पर, Pro को परिवार के पाँच सदस्यों तक के साथ शेयर करें।" (use the iOS hi value if it already exists) |
-| `billing_benefit_more_title` / `_body` | "And more" / "When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import." | "और भी बहुत कुछ" / "कब निकलें, कनेक्शन में मदद, एयरपोर्ट ट्रेंड्स, टर्मिनल मैप, रडार, विमान बदलने के अलर्ट, पूरा पासपोर्ट और ईमेल से इम्पोर्ट।" |
+| Android key | English title / body |
+|---|---|
+| `billing_benefit_trips_title` / `_body` (%1$d) | "Track every trip" / "Free follows %1$d flights at a time. Pro follows all of them." |
+| `billing_benefit_fast_title` / `_body` | "Faster updates" / "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner." |
+| `billing_benefit_predict_title` / `_body` | "Delay predictions" / "How late your flight is likely to be, and when you will really land." |
+| `billing_benefit_family_title` / `_body` | "Family sharing" / "On a yearly plan, share Pro with up to five family members." (iOS existing key) |
+| `billing_benefit_more_title` / `_body` | "And more" / "When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import." |
 
 iOS: the same English strings as keys in `PaywallScreen.swift:53-60` (icons: `list.bullet`, `bolt`, `chart.line.uptrend.xyaxis`,
 `ellipsis.circle`). The "Track every trip" body uses `%lld`. Prices still come from the stores (₹499/mo, ₹4,999/yr and the ₹99

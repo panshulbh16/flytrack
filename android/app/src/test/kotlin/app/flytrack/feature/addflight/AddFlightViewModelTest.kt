@@ -265,6 +265,7 @@ class AddFlightViewModelTest {
             SearchResult.NotFound to SearchUiState.NotFound(query),
             SearchResult.Found(emptyList()) to SearchUiState.NotFound(query),
             SearchResult.RateLimited to SearchUiState.RateLimited,
+            SearchResult.ProviderBudget to SearchUiState.ProviderBudget,
             SearchResult.ProviderError to SearchUiState.ProviderError,
             SearchResult.Offline to SearchUiState.Offline,
             SearchResult.NotConfigured to SearchUiState.NotConfigured,

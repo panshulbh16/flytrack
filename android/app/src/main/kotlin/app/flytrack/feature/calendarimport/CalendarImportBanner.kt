@@ -244,6 +244,7 @@ fun CalendarImportBanner(
 
 private fun problemText(status: RowStatus): Int = when (status) {
     RowStatus.LIMIT -> R.string.calendarimport_status_limit
+    RowStatus.BUDGET -> R.string.import_budget_notice
     RowStatus.OFFLINE -> R.string.calendarimport_status_offline
     RowStatus.TRACKING_LIMIT, RowStatus.NEEDS_PRO -> R.string.calendarimport_status_tracking_limit
     else -> R.string.calendarimport_status_failed

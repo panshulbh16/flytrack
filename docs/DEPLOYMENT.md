@@ -76,10 +76,8 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
    * Point the RevenueCat webhook at `/functions/v1/revenuecat-webhook`.
    * Put `REVENUECAT_ANDROID_KEY` in `local.properties` and `REVENUECAT_IOS_KEY` in the xcconfig.
 4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://airbourne.voylark.com/f/`). Set `SHARE_BASE_URL` in both apps.
-5. **Email forwarding:**
-   * Choose an inbound email provider and point MX for `in.airbourne.voylark.com` at it.
-   * Set `INBOUND_EMAIL_SECRET` and write the provider adapter (P2 wave 2 contract, section 2).
-6. **Cloud ticket parsing:** set `ANTHROPIC_API_KEY`.
+5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Postmark still works as before.
+6. **Cloud ticket parsing:** `ANTHROPIC_API_KEY` is optional. Without it only the rule parsers run (`_shared/ticket-rules`); `parse-ticket` then answers with an empty ticket instead of `not_configured`.
 7. **Google sign-in:**
    * Enable the Google provider in Supabase Auth with a Web client ID and secret.
    * Put the Web client ID in `GOOGLE_WEB_CLIENT_ID` in `android/local.properties`.
@@ -89,6 +87,98 @@ Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 ```bash
 supabase secrets set --project-ref ovilmvrxgqdaapafqqix NAME=value
 ```
+
+## Launch core: provider budget, account deletion, email forwarding (migrations 43 to 45)
+
+Contract: `docs/LAUNCH_CORE_SPEC.md`. **Apply the migrations before deploying the functions.** The new function code
+calls the RPCs of migration 43 before every provider request and fails closed: without the migration every poll is
+deferred and every search answers `provider_budget` (503).
+
+```bash
+supabase db push --project-ref ovilmvrxgqdaapafqqix     # 20261203000043_provider_budget, …044_account_deletion, …045_email_forwarding
+supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # includes the new function delete-account
+```
+
+New or changed secrets (names only; all optional except where noted):
+
+| Secret | Used by | Meaning |
+|---|---|---|
+| `OPS_ALERT_WEBHOOK_URL` | `poll-flights` | HTTPS endpoint that gets a JSON `POST` with a `text` field for budget and breaker alerts, e.g. `https://api.telegram.org/bot<token>/sendMessage`. Not set: alerts wait in `public.ops_alerts`. Never logged. |
+| `OPS_ALERT_CHAT_ID` | `poll-flights` | Sent as `chat_id` in the alert body (Telegram needs it). |
+| `BUDGET_ENFORCE_MOCK` | every function that calls the provider | `true` makes the mock provider go through the budget too (staging tests). Default: the mock is not capped. |
+| `ADB_REMAINING_HEADER`, `ADB_LIMIT_HEADER` | the AeroDataBox adapter | Response headers that carry the plan's remaining quota and limit. Defaults `x-ratelimit-requests-remaining` / `x-ratelimit-requests-limit`. |
+| `INBOUND_EMAIL_SECRET` | `inbound-email` **and** the Cloudflare worker | Required for forwarding. One long random value, set in both places. The worker signs each request with it (HMAC-SHA256); it never travels. |
+| `REVENUECAT_SECRET_API_KEY` | `delete-account` (already used by billing) | When set, the RevenueCat subscriber is deleted with the account. |
+| `ANTHROPIC_API_KEY` | `inbound-email`, `parse-ticket` | Optional model fallback, asked only when the rule parsers find nothing. |
+
+### A. Provider budget
+
+The cap lives in `public.app_config` and takes effect on the next reservation, no deploy:
+
+```sql
+select public.budget_status();                                                             -- what is used, per class, breaker, pending alerts
+update public.app_config set value = '900' where key = 'provider_budget_month_units';      -- about 90 % of the plan
+update public.app_config set value = '60'  where key = 'provider_budget_day_units';
+update public.app_config set value = '15'  where key = 'provider_budget_anchor_day';       -- day of month the provider's quota resets (1 to 28, UTC)
+update public.app_config set value = '{"default":1,"airport_departures":2}' where key = 'provider_unit_weights';  -- if an endpoint costs more than 1
+update public.app_config set value = '{"poll_pro":0,"poll_free":40,"search":80,"route_search":160,"lookup":240}'
+ where key = 'provider_class_floors_month';                                               -- a class runs only while this much of the month is left
+update public.app_config set value = 'on'  where key = 'provider_kill_switch';             -- EMERGENCY STOP: no provider call at all
+update public.app_config set value = 'off' where key = 'provider_kill_switch';
+```
+
+Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `provider_breaker_cooldown_s`,
+`provider_breaker_429_cooldown_s`, `provider_breaker_max_cooldown_s`, `provider_alert_thresholds` (`50,80,100`),
+`provider_budget_safety_units`. A bad value is refused by a check constraint; a deleted row falls back to the default.
+
+1. On the RapidAPI dashboard, check the plan's real monthly figure, whether it counts requests or units per endpoint, and
+   the reset day. Then set the month and day budgets, the anchor day and, if needed, the weights (SQL above).
+2. Optional alerts: create a Telegram bot, then
+   `supabase secrets set OPS_ALERT_WEBHOOK_URL="https://api.telegram.org/bot<token>/sendMessage" OPS_ALERT_CHAT_ID="<chat id>"`.
+3. Deploy `poll-flights`, `search-flight`, `search-route`, `inbound-email` and the TripIt functions. Run
+   `select public.budget_status();` and confirm the numbers move.
+4. There is no refund: a reserved unit stays spent whatever the call returned. When the provider is failing, the breaker
+   pauses calls by itself (`budget_status() -> 'breaker'`); it closes after one successful probe.
+
+### B. Account deletion
+
+1. Deploy `delete-account` (`verify_jwt = true`; it also verifies the JWT itself, like `search-flight`).
+2. Delete a test account on each platform, then `select * from public.account_deletions order by id desc limit 1;`
+   (the row holds a hash of the account id, never the id).
+3. Play Console → Data safety → account deletion URL: `https://airbourne.voylark.com/delete-account/`.
+   App Store Connect review notes: "Settings → Account & plan → Delete account".
+4. Deletion requests by email to hello@voylark.com (no admin tool yet): in the SQL editor run
+   `select public.delete_user_data('<account id>'::uuid, 'support');` then delete the user in Supabase → Authentication → Users.
+5. A feature that later stores user files in Supabase Storage must add its bucket prefix to `USER_STORAGE_PREFIXES` in
+   `supabase/functions/_shared/delete-account.ts`.
+
+### C. Email forwarding through Cloudflare
+
+1. Choose one long random value and set it in both places: `supabase secrets set INBOUND_EMAIL_SECRET=…` and, in
+   `cloudflare/email-worker`, `npx wrangler secret put INBOUND_EMAIL_SECRET`.
+2. Fill `INBOUND_URL` in `cloudflare/email-worker/wrangler.toml` with `https://<project-ref>.supabase.co/functions/v1/inbound-email`,
+   then `npx wrangler deploy`.
+3. Cloudflare dashboard → voylark.com → Email → Email Routing: add the **subdomain** `in.airbourne.voylark.com` and let
+   Cloudflare add its records for that name only (three `MX` to `route1/2/3.mx.cloudflare.net`, one `TXT`
+   `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of voylark.com itself**
+   (hello@voylark.com must keep working; send it a test mail afterwards).
+4. Routing rules → Catch-all address → "Send to a Worker" → `airbourne-email` → enable.
+5. Deploy `inbound-email` and `parse-ticket`. Check
+   `select key, value from public.app_config where key in ('inbound_email_domain', 'inbound_email_template');`
+   gives `in.airbourne.voylark.com` and no template (or one for this domain).
+6. Test: forward a booking email from a Pro test account, then add the address in Gmail → Forwarding and check that the
+   confirmation card appears in the app (`select public.my_forwarding_status()` as that user).
+7. Limits: 30 emails per user and UTC day, 8 flights per email, a repeated Message-ID within 7 days is ignored.
+
+### Tests
+
+```bash
+su postgres -c "DB=flytrack_test bash scripts/test-sql.sh"                 # migrations 01 to 45 + supabase/tests/sql
+su postgres -c "DB=flytrack_test bash scripts/test-budget-concurrency.sh"  # the cap under 20 parallel sessions
+(cd supabase/functions && deno test -A)
+```
+
+CI runs the same on every pull request (`.github/workflows/backend-tests.yml`, no secrets needed).
 
 ## App configuration (never committed)
 

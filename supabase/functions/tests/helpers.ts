@@ -1,3 +1,4 @@
+import { openGate } from "../_shared/budget.ts";
 import { DEFAULT_CONFIG, type Deps } from "../_shared/engine.ts";
 import { LogPusher } from "../_shared/fcm.ts";
 import { MockProvider } from "../_shared/providers/mock.ts";
@@ -17,7 +18,7 @@ export function makeDeps(startIso: string) {
   const repo = new MemoryRepo(clock.now);
   const provider = new MockProvider(clock.now);
   const pusher = new LogPusher(false);
-  const deps: Deps = { repo, provider, pusher, now: clock.now, config: { ...DEFAULT_CONFIG } };
+  const deps: Deps = { repo, provider, pusher, now: clock.now, config: { ...DEFAULT_CONFIG }, budget: openGate };
   return { clock, repo, provider, pusher, deps };
 }
 

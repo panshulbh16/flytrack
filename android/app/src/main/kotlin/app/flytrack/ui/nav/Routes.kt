@@ -92,6 +92,10 @@ data object Friends
 @Serializable
 data class AcceptFriendInvite(val prefillCode: String? = null)
 
+/** Settings → Account & plan → Delete account (launch core B.5). */
+@Serializable
+data object DeleteAccount
+
 /** Email forwarding address and how-to (P2 wave 2, Pro). */
 @Serializable
 data object EmailForwarding

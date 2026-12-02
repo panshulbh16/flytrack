@@ -39,6 +39,12 @@ sealed interface SearchResult {
     /** The per-user daily search limit was hit. */
     data object RateLimited : SearchResult
 
+    /**
+     * The shared flight-data budget is paused for searches (server code `provider_budget`, HTTP 503).
+     * Nothing the user did; not their own limit. Worth retrying later.
+     */
+    data object ProviderBudget : SearchResult
+
     data class BadInput(val reason: BadInputReason) : SearchResult
 
     /** The flight-data provider or our backend failed. Worth retrying later. */

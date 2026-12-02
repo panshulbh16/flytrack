@@ -1,3 +1,4 @@
+import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
 import type { FlightKey, FlightSnapshot, FlightStatus } from "../types.ts";
 import {
   type AircraftInfo,
@@ -16,6 +17,11 @@ import {
  *   ADB_KEY_HEADER     default X-RapidAPI-Key                       (API.Market: check their dashboard)
  *   ADB_HOST_HEADER    default aerodatabox.p.rapidapi.com (sent as X-RapidAPI-Host; set "" to omit)
  *   ADB_WEBHOOKS       "true" to enable Flight Alert webhooks (credit-billed, best-effort delivery)
+ *   ADB_REMAINING_HEADER  default x-ratelimit-requests-remaining (the plan's remaining quota, when sent)
+ *   ADB_LIMIT_HEADER      default x-ratelimit-requests-limit
+ *
+ * Budget (docs/LAUNCH_CORE_SPEC.md A.3): `beforeCall` runs before EVERY fetch, also before each 12-hour window
+ * and each retry. When it throws (ProviderBudgetError) nothing is sent.
  *
  * Verified from the OpenAPI spec mirror (Nov 2026): GET /flights/{searchBy}/{param}/{dateLocal}
  * with searchBy = number | reg | callsign | icao24 | id; movement fields scheduledTime / revisedTime /
@@ -244,9 +250,21 @@ export class AeroDataBoxProvider implements FlightDataProvider {
   readonly name = "aerodatabox";
   readonly supportsWebhooks: boolean;
   onCall?: (info: ProviderCallInfo) => void;
+  beforeCall?: (info: { endpoint: string; ctx: ProviderCallContext | null }) => Promise<BudgetDecision | void>;
+  /** Set on a scoped view; null on the provider itself. */
+  ctx: ProviderCallContext | null = null;
+  lastDecision: BudgetDecision | null = null;
 
   constructor(
-    private readonly cfg: { apiKey: string; baseUrl: string; keyHeader: string; hostHeader: string | null; webhooks: boolean },
+    private readonly cfg: {
+      apiKey: string;
+      baseUrl: string;
+      keyHeader: string;
+      hostHeader: string | null;
+      webhooks: boolean;
+      remainingHeader?: string;
+      limitHeader?: string;
+    },
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void> = abortableSleep,
   ) {
@@ -263,13 +281,37 @@ export class AeroDataBoxProvider implements FlightDataProvider {
       keyHeader: Deno.env.get("ADB_KEY_HEADER") ?? "X-RapidAPI-Key",
       hostHeader: host === "" ? null : host ?? "aerodatabox.p.rapidapi.com",
       webhooks: Deno.env.get("ADB_WEBHOOKS") === "true",
+      remainingHeader: Deno.env.get("ADB_REMAINING_HEADER") || undefined,
+      limitHeader: Deno.env.get("ADB_LIMIT_HEADER") || undefined,
     });
+  }
+
+  /**
+   * The same provider (same key, same hooks), whose requests carry `ctx`. The view shares everything with
+   * this object through the prototype chain; only `ctx` and `lastDecision` are its own.
+   */
+  scoped(ctx: ProviderCallContext): AeroDataBoxProvider {
+    const view = Object.create(this) as AeroDataBoxProvider;
+    view.ctx = ctx;
+    view.lastDecision = null;
+    return view;
+  }
+
+  /** An integer response header ("x-ratelimit-requests-remaining: 412"), or null. */
+  private headerInt(res: Response, name: string): number | null {
+    const v = res.headers.get(name)?.trim() ?? "";
+    return /^\d{1,9}$/.test(v) ? Number(v) : null;
   }
 
   private async request(endpoint: string, path: string, init: RequestInit = {}): Promise<unknown | null> {
     const headers: Record<string, string> = { [this.cfg.keyHeader]: this.cfg.apiKey, accept: "application/json" };
     if (this.cfg.hostHeader) headers["X-RapidAPI-Host"] = this.cfg.hostHeader;
     if (init.body) headers["content-type"] = "application/json";
+    // The budget gate: once per HTTP request, before it. A refusal throws and nothing is sent.
+    const ctx = this.ctx;
+    const decision = await this.beforeCall?.({ endpoint, ctx });
+    if (decision) this.lastDecision = decision;
+    const reservedUnits = decision?.units ?? 0;
     const t0 = Date.now();
     let res: Response;
     try {
@@ -277,10 +319,14 @@ export class AeroDataBoxProvider implements FlightDataProvider {
       const signal = init.signal ? AbortSignal.any([timeout, init.signal]) : timeout;
       res = await this.fetchImpl(`${this.cfg.baseUrl}${path}`, { ...init, headers, signal });
     } catch (e) {
-      this.onCall?.({ endpoint, status: null, units: 0, durationMs: Date.now() - t0 });
+      this.onCall?.({ endpoint, status: null, units: 0, durationMs: Date.now() - t0, ctx, reservedUnits });
       throw new ProviderError(`network: ${String(e)}`, null, true);
     }
-    this.onCall?.({ endpoint, status: res.status, units: res.ok ? 1 : 0, durationMs: Date.now() - t0 });
+    this.onCall?.({
+      endpoint, status: res.status, units: res.ok ? 1 : 0, durationMs: Date.now() - t0, ctx, reservedUnits,
+      remaining: this.headerInt(res, this.cfg.remainingHeader ?? "x-ratelimit-requests-remaining"),
+      limit: this.headerInt(res, this.cfg.limitHeader ?? "x-ratelimit-requests-limit"),
+    });
     if (res.status === 204 || res.status === 404) return null; // no such flight
     if (res.status === 429) throw new ProviderError("rate limited / quota", 429, true);
     if (res.status === 401 || res.status === 403) {
@@ -339,6 +385,7 @@ export class AeroDataBoxProvider implements FlightDataProvider {
       } catch (e) {
         if (!(e instanceof ProviderError) || e.status !== 429 || opts.signal?.aborted) throw e;
         await this.sleep(ADB_RATE_LIMIT_RETRY_MS, opts.signal);
+        // The retry reserves again through beforeCall; once the 429 has opened the breaker it is refused.
         return await this.request("airport_departures", path, init) as { departures?: AdbFlight[] } | null;
       }
     };

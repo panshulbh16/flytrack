@@ -58,6 +58,9 @@ sealed interface AccountUi {
     data class Google(val email: String?) : AccountUi
 }
 
+/** "Delete account" is offered to guests and signed-in accounts, and hidden when there is no backend or no session. */
+fun showsDeleteAccount(account: AccountUi): Boolean = account is AccountUi.Anonymous || account is AccountUi.Google
+
 sealed interface SettingsMessage {
     data object NoGoogleCredential : SettingsMessage
     data object GoogleNotConfigured : SettingsMessage

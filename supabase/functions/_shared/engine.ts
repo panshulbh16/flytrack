@@ -8,6 +8,18 @@ import {
   withFlightContext,
 } from "./notify.ts";
 import type { Pusher } from "./fcm.ts";
+import {
+  BUDGET_MESSAGE,
+  type BudgetClass,
+  budgetDeferMinutes,
+  type BudgetDecision,
+  type BudgetGate,
+  deferJitterMinutes,
+  ProviderBudgetError,
+  type ProviderCallContext,
+  stopsPollCycle,
+  stretchFor,
+} from "./budget.ts";
 import type { FlightDataProvider } from "./providers/provider.ts";
 import { ProviderError } from "./providers/provider.ts";
 import { shiftDate } from "./providers/mock.ts";
@@ -50,6 +62,17 @@ export interface Deps {
   now: () => Date;
   config: EngineConfig;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
+  /** The provider budget gate (docs/LAUNCH_CORE_SPEC.md A.3). The binding reservation is made by the adapter. */
+  budget: BudgetGate;
+  /** Sends pending owner alerts (budget thresholds, breaker); returns how many were sent. */
+  sendOpsAlerts?: () => Promise<number>;
+  /** Waits for the provider-result reports and cost-log writes still in flight. */
+  settle?: () => Promise<void>;
+}
+
+/** The provider as seen by one call site: its requests carry the budget class, the user and the flight. */
+export function scopedProvider(deps: Deps, ctx: ProviderCallContext): FlightDataProvider {
+  return deps.provider.scoped?.(ctx) ?? deps.provider;
 }
 
 // ---------- mapping between snake_case rows and normalized snapshots ----------
@@ -140,7 +163,9 @@ export async function ingest(
   existing: FlightRow | null,
   rawSnap: FlightSnapshot,
   source: "poll" | "webhook" | "search" | "inbound",
+  opts: { stretch?: number } = {},
 ): Promise<IngestResult> {
+  const stretch = source === "poll" ? opts.stretch ?? 1 : 1;
   const now = deps.now();
   const nowIso = now.toISOString();
   const prev = existing ? rowToSnapshot(existing) : null;
@@ -166,7 +191,7 @@ export async function ingest(
     if (source === "poll") {
       const next = nextPollAt(prev!, {
         now, hasPro: hasProInterest(existing, now), webhookActive: false, changedThisPoll: false, errorCount: 0,
-        inboundOnly: isInboundOnly(existing, now),
+        inboundOnly: isInboundOnly(existing, now), stretch,
       });
       const row = await deps.repo.updateFlight(existing.id, {
         lease_until: null, last_polled_at: nowIso, next_poll_at: next?.toISOString() ?? null,
@@ -181,7 +206,7 @@ export async function ingest(
     (!existing.webhook_expires_at || Date.parse(existing.webhook_expires_at) > now.getTime());
   const next = nextPollAt(snap, {
     now, hasPro: hasProInterest(existing, now), webhookActive, changedThisPoll: changed.length > 0, errorCount: 0,
-    inboundOnly: isInboundOnly(existing, now),
+    inboundOnly: isInboundOnly(existing, now), stretch,
   });
 
   // Write event rows BEFORE moving alert_state forward: if we crash in between, the next poll re-derives
@@ -298,14 +323,24 @@ function pickLeg(snaps: FlightSnapshot[], row: FlightRow): FlightSnapshot | null
   return snaps.find((s) => s.depIata === row.dep_iata) ?? (snaps.length === 1 && !row.dep_iata ? snaps[0] : null);
 }
 
-export async function pollFlight(deps: Deps, row: FlightRow): Promise<{ ok: boolean; events: number }> {
+export async function pollFlight(
+  deps: Deps,
+  row: FlightRow,
+): Promise<{ ok: boolean; events: number; deferred?: boolean }> {
   const now = deps.now();
+  const cls: BudgetClass = hasProInterest(row, now) ? "poll_pro" : "poll_free";
+  const provider = scopedProvider(deps, { budgetClass: cls, flightId: row.id });
   let snaps: FlightSnapshot[];
   try {
-    snaps = await deps.provider.getFlight({
+    snaps = await provider.getFlight({
       carrier: row.carrier_iata, number: row.flight_number, date: row.flight_date, depIata: row.dep_iata,
     });
   } catch (e) {
+    if (e instanceof ProviderBudgetError) {
+      // Not a poll error: the budget said "not now". Try again later, nothing else changes.
+      await deferPoll(deps, row, e.decision);
+      return { ok: true, events: 0, deferred: true };
+    }
     await recordPollError(deps, row, e instanceof ProviderError ? `${e.status ?? ""} ${e.message}` : String(e));
     return { ok: false, events: 0 };
   }
@@ -314,24 +349,51 @@ export async function pollFlight(deps: Deps, row: FlightRow): Promise<{ ok: bool
     await recordPollError(deps, row, "not_found");
     return { ok: false, events: 0 };
   }
-  const res = await ingest(deps, row, snap, "poll");
+  // Under budget pressure the next poll comes later (free flights first), before anything is refused.
+  const res = await ingest(deps, row, snap, "poll", { stretch: stretchFor(cls, provider.lastDecision?.pressure ?? 0) });
   let events = res.events.length;
 
+  // The lookups are the first thing the budget stops. A refused lookup is skipped quietly; the steps that
+  // only read our own database still run.
   try {
-    events += await maybeLinkInbound(deps, res.row);
+    try {
+      events += await maybeLinkInbound(deps, res.row);
+    } catch (e) {
+      if (!(e instanceof ProviderBudgetError)) throw e;
+    }
     if (res.row.inbound_watch_until && Date.parse(res.row.inbound_watch_until) > now.getTime()) {
       events += await updateDependents(deps, res.row);
     }
-    await maybeManageWebhook(deps, res.row);
+    try {
+      await maybeManageWebhook(deps, res.row);
+    } catch (e) {
+      if (!(e instanceof ProviderBudgetError)) throw e;
+    }
   } catch (e) {
     deps.log?.("inbound/webhook step failed", { flight: row.id, error: String(e) });
   }
   try {
     await maybeFetchAircraft(deps, res.row);
   } catch (e) {
-    deps.log?.("aircraft lookup failed", { flight: row.id, error: String(e) }); // never fail a poll for it
+    if (!(e instanceof ProviderBudgetError)) {
+      deps.log?.("aircraft lookup failed", { flight: row.id, error: String(e) }); // never fail a poll for it
+    }
   }
   return { ok: true, events };
+}
+
+/**
+ * The budget refused this poll (docs/LAUNCH_CORE_SPEC.md A.4). Only the next poll time moves: no error count,
+ * no last_polled_at, no event, no push.
+ */
+export async function deferPoll(deps: Deps, row: FlightRow, decision: BudgetDecision): Promise<void> {
+  const now = deps.now();
+  const minutes = budgetDeferMinutes(decision, now) + deferJitterMinutes(row.id);
+  await deps.repo.updateFlight(row.id, {
+    next_poll_at: new Date(now.getTime() + minutes * MIN).toISOString(),
+    lease_until: null,
+    last_error: `provider_budget:${decision.reason ?? "refused"}`,
+  });
 }
 
 async function recordPollError(deps: Deps, row: FlightRow, message: string) {
@@ -366,7 +428,9 @@ export async function maybeFetchAircraft(deps: Deps, row: FlightRow): Promise<bo
   if (row.pro_tracker_count <= 0 || !reg || !deps.provider.getAircraft) return false;
   const now = deps.now();
   if (!aircraftStale(await deps.repo.getAircraftFetchedAt(reg), now)) return false;
-  const info = await deps.provider.getAircraft(reg);
+  // A refused reservation throws here, before anything is written: no empty aircraft row.
+  const provider = scopedProvider(deps, { budgetClass: "lookup", flightId: row.id });
+  const info = await provider.getAircraft!(reg);
   await deps.repo.upsertAircraft(aircraftRow(reg, info, now));
   return true;
 }
@@ -391,7 +455,10 @@ export async function maybeLinkInbound(deps: Deps, row: FlightRow): Promise<numb
   const linked = !!row.inbound_flight_id && row.prediction?.inboundReg === row.aircraft_reg;
   if (now.getTime() - last < (linked ? 180 : 60) * MIN) return 0;
 
-  let legs = await deps.provider.getFlightsByRegistration(reg, row.flight_date);
+  // Both lookups are class "lookup". A refusal throws before inbound_checked_at is written, so the link is
+  // tried again as soon as lookups are allowed.
+  const provider = scopedProvider(deps, { budgetClass: "lookup", flightId: row.id });
+  let legs = await provider.getFlightsByRegistration(reg, row.flight_date);
   // NB: through-flights reuse the same number for the inbound leg (6E 123 BOM→DEL→BLR) → compare dep airport too.
   const isSameLeg = (l: FlightSnapshot) =>
     l.carrier === row.carrier_iata && l.number === row.flight_number && l.date === row.flight_date && l.depIata === row.dep_iata;
@@ -402,7 +469,7 @@ export async function maybeLinkInbound(deps: Deps, row: FlightRow): Promise<numb
     ).sort((a, b) => Date.parse(b.schedArr!) - Date.parse(a.schedArr!))[0];
   let leg = pick(legs);
   if (!leg) {
-    legs = await deps.provider.getFlightsByRegistration(reg, shiftDate(row.flight_date, -1));
+    legs = await provider.getFlightsByRegistration(reg, shiftDate(row.flight_date, -1));
     leg = pick(legs);
   }
 
@@ -450,9 +517,9 @@ export async function updateDependents(deps: Deps, inbound: FlightRow): Promise<
 
 /** Webhooks are best-effort, so they only ever ADD speed; polling stays as the safety net. */
 async function maybeManageWebhook(deps: Deps, row: FlightRow) {
-  const p = deps.provider;
   const url = deps.config.webhookCallbackUrl;
-  if (!p.supportsWebhooks || !url || !p.subscribe) return;
+  if (!deps.provider.supportsWebhooks || !url || !deps.provider.subscribe) return;
+  const p = scopedProvider(deps, { budgetClass: "lookup", flightId: row.id });
   const finished = row.next_poll_at == null;
   if (row.webhook_subscription_id && (finished || row.pro_tracker_count <= 0)) { // last Pro tracker gone → lite, no webhook
     await p.unsubscribe?.(row.webhook_subscription_id);
@@ -463,7 +530,7 @@ async function maybeManageWebhook(deps: Deps, row: FlightRow) {
   const within = !Number.isNaN(dep) && dep - deps.now().getTime() < 30 * 60 * MIN;
   // Webhooks are a Pro benefit: free-only flights (lite cadence) poll only (docs/PRO_TIERS.md §2.3).
   if (!row.webhook_subscription_id && row.pro_tracker_count > 0 && within && !finished) {
-    const sub = await p.subscribe({ carrier: row.carrier_iata, number: row.flight_number, date: row.flight_date }, url);
+    const sub = await p.subscribe!({ carrier: row.carrier_iata, number: row.flight_number, date: row.flight_date }, url);
     await deps.repo.updateFlight(row.id, { webhook_subscription_id: sub.id, webhook_expires_at: sub.expiresAt });
   }
 }
@@ -600,7 +667,16 @@ export async function runConnectionAlerts(deps: Deps, limit = 100): Promise<numb
 /** One cron tick: claim due flights in small batches until the time budget is used. */
 export async function runPollCycle(deps: Deps, timeBudgetMs = 25_000) {
   const started = Date.now();
-  const stats = { polled: 0, errors: 0, events: 0, batches: 0, swept: 0, checkins: 0, fog: 0, connections: 0 };
+  const stats: PollCycleStats = {
+    polled: 0, errors: 0, events: 0, batches: 0, swept: 0, checkins: 0, fog: 0, connections: 0,
+    deferred: 0, budget: null, alerts: 0,
+  };
+  // Owner alerts first (budget thresholds, breaker); a failure never fails the cycle.
+  try {
+    stats.alerts = (await deps.sendOpsAlerts?.()) ?? 0;
+  } catch (e) {
+    deps.log?.("ops alerts failed", { error: e instanceof Error ? e.name : "error" });
+  }
   try {
     stats.swept = await sweepUnpushedEvents(deps);
   } catch (e) {
@@ -616,14 +692,19 @@ export async function runPollCycle(deps: Deps, timeBudgetMs = 25_000) {
   } catch (e) {
     deps.log?.("fog step failed", { error: String(e) });
   }
-  while (Date.now() - started < timeBudgetMs) {
+  // Budget: when even Pro polls would be refused for a reason that concerns every flight, claim nothing.
+  // The flights stay due and are picked up as soon as the gate opens. The steps around this still run.
+  const gate = await deps.budget.check("poll_pro");
+  if (stopsPollCycle(gate)) stats.budget = gate.reason;
+  while (!stats.budget && Date.now() - started < timeBudgetMs) {
     const batch = await deps.repo.claimDueFlights(deps.config.batchSize, deps.config.leaseSeconds);
     if (!batch.length) break;
     stats.batches++;
     await pool(batch, deps.config.concurrency, async (f) => {
       try {
         const r = await pollFlight(deps, f);
-        stats.polled++;
+        if (r.deferred) stats.deferred++;
+        else stats.polled++;
         stats.events += r.events;
         if (!r.ok) stats.errors++;
       } catch (e) {
@@ -639,7 +720,29 @@ export async function runPollCycle(deps: Deps, timeBudgetMs = 25_000) {
   } catch (e) {
     deps.log?.("connection step failed", { error: String(e) });
   }
+  try {
+    await deps.settle?.(); // breaker reports and cost-log rows of this tick
+  } catch {
+    // metering never fails a cycle
+  }
   return stats;
+}
+
+export interface PollCycleStats {
+  polled: number;
+  errors: number;
+  events: number;
+  batches: number;
+  swept: number;
+  checkins: number;
+  fog: number;
+  connections: number;
+  /** Polls the budget refused; they were moved to a later time. */
+  deferred: number;
+  /** Why the cycle claimed nothing (kill_switch, breaker_open, month_budget, budget_unavailable), else null. */
+  budget: string | null;
+  /** Owner alerts sent in this cycle. */
+  alerts: number;
 }
 
 async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
@@ -671,9 +774,19 @@ export async function handleWebhook(deps: Deps, body: unknown) {
 // ---------- search (add-flight screen) ----------
 
 export class SearchError extends Error {
-  constructor(public readonly code: "bad_input" | "rate_limited" | "not_found" | "provider_error", msg: string) {
+  constructor(
+    public readonly code: "bad_input" | "rate_limited" | "not_found" | "provider_error" | "provider_budget",
+    msg: string,
+    /** provider_budget only: seconds after which a retry makes sense. */
+    public readonly retryAfterS: number | null = null,
+  ) {
     super(msg);
   }
+}
+
+/** The search answer for a refused reservation (HTTP 503 with Retry-After in the Edge Functions). */
+export function budgetSearchError(decision: BudgetDecision): SearchError {
+  return new SearchError("provider_budget", BUDGET_MESSAGE, decision.retryAfterS);
 }
 
 /** "6E 2341", "6e-2341", "AI 101", "QP1372" → { carrier, number } */
@@ -715,7 +828,14 @@ export async function searchFlight(
   });
   if (fresh) return cached;
 
-  // 2) Per-user rate limit protects our API bill from abuse.
+  // 2) Global budget first (read-only), so a search that cannot run does not cost the user a daily search.
+  const pre = await deps.budget.check("search");
+  if (!pre.granted) {
+    if (cached.length) return cached;
+    throw budgetSearchError(pre);
+  }
+
+  // 3) Per-user rate limit protects our API bill from abuse.
   const since = new Date(now.getTime() - 86400_000).toISOString();
   if (await deps.repo.countUserProviderCalls(userId, since) >= limits.perUserPerDay) {
     if (cached.length) return cached;
@@ -725,9 +845,11 @@ export async function searchFlight(
   // NOTE: the caller builds a per-request provider whose onCall logs { userId } → rate limit + cost log.
   let snaps: FlightSnapshot[];
   try {
-    snaps = await deps.provider.getFlight({ carrier: fn.carrier, number: fn.number, date: input.date });
+    snaps = await scopedProvider(deps, { budgetClass: "search", userId })
+      .getFlight({ carrier: fn.carrier, number: fn.number, date: input.date });
   } catch (e) {
     if (cached.length) return cached;
+    if (e instanceof ProviderBudgetError) throw budgetSearchError(e.decision);
     throw new SearchError("provider_error", `Flight data provider error: ${String(e)}`);
   }
   if (!snaps.length) throw new SearchError("not_found", `No flight ${fn.carrier} ${fn.number} on ${input.date}`);

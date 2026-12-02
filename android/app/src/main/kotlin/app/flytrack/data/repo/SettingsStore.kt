@@ -61,6 +61,21 @@ interface SettingsStore {
      */
     val firstRunTourSeen: Flow<Boolean>
     suspend fun setFirstRunTourSeen(seen: Boolean)
+
+    /**
+     * Air Time flight log row density (launch core D1): the stored wire value, `comfortable` or `compact`;
+     * null until the user chose one. Read it through `effectiveDensity`, which also handles unknown values.
+     */
+    val flightLogDensity: Flow<String?>
+    suspend fun setFlightLogDensity(value: String?)
+
+    /**
+     * Account deletion (launch core B.5): removes every preference that belongs to the user, including the ones
+     * other stores keep in the same file (alert defaults, travel times, family and crew flags, flight log
+     * density). Only what belongs to the phone stays: appearance, the first-run tour, the notification
+     * permission question and the push registration of the session that is signed in now.
+     */
+    suspend fun clearUserPreferences()
 }
 
 data class DeviceRegistration(val fcmToken: String, val userId: String)
@@ -147,6 +162,18 @@ class DataStoreSettingsStore @Inject constructor(
 
     override suspend fun setFirstRunTourSeen(seen: Boolean) = put(FIRST_RUN_TOUR_SEEN, seen)
 
+    override val flightLogDensity: Flow<String?> =
+        preferences.map { it[FLIGHT_LOG_DENSITY] }.distinctUntilChanged()
+
+    override suspend fun setFlightLogDensity(value: String?) = put(FLIGHT_LOG_DENSITY, value)
+
+    override suspend fun clearUserPreferences() {
+        dataStore.edit { prefs ->
+            val keep = DEVICE_KEYS.map { it.name }.toSet()
+            prefs.asMap().keys.filterNot { it.name in keep }.forEach { prefs.remove(it) }
+        }
+    }
+
     /** Writes [value], or removes the key when it is null. */
     private suspend fun <T : Any> put(key: Preferences.Key<T>, value: T?) {
         dataStore.edit { prefs ->
@@ -170,5 +197,14 @@ class DataStoreSettingsStore @Inject constructor(
         val FCM_TOKEN = stringPreferencesKey("last_registered_fcm_token")
         val FCM_USER_ID = stringPreferencesKey("last_registered_fcm_user_id")
         val FIRST_RUN_TOUR_SEEN = booleanPreferencesKey("first_run_tour_seen")
+        val FLIGHT_LOG_DENSITY = stringPreferencesKey("flight_log_density")
+
+        /**
+         * What survives [clearUserPreferences]: facts about this phone, not about the account. The push
+         * registration is the current session's: the sign-out wipe already dropped the old user's, and the
+         * new guest session may have stored its own by the time this runs.
+         */
+        val DEVICE_KEYS: List<Preferences.Key<*>> =
+            listOf(APPEARANCE, FIRST_RUN_TOUR_SEEN, NOTIFICATION_PERMISSION_ASKED, FCM_TOKEN, FCM_USER_ID)
     }
 }

@@ -61,4 +61,8 @@
         <item quantity="one">You\'re tracking %1$d flight, the most one account can track at once. Stop tracking or hide a flight you no longer need, then track this one.</item>
         <item quantity="other">You\'re tracking %1$d flights, the most one account can track at once. Stop tracking or hide a flight you no longer need, then track this one.</item>
     </plurals>
+
+    <!-- Launch core A.9: the shared flight-data budget is paused. Never a paywall, never the word "limit". -->
+    <string name="addflight_budget_title">Flight lookups are paused</string>
+    <string name="addflight_budget_message">We can\'t look up flights right now. Please try again in a little while.</string>
 </resources>

@@ -164,6 +164,32 @@ private fun JsonObject.toPastFlight(): PastFlight? {
     )
 }
 
+/**
+ * Row density of the Flight log (docs/AIR_TIME_SPEC.md 3.4; launch core D1). [wire] is what the settings
+ * DataStore keeps under `flight_log_density`.
+ */
+enum class FlightLogDensity(val wire: String) {
+    COMFORTABLE("comfortable"),
+    COMPACT("compact");
+
+    /** The other one: what the toggle switches to. */
+    val toggled: FlightLogDensity get() = if (this == COMPACT) COMFORTABLE else COMPACT
+}
+
+/**
+ * The density the list is drawn with. Compact needs the stored value to be exactly `compact` and a normal
+ * text size: at accessibility text sizes the compact row is not offered, and a missing or unknown stored
+ * value is comfortable.
+ */
+fun effectiveDensity(stored: String?, largeText: Boolean): FlightLogDensity =
+    if (!largeText && stored == FlightLogDensity.COMPACT.wire) FlightLogDensity.COMPACT else FlightLogDensity.COMFORTABLE
+
+/** The toggle is drawn only where compact rows can be shown. */
+fun showsDensityToggle(largeText: Boolean): Boolean = !largeText
+
+/** The date of a compact row carries its year only when the section header does not already say it. */
+fun compactDateHasYear(sort: FlightLogSort): Boolean = sort.chip != SortChip.DATE
+
 /** One sticky-header section of the list. */
 data class FlightLogSection(
     /** The server's group key; "" = the key is not known. */

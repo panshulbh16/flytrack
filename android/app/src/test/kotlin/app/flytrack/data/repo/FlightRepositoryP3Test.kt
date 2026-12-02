@@ -122,6 +122,10 @@ class FlightRepositoryP3Test {
         val q = RouteSearchQuery("DEL", "BOM", LocalDate.parse("2026-11-28"))
         api.functionHandlers["search-route"] = { throw BackendException.Http(429, "rate_limited", "Too many") }
         assertEquals(SearchResult.RateLimited, repo.searchRoute(q))
+        api.functionHandlers["search-route"] = { throw BackendException.Http(503, "provider_budget", "Flight lookups are paused for a little while. Please try again later.") }
+        assertEquals(SearchResult.ProviderBudget, repo.searchRoute(q))
+        api.functionHandlers["search-flight"] = { throw BackendException.Http(503, "provider_budget", "paused") }
+        assertEquals(SearchResult.ProviderBudget, repo.searchPast("6E 2341", LocalDate.parse("2026-11-20")))
         api.functionHandlers["search-route"] = { throw BackendException.Http(404, "not_found", "none") }
         assertEquals(SearchResult.NotFound, repo.searchRoute(q))
         api.functionHandlers["search-route"] = { """{"flights":[]}""" }

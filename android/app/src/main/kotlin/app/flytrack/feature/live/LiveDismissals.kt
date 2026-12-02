@@ -30,6 +30,12 @@ class LiveDismissals @Inject constructor(
         _dismissed.value = updated.toSet()
     }
 
+    /** Account deletion: the remembered flights belonged to the account that is gone. */
+    fun clear() {
+        prefs.edit().remove(KEY_IDS).apply()
+        _dismissed.value = emptySet()
+    }
+
     private fun read(): Set<String> = readOrdered().toSet()
 
     private fun readOrdered(): List<String> =

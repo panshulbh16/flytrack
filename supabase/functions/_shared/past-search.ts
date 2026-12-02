@@ -5,7 +5,16 @@
 // the provider has actual times (or it was cancelled). The apps then track it with source 'manual' and
 // archived_at = now(), so it lands straight in Passport (archived rows don't count against the tracking cap,
 // don't take the Pro trial and don't restart polling).
-import { type Deps, ingest, parseFlightNumber, SearchError, type SearchLimits } from "./engine.ts";
+import { ProviderBudgetError } from "./budget.ts";
+import {
+  budgetSearchError,
+  type Deps,
+  ingest,
+  parseFlightNumber,
+  scopedProvider,
+  SearchError,
+  type SearchLimits,
+} from "./engine.ts";
 import { legHistoryRow } from "./history.ts";
 import type { FlightRow, FlightSnapshot } from "./types.ts";
 
@@ -49,7 +58,14 @@ export async function searchPastFlight(
   const cached = await deps.repo.getFlightsByNumberDate(fn.carrier, fn.number, input.date);
   if (cached.length > 0 && cached.every(isFinishedRow)) return cached;
 
-  // 2) Same per-user quota as every search (the caller wraps it in reserve_search_quota).
+  // 2) Global budget first (read-only), so a refused search does not cost the user a daily search.
+  const pre = await deps.budget.check("search");
+  if (!pre.granted) {
+    if (cached.length) return cached;
+    throw budgetSearchError(pre);
+  }
+
+  // 3) Same per-user quota as every search (the caller wraps it in reserve_search_quota).
   const since = new Date(now.getTime() - DAY_MS).toISOString();
   if (await deps.repo.countUserProviderCalls(userId, since) >= limits.perUserPerDay) {
     if (cached.length) return cached;
@@ -58,9 +74,11 @@ export async function searchPastFlight(
 
   let snaps: FlightSnapshot[];
   try {
-    snaps = await deps.provider.getFlight({ carrier: fn.carrier, number: fn.number, date: input.date });
+    snaps = await scopedProvider(deps, { budgetClass: "search", userId })
+      .getFlight({ carrier: fn.carrier, number: fn.number, date: input.date });
   } catch (e) {
     if (cached.length) return cached;
+    if (e instanceof ProviderBudgetError) throw budgetSearchError(e.decision);
     throw new SearchError("provider_error", `Flight data provider error: ${String(e)}`);
   }
   if (!snaps.length) throw new SearchError("not_found", `No flight ${fn.carrier} ${fn.number} on ${input.date}`);

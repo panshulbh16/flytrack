@@ -106,4 +106,27 @@
     <string name="settings_health_channel_updates_message">Take-off, landing and the first gate.</string>
     <string name="settings_health_battery_message">If it\'s on, your phone may delay alerts.</string>
     <string name="settings_appearance_message">Light, dark, or follow your phone.</string>
+
+    <!-- Account deletion (docs/LAUNCH_CORE_SPEC.md B.5). -->
+    <string name="settings_delete_account">Delete account</string>
+    <string name="delete_account_title">Delete account</string>
+    <string name="delete_account_intro">This deletes your Airbourne account and everything in it. It can\'t be undone.</string>
+    <string name="delete_account_list_title">What is deleted</string>
+    <string name="delete_account_item_flights">Your flights, your flight log and your Air Time numbers</string>
+    <string name="delete_account_item_people">Your friends, family sharing and share links</string>
+    <string name="delete_account_item_imports">Your forwarding address, calendar link and TripIt connection</string>
+    <string name="delete_account_item_alerts">Your alert settings and notifications on all your phones</string>
+    <string name="delete_account_kept">Flight times that other people also track stay. Nothing in them points to you.</string>
+    <string name="delete_account_subscription_android">Deleting your account does not cancel a subscription. Cancel it in Google Play first.</string>
+    <string name="delete_account_manage_subscription">Manage subscription</string>
+    <string name="delete_account_family">Your family group is removed and its members lose Pro from your plan.</string>
+    <string name="delete_account_confirm_label">Type DELETE to confirm</string>
+    <string name="delete_account_action">Delete my account</string>
+    <string name="delete_account_dialog_title">Delete your account?</string>
+    <string name="delete_account_dialog_message">Your flights and settings will be gone for good.</string>
+    <string name="delete_account_dialog_confirm">Delete</string>
+    <string name="delete_account_working">Deleting your account…</string>
+    <string name="delete_account_done">Your account was deleted</string>
+    <string name="delete_account_offline">You\'re offline. Connect and try again.</string>
+    <string name="delete_account_failed">Couldn\'t delete your account. Please try again.</string>
 </resources>

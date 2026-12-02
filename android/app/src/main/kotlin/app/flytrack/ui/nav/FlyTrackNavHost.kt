@@ -50,6 +50,7 @@ import app.flytrack.feature.billing.ui.PaywallRoute
 import app.flytrack.feature.billing.ui.ProStateProvider
 import app.flytrack.feature.flights.FlightDetailRoute
 import app.flytrack.feature.flights.FlightsRoute
+import app.flytrack.feature.account.DeleteAccountRoute
 import app.flytrack.feature.forwarding.EmailForwardingRoute
 import app.flytrack.feature.friends.AcceptFriendInviteRoute
 import app.flytrack.feature.friends.FriendsRoute
@@ -155,6 +156,10 @@ class NavControllerNavigator(private val navController: NavHostController) : App
 
     override fun openAcceptFriendInvite(prefillCode: String?) {
         navController.navigate(AcceptFriendInvite(prefillCode)) { launchSingleTop = true }
+    }
+
+    override fun openDeleteAccount() {
+        navController.navigate(DeleteAccount) { launchSingleTop = true }
     }
 
     override fun openEmailForwarding() {
@@ -422,6 +427,10 @@ fun FlyTrackNavHost(
                         onDone = { navigator.back() },
                         onBack = { navigator.back() },
                     )
+                }
+                composable<DeleteAccount> {
+                    // Deleted: every screen of the old account is dropped; My flights shows the fresh guest.
+                    DeleteAccountRoute(onBack = { navigator.back() }, onDeleted = navigator::openFlightsList)
                 }
                 composable<EmailForwarding> {
                     EmailForwardingRoute(onBack = { navigator.back() })

@@ -65,6 +65,22 @@ class FakeAuthRepository(
         }
     }
 
+    /** Answer of [sessionStillValid]. */
+    var sessionValid: Boolean? = true
+    var sessionChecks = 0
+    var deletionResets = 0
+
+    override suspend fun sessionStillValid(): Boolean? {
+        sessionChecks++
+        return sessionValid
+    }
+
+    override suspend fun resetAfterAccountDeletion(): AuthResult {
+        deletionResets++
+        _session.value = SessionState.SignedIn("guest-after-delete", isAnonymous = true, email = null)
+        return AuthResult.Success
+    }
+
     override suspend fun linkGoogle(idToken: String, nonce: String?): AuthResult {
         linkedIdTokens += idToken
         nextResult?.let { return it }
@@ -318,6 +334,21 @@ class FakeSettingsStore(
 
     override suspend fun setAppearance(appearance: Appearance) {
         appearanceFlow.value = appearance
+    }
+
+    val density = MutableStateFlow<String?>(null)
+    override val flightLogDensity: Flow<String?> = density
+
+    override suspend fun setFlightLogDensity(value: String?) {
+        density.value = value
+    }
+
+    var clearUserPreferencesCalls = 0
+
+    override suspend fun clearUserPreferences() {
+        clearUserPreferencesCalls++
+        consent.value = false
+        density.value = null
     }
 
     val tourSeen = MutableStateFlow(false)
