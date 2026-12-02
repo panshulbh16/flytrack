@@ -82,7 +82,7 @@ fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight
  * the value is unknown (not tracked, loading, offline).
  */
 @Composable
-fun ShareWithFriendsRow(flightId: String, tracked: Boolean, modifier: Modifier = Modifier) {
+fun ShareWithFriendsRow(flightId: String, tracked: Boolean, modifier: Modifier = Modifier, framed: Boolean = true) {
     val viewModel = hiltViewModel<ShareWithFriendsViewModel, ShareWithFriendsViewModel.Factory>(key = "share-friends:$flightId") { it.create(flightId) }
     LaunchedEffect(tracked) { if (tracked) viewModel.load() }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,9 +97,11 @@ fun ShareWithFriendsRow(flightId: String, tracked: Boolean, modifier: Modifier =
     if (!tracked || share == null) return
     val title = stringResource(R.string.friends_share_title)
     Column(modifier) {
-        Spacer(Modifier.height(20.dp))
-        HairlineDivider()
-        Spacer(Modifier.height(12.dp))
+        if (framed) {
+            Spacer(Modifier.height(20.dp))
+            HairlineDivider()
+            Spacer(Modifier.height(12.dp))
+        }
         Row(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -125,19 +127,32 @@ fun ShareWithFriendsRow(flightId: String, tracked: Boolean, modifier: Modifier =
 /** Settings rows of wave 2: Friends, Import by email (Pro). Calendar has its own section. */
 @Composable
 fun Wave2SettingsRows(modifier: Modifier = Modifier) {
-    val navigator = LocalAppNavigator.current
     Column(modifier) {
-        NavigationRow(
-            title = stringResource(R.string.friends_settings_row),
-            message = stringResource(R.string.friends_settings_row_message),
-            onClick = navigator::openFriends,
-        )
-        NavigationRow(
-            title = stringResource(R.string.forwarding_settings_row),
-            message = stringResource(R.string.forwarding_settings_row_message),
-            onClick = navigator::openEmailForwarding,
-        )
+        FriendsSettingsRow()
+        ForwardingSettingsRow()
     }
+}
+
+/** Settings → Friends & privacy: the Friends screen. */
+@Composable
+fun FriendsSettingsRow() {
+    val navigator = LocalAppNavigator.current
+    NavigationRow(
+        title = stringResource(R.string.friends_settings_row),
+        message = stringResource(R.string.friends_settings_row_message),
+        onClick = navigator::openFriends,
+    )
+}
+
+/** Settings → Imports & calendar: Import by email (Pro). */
+@Composable
+fun ForwardingSettingsRow() {
+    val navigator = LocalAppNavigator.current
+    NavigationRow(
+        title = stringResource(R.string.forwarding_settings_row),
+        message = stringResource(R.string.forwarding_settings_row_message),
+        onClick = navigator::openEmailForwarding,
+    )
 }
 
 @Composable

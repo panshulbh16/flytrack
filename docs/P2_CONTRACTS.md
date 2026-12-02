@@ -1,5 +1,7 @@
 # P2 contracts, wave 1 (backend ⇄ Android ⇄ iOS)
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+
 Renamed to Airbourne on 2026-12-01; old names below are historical.
 
 These names are fixed for wave 1. All three sides must match. If one changes, edit this file first.

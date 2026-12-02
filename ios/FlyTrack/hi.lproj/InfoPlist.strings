@@ -1,6 +1,0 @@
-/* Localized Info.plist values (hi). Keep in step with project.yml (targets.FlyTrack.info). */
-
-"CFBundleDisplayName" = "Airbourne";
-"NSCameraUsageDescription" = "फ़्लाइट जोड़ने के लिए एयरबॉर्न आपके बोर्डिंग पास का बारकोड पढ़ता है।";
-"NSCalendarsFullAccessUsageDescription" = "एयरबॉर्न आपके कैलेंडर में फ़्लाइट्स ढूँढता है, ताकि आप उन्हें एक टैप में जोड़ सकें। आपका कैलेंडर आपके फ़ोन पर ही रहता है और उसमें कुछ नहीं बदला जाता।";
-"NSLocationWhenInUseUsageDescription" = "रडार स्क्रीन खुली रहने पर ही एयरबॉर्न आपके आसपास के विमान दिखाने के लिए आपकी अनुमानित लोकेशन इस्तेमाल करता है। इसे कभी सेव नहीं किया जाता।";

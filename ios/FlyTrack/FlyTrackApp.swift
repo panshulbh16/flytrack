@@ -2,6 +2,7 @@ import Combine
 import FlyTrackCore
 import SwiftData
 import SwiftUI
+import UIKit
 import UserNotifications
 #if canImport(FirebaseMessaging)
 import FirebaseMessaging
@@ -25,6 +26,16 @@ struct FlyTrackApp: App {
         let shell = AppShell(context: container.mainContext)
         _shell = State(initialValue: shell)
         delegate.shell = shell
+        Self.styleNavigationBars()
+    }
+
+    /// Large and inline titles use the system font (bold SF Pro large title, semibold inline title) in ink, so they
+    /// follow Dynamic Type (docs/UI_FRIENDLY_PASS.md 1.2). Only the colour is set here.
+    private static func styleNavigationBars() {
+        let ink = UIColor(FlyColor.ink)
+        let appearance = UINavigationBar.appearance()
+        appearance.largeTitleTextAttributes = [.foregroundColor: ink]
+        appearance.titleTextAttributes = [.foregroundColor: ink]
     }
 
     var body: some Scene {
@@ -141,6 +152,9 @@ final class AppShell: ObservableObject {
     /// Bumped when Gmail suggestions change outside the Gmail screen (background check, Not now, wipe), so the
     /// Found in Gmail card reloads.
     @Published var gmailRevision = 0
+    /// This launch came from a link or a notification tap: the first-run tour waits for a plain launch
+    /// (docs/UI_FRIENDLY_PASS.md 7.3). Set before the Flights screen decides, never cleared while the app runs.
+    var openedFromLink = false
 
     init(context: ModelContext) {
         let stack = SupabaseStack(context: context)
@@ -210,8 +224,12 @@ final class AppShell: ObservableObject {
         PushBridge.shared.onData = { data in
             Task { @MainActor in await self.handlePush(data) }
         }
-        PushBridge.shared.onFlight = { [weak self] id in self?.openFlight(id) }
+        PushBridge.shared.onFlight = { [weak self] id in
+            self?.openedFromLink = true
+            self?.openFlight(id)
+        }
         PushBridge.shared.onCheckin = { [weak self] url, flightId in
+            self?.openedFromLink = true
             if let flightId { self?.openFlight(flightId) }
             UIApplication.shared.open(url)
         }
@@ -221,7 +239,10 @@ final class AppShell: ObservableObject {
             revenueCat.onChange = { Task { await pro.reload() } }
         }
         #endif
-        PushBridge.shared.onGmailSuggestion = { [weak self] id, dismiss in self?.openGmailSuggestion(id, dismiss: dismiss) }
+        PushBridge.shared.onGmailSuggestion = { [weak self] id, dismiss in
+            if !dismiss { self?.openedFromLink = true }
+            self?.openGmailSuggestion(id, dismiss: dismiss)
+        }
         auth.onUserDataWiped = { [weak self] in
             await self?.clearGmail()
             self?.widgets.clear()
@@ -290,18 +311,20 @@ final class AppShell: ObservableObject {
         if session != .notConfigured {
             _ = await flights.refresh()
             _ = await profiles.refresh()
-            await alertPrefs.applyDeviceDefaultOnce()
             await p3.refresh()
         }
         await pro.identifyAndReload()
         await FlightLiveActivities.resume(client: stack.client, push: push, flights: flights)
         if let shared = ShareInbox.consume() {
+            // A launch from the share sheet, like a link: the first-run tour waits for the next plain launch.
+            openedFromLink = true
             self.shared.offer(shared)
             path.append(Route.importTicket)
         }
     }
 
     func open(_ url: URL) {
+        openedFromLink = true
         // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))
@@ -317,7 +340,11 @@ final class AppShell: ObservableObject {
         // the TripIt row, whose model finishes a code with tripit-complete as the signed-in user.
         if parseTripItCallback(url) != nil {
             p4.pendingTripItCallback = url
-            if !p4.settingsVisible { path.append(Route.settings) }
+            // The TripIt rows live in Settings → Imports & calendar.
+            if !p4.settingsVisible {
+                path.append(Route.settings)
+                path.append(SettingsPage.imports)
+            }
             return
         }
         // airbourne://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).

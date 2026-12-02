@@ -40,6 +40,10 @@ data class FlightDetail(val flightId: String)
 @Serializable
 data object Settings
 
+/** One Settings subcategory screen; [page] is a [app.flytrack.feature.settings.SettingsPageKind.route]. */
+@Serializable
+data class SettingsPage(val page: String)
+
 /** Ticket import (PDF, screenshot, text). Shared content is read from SharedContentHolder, not from arguments. */
 @Serializable
 data object ImportTicket

@@ -1,4 +1,5 @@
--- P2 alert prefs (docs/P2_CONTRACTS.md sections 3 and 4): quiet hours + alert_language on profiles,
+-- P2 alert prefs (docs/P2_CONTRACTS.md sections 3 and 4): quiet hours + alert_language on profiles
+-- (always 'en' since 20261202000041_english_only.sql: old builds may still write 'hi' / 'hinglish', which is stored as 'en'),
 -- FOG_ALERT / DIVERTED_DEST event types, get_flight_recipients returns language and quiet hours.
 \set QUIET on
 set client_min_messages = warning;
@@ -30,12 +31,12 @@ update public.profiles
        alert_language = 'hinglish'
  where id = auth.uid();
 -- someone else's row: RLS hides it, nothing changes
-update public.profiles set alert_language = 'hi' where id = '00000000-0000-0000-0000-0000000095a2';
+update public.profiles set quiet_hours_enabled = true where id = '00000000-0000-0000-0000-0000000095a2';
 do $$ begin
-  begin
-    update public.profiles set alert_language = 'fr' where id = auth.uid();
-    raise exception 'FAIL: unknown alert_language accepted';
-  exception when check_violation then null; end;
+  -- an old build sending any language gets no error; the value is stored as 'en'
+  update public.profiles set alert_language = 'hi' where id = auth.uid();
+  update public.profiles set alert_language = 'fr' where id = auth.uid();
+  update public.profiles set alert_language = 'hinglish' where id = auth.uid();
   begin
     update public.profiles set quiet_tz = 'Asia/Kolkatta' where id = auth.uid();
     raise exception 'FAIL: unknown time zone accepted';
@@ -60,12 +61,12 @@ commit;
 do $$ declare p record; begin
   select * into p from public.profiles where id = '00000000-0000-0000-0000-0000000095a1';
   assert p.quiet_hours_enabled and p.quiet_start = time '22:30' and p.quiet_end = time '06:00', 'own window saved';
-  assert p.quiet_tz = 'Asia/Dubai' and p.alert_language = 'hinglish', 'own zone + language saved';
-  assert (select alert_language from public.profiles where id = '00000000-0000-0000-0000-0000000095a2') = 'en',
+  assert p.quiet_tz = 'Asia/Dubai' and p.alert_language = 'en', 'own zone saved; language stays English';
+  assert not (select quiet_hours_enabled from public.profiles where id = '00000000-0000-0000-0000-0000000095a2'),
     'other users untouched';
 end $$;
 
--- second user: defaults, Hindi
+-- second user: defaults; an old 'hi' written by the service role is stored as 'en' too
 update public.profiles set alert_language = 'hi' where id = '00000000-0000-0000-0000-0000000095a2';
 begin;
 set local role authenticated;
@@ -84,7 +85,7 @@ commit;
 do $$ declare a record; b record; begin
   select * into a from public.get_flight_recipients('95959595-0000-0000-0000-000000000001')
    where user_id = '00000000-0000-0000-0000-0000000095a1';
-  assert a.alert_language = 'hinglish' and a.quiet_hours_enabled, 'recipient language + quiet flag';
+  assert a.alert_language = 'en' and a.quiet_hours_enabled, 'recipient language (always en) + quiet flag';
   assert a.quiet_start = time '22:30' and a.quiet_end = time '06:00' and a.quiet_tz = 'Asia/Dubai', 'recipient window';
   assert a.fcm_token = 'prefTokA_' || repeat('p', 30), 'device token';
   -- first tracked flight of a free user is their trial flight → Pro for it (is_pro_for_flight)
@@ -92,7 +93,7 @@ do $$ declare a record; b record; begin
   assert a.is_pro, 'trial flight recipient is Pro';
   select * into b from public.get_flight_recipients('95959595-0000-0000-0000-000000000001')
    where user_id = '00000000-0000-0000-0000-0000000095a2';
-  assert b.alert_language = 'hi' and not b.quiet_hours_enabled and b.quiet_tz = 'Asia/Kolkata', 'defaults for user b';
+  assert b.alert_language = 'en' and not b.quiet_hours_enabled and b.quiet_tz = 'Asia/Kolkata', 'defaults for user b';
 end $$;
 
 -- muted device / archived tracker still excluded

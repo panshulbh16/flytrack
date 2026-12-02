@@ -36,6 +36,11 @@ public enum FlightTimeFormat {
         format(date, pattern: "EEE, d MMM", locale: locale)
     }
 
+    /// "Thursday 10 December" (spoken dates).
+    public static func fullWeekdayDayMonth(_ date: LocalDate, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        format(date, pattern: "EEEE d MMMM", locale: locale)
+    }
+
     public static func fullDate(_ date: LocalDate, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         format(date, pattern: "EEE, d MMM yyyy", locale: locale)
     }
@@ -68,6 +73,70 @@ public enum FlightTimeFormat {
         formatter.dateFormat = pattern
         return formatter.string(from: date.startOfDayUTC())
     }
+}
+
+// MARK: - milestone times (docs/UI_LIVELY_SPEC.md section 3)
+
+/// A milestone's clock time at the airport where it happens, with its local date. `dayOffset` is that date minus a
+/// reference date (the flight's departure date, or the row's date for a note inside a row): a time on another day
+/// must show its date, so "Check-in opens 10:20" two days before a 10:20 departure never reads as departure time.
+public struct MilestoneTime: Hashable, Sendable {
+    public var instant: Date
+    /// "10:20", ASCII, 24 hour, in the airport's zone.
+    public var time: String
+    /// The local date at that airport.
+    public var date: LocalDate
+    /// `date` minus the reference date, in calendar days.
+    public var dayOffset: Int
+    /// The zone the time is read in (nil = the Asia/Kolkata fallback), so the UI can tell "today" at that airport.
+    public var tz: String?
+
+    public var showsDate: Bool { dayOffset != 0 }
+
+    public init(instant: Date, time: String, date: LocalDate, dayOffset: Int, tz: String? = nil) {
+        self.instant = instant
+        self.time = time
+        self.date = date
+        self.dayOffset = dayOffset
+        self.tz = tz
+    }
+
+    /// Rows: "10:20", or "Thu, 10 Dec · 10:20" when the date differs from the reference. Weekday and month come from
+    /// `locale`; the clock time stays ASCII.
+    public func label(locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        showsDate ? Self.withDate(date, time: time, locale: locale) : time
+    }
+
+    /// Summaries and the hero: the date only when it is not today at that airport.
+    public func summaryLabel(now: Date, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        isToday(now: now) ? time : Self.withDate(date, time: time, locale: locale)
+    }
+
+    public func isToday(now: Date) -> Bool {
+        FlightTimeFormat.localDate(now, tz: tz) == date
+    }
+
+    /// VoiceOver: "Thursday 10 December, 10:20" when the date shows, else just the time.
+    public func spoken(locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        guard showsDate else { return time }
+        return "\(FlightTimeFormat.fullWeekdayDayMonth(date, locale: locale)), \(time)"
+    }
+
+    private static func withDate(_ date: LocalDate, time: String, locale: Locale) -> String {
+        "\(FlightTimeFormat.weekdayDayMonth(date, locale: locale)) · \(time)"
+    }
+}
+
+/// `instant` read at the airport with zone `tz` (Asia/Kolkata when unknown), against `reference`.
+public func milestoneTime(_ instant: Date, tz: String?, reference: LocalDate) -> MilestoneTime {
+    let date = FlightTimeFormat.localDate(instant, tz: tz)
+    return MilestoneTime(
+        instant: instant,
+        time: FlightTimeFormat.time(instant, tz: tz),
+        date: date,
+        dayOffset: date.epochDays - reference.epochDays,
+        tz: tz
+    )
 }
 
 public enum RelativeDay: Hashable, Sendable {

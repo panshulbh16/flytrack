@@ -1,4 +1,4 @@
-# Airbourne, an India-first flight tracker for Android and iOS
+# Airbourne, a worldwide flight tracker for Android and iOS
 
 Monorepo:
 

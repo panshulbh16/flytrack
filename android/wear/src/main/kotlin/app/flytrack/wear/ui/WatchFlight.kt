@@ -28,17 +28,17 @@ enum class WatchStatus(val wire: String) {
     }
 }
 
-/** Colour family of the status text, the design brief's flight-status tokens (dark theme). */
+/** Colour family of the status text, the "Midnight & Pearl" flight-status tokens (dark theme). */
 enum class WatchTone(val argb: Int) {
-    ON_TIME(0xFFA9CFA0.toInt()),
-    DELAYED(0xFFE8C98A.toInt()),
-    CANCELLED(0xFFF2BDA3.toInt()),
+    ON_TIME(0xFF7FB39A.toInt()),
+    DELAYED(0xFFD9A65E.toInt()),
+    CANCELLED(0xFFD9848A.toInt()),
 
-    /** Boarding or in the air: the accent terracotta. */
-    ACTIVE(0xFFE88A62.toInt()),
+    /** Boarding or in the air: dusk blue. */
+    ACTIVE(0xFF8AA8D6.toInt()),
 
     /** The phone's offline estimate: muted. */
-    ESTIMATED(0xFFC0CDBB.toInt()),
+    ESTIMATED(0xFFA7ADB8.toInt()),
     ;
 
     companion object {

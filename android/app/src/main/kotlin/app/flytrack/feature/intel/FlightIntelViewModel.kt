@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -35,6 +34,17 @@ import kotlin.time.Instant
 /** Everything the intelligence blocks of the detail screen draw. Each block hides itself when its part is empty. */
 data class FlightIntelUiState(
     val timeline: TimelineUiModel? = null,
+    /** The timeline grouped into journey stages (spec section 4); null while there is no timeline. */
+    val tree: TimelineTreeUiModel? = null,
+    /** True until the first timeline answer (or failure) is in: the tree shows a placeholder meanwhile. */
+    val timelineLoading: Boolean = false,
+    /** The "now" stage that gets the one live pulse of the detail screen. */
+    val pulsingGroup: TimelineGroupKind? = null,
+    /** City (else IATA code) of each airport, for "At Bengaluru". */
+    val depCity: String = "",
+    val arrCity: String = "",
+    val depIata: String = "",
+    val arrIata: String = "",
     val prediction: PredictionBlockUiModel = PredictionBlockUiModel.Hidden,
     /** null until the aircraft columns were asked for. */
     val aircraft: AircraftInfo? = null,
@@ -50,13 +60,24 @@ data class FlightIntelAnswers(
     val prediction: PredictionAnswers = PredictionAnswers(),
     val aircraft: AircraftInfo? = null,
     val connections: List<Connection>? = null,
+    /** The timeline was asked for at least once (answered or failed). */
+    val timelineAsked: Boolean = false,
 )
 
 /** Pure: the flight (null while unknown), the answers and the time to the blocks. */
 fun intelState(flight: Flight?, answers: FlightIntelAnswers, zones: Map<String, String>, now: Instant): FlightIntelUiState {
     if (flight == null) return FlightIntelUiState()
+    val timeline = answers.timeline?.toTimelineUi(flight.depAirport?.tz, flight.arrAirport?.tz, flight.flightDate)
+    val tree = timeline?.let { timelineTree(it, flight, now) }
     return FlightIntelUiState(
-        timeline = answers.timeline?.toTimelineUi(flight.depAirport?.tz, flight.arrAirport?.tz, flight.flightDate),
+        timeline = timeline,
+        tree = tree,
+        timelineLoading = timeline == null && !answers.timelineAsked,
+        pulsingGroup = tree?.pulsingGroup(flight, now),
+        depCity = flight.depAirport?.displayCity ?: flight.depIata,
+        arrCity = flight.arrAirport?.displayCity ?: flight.arrIata,
+        depIata = flight.depIata,
+        arrIata = flight.arrIata,
         prediction = predictionBlock(flight, answers.prediction, now),
         aircraft = answers.aircraft,
         connections = answers.connections.orEmpty()
@@ -122,10 +143,9 @@ class FlightIntelViewModel @AssistedInject constructor(
 
     private suspend fun load(f: Flight) {
         val now = clock.now()
-        val language = predictionLanguage(Locale.getDefault().language)
         coroutineScope {
             val timeline = async { repository.timeline(flightId) }
-            val delay = async { if (f.isPredictionWindowOpen(now)) repository.delayPrediction(flightId, language) else null }
+            val delay = async { if (f.isPredictionWindowOpen(now)) repository.delayPrediction(flightId) else null }
             val gate = async { if (f.wantsGatePrediction()) repository.gatePrediction(flightId) else null }
             val taxiOut = async { if (f.wantsTaxiOut()) repository.taxiStats(f.depIata) else null }
             val taxiIn = async { if (f.wantsTaxiIn()) repository.taxiStats(f.arrIata) else null }
@@ -137,6 +157,7 @@ class FlightIntelViewModel @AssistedInject constructor(
                 FlightIntelAnswers(
                     // A failed refresh keeps what the screen already shows.
                     timeline = timeline.await().valueOrNull() ?: old.timeline,
+                    timelineAsked = true,
                     prediction = prediction.keepingOld(old.prediction),
                     aircraft = aircraft.await().valueOrNull() ?: old.aircraft,
                     connections = when (val c = connections.await()) {

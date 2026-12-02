@@ -6,7 +6,7 @@
 // get_flight_recipients() already leaves out friends who muted that friend, and friends who track the flight
 // themselves (they get the normal tracker alert instead).
 //
-// Texts name the friend: "Asha's flight 6E 2341 has landed in Mumbai". Same rules as alert-text.ts:
+// Texts name the friend: "Asha's flight 6E 2341 has landed in Mumbai". English only. Same rules as alert-text.ts:
 // flight numbers, codes and times stay in Latin letters and digits; unknown values are left out.
 import type { AlertLanguage, EventType, FlightEvent } from "./types.ts";
 import { alertLanguage, city, localTime, type Rendered, type Tz } from "./alert-text.ts";
@@ -30,8 +30,6 @@ const NAME_MAX = 40;
 /** What the apps and the FCM friend_name show when the friend has no display name. */
 export const FRIEND_NAME_FALLBACK: Record<AlertLanguage, string> = {
   en: "Your friend",
-  hi: "आपका दोस्त",
-  hinglish: "Aapka dost",
 };
 
 function delayMinutes(e: FlightEvent): number | null {
@@ -66,11 +64,11 @@ export function cleanFriendName(v: unknown): string | null {
     .replace(/\s+/g, " ")
     .trim();
   if (!s) return null;
-  const chars = Array.from(s); // code points, so an emoji or a Devanagari letter is never cut in half
+  const chars = Array.from(s); // code points, so an emoji or a combining letter is never cut in half
   return chars.length <= NAME_MAX ? s : `${chars.slice(0, NAME_MAX - 1).join("").trimEnd()}…`;
 }
 
-/** friend_name for the FCM data: the cleaned name, or "Your friend" in the recipient's language. */
+/** friend_name for the FCM data: the cleaned name, or "Your friend". `lang` is accepted and ignored. */
 export function friendNameForData(name: unknown, lang: AlertLanguage | string | null): string {
   return cleanFriendName(name) ?? FRIEND_NAME_FALLBACK[alertLanguage(lang)];
 }
@@ -171,128 +169,15 @@ const EN: FriendTemplates = {
   },
 };
 
-// ---------------------------------------------------------------- Hindi (Devanagari)
-const HI: FriendTemplates = {
-  DEPARTED: (c) => {
-    const off = c.depTime("actDep"), eta = c.arrTime("estArr");
-    return {
-      title: `${whose("hi", c.name)} फ़्लाइट ${c.f}${c.depCity ? ` ${c.depCity} से` : ""} रवाना हो गई`,
-      body: join(
-        off && `${off} बजे उड़ान भरी।`,
-        eta ? `${c.arrCity} ${eta} बजे पहुँचने की उम्मीद।` : c.arrCity && `${c.arrCity} की ओर जा रही है।`,
-      ) || `${c.route}।`,
-    };
-  },
-  LANDED: (c) => {
-    const on = c.arrTime("actArr"), belt = c.str("belt");
-    return {
-      title: `${whose("hi", c.name)} फ़्लाइट ${c.f}${c.arrCity ? ` ${c.arrCity}` : ""} पहुँच गई`,
-      body: join(on && `${on} बजे लैंड हुई।`, belt && `बैगेज बेल्ट ${belt}।`) || `${c.route}।`,
-    };
-  },
-  CANCELLED: (c) => ({
-    title: `${whose("hi", c.name)} फ़्लाइट ${c.f} रद्द हो गई`,
-    body: join(c.route && `${c.route}।`, `आगे की योजना के लिए ${c.name ?? "अपने दोस्त"} से बात करें।`),
-  }),
-  REINSTATED: (c) => ({
-    title: `${whose("hi", c.name)} फ़्लाइट ${c.f} फिर से चलेगी`,
-    body: join(c.route && `${c.route}।`, "रद्द करने का फ़ैसला वापस ले लिया गया।"),
-  }),
-  DIVERTED: (c) => {
-    const orig = c.cityOf(c.str("origArr") ?? text(c.p.arr)), nw = c.str("newArr");
-    return {
-      title: `${whose("hi", c.name)} फ़्लाइट ${c.f} डायवर्ट हो गई`,
-      body: nw
-        ? `${orig ? `${orig} के बजाय ` : ""}अब ${c.cityOf(nw)} जा रही है।`
-        : `${orig ? `तय योजना के अनुसार ${orig} पर` : "तय हवाई अड्डे पर"} नहीं उतरेगी। नई मंज़िल अभी घोषित नहीं हुई है।`,
-    };
-  },
-  DIVERTED_DEST: (c) => {
-    const orig = c.str("origArr"), nw = c.cityOf(c.str("newArr") ?? text(c.p.arr)), eta = c.arrTime("estArr");
-    return {
-      title: `${whose("hi", c.name)} फ़्लाइट ${c.f} अब ${nw} जा रही है`,
-      body: join(orig && `पहले ${c.cityOf(orig)} जाना था।`, eta && `स्थानीय समय ${eta} बजे पहुँचेगी।`) || `${c.route}।`,
-    };
-  },
-  DELAY: (c, m) => {
-    const est = c.depTime("estDep");
-    return {
-      title: `${whose("hi", c.name)} फ़्लाइट ${c.f}${m != null ? ` ${m} मिनट` : ""} लेट है`,
-      body: est ? `${c.route} अब ${est} बजे रवाना होगी।` : `${c.route}।`,
-    };
-  },
-};
-
-// ---------------------------------------------------------------- Hinglish (Roman Hindi)
-const HINGLISH: FriendTemplates = {
-  DEPARTED: (c) => {
-    const off = c.depTime("actDep"), eta = c.arrTime("estArr");
-    return {
-      title: `${whose("hinglish", c.name)} flight ${c.f}${c.depCity ? ` ${c.depCity} se` : ""} ud gayi`,
-      body: join(
-        off && `${off} baje take-off hua.`,
-        eta ? `${c.arrCity} ${eta} baje pahunchne ki ummeed.` : c.arrCity && `${c.arrCity} ki taraf ja rahi hai.`,
-      ) || `${c.route}.`,
-    };
-  },
-  LANDED: (c) => {
-    const on = c.arrTime("actArr"), belt = c.str("belt");
-    return {
-      title: `${whose("hinglish", c.name)} flight ${c.f}${c.arrCity ? ` ${c.arrCity}` : ""} land ho gayi`,
-      body: join(on && `${on} baje land hui.`, belt && `Baggage belt ${belt}.`) || `${c.route}.`,
-    };
-  },
-  CANCELLED: (c) => ({
-    title: `${whose("hinglish", c.name)} flight ${c.f} cancel ho gayi`,
-    body: join(c.route && `${c.route}.`, `Aage ke plan ke liye ${c.name ?? "apne dost"} se baat karein.`),
-  }),
-  REINSTATED: (c) => ({
-    title: `${whose("hinglish", c.name)} flight ${c.f} wapas schedule par hai`,
-    body: join(c.route && `${c.route}.`, "Cancellation wapas le li gayi hai."),
-  }),
-  DIVERTED: (c) => {
-    const orig = c.cityOf(c.str("origArr") ?? text(c.p.arr)), nw = c.str("newArr");
-    return {
-      title: `${whose("hinglish", c.name)} flight ${c.f} divert ho gayi`,
-      body: nw
-        ? `${orig ? `${orig} ki jagah ` : ""}ab ${c.cityOf(nw)} ja rahi hai.`
-        : `${
-          orig ? `Plan ke hisaab se ${orig} par` : "Tay airport par"
-        } land nahi karegi. Nayi destination abhi announce nahi hui.`,
-    };
-  },
-  DIVERTED_DEST: (c) => {
-    const orig = c.str("origArr"), nw = c.cityOf(c.str("newArr") ?? text(c.p.arr)), eta = c.arrTime("estArr");
-    return {
-      title: `${whose("hinglish", c.name)} flight ${c.f} ab ${nw} ja rahi hai`,
-      body: join(orig && `Pehle ${c.cityOf(orig)} jaana tha.`, eta && `ETA ${eta} local.`) || `${c.route}.`,
-    };
-  },
-  DELAY: (c, m) => {
-    const est = c.depTime("estDep");
-    return {
-      title: `${whose("hinglish", c.name)} flight ${c.f}${m != null ? ` ${m} min` : ""} late hai`,
-      body: est ? `${c.route} ab ${est} baje udegi.` : `${c.route}.`,
-    };
-  },
-};
-
-/** "Asha's" / "Asha की" / "Asha ki", or "Your friend's" / "आपके दोस्त की" / "Aapke dost ki". */
-function whose(lang: AlertLanguage, name: string | null): string {
-  switch (lang) {
-    case "hi":
-      return name ? `${name} की` : "आपके दोस्त की";
-    case "hinglish":
-      return name ? `${name} ki` : "Aapke dost ki";
-    default:
-      return name ? `${name}'s` : "Your friend's";
-  }
+/** "Asha's", or "Your friend's" when there is no name. The language argument is ignored (English only). */
+function whose(_lang: AlertLanguage | string | null, name: string | null): string {
+  return name ? `${name}'s` : "Your friend's";
 }
 
-export const FRIEND_TEMPLATES: Record<AlertLanguage, FriendTemplates> = { en: EN, hi: HI, hinglish: HINGLISH };
+export const FRIEND_TEMPLATES: Record<AlertLanguage, FriendTemplates> = { en: EN };
 
 /**
- * Title and body of a friend alert in the recipient's language. Returns null for an event friends never get
+ * Title and body of a friend alert (always English; `lang` is accepted and ignored). Returns null for an event friends never get
  * (callers check isFriendEvent first; this is the second guard).
  */
 export function renderFriendAlert(

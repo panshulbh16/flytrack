@@ -41,8 +41,8 @@ public func shareURL(base: String?, token: String) -> String {
     return "\(root)#\(token.trimmingCharacters(in: .whitespacesAndNewlines))"
 }
 
-/// The message for WhatsApp or the share sheet: the Hinglish line, then the English line with the link (the app
-/// localises both; see `shareMessage` callers). Blank lines are dropped.
+/// The message for WhatsApp or the share sheet: the given lines, one per row (the last one carries the link; see
+/// `shareMessage` callers). Blank lines are dropped.
 public func shareMessage(lines: [String]) -> String {
     lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n")
 }

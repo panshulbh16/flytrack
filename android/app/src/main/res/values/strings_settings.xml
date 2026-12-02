@@ -4,7 +4,7 @@
 
     <string name="settings_section_account">Account</string>
     <string name="settings_account_loading">Checking your account…</string>
-    <string name="settings_account_anonymous">You\'re using Airbourne without an account. Link Google to keep your flights if you change phones.</string>
+    <string name="settings_account_anonymous">You\'re using Airbourne as a guest. Link Google to keep your flights if you change phones.</string>
     <string name="settings_account_google">Signed in with Google</string>
     <string name="settings_account_google_email">Signed in as %1$s</string>
     <string name="settings_account_signed_out">Signed out</string>
@@ -14,14 +14,14 @@
     <string name="settings_action_sign_out">Sign out</string>
     <string name="settings_google_not_configured">Google sign-in isn\'t set up in this build.</string>
     <string name="settings_google_no_credential">No Google account was found on this phone.</string>
-    <string name="settings_google_in_use">That Google account already has an Airbourne user. Signing in switches to it and leaves this anonymous one behind.</string>
+    <string name="settings_google_in_use">That Google account already has an Airbourne user. Signing in switches to it and leaves this guest account behind.</string>
     <string name="settings_google_linked">Google account linked. Your flights stay with you.</string>
-    <string name="settings_signed_out">Signed out. A new anonymous session is ready.</string>
+    <string name="settings_signed_out">Signed out. You\'re now a guest on this phone.</string>
     <string name="settings_offline">You\'re offline. Try again when you have a connection.</string>
     <string name="settings_failed">That didn\'t work. Please try again.</string>
 
-    <string name="settings_section_alerts">Default alerts</string>
-    <string name="settings_alerts_message">New flights use these. You can still change alerts for one flight on its page.</string>
+    <string name="settings_section_alerts">Alerts for new flights</string>
+    <string name="settings_alerts_message">New flights start with these alerts. You can change them for one flight on its page.</string>
     <string name="settings_alert_delays">Delays and reschedules</string>
     <string name="settings_alert_gate">Gate and terminal</string>
     <string name="settings_alert_boarding">Boarding</string>
@@ -34,20 +34,20 @@
     <string name="settings_alert_switch">%1$s alerts</string>
 
     <string name="settings_section_tickets">Tickets</string>
-    <string name="settings_cloud_title">Read tickets in the cloud</string>
-    <string name="settings_cloud_message">When the phone can\'t read a ticket, send only the extracted text — never the file — to read the flight number. Off unless you turn it on.</string>
+    <string name="settings_cloud_title">Read tickets online</string>
+    <string name="settings_cloud_message">If your phone can\'t read a ticket, we send only the words from it (never the file) to find the flight number. Off until you turn it on.</string>
 
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_push_not_configured">Push isn\'t configured in this build, so alerts can\'t be delivered yet.</string>
-    <string name="settings_health_permission">Permission</string>
+    <string name="settings_health_permission">Notifications allowed</string>
     <string name="settings_health_channel_critical">Gate, delay and cancellation</string>
     <string name="settings_health_channel_updates">Flight updates</string>
-    <string name="settings_health_battery">Battery optimisation</string>
+    <string name="settings_health_battery">Battery saver for Airbourne</string>
     <string name="settings_health_on">On</string>
     <string name="settings_health_off">Blocked</string>
-    <string name="settings_health_missing">Not created yet</string>
-    <string name="settings_health_battery_ok">Unrestricted</string>
-    <string name="settings_health_battery_restricted">Restricted — alerts may arrive late</string>
+    <string name="settings_health_missing">Not set up yet. Open the app once more.</string>
+    <string name="settings_health_battery_ok">Off — alerts arrive on time</string>
+    <string name="settings_health_battery_restricted">On — alerts may arrive late. Tap to turn it off.</string>
     <string name="settings_health_open">Open settings</string>
 
     <string name="settings_version">Version %1$s</string>
@@ -64,4 +64,46 @@
     <string name="settings_gmail_needs_reconnect">Gmail access was lost. Reconnect to keep finding bookings.</string>
     <string name="settings_gmail_reconnect">Reconnect Gmail</string>
     <string name="settings_gmail_disconnect">Disconnect Gmail</string>
+    <string name="settings_group_account">Account &amp; plan</string>
+    <string name="settings_group_alerts">Alerts &amp; notifications</string>
+    <string name="settings_group_imports">Imports &amp; calendar</string>
+    <string name="settings_group_privacy">Friends &amp; privacy</string>
+    <string name="settings_group_travel">Travel tools</string>
+    <string name="settings_group_appearance">Appearance</string>
+    <string name="settings_sum_account">%1$s · %2$s</string>
+    <string name="settings_sum_pro">Pro</string>
+    <string name="settings_sum_free_plan">Free plan</string>
+    <string name="settings_sum_alerts_on">%1$d of %2$d on</string>
+    <string name="settings_sum_quiet">Quiet %1$s–%2$s</string>
+    <string name="settings_sum_joined">%1$s · %2$s</string>
+    <string name="settings_sum_notifications_off">Notifications are off</string>
+    <string name="settings_sum_connected">Connected: %1$s</string>
+    <string name="settings_sum_imports_default">Calendar, Gmail, TripIt and email</string>
+    <string name="settings_source_calendar">Calendar</string>
+    <string name="settings_source_gmail">Gmail</string>
+    <string name="settings_source_tripit">TripIt</string>
+    <string name="settings_source_email">Email</string>
+    <string name="settings_sum_privacy">Friends, family and Passport sharing</string>
+    <string name="settings_sum_crew_on">Crew mode on</string>
+    <string name="settings_sum_travel_default">Crew mode and planes near me</string>
+    <string name="settings_journey_before">Before you fly</string>
+    <string name="settings_journey_air">In the air</string>
+    <string name="settings_journey_after">After landing</string>
+    <string name="settings_journey_disruptions">Disruptions</string>
+    <string name="settings_journey_pro">Pro</string>
+    <string name="settings_alert_always_sound">Always makes a sound</string>
+    <string name="settings_pro_badge">PRO</string>
+    <string name="settings_open_page">Open</string>
+    <!-- Sign-out confirmation; the message depends on the account kind -->
+    <string name="settings_sign_out_confirm_title">Sign out?</string>
+    <string name="settings_sign_out_confirm_guest">You\'re a guest, so your flights are only on this phone. If you sign out, they\'re gone. Link Google first to keep them.</string>
+    <string name="settings_sign_out_confirm_google">Your flights stay in your Google account. Sign in again to see them.</string>
+    <string name="settings_gmail_disconnect_confirm_title">Disconnect Gmail?</string>
+    <string name="settings_gmail_disconnect_confirm_message">Flights you already added stay. We stop looking for new booking emails.</string>
+    <!-- One-line explanations under Settings rows -->
+    <string name="settings_health_permission_message">Without this, Airbourne can\'t send you any alert.</string>
+    <string name="settings_health_channel_critical_message">Urgent alerts. Keep these on, with sound.</string>
+    <string name="settings_health_channel_updates_message">Take-off, landing and the first gate.</string>
+    <string name="settings_health_battery_message">If it\'s on, your phone may delay alerts.</string>
+    <string name="settings_appearance_message">Light, dark, or follow your phone.</string>
 </resources>

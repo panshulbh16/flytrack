@@ -9,22 +9,16 @@ import UIKit
 
 // MARK: - detail screen extras
 
-/// Everything wave 2 adds to the flight detail screen, below the check-in card. It reads the cached flight itself,
-/// so the detail model stays as it was.
+/// Wave 2's "prepare" block on the detail screen: when to leave and the arrival forecast. The detail screen owns the
+/// store (shared with the "Your trip" card, which has Add to calendar and the friends switch) and updates it.
 struct FlightExtrasView: View {
     @ObservedObject var shell: AppShell
-    let flightId: String
-    /// Pro on this flight; nil while the detail screen has not worked it out.
-    var proAccess: FlightProAccess?
-    /// Changes whenever the detail screen re-renders (refresh, push, the minute tick): the card's `asOf`.
-    var revision: Date?
-    @State private var store: FlightExtrasStore?
-    @State private var eventSheet: CalendarEventItem?
+    var store: FlightExtrasStore?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if let store {
+        if let store {
+            VStack(alignment: .leading, spacing: 16) {
                 switch store.leave {
                 case .hidden: EmptyView()
                 case .locked: ProTeaserCard(caption: String(localized: "When to leave"), text: String(localized: "Pro tells you when to leave for the airport, with fog and rush hour counted, and reminds you 15 minutes before.")) { shell.path.append(Route.paywall) }
@@ -40,43 +34,27 @@ struct FlightExtrasView: View {
                 case .locked: ProTeaserCard(caption: String(localized: "Arrival forecast"), text: String(localized: "Pro shows when this flight usually lands and how often it runs on time.")) { shell.path.append(Route.paywall) }
                 case .ready(let model): ForecastCardView(model: model)
                 }
-                if let flight = store.flight, flight.bestDeparture != nil {
-                    Button(String(localized: "Add to calendar"), systemImage: "calendar.badge.plus") {
-                        eventSheet = calendarEventSpec(flight).map(CalendarEventItem.init(spec:))
-                    }
-                    .hitTarget()
-                }
-                if let share = store.share.share {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Toggle(String(localized: "Friends can see this flight"), isOn: Binding(
-                            get: { share },
-                            set: { value in Task { await store.setShare(value) } }
-                        ))
-                        .disabled(store.share.isSaving)
-                        .hitTarget()
-                        Text(store.share.failed
-                             ? String(localized: "That didn't save. Try again.")
-                             : String(localized: "Friends get an alert when it takes off and lands."))
-                            .font(FlyFont.sans(13, relativeTo: .footnote))
-                            .foregroundStyle(store.share.failed ? FlyColor.cancelled : FlyColor.muted)
-                    }
-                }
             }
         }
+    }
+}
+
+/// "Add to calendar" for the "Your trip" card: the system's event editor with the flight filled in.
+struct AddToCalendarRow: View {
+    var flight: Flight
+    @State private var eventSheet: CalendarEventItem?
+
+    var body: some View {
+        Button {
+            eventSheet = calendarEventSpec(flight).map(CalendarEventItem.init(spec:))
+        } label: {
+            TripRowLabel(title: String(localized: "Add to calendar"), systemImage: "calendar.badge.plus")
+        }
+        .buttonStyle(.plain)
         .sheet(item: $eventSheet) { item in
             EventEditSheet(spec: item.spec) { eventSheet = nil }
                 .ignoresSafeArea()
         }
-        .task(id: TaskKey(revision: revision, access: proAccess)) {
-            if store == nil { store = FlightExtrasStore(shell: shell, flightId: flightId) }
-            await store?.update(access: proAccess)
-        }
-        .onChange(of: shell.pro.state) { store?.proChanged() }
-    }
-
-    private struct TaskKey: Equatable {
-        var revision: Date?
-        var access: FlightProAccess?
     }
 
     private func calendarEventSpec(_ flight: Flight) -> CalendarEventSpec? {
@@ -86,6 +64,74 @@ struct FlightExtrasView: View {
             terminalLocation: { name, terminal in String(localized: "\(name), Terminal \(terminal)") },
             notes: notes
         )
+    }
+}
+
+/// "Friends can see this flight" with its explanation as the footnote, for the "Your trip" card.
+struct FriendsCanSeeRow: View {
+    var store: FlightExtrasStore
+
+    var body: some View {
+        if let share = store.share.share {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle(isOn: Binding(
+                    get: { share },
+                    set: { value in Task { await store.setShare(value) } }
+                )) {
+                    Label(String(localized: "Friends can see this flight"), systemImage: "person.2")
+                        .font(FlyFont.sans(16, relativeTo: .body))
+                }
+                .tint(FlyColor.primary)
+                .disabled(store.share.isSaving)
+                .hitTarget()
+                Text(store.share.failed
+                     ? String(localized: "That didn't save. Try again.")
+                     : String(localized: "Friends get an alert when it takes off and lands."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(store.share.failed ? FlyColor.cancelled : FlyColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 8)
+        }
+    }
+}
+
+/// One full-width row of the "Your trip" card: icon, title, optional detail, chevron.
+struct TripRowLabel: View {
+    var title: String
+    var systemImage: String
+    var detail: String?
+    var showsChevron = true
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16))
+                .foregroundStyle(FlyColor.ink)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(FlyFont.sans(16, relativeTo: .body))
+                    .foregroundStyle(FlyColor.ink)
+                if let detail {
+                    Text(detail)
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(FlyColor.faint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
     }
 }
 
@@ -103,26 +149,14 @@ private struct ProTeaserCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardCaption(text: caption)
+            FlyCaption(text: caption)
             Text(text).font(FlyFont.sans(15, relativeTo: .body))
             Button(String(localized: "See Pro plans"), action: openPaywall)
-                .font(FlyFont.sans(14, weight: .medium, relativeTo: .subheadline))
+                .font(FlyFont.sans(14, weight: .semibold, relativeTo: .subheadline))
+                .tint(FlyColor.primary)
                 .hitTarget()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
-    }
-}
-
-private struct CardCaption: View {
-    var text: String
-    var body: some View {
-        Text(text)
-            .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-            .textCase(.uppercase)
-            .tracking(1.2)
-            .accessibilityAddTraits(.isHeader)
+        .flyCard()
     }
 }
 
@@ -135,9 +169,9 @@ struct WhenToLeaveCardView: View {
     var body: some View {
         let plan = card.plan
         VStack(alignment: .leading, spacing: 8) {
-            CardCaption(text: String(localized: "When to leave"))
+            FlyCaption(text: String(localized: "When to leave"))
             Text(String(localized: "Leave by \(plan.leaveByTime)"))
-                .font(FlyFont.serifItalic(30, relativeTo: .title))
+                .font(FlyFont.text(.title, weight: .bold))
                 .foregroundStyle(FlyColor.accent)
             Text(String(localized: "\(plan.travelMinutes) min to reach \(card.depCity) airport, then \(plan.bufferMinutes) min there before the \(plan.departureTime) departure."))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -175,9 +209,7 @@ struct WhenToLeaveCardView: View {
             }
             .hitTarget()
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+        .flyCard()
     }
 
     private func reason(_ text: String) -> some View {
@@ -191,10 +223,10 @@ struct ForecastCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            CardCaption(text: String(localized: "Arrival forecast"))
+            FlyCaption(text: String(localized: "Arrival forecast"))
             if let p50 = model.p50Time {
                 Text(String(localized: "Likely to land by \(p50)"))
-                    .font(FlyFont.serifItalic(26, relativeTo: .title2))
+                    .font(FlyFont.text(.title, weight: .bold))
                 if let p80 = model.p80Time {
                     Text(String(localized: "Almost certainly by \(p80)"))
                         .font(FlyFont.sans(15, relativeTo: .body))
@@ -214,7 +246,7 @@ struct ForecastCardView: View {
                     .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
                 if let pct = history.onTimePct {
                     Text(String(localized: "On time \(pct)% of the time"))
-                        .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                        .font(FlyFont.text(.title3, weight: .semibold))
                 }
                 if let dep = history.avgDepDelayMin, dep > 0 {
                     line(String(localized: "Leaves \(dep) min late on average"))
@@ -227,9 +259,7 @@ struct ForecastCardView: View {
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+        .flyCard()
         .accessibilityElement(children: .combine)
     }
 
@@ -359,7 +389,7 @@ struct ForwardingScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(String(localized: "Forward your booking emails"))
-                        .font(FlyFont.serif(30, relativeTo: .title))
+                        .font(FlyFont.text(.title, weight: .bold))
                     Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
                         .font(FlyFont.sans(16, relativeTo: .body))
                     switch load {
@@ -510,16 +540,22 @@ struct CalendarSettingsSection: View {
     }
 }
 
-/// Friends and email import entries in Settings.
-struct Wave2SettingsSection: View {
+/// Settings → Imports & calendar: "Import by email" (split from the old "Friends and import").
+struct ImportByEmailRow: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
-        Section(String(localized: "Friends and import")) {
-            Button(String(localized: "Friends")) { shell.path.append(Route.friends) }
-                .hitTarget()
-            Button(String(localized: "Import by email")) { shell.path.append(Route.forwarding) }
-                .hitTarget()
-        }
+        Button(String(localized: "Import by email"), systemImage: "envelope") { shell.path.append(Route.forwarding) }
+            .hitTarget()
+    }
+}
+
+/// Settings → Friends & privacy: "Friends".
+struct FriendsSettingsRow: View {
+    @ObservedObject var shell: AppShell
+
+    var body: some View {
+        Button(String(localized: "Friends"), systemImage: "person.2") { shell.path.append(Route.friends) }
+            .hitTarget()
     }
 }

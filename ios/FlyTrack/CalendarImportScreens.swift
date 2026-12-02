@@ -75,7 +75,7 @@ struct CalendarImportScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(String(localized: "Calendar access is off"))
-                        .font(FlyFont.serif(28, relativeTo: .title))
+                        .font(FlyFont.text(.title, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Text(restricted
                          ? String(localized: "Calendar access is restricted on this iPhone.")
@@ -141,7 +141,7 @@ private struct CalendarExplainer: View {
                     .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1))
                     .accessibilityHidden(true)
                 Text(String(localized: "Find your flights"))
-                    .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                    .font(FlyFont.text(.largeTitle, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
                 Text(String(localized: "We look through your phone's calendar, one year back and one year ahead, and list the flights we find. You choose what to add."))
                     .font(FlyFont.sans(17, relativeTo: .body))
@@ -185,12 +185,7 @@ private struct CalendarResultsView: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 summary
                 if results.finds.isEmpty {
-                    InlineNotice(
-                        title: String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."),
-                        systemImage: "calendar",
-                        color: FlyColor.muted
-                    )
-                    .flyCard(padding: 12)
+                    noResults
                 } else {
                     if !results.finds.upcoming.isEmpty {
                         section(.upcoming, String(localized: "Upcoming"), results.finds.upcoming)
@@ -199,10 +194,12 @@ private struct CalendarResultsView: View {
                         section(.past, String(localized: "Past · for your Passport"), results.finds.past)
                     }
                 }
-                Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
-                    .disabled(results.isRunning)
-                    .hitTarget()
-                    .padding(.top, 8)
+                if !results.finds.isEmpty {
+                    Button(String(localized: "Scan again")) { Task { await store.model.scan() } }
+                        .disabled(results.isRunning)
+                        .hitTarget()
+                        .padding(.top, 8)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
@@ -215,6 +212,54 @@ private struct CalendarResultsView: View {
         .motionAnimation(FlyMotion.standard, value: results.statuses)
     }
 
+    /// Nothing found (docs/UI_LIVELY_SPEC.md 5.6): a centred block with what was read, then the ways forward.
+    private var noResults: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "calendar.badge.exclamationmark")
+                .font(.system(size: 34, weight: .light))
+                .foregroundStyle(FlyColor.accentLine)
+                .accessibilityHidden(true)
+            Text(String(localized: "No flights in your calendar"))
+                .font(FlyFont.text(.title2, weight: .semibold))
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
+                .font(FlyFont.sans(15, relativeTo: .body))
+                .foregroundStyle(FlyColor.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                shell.path.append(Route.add(AddFlightPrefill()))
+            } label: {
+                Text(String(localized: "Add a flight by number"))
+                    .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
+            .foregroundStyle(FlyColor.paper)
+            .padding(.top, 6)
+            ImportTicketButton(shell: shell, expands: true)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(FlyColor.primary)
+            Button {
+                Task { await store.model.scan() }
+            } label: {
+                Text(String(localized: "Scan again"))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
+            .disabled(results.isRunning)
+        }
+        .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+    }
+
     @ViewBuilder
     private var summary: some View {
         let up = results.finds.upcoming.count
@@ -222,7 +267,7 @@ private struct CalendarResultsView: View {
         VStack(alignment: .leading, spacing: 6) {
             if up > 0 || past > 0 {
                 Text(summaryText(upcoming: up, past: past))
-                    .font(FlyFont.serif(30, relativeTo: .title))
+                    .font(FlyFont.text(.title, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
             }
             if results.truncated {
@@ -416,9 +461,8 @@ private struct CalendarFindRow: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let leg = find.leg, let count = find.legCount {
-                Text(String(localized: "Leg \(leg) of \(count)").uppercased())
+                Text(String(localized: "Part \(leg) of \(count)"))
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .tracking(1.2)
                     .foregroundStyle(FlyColor.muted)
             }
             HStack(alignment: .firstTextBaseline) {
@@ -432,7 +476,7 @@ private struct CalendarFindRow: View {
             }
             if find.flight != nil || find.from != nil || find.to != nil {
                 Text(verbatim: "\(find.from?.iata ?? "?") → \(find.to?.iata ?? "?")")
-                    .font(FlyFont.numeral(20))
+                    .numeralFont(20)
                 if let from = find.from, let to = find.to {
                     Text(verbatim: "\(from.city) – \(to.city)")
                         .font(FlyFont.sans(13, relativeTo: .footnote))
@@ -458,7 +502,7 @@ private struct CalendarFindRow: View {
     @ViewBuilder
     private var stateLine: some View {
         if find.state == .tracked {
-            line(String(localized: "Already tracked"), "checkmark.circle", FlyColor.onTime)
+            line(String(localized: "Tracking"), "checkmark.circle", FlyColor.onTime)
         } else if find.state == .inPassport {
             line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
         } else if let status {
@@ -478,7 +522,7 @@ private struct CalendarFindRow: View {
     private func statusLine(_ status: CalendarRowStatus) -> some View {
         switch status {
         case .searching: line(String(localized: "Looking it up…"), "magnifyingglass", FlyColor.muted)
-        case .trackedNow: line(String(localized: "Now tracking"), "checkmark.circle.fill", FlyColor.onTime)
+        case .trackedNow: line(String(localized: "Tracking"), "checkmark.circle.fill", FlyColor.onTime)
         case .added: line(String(localized: "Added to Passport"), "checkmark.seal.fill", FlyColor.onTime)
         case .inPassport: line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
         case .pickOne: line(String(localized: "Pick one · tap to choose"), "hand.tap", FlyColor.accent)
@@ -486,11 +530,11 @@ private struct CalendarFindRow: View {
         case .limit: line(String(localized: "Daily search limit reached. Try again tomorrow."), "clock", FlyColor.delayed)
         case .offline: line(String(localized: "You're offline. Try again."), "wifi.slash", FlyColor.delayed)
         case .failed: line(String(localized: "Couldn't check this one. Try again."), "exclamationmark.circle", FlyColor.cancelled)
-        case .trackingLimit: line(String(localized: "You're tracking the most flights allowed. Archive some first."), "exclamationmark.circle", FlyColor.cancelled)
-        // Pro tiers: the free plan is full. Not an error: the accent colour (crew mode: the archive wording).
+        case .trackingLimit: line(String(localized: "You're tracking the most flights allowed. Stop tracking one first."), "exclamationmark.circle", FlyColor.cancelled)
+        // Pro tiers: the free plan is full. Not an error: the accent colour (crew mode: the "stop tracking one" wording).
         case .needsPro:
             if upsellsHidden {
-                line(String(localized: "You're tracking the most flights allowed. Archive some first."), "archivebox", FlyColor.accent)
+                line(String(localized: "You're tracking the most flights allowed. Stop tracking one first."), "minus.circle", FlyColor.accent)
             } else {
                 line(String(localized: "Free plan is full. Go Pro to track this one."), "star.circle", FlyColor.accent)
             }
@@ -548,7 +592,7 @@ private struct CalendarFinishView: View {
                     .opacity(appeared || reduceMotion ? 1 : 0)
                     .accessibilityHidden(true)
                 Text(counts.anything ? String(localized: "You're all set!") : String(localized: "Nothing new to add"))
-                    .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                    .font(FlyFont.text(.largeTitle, weight: .bold))
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 8) {
                     if counts.tracked > 0 {
@@ -736,10 +780,10 @@ struct CalendarPickupBanner: View {
                         .foregroundStyle(FlyColor.paper)
                         .hitTarget()
                 }
-                Button(String(localized: "Dismiss")) { center.dismiss(center.bannerEntries) }
+                // The 44 pt frame sits on the label, so the whole of it is tappable on a borderless button.
+                Button { center.dismiss(center.bannerEntries) } label: { Text(String(localized: "Dismiss")).hitTarget() }
                     .buttonStyle(.borderless)
                     .disabled(center.trackingBannerId != nil)
-                    .hitTarget()
             }
             if let message = center.bannerMessage {
                 Text(message)
@@ -779,7 +823,7 @@ struct CalendarPromoCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "Find your flights in your calendar"))
-                        .font(FlyFont.serif(22, relativeTo: .title3))
+                        .font(FlyFont.text(.title2, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
                     Text(String(localized: "One tap and we list the flights in your calendar, past and upcoming. Your calendar stays on your phone."))
                         .font(FlyFont.sans(14, relativeTo: .subheadline))
@@ -794,9 +838,8 @@ struct CalendarPromoCard: View {
                 .buttonStyle(.borderedProminent)
                 .foregroundStyle(FlyColor.paper)
                 .hitTarget()
-                Button(String(localized: "Not now"), action: notNow)
+                Button(action: notNow) { Text(String(localized: "Not now")).hitTarget() }
                     .buttonStyle(.borderless)
-                    .hitTarget()
             }
         }
     }
@@ -871,7 +914,7 @@ struct LogbookSection: View {
         if !legs.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 Text(String(localized: "Added from your calendar"))
-                    .font(FlyFont.serifItalic(22, relativeTo: .title3))
+                    .font(FlyFont.text(.title2, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 ForEach(showAll ? legs : Array(legs.prefix(Self.firstRows))) { leg in
                     row(leg)

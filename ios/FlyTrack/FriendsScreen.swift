@@ -30,7 +30,7 @@ struct FriendsScreen: View {
             if let store, let flights {
                 content(store, flights)
             } else {
-                ProgressView(String(localized: "Loading…"))
+                ProgressView(String(localized: "Loading your friends…"))
             }
         }
         .navigationTitle(String(localized: "Friends"))
@@ -108,11 +108,9 @@ struct FriendsScreen: View {
                 HStack {
                     Text(String(localized: "Your code"))
                         .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                        .textCase(.uppercase)
-                        .tracking(1.2)
                     Spacer()
                     Text(verbatim: formatInviteCode(code))
-                        .font(FlyFont.numeral(22))
+                        .numeralFont(22)
                         .textSelection(.enabled)
                 }
                 .accessibilityElement(children: .combine)
@@ -146,10 +144,20 @@ struct FriendsScreen: View {
                 ProgressView()
             case .offline:
                 Text(String(localized: "You're offline. Friends will show when you're back online."))
+                Button(String(localized: "Try again")) { Task { await store.load() } }
+                    .hitTarget()
             case .notConfigured:
                 Text(String(localized: "This build has no server address."))
             case .failed:
-                Button(String(localized: "Couldn't load your friends. Try again")) { Task { await store.load() } }
+                // What happened, then one button (docs/UI_FRIENDLY_PASS.md 6.2).
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "Couldn't load your friends"))
+                        .font(FlyFont.text(.headline, weight: .semibold))
+                    Text(FlyStateText.error)
+                        .font(FlyFont.text(.subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                Button(String(localized: "Try again")) { Task { await store.load() } }
                     .hitTarget()
             case .loaded:
                 if store.state.friends.isEmpty {
@@ -212,9 +220,10 @@ private struct FriendRowView: View {
             Toggle(String(localized: "Alerts for their flights"), isOn: Binding(get: { friend.alertsEnabled }, set: setAlerts))
                 .disabled(busy)
                 .hitTarget()
-            Button(String(localized: "Compare Passports"), systemImage: "globe.asia.australia", action: compare)
-                .buttonStyle(.borderless)
-                .hitTarget()
+            Button(action: compare) {
+                Label(String(localized: "Compare Passports"), systemImage: "globe.asia.australia").hitTarget()
+            }
+            .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
     }
@@ -232,14 +241,13 @@ private struct FriendFlightRowView: View {
                     .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(friendDisplayName(row.friendName).uppercased())
+                    Text(friendDisplayName(row.friendName))
                         .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                        .tracking(1.2)
                         .foregroundStyle(FlyColor.accent)
                     Text("\(row.card.depCode) → \(row.card.arrCode)").font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
                     Text(verbatim: row.card.designator).font(FlyFont.sans(14, relativeTo: .subheadline))
                     Text(statusWord(row.card.statusWord))
-                        .font(FlyFont.serifItalic(18, relativeTo: .headline))
+                        .font(FlyFont.statusWordSmall)
                         .foregroundStyle(FlyColor.tone(row.card.tone))
                     if let progress = row.card.progress {
                         FlightProgressLine(
@@ -251,7 +259,7 @@ private struct FriendFlightRowView: View {
                 }
                 Spacer()
                 if let time = row.card.departure?.time {
-                    Text(time).font(FlyFont.numeral(22))
+                    Text(time).numeralFont(22)
                 }
             }
         }
@@ -275,7 +283,7 @@ struct AcceptInviteScreen: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if let friend = store.state.accepted {
                         Text(String(localized: "You and \(friendDisplayName(friend.displayName)) are now friends."))
-                            .font(FlyFont.serifItalic(28, relativeTo: .title))
+                            .font(FlyFont.text(.title, weight: .bold))
                         Text(String(localized: "You'll see the flights they share, and they'll see yours."))
                             .font(FlyFont.sans(16, relativeTo: .body))
                         Button(String(localized: "Done")) { dismiss() }
@@ -286,7 +294,7 @@ struct AcceptInviteScreen: View {
                         Text(String(localized: "Type or paste the code your friend sent you."))
                             .font(FlyFont.sans(16, relativeTo: .body))
                         TextField(String(localized: "ABCD-EFGH"), text: Binding(get: { store.state.input }, set: { store.setInput($0) }))
-                            .font(FlyFont.numeral(28))
+                            .numeralFont(28)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .focused($focused)
@@ -334,7 +342,7 @@ struct AcceptInviteScreen: View {
 func friendsMessageText(_ message: FriendsMessage) -> String {
     switch message {
     case .offline: String(localized: "You're offline. Try again when you're connected.")
-    case .failed: String(localized: "That didn't work. Try again.")
+    case .failed: FlyStateText.error
     case .removed: String(localized: "Friend removed.")
     }
 }
@@ -346,7 +354,7 @@ func acceptErrorText(_ error: AcceptError) -> String {
     case .alreadyFriends: String(localized: "You're already friends.")
     case .friendLimit: String(localized: "One of you already has 50 friends, the most Airbourne allows.")
     case .offline: String(localized: "You're offline. Try again when you're connected.")
-    case .failed: String(localized: "That didn't work. Try again.")
+    case .failed: FlyStateText.error
     }
 }
 

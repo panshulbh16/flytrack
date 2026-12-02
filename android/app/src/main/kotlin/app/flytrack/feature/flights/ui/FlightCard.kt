@@ -43,7 +43,9 @@ import app.flytrack.core.model.FlightPhase
 import app.flytrack.feature.flights.presentation.FlightCardUiModel
 import app.flytrack.feature.flights.presentation.FlightInfoUiModel
 import app.flytrack.feature.flights.presentation.FlightTimeUiModel
+import app.flytrack.ui.components.FlyCard
 import app.flytrack.ui.components.HairlineDivider
+import androidx.compose.foundation.layout.PaddingValues
 import app.flytrack.ui.components.NumeralTimeText
 import app.flytrack.ui.components.StatusWord
 import app.flytrack.ui.components.durationText
@@ -64,18 +66,14 @@ fun FlightCard(
     onClick: (() -> Unit)? = null,
     menu: (@Composable () -> Unit)? = null,
 ) {
-    val shape = MaterialTheme.shapes.medium
     val openLabel = stringResource(R.string.flights_action_open_details)
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick) else Modifier),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    FlyCard(
+        modifier = modifier,
+        onClick = onClick,
+        onClickLabel = openLabel,
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp),
     ) {
-        Column(modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 14.dp)) {
+        Column {
             RouteHeader(model, menu)
             Spacer(Modifier.height(12.dp))
             FlightStatusBlock(model)
@@ -125,30 +123,7 @@ fun RouteCodes(depCode: String, arrCode: String, style: TextStyle, modifier: Mod
     )
 }
 
-/** The brief's 44dp outlined circle. Decorative: the status word next to it carries the meaning. */
-@Composable
-fun PlaneBadge(phase: FlightPhase, modifier: Modifier = Modifier) {
-    val icon = when (phase) {
-        FlightPhase.LANDED -> R.drawable.ic_landing
-        FlightPhase.CANCELLED, FlightPhase.DIVERTED -> R.drawable.ic_warning
-        FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR -> R.drawable.ic_plane
-    }
-    Box(
-        modifier = modifier
-            .size(44.dp)
-            .border(1.dp, MaterialTheme.colorScheme.tertiary, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-/** Status word in italic serif, the plain-language sentence, and the short countdown when one applies. */
+/** Status word, the plain-language sentence, and the short countdown when one applies. */
 @Composable
 fun FlightStatusBlock(
     model: FlightCardUiModel,
@@ -165,7 +140,7 @@ fun FlightStatusBlock(
         )
         countdownSentence(model.countdown)?.let { countdown ->
             Spacer(Modifier.height(2.dp))
-            Text(text = countdown, style = MaterialTheme.typography.labelLarge, color = FlyTrackTheme.accentText)
+            Text(text = countdown, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -297,9 +272,9 @@ private fun FlightInfoChip(text: String, isNew: Boolean) {
     Surface(
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
         shape = CircleShape,
-        color = if (isNew) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
-        contentColor = if (isNew) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, if (isNew) FlyTrackTheme.accentText else MaterialTheme.colorScheme.outline),
+        color = if (isNew) FlyTrackTheme.pearl.highlight else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, if (isNew) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline),
     ) {
         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -311,7 +286,7 @@ private fun FlightInfoChip(text: String, isNew: Boolean) {
             if (isNew) {
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = stringResource(R.string.flights_chip_new).uppercase(),
+                    text = stringResource(R.string.flights_chip_new),
                     style = FlyTrackTheme.type.caption,
                     maxLines = 1,
                 )

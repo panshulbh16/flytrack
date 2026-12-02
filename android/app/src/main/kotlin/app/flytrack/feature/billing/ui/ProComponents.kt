@@ -120,7 +120,7 @@ fun ProBadge(text: String, modifier: Modifier = Modifier) {
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
         Text(
-            text = text.uppercase(),
+            text = text,
             style = FlyTrackTheme.type.caption,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
@@ -170,7 +170,7 @@ fun ProTeaser(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
             Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(text = stringResource(R.string.billing_badge_pro).uppercase(), style = FlyTrackTheme.type.caption)
+                Text(text = stringResource(R.string.billing_badge_pro), style = FlyTrackTheme.type.caption)
                 Spacer(Modifier.height(2.dp))
                 Text(text = stringResource(R.string.billing_teaser_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))

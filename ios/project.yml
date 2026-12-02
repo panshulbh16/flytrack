@@ -97,10 +97,9 @@ targets:
       path: FlyTrack/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
-        # English and Hindi. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/{en,hi}.lproj/InfoPlist.strings.
+        # English only. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/en.lproj/InfoPlist.strings.
         CFBundleLocalizations:
           - en
-          - hi
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -116,11 +115,6 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - com.voylark.airbourne.gmail-check
         NSSupportsLiveActivities: true
-        UIAppFonts:
-          - InstrumentSerif-Regular.ttf
-          - InstrumentSerif-Italic.ttf
-          - DMSans.ttf
-          - DMSans-Italic.ttf
         CFBundleURLTypes:
           - CFBundleURLName: com.voylark.airbourne
             CFBundleURLSchemes:
@@ -208,7 +202,7 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   # P3 A4: Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets. Reads the snapshot the app
-  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift and the fonts are shared with the app.
+  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift is shared with the app.
   FlyTrackWidget:
     type: app-extension
     platform: iOS
@@ -219,10 +213,6 @@ targets:
           - Info.plist
           - FlyTrackWidget.entitlements
       - path: FlyTrack/Theme.swift
-      - path: FlyTrack/Fonts
-        buildPhase: resources
-        excludes:
-          - "*.txt"
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
@@ -242,12 +232,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
-        UIAppFonts:
-          - InstrumentSerif-Regular.ttf
-          - InstrumentSerif-Italic.ttf
-          - DMSans.ttf
-          - DMSans-Italic.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
@@ -292,7 +276,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
         WKApplication: true
         WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
     entitlements:
@@ -332,7 +315,6 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
           - en
-          - hi
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

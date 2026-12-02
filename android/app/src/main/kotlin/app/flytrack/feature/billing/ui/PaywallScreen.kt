@@ -143,7 +143,7 @@ fun PaywallScreen(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.billing_paywall_subtitle),
-                style = MaterialTheme.typography.headlineSmall.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                style = MaterialTheme.typography.headlineSmall,
                 color = FlyTrackTheme.accentText,
             )
             Spacer(Modifier.height(20.dp))

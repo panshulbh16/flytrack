@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -55,13 +56,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.model.UserProfile
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.calendarimport.CalendarCardsViewModel
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.calendarimport.CalendarFlightsCards
+import app.flytrack.feature.onboarding.FirstRunLaunch
+import app.flytrack.feature.onboarding.FirstRunTourScreen
+import app.flytrack.feature.onboarding.FirstRunTourViewModel
+import app.flytrack.feature.onboarding.TourDecision
+import app.flytrack.feature.onboarding.tourDecision
 import app.flytrack.feature.calendarimport.FindAction
 import app.flytrack.feature.flights.presentation.FlightCardUiModel
-import app.flytrack.feature.flights.ui.FlightCard
+import app.flytrack.feature.flights.presentation.ArrivalMoment
+import app.flytrack.feature.flights.ui.FlightRow
 import app.flytrack.feature.flights.ui.NextFlightCard
+import app.flytrack.feature.flights.ui.RouteArcIllustration
+import app.flytrack.ui.components.HairlineDivider
+import app.flytrack.ui.motion.rememberReducedMotion
+import app.flytrack.BuildConfig
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import app.flytrack.feature.flights.ui.PreviewFlights
 import app.flytrack.feature.friends.FriendsFlightsUiState
 import app.flytrack.feature.intel.ConnectionsUiState
@@ -75,7 +95,7 @@ import app.flytrack.feature.gmailimport.isGmailImportAvailable
 import app.flytrack.feature.importticket.ScanBoardingPassButton
 import app.flytrack.push.NotificationPermissionPrompt
 import app.flytrack.ui.components.BackendNotConfiguredState
-import app.flytrack.ui.components.EmptyState
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.IconAction
 import app.flytrack.feature.billing.ui.LocalProState
@@ -100,6 +120,19 @@ fun FlightsRoute(
     var choosingImport by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
+
+    // First-run tour: once per install, only with no flights, never on a launch from a link or a push.
+    val tourViewModel: FirstRunTourViewModel = hiltViewModel()
+    val calendarCards: CalendarCardsViewModel = hiltViewModel()
+    val tourSeen by tourViewModel.seen.collectAsStateWithLifecycle()
+    val trackedCount = if (state.isLoading) null else listOfNotNull(state.next).size + state.upcoming.size + state.past.size
+    val tour = when (val seen = tourSeen) {
+        null -> TourDecision.WAIT
+        else -> tourDecision(seen, trackedCount, FirstRunLaunch.openedFromLink)
+    }
+    LaunchedEffect(tour) {
+        if (tour == TourDecision.MARK_SEEN_SILENTLY) tourViewModel.markSeen()
+    }
     // P2 wave 2: flights friends share with the user; refreshed on resume and pull-to-refresh.
     val friends = rememberFriendsFlights()
     // P3: connection assistant (Pro; a teaser for free users who track a connecting trip).
@@ -113,31 +146,50 @@ fun FlightsRoute(
         )
     }
 
-    FlightsScreen(
-        state = state,
-        onAddFlight = onAddFlight,
-        // Without Gmail there is only one way to import, so the chooser is skipped.
-        onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
-        onOpenFlight = onOpenFlight,
-        onOpenSettings = onOpenSettings,
-        onRefresh = {
-            viewModel.refresh()
-            friends.refresh()
-            connections.refresh()
-        },
-        onArchive = viewModel::archive,
-        onUntrack = viewModel::untrack,
-        onUndo = viewModel::undo,
-        onMessageShown = viewModel::messageShown,
-        onAddGmailSuggestion = navigator::openAddFlightFromGmail,
-        onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
-        topContent = { NotificationPermissionPrompt() },
-        // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
-        calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
-        onFindMyFlights = navigator::openCalendarImport,
-        friendsFlights = friends.state.value,
-        connections = connections.state.value,
-    )
+    // The tour is an overlay on this screen, not a destination: the back stack does not change.
+    Box(Modifier.fillMaxSize()) {
+        // While the tour covers the screen, TalkBack must not reach the list behind it.
+        val behindTour = if (tour == TourDecision.SHOW) Modifier.clearAndSetSemantics {} else Modifier
+        Box(Modifier.fillMaxSize().then(behindTour)) {
+            FlightsScreen(
+                state = state,
+                onAddFlight = onAddFlight,
+                // Without Gmail there is only one way to import, so the chooser is skipped.
+                onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
+                onOpenFlight = onOpenFlight,
+                onOpenSettings = onOpenSettings,
+                onRefresh = {
+                    viewModel.refresh()
+                    friends.refresh()
+                    connections.refresh()
+                },
+                onArchive = viewModel::archive,
+                onUntrack = viewModel::untrack,
+                onUndo = viewModel::undo,
+                onMessageShown = viewModel::messageShown,
+                onAddGmailSuggestion = navigator::openAddFlightFromGmail,
+                onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
+                // The notification ask waits until the tour is closed (or known not to show).
+                topContent = { NotificationPermissionPrompt(suppressed = tour != TourDecision.NONE) },
+                // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
+                calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
+                onFindMyFlights = navigator::openCalendarImport,
+                friendsFlights = friends.state.value,
+                connections = connections.state.value,
+            )
+        }
+        if (tour == TourDecision.SHOW) {
+            FirstRunTourScreen(
+                onSkip = tourViewModel::markSeen,
+                onFindMyFlights = {
+                    // Same as the promo card's button: the promo is done, then Find my flights opens.
+                    tourViewModel.markSeen()
+                    calendarCards.promoSeen()
+                    navigator.openCalendarImport()
+                },
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,7 +214,22 @@ fun FlightsScreen(
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
 ) {
     val snackbars = remember { SnackbarHostState() }
-    FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown)
+    FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown, onRetry = onRefresh)
+    // Stop tracking deletes the PNR and seat saved for the flight, so it asks first (Undo still follows).
+    var confirmUntrackId by rememberSaveable { mutableStateOf<String?>(null) }
+    confirmUntrackId?.let { id ->
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.flights_untrack_confirm_title),
+            message = stringResource(R.string.flights_untrack_confirm_message),
+            confirmLabel = stringResource(R.string.flights_action_untrack),
+            onConfirm = {
+                confirmUntrackId = null
+                onUntrack(id)
+            },
+            onDismiss = { confirmUntrackId = null },
+        )
+    }
+    val askUntrack: (String) -> Unit = { id -> confirmUntrackId = id }
     // Friends' flights alone are enough for the list (someone who only follows family).
     val showEmpty = state.isEmpty && friendsFlights.flights.isEmpty()
 
@@ -170,6 +237,7 @@ fun FlightsScreen(
         topBar = {
             FlyTrackTopBar(
                 title = stringResource(R.string.flights_title),
+                large = true,
                 actions = {
                     // P4: "Planes near me" for Pro users (free users find it in Settings, with the Pro note).
                     if (LocalProState.current.isPro) {
@@ -221,7 +289,7 @@ fun FlightsScreen(
             when {
                 state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
                 showEmpty -> EmptyFlights(state.isBackendConfigured, onAddFlight, onImportTicket, onFindMyFlights)
-                else -> FlightList(state, onOpenFlight, onArchive, onUntrack, friendsFlights, connections)
+                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, friendsFlights, connections)
             }
             }
         }
@@ -234,6 +302,7 @@ private fun FlightsSnackbar(
     snackbars: SnackbarHostState,
     onUndo: (FlightsMessage) -> Unit,
     onMessageShown: (FlightsMessage) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val text = when (message) {
         null -> null
@@ -245,21 +314,33 @@ private fun FlightsSnackbar(
         FlightsMessage.TrackingLimitReached -> trackingLimitMessage()
     }
     val undoLabel = stringResource(R.string.flights_action_undo)
+    val retryLabel = stringResource(R.string.action_retry)
     // Pro tiers: the free plan's limit offers "Go Pro" (never in crew mode).
     val goProLabel = stringResource(R.string.billing_settings_go_pro).takeIf { trackingLimitOffersPro() }
     val paywall = LocalPaywallLauncher.current
     LaunchedEffect(message) {
         if (message == null || text == null) return@LaunchedEffect
         val undoable = message is FlightsMessage.Archived || message is FlightsMessage.Untracked
+        // Offline and a failed refresh say what to do next: one "Try again" action.
+        val retryable = message == FlightsMessage.Offline || message == FlightsMessage.RefreshFailed
         val goPro = message == FlightsMessage.TrackingLimitReached && goProLabel != null
         val result = snackbars.showSnackbar(
             message = text,
-            actionLabel = if (undoable) undoLabel else goProLabel.takeIf { goPro },
-            // Long, not Short: undo must stay reachable for TalkBack and switch users.
-            duration = if (undoable || goPro) SnackbarDuration.Long else SnackbarDuration.Short,
+            actionLabel = when {
+                undoable -> undoLabel
+                retryable -> retryLabel
+                goPro -> goProLabel
+                else -> null
+            },
+            // Long, not Short: the action must stay reachable for TalkBack and switch users.
+            duration = if (undoable || retryable || goPro) SnackbarDuration.Long else SnackbarDuration.Short,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            if (goPro) paywall.openPaywall() else onUndo(message)
+            when {
+                undoable -> onUndo(message)
+                retryable -> onRetry()
+                goPro -> paywall.openPaywall()
+            }
         }
         onMessageShown(message)
     }
@@ -285,39 +366,58 @@ internal fun trackingLimitMessage(): String =
 @Composable
 private fun EmptyFlights(isBackendConfigured: Boolean, onAddFlight: () -> Unit, onImportTicket: () -> Unit, onFindMyFlights: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (isBackendConfigured) {
-            EmptyState(
-                title = stringResource(R.string.flights_empty_title),
-                message = stringResource(R.string.flights_empty_message),
-                actionLabel = stringResource(R.string.action_add_flight),
-                onAction = onAddFlight,
-            )
-            // Calendar import v2: one tap asks for the calendar (only then) and lists the flights it holds.
+        if (isBackendConfigured || !BuildConfig.DEBUG) {
+            Spacer(Modifier.height(24.dp))
+            // Decorative: a calm arc with the plane on its way.
+            RouteArcIllustration(Modifier.fillMaxWidth(0.8f).height(120.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = stringResource(R.string.calendarimport_empty_hint),
+                text = stringResource(R.string.flights_empty_title),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.flights_empty_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 32.dp).padding(bottom = 8.dp),
             )
+            Spacer(Modifier.height(6.dp))
+            // Calendar import v2: one tap asks for the calendar (only then) and lists the flights it holds.
+            Text(
+                text = stringResource(R.string.calendarimport_empty_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
             PrimaryButton(
                 text = stringResource(R.string.calendarimport_cta_find),
                 onClick = onFindMyFlights,
                 icon = painterResource(R.drawable.ic_calendar),
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton(
-                text = stringResource(R.string.flights_action_import_ticket),
-                onClick = onImportTicket,
-                icon = painterResource(R.drawable.ic_ticket),
-            )
-            ScanBoardingPassButton()
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryButton(
+                    text = stringResource(R.string.flights_action_import_ticket),
+                    onClick = onImportTicket,
+                    modifier = Modifier.weight(1f),
+                )
+                ScanBoardingPassButton(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(4.dp))
+            TextButton(onClick = onAddFlight) { Text(stringResource(R.string.action_add_flight)) }
             Spacer(Modifier.height(40.dp))
         } else {
+            // Developer builds without a server address explain it; release builds never show this.
             BackendNotConfiguredState()
         }
     }
@@ -332,52 +432,90 @@ private fun FlightList(
     friendsFlights: FriendsFlightsUiState = FriendsFlightsUiState(),
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
 ) {
+    val navigator = LocalAppNavigator.current
+    val reduced = rememberReducedMotion()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         // Bottom room so the last card's menu is not hidden behind the "Add flight" button.
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         state.next?.let { next ->
-            item(key = "next", contentType = "next") {
-                NextFlightCard(model = next, onClick = { onOpenFlight(next.card.flightId) })
+            // Same key as the flight's list row: when the hero lands past its window, the next row moves up.
+            item(key = "flight:${next.card.flightId}", contentType = "next") {
+                val id = next.card.flightId
+                val archiveLabel = stringResource(R.string.flights_action_archive)
+                val untrackLabel = stringResource(R.string.flights_action_untrack)
+                NextFlightCard(
+                    model = next,
+                    onClick = { onOpenFlight(id) },
+                    onFindBelt = { card ->
+                        val belt = (card.arrivalMoment as? ArrivalMoment.Belt)?.belt
+                        navigator.openTerminalMap(card.arrCode, belt = belt, flightId = card.flightId)
+                    },
+                    // The hero is the flight's only place on the list now, so it carries the same menu as a row.
+                    menu = { FlightCardMenu(next.card.designator, onArchive = { onArchive(id) }, onUntrack = { onUntrack(id) }) },
+                    extraActions = listOf(
+                        CustomAccessibilityAction(archiveLabel) { onArchive(id); true },
+                        CustomAccessibilityAction(untrackLabel) { onUntrack(id); true },
+                    ),
+                    modifier = Modifier.padding(bottom = 16.dp).then(if (reduced) Modifier else Modifier.animateItem()),
+                )
             }
         }
         // P3: connections between the tracked flights, right under the next flight.
         connectionsItems(connections, onOpenFlight)
         if (state.upcoming.isNotEmpty()) {
             item(key = "upcoming-header", contentType = "header") {
-                SectionCaption(text = stringResource(R.string.flights_section_upcoming), modifier = Modifier.padding(top = 8.dp))
+                SectionCaption(
+                    text = stringResource(if (state.next != null) R.string.flights_section_later else R.string.flights_section_upcoming),
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                )
             }
-            items(state.upcoming, key = { it.flightId }, contentType = { "flight" }) { card ->
-                FlightListCard(card, onOpenFlight, onArchive, onUntrack)
-            }
+            groupedRows(state.upcoming, past = false, reduced, onOpenFlight, onArchive, onUntrack)
         }
         // P2 wave 2: friends' upcoming and just-landed flights, above the user's own past ones.
         friendsFlightsItems(friendsFlights, onOpenFlight)
         if (state.past.isNotEmpty()) {
             item(key = "past-header", contentType = "header") {
-                SectionCaption(text = stringResource(R.string.flights_section_past), modifier = Modifier.padding(top = 8.dp))
+                SectionCaption(text = stringResource(R.string.flights_section_past), modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
             }
-            items(state.past, key = { it.flightId }, contentType = { "flight" }) { card ->
-                FlightListCard(card, onOpenFlight, onArchive, onUntrack)
-            }
+            groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
         }
     }
 }
 
-@Composable
-private fun FlightListCard(
-    card: FlightCardUiModel,
+/** Compact rows that read as one card: rounded at the ends, hairlines between (inset past the badge). */
+private fun LazyListScope.groupedRows(
+    cards: List<FlightCardUiModel>,
+    past: Boolean,
+    reduced: Boolean,
     onOpenFlight: (String) -> Unit,
     onArchive: (String) -> Unit,
     onUntrack: (String) -> Unit,
 ) {
-    FlightCard(
-        model = card,
-        onClick = { onOpenFlight(card.flightId) },
-        menu = { FlightCardMenu(card.designator, onArchive = { onArchive(card.flightId) }, onUntrack = { onUntrack(card.flightId) }) },
-    )
+    itemsIndexed(cards, key = { _, card -> "flight:${card.flightId}" }, contentType = { _, _ -> "flight" }) { index, card ->
+        val radius = 14.dp
+        val shape = RoundedCornerShape(
+            topStart = if (index == 0) radius else 0.dp,
+            topEnd = if (index == 0) radius else 0.dp,
+            bottomStart = if (index == cards.lastIndex) radius else 0.dp,
+            bottomEnd = if (index == cards.lastIndex) radius else 0.dp,
+        )
+        Column(
+            Modifier
+                .then(if (reduced) Modifier else Modifier.animateItem())
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            if (index > 0) HairlineDivider(Modifier.padding(start = 68.dp))
+            FlightRow(
+                model = card,
+                past = past,
+                onClick = { onOpenFlight(card.flightId) },
+                menu = { FlightCardMenu(card.designator, onArchive = { onArchive(card.flightId) }, onUntrack = { onUntrack(card.flightId) }) },
+            )
+        }
+    }
 }
 
 /** A menu rather than a swipe: it is discoverable, and reachable with TalkBack and a keyboard. */

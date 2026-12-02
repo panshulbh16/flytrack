@@ -23,8 +23,8 @@
     <!-- %1$s is a local time like 06:00 -->
     <string name="calendarimport_departs_at">departs %1$s</string>
     <!-- %1$d leg number, %2$d legs in the event -->
-    <string name="calendarimport_leg_of">Leg %1$d of %2$d from one calendar event</string>
-    <string name="calendarimport_tracked">You\'re tracking this</string>
+    <string name="calendarimport_leg_of">Part %1$d of %2$d from one calendar event</string>
+    <string name="calendarimport_tracked">Tracking</string>
     <string name="calendarimport_needs_details">Not enough details to search. Add it by flight number instead.</string>
     <string name="calendarimport_action_find">Find flight</string>
     <!-- %1$s and %2$s airport codes, %3$s and %4$s cities -->
@@ -37,7 +37,7 @@
     <string name="calendarimport_issue_same_airport">The event names the same airport twice: check the route.</string>
     <string name="calendarimport_issue_no_number">No flight number in the event: we\'ll list that day\'s departures for you to pick from.</string>
     <string name="calendarimport_issue_untimed">The event has no exact time: check the date.</string>
-    <string name="calendarimport_issue_stated_times">The event mentions times for this leg: check them when you add it.</string>
+    <string name="calendarimport_issue_stated_times">The event mentions times for this part: check them when you add it.</string>
 
     <!-- Calendar import v2 ("Find my flights", docs/CALENDAR_IMPORT_V2_CONTRACTS.md section 8). -->
     <string name="calendarimport_cta_find">Find my flights</string>
@@ -69,14 +69,14 @@
     <string name="calendarimport_progress_passport">Adding past flights to your Passport…</string>
     <string name="calendarimport_stop">Stop</string>
     <string name="calendarimport_status_searching">Looking it up…</string>
-    <string name="calendarimport_status_tracked">Now tracking</string>
+    <string name="calendarimport_status_tracked">Tracking</string>
     <string name="calendarimport_status_added">Added to Passport</string>
     <string name="calendarimport_status_pick">Pick one · tap to choose</string>
     <string name="calendarimport_status_not_found">Not found for this date · tap to check</string>
     <string name="calendarimport_status_limit">Daily search limit reached. Try again tomorrow.</string>
     <string name="calendarimport_status_offline">You\'re offline. Try again.</string>
     <string name="calendarimport_status_failed">Couldn\'t check this one. Try again.</string>
-    <string name="calendarimport_status_tracking_limit">You\'re tracking the most flights allowed. Archive some first.</string>
+    <string name="calendarimport_status_tracking_limit">You\'re tracking the most flights allowed. Stop tracking one first.</string>
     <string name="calendarimport_status_failed_past">Couldn\'t add: check the airports</string>
     <string name="calendarimport_done_title">You\'re all set!</string>
     <string name="calendarimport_done_nothing_title">Nothing new to add</string>
@@ -92,7 +92,7 @@
     <string name="calendarimport_banner_review">Review</string>
     <string name="calendarimport_banner_dismiss">Dismiss</string>
     <!-- %1$s flight number -->
-    <string name="calendarimport_banner_tracked">Now tracking %1$s</string>
+    <string name="calendarimport_banner_tracked">Tracking %1$s</string>
     <string name="calendarimport_settings_title">Calendar import</string>
     <string name="calendarimport_settings_auto">Check my calendar for new flights</string>
     <string name="calendarimport_settings_auto_hint">About twice a day, on this phone only. New flights show up on your Flights screen.</string>
@@ -171,6 +171,8 @@
         <item quantity="one">%1$d new flight found in your calendar</item>
         <item quantity="other">%1$d new flights found in your calendar</item>
     </plurals>
+    <string name="calendarimport_none_title">No flights in your calendar</string>
+    <string name="calendarimport_none_add_number">Add a flight by number</string>
 
     <!-- Pro tiers: the free plan's active-flight limit stopped "Track all" (an upsell, not an error) -->
     <string name="calendarimport_status_needs_pro">Free plan is full. Go Pro to track this one.</string>

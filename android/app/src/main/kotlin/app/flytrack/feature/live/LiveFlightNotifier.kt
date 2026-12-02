@@ -106,7 +106,7 @@ class LiveFlightNotifier @Inject constructor(
         )
         val builder = Notification.Builder(context, LiveChannel.ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(context.getColor(R.color.forest))
+            .setColor(context.getColor(R.color.midnight))
             .setContentTitle(content.title)
             .setContentText(content.text)
             .setContentIntent(open)
@@ -152,10 +152,10 @@ class LiveFlightNotifier @Inject constructor(
     }
 
     private fun segmentColor(segment: LiveSegment): Int = when (segment) {
-        LiveSegment.CHECK_IN -> SAGE
-        LiveSegment.BOARDING -> TERRACOTTA
-        LiveSegment.AIRBORNE -> GREEN
-        LiveSegment.BELT -> SAGE
+        LiveSegment.CHECK_IN -> PEARL
+        LiveSegment.BOARDING -> ACTIVE
+        LiveSegment.AIRBORNE -> ACTIVE
+        LiveSegment.BELT -> LANDED
     }
 
     private companion object {
@@ -164,11 +164,11 @@ class LiveFlightNotifier @Inject constructor(
         const val REQUEST_OPEN = 7101
         const val REQUEST_DISMISS = 7102
 
-        // docs/design-brief.md tones that read on both light and dark notification shades.
-        const val SAGE = 0xFF768775.toInt()
-        const val TERRACOTTA = 0xFFC86842.toInt()
-        const val GREEN = 0xFF4C7B41.toInt()
-        const val POINT_COLOR = 0xFFC86842.toInt()
-        const val TRACKER_COLOR = 0xFFC86842.toInt()
+        // "Midnight & Pearl" tones (ui/theme/Color.kt) that read on both light and dark notification shades.
+        const val PEARL = 0xFF8E96A3.toInt()
+        const val ACTIVE = 0xFF4A6FA5.toInt()
+        const val LANDED = 0xFF1C2433.toInt()
+        const val POINT_COLOR = 0xFF4A6FA5.toInt()
+        const val TRACKER_COLOR = 0xFF4A6FA5.toInt()
     }
 }

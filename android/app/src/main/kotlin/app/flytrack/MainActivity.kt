@@ -41,6 +41,7 @@ import app.flytrack.ui.components.BackendNotConfiguredBanner
 import app.flytrack.ui.nav.EXTRA_GMAIL_SUGGESTION_ID
 import app.flytrack.ui.nav.FlyTrackNavHost
 import app.flytrack.ui.nav.IncomingIntent
+import app.flytrack.feature.onboarding.FirstRunLaunch
 import app.flytrack.ui.nav.NavControllerNavigator
 import app.flytrack.ui.theme.FlyTrackTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             // P4: airbourne://tripit/... back from the TripIt Custom Tab; FlyTrackNavHost opens Settings for it.
             TripItDeepLinks.offer(intent.dataString)
+            noteLaunch(intent)
             viewModel.onIntent(intent.toIncomingIntent())
             openCheckinPageIfAsked(intent)
             ackOpenedAlert(intent)
@@ -104,12 +106,23 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         TripItDeepLinks.offer(intent.dataString)
+        noteLaunch(intent)
         viewModel.onIntent(intent.toIncomingIntent())
         openCheckinPageIfAsked(intent)
         ackOpenedAlert(intent)
     }
 
     /** A tapped alert Play services showed while the app was in the background: send its delivery receipt (P2 section 3). */
+    /** The first-run tour waits for a plain launch: not one from a link or a notification. */
+    private fun noteLaunch(intent: Intent) {
+        FirstRunLaunch.noteLaunch(
+            action = intent.action,
+            data = intent.dataString,
+            flightId = intent.getStringExtra(PushContract.KEY_FLIGHT_ID),
+            gmailSuggestionId = intent.getStringExtra(EXTRA_GMAIL_SUGGESTION_ID),
+        )
+    }
+
     private fun ackOpenedAlert(intent: Intent) {
         if (intent.action != PushContract.ACTION_OPEN_FLIGHT) return
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
@@ -167,7 +180,8 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        if (session == SessionState.NotConfigured) {
+        // The "no server address" strip is for developers: release builds show nothing (spec 5.6).
+        if (session == SessionState.NotConfigured && BuildConfig.DEBUG) {
             Column {
                 BackendNotConfiguredBanner(Modifier.windowInsetsPadding(WindowInsets.statusBars))
                 // The banner already sits below the status bar, so the screens must not add that inset again.

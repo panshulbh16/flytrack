@@ -29,7 +29,7 @@ import kotlinx.datetime.toKotlinLocalDate
  * barcode, [parseBoardingPass] reads the IATA BCBP text, and add-flight opens filled in.
  */
 @Composable
-fun ScanBoardingPassButton() {
+fun ScanBoardingPassButton(modifier: Modifier = Modifier.padding(top = 8.dp)) {
     val context = LocalContext.current
     val navigator = LocalAppNavigator.current
     var legs by remember { mutableStateOf(emptyList<BoardingPassLeg>()) }
@@ -42,7 +42,7 @@ fun ScanBoardingPassButton() {
 
     SecondaryButton(
         text = stringResource(R.string.scan_action),
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = modifier,
         onClick = {
             val options = GmsBarcodeScannerOptions.Builder()
                 .setBarcodeFormats(Barcode.FORMAT_PDF417, Barcode.FORMAT_AZTEC, Barcode.FORMAT_QR_CODE)

@@ -105,17 +105,26 @@ class SocialSettingsViewModel @Inject constructor(
     }
 }
 
+/** Which rows of [SocialSettingsSection] to draw: Settings puts sharing under "Friends & privacy", crew mode under "Travel tools". */
+enum class SocialSettingsPart { ALL, SHARING, CREW }
+
 /**
  * Settings rows of P3: Family sharing (B13), crew mode (B12) and Passport sharing (B10).
  * Placed in Settings' travel section, after the Friends rows.
  */
 @Composable
-fun SocialSettingsSection(modifier: Modifier = Modifier, viewModel: SocialSettingsViewModel = hiltViewModel()) {
+fun SocialSettingsSection(
+    modifier: Modifier = Modifier,
+    viewModel: SocialSettingsViewModel = hiltViewModel(),
+    part: SocialSettingsPart = SocialSettingsPart.ALL,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalAppNavigator.current
     val pro = LocalProState.current
+    val sharing = part != SocialSettingsPart.CREW
+    val crew = part != SocialSettingsPart.SHARING
     Column(modifier) {
-        Row(
+        if (sharing) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
@@ -136,23 +145,25 @@ fun SocialSettingsSection(modifier: Modifier = Modifier, viewModel: SocialSettin
             }
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(8.dp))
-        SectionCaption(stringResource(R.string.social_section))
-        SwitchRow(
-            title = stringResource(R.string.social_share_passport_title),
-            message = stringResource(R.string.social_share_passport_message),
-            checked = state.sharePassport,
-            enabled = state.loaded && !state.busy,
-            onChange = viewModel::setSharePassport,
-        )
-        SwitchRow(
+        if (sharing) {
+            Spacer(Modifier.height(8.dp))
+            SectionCaption(stringResource(R.string.social_section))
+            SwitchRow(
+                title = stringResource(R.string.social_share_passport_title),
+                message = stringResource(R.string.social_share_passport_message),
+                checked = state.sharePassport,
+                enabled = state.loaded && !state.busy,
+                onChange = viewModel::setSharePassport,
+            )
+        }
+        if (crew) SwitchRow(
             title = stringResource(R.string.social_crew_title),
             message = stringResource(R.string.social_crew_message),
             checked = state.crewMode,
             enabled = !state.busy,
             onChange = viewModel::setCrewMode,
         )
-        if (state.crewMode) {
+        if (crew && state.crewMode) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,

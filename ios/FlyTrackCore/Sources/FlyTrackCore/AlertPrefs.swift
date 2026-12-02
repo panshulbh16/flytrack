@@ -1,25 +1,5 @@
 import Foundation
 
-/// `profiles.alert_language` (P2 contract section 4). Hinglish exists only for alerts, not for the app UI.
-public enum AlertLanguage: String, CaseIterable, Sendable, Equatable {
-    case en, hi, hinglish
-
-    public var wire: String { rawValue }
-
-    /// Unknown or missing values read as English, like the server's renderer.
-    public static func fromWire(_ value: String?) -> AlertLanguage {
-        guard let value, let language = AlertLanguage(rawValue: value) else { return .en }
-        return language
-    }
-}
-
-/// The contract's default: Hindi when the phone's language is Hindi, else English.
-public func defaultAlertLanguage(deviceLanguage: String?) -> AlertLanguage {
-    guard let raw = deviceLanguage?.lowercased() else { return .en }
-    let base = raw.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) ?? raw
-    return base == "hi" ? .hi : .en
-}
-
 /// A wall-clock time with minute precision (a Postgres `time` column).
 public struct ClockTime: Hashable, Comparable, Sendable {
     public var hour: Int
@@ -47,7 +27,8 @@ public func parsePgTime(_ value: String?) -> ClockTime? {
     return ClockTime(hour: hour, minute: minute)
 }
 
-/// The user's alert settings, kept on the server in `profiles`.
+/// The user's alert settings, kept on the server in `profiles`. Alerts are always in English: the old
+/// `alert_language` column is neither read nor written.
 public struct AlertPrefs: Hashable, Sendable {
     public static let defaultQuietStart = ClockTime(hour: 23, minute: 0)
     public static let defaultQuietEnd = ClockTime(hour: 7, minute: 0)
@@ -58,18 +39,15 @@ public struct AlertPrefs: Hashable, Sendable {
     public var quietEnd: ClockTime
     /// IANA zone the quiet hours are read in.
     public var quietTz: String
-    public var language: AlertLanguage
 
     public init(
         quietHoursEnabled: Bool = false, quietStart: ClockTime = AlertPrefs.defaultQuietStart,
-        quietEnd: ClockTime = AlertPrefs.defaultQuietEnd, quietTz: String = AlertPrefs.defaultQuietTz,
-        language: AlertLanguage = .en
+        quietEnd: ClockTime = AlertPrefs.defaultQuietEnd, quietTz: String = AlertPrefs.defaultQuietTz
     ) {
         self.quietHoursEnabled = quietHoursEnabled
         self.quietStart = quietStart
         self.quietEnd = quietEnd
         self.quietTz = quietTz
-        self.language = language
     }
 
     /// Reads a `profiles` row (only the P2 columns are looked at). Missing or unreadable values take the defaults.
@@ -78,8 +56,7 @@ public struct AlertPrefs: Hashable, Sendable {
             quietHoursEnabled: JSON.bool(row["quiet_hours_enabled"]) ?? false,
             quietStart: parsePgTime(JSON.string(row["quiet_start"])) ?? Self.defaultQuietStart,
             quietEnd: parsePgTime(JSON.string(row["quiet_end"])) ?? Self.defaultQuietEnd,
-            quietTz: JSON.string(row["quiet_tz"])?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? Self.defaultQuietTz,
-            language: AlertLanguage.fromWire(JSON.string(row["alert_language"]))
+            quietTz: JSON.string(row["quiet_tz"])?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? Self.defaultQuietTz
         )
     }
 
@@ -107,7 +84,6 @@ public enum AlertPrefsChange: Hashable, Sendable {
     case quietHoursEnabled(Bool)
     case quietStart(ClockTime)
     case quietEnd(ClockTime)
-    case language(AlertLanguage)
 }
 
 extension AlertPrefs {
@@ -124,8 +100,6 @@ extension AlertPrefs {
         case .quietEnd(let time):
             next.quietEnd = time
             next.quietTz = deviceTz
-        case .language(let language):
-            next.language = language
         }
         return next
     }
@@ -146,20 +120,19 @@ public enum AlertPrefsValue: Hashable, Sendable, Encodable {
 }
 
 /// The `profiles` PATCH for `change`. Quiet hours are read in the zone of the phone that set them, so every
-/// quiet-hours change also writes `quiet_tz`. Same columns as Android's `alertPrefsPatch`.
+/// change also writes `quiet_tz`. Same columns as Android's `alertPrefsPatch`.
 public func alertPrefsPatch(_ change: AlertPrefsChange, deviceTz: String) -> [String: AlertPrefsValue] {
     var patch: [String: AlertPrefsValue] = [:]
     switch change {
     case .quietHoursEnabled(let enabled): patch["quiet_hours_enabled"] = .bool(enabled)
     case .quietStart(let time): patch["quiet_start"] = .text(time.pg)
     case .quietEnd(let time): patch["quiet_end"] = .text(time.pg)
-    case .language(let language): patch["alert_language"] = .text(language.wire)
     }
-    if case .language = change {} else { patch["quiet_tz"] = .text(deviceTz) }
+    patch["quiet_tz"] = .text(deviceTz)
     return patch
 }
 
-/// `profiles` quiet hours and alert language on the server.
+/// `profiles` quiet hours on the server.
 @MainActor
 public protocol AlertPrefsRepository: AnyObject {
     /// Nil when there is no signed-in profile or the backend is not configured.
@@ -192,7 +165,7 @@ public struct AlertPrefsState: Equatable, Sendable {
     }
 }
 
-/// Settings → quiet hours and "Language for alerts". Optimistic: the change shows at once and is rolled back
+/// Settings → quiet hours. Optimistic: the change shows at once and is rolled back
 /// when the server refuses it. Saves may overlap (two quick taps): a refused change rolls back only itself, the
 /// screen always shows what the server confirmed plus the changes still on their way.
 @MainActor

@@ -62,7 +62,7 @@ Test data left on live: one anonymous test user tracking mock flight 6E 2345 (to
 
 ## To go live (in this order)
 
-First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain, product ids; see `docs/REBRAND_AIRBOURNE.md`). Migrations in the repo now run from 01 to 39.
+First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain, product ids; see `docs/REBRAND_AIRBOURNE.md`). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
 
 1. **Flight data:** set `ADB_API_KEY` (RapidAPI, AeroDataBox) and change `FLIGHT_PROVIDER` to `aerodatabox`.
 2. **Push:**

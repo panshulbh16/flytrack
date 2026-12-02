@@ -54,6 +54,13 @@ interface SettingsStore {
     /** When the app-open check last ran (epoch seconds), for its once-an-hour throttle. */
     val gmailLastAppOpenCheckEpochSeconds: Flow<Long?>
     suspend fun setGmailLastAppOpenCheckEpochSeconds(value: Long?)
+
+    /**
+     * The first-run tour was closed (or skipped silently because the user already had flights).
+     * Local only: never synced, and not cleared on sign-out.
+     */
+    val firstRunTourSeen: Flow<Boolean>
+    suspend fun setFirstRunTourSeen(seen: Boolean)
 }
 
 data class DeviceRegistration(val fcmToken: String, val userId: String)
@@ -135,6 +142,11 @@ class DataStoreSettingsStore @Inject constructor(
 
     override suspend fun setGmailLastAppOpenCheckEpochSeconds(value: Long?) = put(GMAIL_LAST_APP_OPEN_CHECK, value)
 
+    override val firstRunTourSeen: Flow<Boolean> =
+        preferences.map { it[FIRST_RUN_TOUR_SEEN] ?: false }.distinctUntilChanged()
+
+    override suspend fun setFirstRunTourSeen(seen: Boolean) = put(FIRST_RUN_TOUR_SEEN, seen)
+
     /** Writes [value], or removes the key when it is null. */
     private suspend fun <T : Any> put(key: Preferences.Key<T>, value: T?) {
         dataStore.edit { prefs ->
@@ -157,5 +169,6 @@ class DataStoreSettingsStore @Inject constructor(
         val NOTIFICATION_PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
         val FCM_TOKEN = stringPreferencesKey("last_registered_fcm_token")
         val FCM_USER_ID = stringPreferencesKey("last_registered_fcm_user_id")
+        val FIRST_RUN_TOUR_SEEN = booleanPreferencesKey("first_run_tour_seen")
     }
 }

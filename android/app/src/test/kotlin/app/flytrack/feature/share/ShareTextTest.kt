@@ -21,18 +21,15 @@ class ShareTextTest {
     }
 
     @Test
-    fun `the message has the Hinglish line, then the English line with the link`() {
+    fun `the message is one English line with the link`() {
         val url = shareUrl("https://airbourne.voylark.com/f/", "tok_abc")
-        val text = shareMessage(strings.getValue("share_text_hinglish"), strings.getValue("share_text_english"), flight, url)
-        assertEquals(
-            "Meri flight live track karo: 6E 2341 DEL→BOM\nTrack my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#tok_abc",
-            text,
-        )
+        val text = shareMessage(strings.getValue("share_text_english"), flight, url)
+        assertEquals("Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#tok_abc", text)
     }
 
     @Test
     fun `the English template is the contract's sentence`() {
-        val text = shareMessage("", strings.getValue("share_text_english"), ShareFlight("AI", "101", "BOM", "DXB"), "https://x.test/#t")
+        val text = shareMessage(strings.getValue("share_text_english"), ShareFlight("AI", "101", "BOM", "DXB"), "https://x.test/#t")
         assertEquals("Track my flight AI 101 BOM→DXB live: https://x.test/#t", text)
     }
 

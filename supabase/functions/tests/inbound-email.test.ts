@@ -237,12 +237,13 @@ Deno.test("email: the parser text has the subject, the body and PDF text, within
 
 // ---- push ---------------------------------------------------------------------------------------------
 
-Deno.test("email: import push text in three languages", () => {
+Deno.test("email: import push text is English, whatever language an old profile holds", () => {
   assertEquals(importPushText(2, "en").body, "Added 2 flights from your email");
   assertEquals(importPushText(1, "en").body, "Added 1 flight from your email");
-  assertEquals(importPushText(2, "hi").body, "आपके ईमेल से 2 फ़्लाइट जोड़ी गईं");
-  assertEquals(importPushText(1, "hi").body, "आपके ईमेल से 1 फ़्लाइट जोड़ी गई");
-  assertEquals(importPushText(3, "hinglish").body, "Aapke email se 3 flights add ho gayi");
+  assertEquals(importPushText(2, "hi"), importPushText(2, "en"));
+  assertEquals(importPushText(1, "hi").body, "Added 1 flight from your email");
+  assertEquals(importPushText(3, "hinglish").body, "Added 3 flights from your email");
+  assertEquals(importPushText(2).body, "Added 2 flights from your email");
   assertEquals(importPushText(2, null).body, "Added 2 flights from your email");
   assertEquals(importPushText(2, "fr").title, "Flights added from email");
 });

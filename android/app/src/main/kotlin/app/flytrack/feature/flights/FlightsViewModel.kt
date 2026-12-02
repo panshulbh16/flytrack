@@ -67,7 +67,7 @@ data class FlightsUiState(
     /** The "Found in Gmail" card: pending, upcoming, not tracked; soonest first. Empty hides the card. */
     val gmailSuggestions: List<GmailSuggestion> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = !isLoading && upcoming.isEmpty() && past.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && next == null && upcoming.isEmpty() && past.isEmpty()
 }
 
 /** Emits the clock's time now and then every [period], so countdowns and "updated … ago" stay current. */

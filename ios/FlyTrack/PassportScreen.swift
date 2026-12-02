@@ -20,7 +20,7 @@ struct PassportScreen: View {
             if let store {
                 content(store)
             } else {
-                ProgressView(String(localized: "Loading…"))
+                ProgressView(String(localized: "Loading your passport…"))
             }
         }
         .navigationTitle(String(localized: "Passport"))
@@ -73,7 +73,7 @@ struct PassportScreen: View {
                 if let passport = state.passport {
                     passportBody(passport, state: state)
                 } else if state.isLoading {
-                    ProgressView(String(localized: "Loading…")).frame(maxWidth: .infinity)
+                    ProgressView(String(localized: "Loading your passport…")).frame(maxWidth: .infinity)
                 } else if let problem = state.problem {
                     problemView(problem, store: store)
                 }
@@ -103,7 +103,7 @@ struct PassportScreen: View {
     private func passportBody(_ passport: Passport, state: PassportState) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(heading(passport))
-                .font(FlyFont.serif(34, relativeTo: .largeTitle))
+                .font(FlyFont.text(.largeTitle, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
             if let first = passport.firstFlightDate {
                 Text(String(localized: "First flight \(FlightTimeFormat.fullDate(first))"))
@@ -119,18 +119,24 @@ struct PassportScreen: View {
                  ? String(localized: "Nothing flown in \(String(passport.year)) yet. Flights you track show up here once they take off.")
                  : String(localized: "Flights you track show up here once they take off."))
                 .font(FlyFont.sans(16, relativeTo: .body))
+            // One clear next step on the empty Passport (docs/UI_FRIENDLY_PASS.md 6.2).
+            Button(String(localized: "Add flight")) { shell.path.append(Route.add(AddFlightPrefill())) }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.paper)
+                .hitTarget()
         } else {
             statsGrid(passport)
             if let laps = passport.earthLaps {
                 Text(String(localized: "That's \(laps.formatted(.number.precision(.fractionLength(1)))) times around the Earth"))
-                    .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                    .font(FlyFont.text(.title3, weight: .semibold))
                     .foregroundStyle(FlyColor.accent)
             }
             MonthChart(bars: state.bars)
             highlights(passport)
             countedList(String(localized: "Airports"), passport.airports.prefix(passportListLimit).map { ($0.iata, $0.count) })
             countedList(String(localized: "Airlines"), passport.airlines.prefix(passportListLimit).map { ($0.name ?? $0.carrier, $0.count) })
-            countedList(String(localized: "Aircraft"), passport.aircraft.prefix(passportListLimit).map { ($0.model, $0.count) })
+            countedList(String(localized: "Planes"), passport.aircraft.prefix(passportListLimit).map { ($0.model, $0.count) })
             if !passport.countries.isEmpty {
                 section(String(localized: "Countries")) {
                     Text(passport.countries.map(countryName).joined(separator: " · "))
@@ -141,7 +147,7 @@ struct PassportScreen: View {
                 Text(String(localized: "About \(passport.co2Kg.formatted()) kg CO₂"))
                     .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
                     .monospacedDigit()
-                Text(String(localized: "Estimate for one economy seat, from the distance flown. Real emissions depend on the aircraft, the cabin and how full the flight was."))
+                Text(String(localized: "Estimate for one economy seat, from the distance flown. Real emissions depend on the plane, the cabin and how full the flight was."))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
             }
@@ -153,15 +159,13 @@ struct PassportScreen: View {
         if passport.proLimited && !shell.p3.crewMode {
             VStack(alignment: .leading, spacing: 6) {
                 Text(String(localized: "Your full history is in Pro"))
-                    .font(FlyFont.serifItalic(20, relativeTo: .title3))
+                    .font(FlyFont.text(.title3, weight: .semibold))
                 Text(String(localized: "Free shows your last 12 months and this year's review. Airbourne Pro counts every flight you have ever tracked."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                 Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
                     .hitTarget()
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+            .flyCard()
         }
     }
 
@@ -178,12 +182,11 @@ struct PassportScreen: View {
             ForEach(passport.statTiles, id: \.kind) { tile in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tile.value.formatted())
-                        .font(FlyFont.numeral(32))
+                        .numeralFont(32)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
-                    Text(statLabel(tile.kind).uppercased())
+                    Text(statLabel(tile.kind))
                         .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                        .tracking(1.2)
                         .foregroundStyle(FlyColor.muted)
                 }
                 .accessibilityElement(children: .combine)
@@ -196,7 +199,7 @@ struct PassportScreen: View {
         section(String(localized: "Highlights")) {
             // P3 B12: crew count block hours (off-block to on-block).
             if shell.p3.crewMode && passport.blockMinutes > 0 {
-                highlightRow(String(localized: "Block hours"), String(localized: "\(blockHours(minutes: passport.blockMinutes)) h"))
+                highlightRow(String(localized: "Gate-to-gate hours"), String(localized: "\(blockHours(minutes: passport.blockMinutes)) h"))
             }
             if let longest = passport.longest {
                 // A calendar leg without a number shows the route only (calendar import v2).
@@ -239,9 +242,8 @@ struct PassportScreen: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title.uppercased())
+            Text(title)
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .tracking(1.2)
                 .accessibilityAddTraits(.isHeader)
             content()
         }
@@ -282,20 +284,20 @@ struct PassportScreen: View {
     }
 
     private func problemView(_ problem: PassportProblem, store: PassportStore) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "Couldn't load your passport"))
-                .font(FlyFont.serifItalic(22, relativeTo: .title2))
-            Text(problemText(problem)).font(FlyFont.sans(15, relativeTo: .body))
-            Button(String(localized: "Try again")) { Task { await store.refresh() } }
-                .hitTarget()
-        }
+        FlyStateView(
+            title: String(localized: "Couldn't load your passport"),
+            message: problemText(problem),
+            systemImage: problem == .offline ? "wifi.slash" : "exclamationmark.triangle",
+            actionTitle: String(localized: "Try again"),
+            action: { Task { await store.refresh() } }
+        )
     }
 
     private func problemText(_ problem: PassportProblem) -> String {
         switch problem {
-        case .offline: String(localized: "You're offline.")
+        case .offline: FlyStateText.offline
         case .notConfigured: String(localized: "Backend not configured.")
-        case .failed: String(localized: "That didn't work. Try again.")
+        case .failed: FlyStateText.error
         }
     }
 }
@@ -307,9 +309,8 @@ private struct MonthChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "Flights by month").uppercased())
+            Text(String(localized: "Flights by month"))
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .tracking(1.2)
             HStack(alignment: .bottom, spacing: 6) {
                 ForEach(bars, id: \.month) { bar in
                     VStack(spacing: 4) {
@@ -347,12 +348,12 @@ struct CardPalette: Hashable {
     private var name: String
 
     static let light = CardPalette(
-        paper: hex(0xF6F5EF), ink: hex(0x244735), muted: hex(0x5A6C5A),
-        hairline: hex(0xD6DCCF), decoration: hex(0xC86842), accentText: hex(0xA34E2E), name: "light"
+        paper: hex(0xF7F4EE), ink: hex(0x1C2433), muted: hex(0x5B6472),
+        hairline: hex(0xE4E6EA), decoration: hex(0x8E96A3), accentText: hex(0x5B6472), name: "light"
     )
     static let night = CardPalette(
-        paper: hex(0x182E25), ink: hex(0xF6F4E7), muted: hex(0xC0CDBB),
-        hairline: hex(0x4C6450), decoration: hex(0xDF754E), accentText: hex(0xE88A62), name: "night"
+        paper: hex(0x0E1117), ink: hex(0xF2EEE6), muted: hex(0xA7ADB8),
+        hairline: hex(0x2A303C), decoration: hex(0xB4BAC4), accentText: hex(0xB4BAC4), name: "night"
     )
 
     static func == (lhs: CardPalette, rhs: CardPalette) -> Bool { lhs.name == rhs.name }
@@ -366,7 +367,7 @@ struct CardPalette: Hashable {
 /// Share card proportions (portrait 4:5, fine for Instagram and WhatsApp). Drawn for a 360-point width.
 let shareCardSize = CGSize(width: 360, height: 450)
 
-/// Adapted from HeyTurbulence's share card: caption row, hairline, big serif title, the little numbers, a by-month
+/// Adapted from HeyTurbulence's share card: caption row, hairline, big bold title, the little numbers, a by-month
 /// strip and three highlights. Fixed sizes (not Dynamic Type) so the shared image never overflows.
 struct ShareCardView: View {
     let model: YearInReviewCardModel
@@ -376,25 +377,23 @@ struct ShareCardView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(verbatim: "AIRBOURNE")
-                    .font(.custom("DM Sans", fixedSize: 9).weight(.medium))
-                    .tracking(1.4)
+                    .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(palette.ink)
                 Spacer()
-                Text(caption.uppercased())
-                    .font(.custom("DM Sans", fixedSize: 8))
-                    .tracking(1.2)
+                Text(caption)
+                    .font(.system(size: 8))
                     .foregroundStyle(palette.muted)
             }
             Spacer().frame(height: 9)
             Rectangle().fill(palette.hairline).frame(height: 1)
             Spacer().frame(height: 14)
             Text(titleHead)
-                .font(.custom("Instrument Serif", fixedSize: model.scope == .year ? 64 : 46))
+                .font(.system(size: model.scope == .year ? 64 : 46, weight: .bold).monospacedDigit())
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text(titleTail)
-                .font(.custom("Instrument Serif", fixedSize: 30).italic())
+                .font(.system(size: 30, weight: .semibold))
                 .foregroundStyle(palette.accentText)
             Spacer().frame(height: 16)
             HStack(alignment: .top, spacing: 12) {
@@ -424,7 +423,7 @@ struct ShareCardView: View {
             Rectangle().fill(palette.hairline).frame(height: 1)
             Spacer().frame(height: 8)
             Text(String(localized: "Tracked with Airbourne"))
-                .font(.custom("DM Sans", fixedSize: 8.5))
+                .font(.system(size: 8.5))
                 .foregroundStyle(palette.muted)
         }
         .padding(.horizontal, 24)
@@ -457,14 +456,13 @@ struct ShareCardView: View {
     private func number(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value)
-                .font(.custom("DM Sans", fixedSize: 24))
+                .font(.system(size: 24))
                 .tracking(-0.5)
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(label.uppercased())
-                .font(.custom("DM Sans", fixedSize: 7.5))
-                .tracking(1)
+            Text(label)
+                .font(.system(size: 7.5))
                 .foregroundStyle(palette.muted)
                 .lineLimit(1)
         }
@@ -478,7 +476,7 @@ struct ShareCardView: View {
                         .fill(bar.flights == 0 ? palette.hairline : palette.decoration)
                         .frame(width: 11, height: bar.flights == 0 ? 1.5 : 4 + 24 * bar.fraction)
                     Text(monthInitial(bar.month))
-                        .font(.custom("DM Sans", fixedSize: 7))
+                        .font(.system(size: 7))
                         .foregroundStyle(palette.muted)
                 }
                 .frame(maxWidth: .infinity)
@@ -489,14 +487,13 @@ struct ShareCardView: View {
 
     private func highlight(_ label: String, _ value: String) -> some View {
         HStack {
-            Text(label.uppercased())
-                .font(.custom("DM Sans", fixedSize: 7.5))
-                .tracking(1)
+            Text(label)
+                .font(.system(size: 7.5))
                 .foregroundStyle(palette.muted)
                 .lineLimit(1)
             Spacer(minLength: 8)
             Text(value)
-                .font(.custom("DM Sans", fixedSize: 11))
+                .font(.system(size: 11))
                 .foregroundStyle(palette.ink)
                 .lineLimit(1)
                 .truncationMode(.tail)

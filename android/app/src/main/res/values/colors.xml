@@ -1,7 +1,7 @@
 <resources>
     <!-- Only what XML needs (window background, notification accent). Compose colours live in ui/theme/Color.kt. -->
-    <color name="paper">#F6F5EF</color>
-    <color name="night">#182E25</color>
-    <!-- Forest green: the brand colour, used for the launcher icon background and the notification accent. -->
-    <color name="forest">#244735</color>
+    <color name="paper">#F7F4EE</color>
+    <color name="night">#0E1117</color>
+    <!-- Midnight navy: the brand colour, used for the launcher icon background and the notification accent. -->
+    <color name="midnight">#1C2433</color>
 </resources>

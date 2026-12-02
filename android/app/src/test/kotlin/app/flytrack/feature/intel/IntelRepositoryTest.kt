@@ -74,10 +74,10 @@ class IntelRepositoryTest {
             answers["my_connections"] = BackendException.Network(java.io.IOException("down"))
         }
         val repo = repository(api)
-        assertEquals(IntelResult.Locked, repo.delayPrediction(TestData.FLIGHT_ID, "en"))
+        assertEquals(IntelResult.Locked, repo.delayPrediction(TestData.FLIGHT_ID))
         assertTrue(repo.gatePrediction(TestData.FLIGHT_ID) is IntelResult.Failed)
         assertEquals(IntelResult.Offline, repo.connections())
-        assertEquals("p_lang is sent", "en", api.calls.first().second["p_lang"]!!.jsonPrimitive.content)
+        assertEquals("labels are asked for in English", "en", api.calls.first().second["p_lang"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -165,7 +165,7 @@ class IntelViewModelsTest {
         assertEquals("42B", ready.gate?.gate)
         assertEquals(18, ready.taxiOut?.typicalMin)
         assertEquals(7, ready.taxiIn?.typicalMin)
-        assertEquals("18:25", state.timeline!!.rows.single().time)
+        assertEquals("18:25", state.timeline!!.rows.single().time?.time)
         assertEquals(8.4, state.aircraft!!.ageYears!!, 1e-9)
         assertEquals(ConnectionRisk.TIGHT, state.connections.single().risk)
         assertTrue(api.calls.any { it.first == "delay_prediction" })

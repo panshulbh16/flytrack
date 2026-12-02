@@ -24,10 +24,11 @@ final class LiveFlightIntel: FlightIntelSource {
         }
     }
 
-    func delayPrediction(flightId: String, language: String) async -> RemoteResult<DelayPrediction?> {
+    /// Factor labels come back in English (`p_lang` "en"; the app has no other language).
+    func delayPrediction(flightId: String) async -> RemoteResult<DelayPrediction?> {
         await backend.call { client, _ in
             try parseDelayPrediction(try await client.rpc(
-                "delay_prediction", params: PredictionParams(p_flight_id: flightId, p_lang: language)
+                "delay_prediction", params: PredictionParams(p_flight_id: flightId, p_lang: "en")
             ).execute().data)
         }
     }

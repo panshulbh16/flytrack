@@ -41,8 +41,8 @@ interface IntelRepository {
     /** `flight_timeline`: free keys and times for everyone, Pro detail. */
     suspend fun timeline(flightId: String): IntelResult<List<TimelineStep>>
 
-    /** `delay_prediction` in [language] (en, hi or hinglish); Ok(null) outside the 72 h window. */
-    suspend fun delayPrediction(flightId: String, language: String): IntelResult<DelayPrediction?>
+    /** `delay_prediction` (labels in English); Ok(null) outside the 72 h window. */
+    suspend fun delayPrediction(flightId: String): IntelResult<DelayPrediction?>
 
     /** `gate_prediction`; Ok(null) below 4 samples. */
     suspend fun gatePrediction(flightId: String): IntelResult<GatePrediction?>
@@ -78,10 +78,10 @@ class SupabaseIntelRepository @Inject constructor(
         parseTimeline(api.rpc(RPC_TIMELINE, buildJsonObject { put("p_flight_id", flightId) }), json)
     }
 
-    override suspend fun delayPrediction(flightId: String, language: String): IntelResult<DelayPrediction?> = call {
+    override suspend fun delayPrediction(flightId: String): IntelResult<DelayPrediction?> = call {
         val args = buildJsonObject {
             put("p_flight_id", flightId)
-            put("p_lang", language)
+            put("p_lang", "en")
         }
         parseDelayPrediction(api.rpc(RPC_DELAY_PREDICTION, args), json)
     }

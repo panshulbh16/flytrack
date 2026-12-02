@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.core.model.Cabin
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.TrackExtras
@@ -78,6 +79,16 @@ import app.flytrack.feature.share.ShareFlightBlock
 import app.flytrack.feature.billing.ui.ProTeaser
 import app.flytrack.feature.checkin.CheckinUiModel
 import app.flytrack.feature.flights.presentation.AlertGroup
+import app.flytrack.feature.flights.presentation.ArrivalMoment
+import app.flytrack.feature.flights.presentation.DetailSection
+import app.flytrack.feature.flights.presentation.byJourney
+import app.flytrack.feature.flights.presentation.detailSectionOrder
+import app.flytrack.feature.flights.ui.ArrivalHeroContent
+import app.flytrack.feature.flights.ui.alertJourneyTitle
+import app.flytrack.core.model.FlightPhase
+import app.flytrack.ui.components.FlyCard
+import app.flytrack.ui.components.FlyHeroCard
+import app.flytrack.ui.nav.LocalAppNavigator
 import app.flytrack.feature.flights.presentation.AlertToggleUiModel
 import app.flytrack.feature.flights.presentation.BookingUiModel
 import app.flytrack.feature.flights.presentation.EndpointUiModel
@@ -190,19 +201,15 @@ fun FlightDetailScreen(
     }
 
     if (confirmUntrack) {
-        AlertDialog(
-            onDismissRequest = { confirmUntrack = false },
-            title = { Text(stringResource(R.string.flights_untrack_confirm_title)) },
-            text = { Text(stringResource(R.string.flights_untrack_confirm_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUntrack = false
-                    onUntrack()
-                }) { Text(stringResource(R.string.flights_action_untrack)) }
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.flights_untrack_confirm_title),
+            message = stringResource(R.string.flights_untrack_confirm_message),
+            confirmLabel = stringResource(R.string.flights_action_untrack),
+            onConfirm = {
+                confirmUntrack = false
+                onUntrack()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmUntrack = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
+            onDismiss = { confirmUntrack = false },
         )
     }
     state.editor?.let { editor ->
@@ -247,77 +254,104 @@ private fun DetailContent(
     onUntrack: () -> Unit,
     onEditBooking: () -> Unit,
 ) {
+    val card = detail.card
+    val navigator = LocalAppNavigator.current
+    val order = detailSectionOrder(
+        phase = card.phase,
+        arrivalActive = card.arrivalMoment != ArrivalMoment.None,
+        isCancelled = card.phase == FlightPhase.CANCELLED,
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
-        DetailHeader(detail)
-        ProFlightBadge(Modifier.padding(top = 12.dp)) // billing: "Pro free for this flight" on the trial flight
-        TrackingBanner(detail.trackingState, isWorking, onTrack, onRestore = { onArchiveChange(false) })
-        checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
-        Section {
-            FlightTimesRow(detail.card)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.flights_detail_times_local),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LittleNumbers(detail)
+        // The order follows the flight's stage (docs/UI_LIVELY_SPEC.md 7.1): what matters now comes first.
+        // The tracking banner stays at the top and "Stop tracking" at the bottom.
+        if (order.first() != DetailSection.ARRIVAL) {
+            TrackingBanner(detail.trackingState, isWorking, onTrack, onRestore = { onArchiveChange(false) })
         }
-        Section { FlightMapButton(detail.card.flightId) } // map: opens the offline map sheet
-        Section {
-            EndpointBlock(stringResource(R.string.flights_departure), detail.departure)
-            // P4: terminal map (gate highlighted) and ground radar of the departure airport.
-            AirportMapButtons(
-                iata = detail.departure.code,
-                gate = detail.departure.info.firstOrNull { it.field == FlightField.DEP_GATE }?.value,
-                belt = null,
-                flightId = detail.card.flightId,
-                showGroundRadar = true,
-                modifier = Modifier.padding(top = 12.dp),
-            )
+        for (section in order) {
+            when (section) {
+                DetailSection.ARRIVAL -> {
+                    FlyHeroCard(tint = FlyTrackTheme.pearl.highlight, tintAlpha = 0.5f, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)) {
+                        ArrivalHeroContent(
+                            card = card,
+                            moment = card.arrivalMoment,
+                            arrTz = card.arrTz,
+                            onFindBelt = {
+                                val belt = (card.arrivalMoment as? ArrivalMoment.Belt)?.belt
+                                navigator.openTerminalMap(card.arrCode, belt = belt, flightId = card.flightId)
+                            },
+                        )
+                    }
+                    TrackingBanner(detail.trackingState, isWorking, onTrack, onRestore = { onArchiveChange(false) })
+                }
+                DetailSection.STATUS -> {
+                    Spacer(Modifier.height(8.dp))
+                    DetailHeader(detail)
+                    ProFlightBadge(Modifier.padding(top = 12.dp)) // billing: "Pro free for this flight" on the trial flight
+                    Section {
+                        FlightTimesRow(card)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.flights_detail_times_local),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LittleNumbers(detail)
+                    }
+                }
+                DetailSection.CHECKIN -> checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
+                DetailSection.TIMELINE -> FlightTimelineBlock(card.flightId)
+                DetailSection.MAP -> Section { FlightMapButton(card.flightId) } // map: opens the offline map sheet
+                DetailSection.LEGS -> {
+                    Section { EndpointBlock(stringResource(R.string.flights_departure), detail.departure) }
+                    Section { EndpointBlock(stringResource(R.string.flights_arrival), detail.arrival) }
+                }
+                DetailSection.AIRPORT_LINKS -> {
+                    // P4: terminal maps (gate or belt highlighted) and ground radar of both airports.
+                    Section {
+                        AirportMapButtons(
+                            iata = detail.departure.code,
+                            gate = detail.departure.info.firstOrNull { it.field == FlightField.DEP_GATE }?.value,
+                            belt = null,
+                            flightId = card.flightId,
+                            showGroundRadar = true,
+                        )
+                        AirportMapButtons(
+                            iata = detail.arrival.code,
+                            gate = detail.arrival.info.firstOrNull { it.field == FlightField.ARR_GATE }?.value,
+                            belt = detail.arrival.info.firstOrNull { it.field == FlightField.BAGGAGE_BELT }?.value,
+                            flightId = card.flightId,
+                            showGroundRadar = true,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                }
+                // P2 Airport Health: draws its own hairline, and nothing once the flight has landed.
+                DetailSection.AIRPORT_HEALTH -> AirportHealthBlock(depIata = card.depCode, arrIata = card.arrCode, phase = card.phase)
+                DetailSection.PREPARE -> {
+                    // P2 wave 2: when to leave (Pro, tracked upcoming flights) and the arrival forecast. Both draw their own hairline.
+                    WhenToLeaveCard(card.flightId)
+                    ForecastBlock(card.flightId)
+                }
+                DetailSection.INSIGHTS -> {
+                    // P3 intelligence: delay prediction / usual gate / taxi (Pro), connections (Pro), aircraft, Pro insight.
+                    FlightPredictionBlock(card.flightId)
+                    FlightConnectionsBlock(card.flightId)
+                    Section { FlightAircraftBlock(card.flightId, detail.aircraftModel, detail.aircraftReg) }
+                    if (detail.proInsight != ProInsightUiModel.None) {
+                        Section { ProInsightBlock(detail.proInsight) }
+                    }
+                }
+                DetailSection.YOUR_TRIP -> YourTripCard(detail, canShare, isSharing, onShare, onEditBooking)
+                DetailSection.ALERTS -> if (detail.trackingState == TrackingState.TRACKED && detail.alerts.isNotEmpty()) {
+                    Section { AlertsBlock(detail.alerts, onAlertChange) }
+                }
+            }
         }
-        Section {
-            EndpointBlock(stringResource(R.string.flights_arrival), detail.arrival)
-            AirportMapButtons(
-                iata = detail.arrival.code,
-                gate = detail.arrival.info.firstOrNull { it.field == FlightField.ARR_GATE }?.value,
-                belt = detail.arrival.info.firstOrNull { it.field == FlightField.BAGGAGE_BELT }?.value,
-                flightId = detail.card.flightId,
-                showGroundRadar = true,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        // P3 intelligence: delay prediction / usual gate / taxi times (Pro), connections (Pro) and the
-        // timeline. Each draws its own hairline, and nothing when it has nothing to show.
-        FlightPredictionBlock(detail.card.flightId)
-        FlightConnectionsBlock(detail.card.flightId)
-        FlightTimelineBlock(detail.card.flightId)
-        // P2 Airport Health: draws its own hairline, and nothing once the flight has landed.
-        AirportHealthBlock(depIata = detail.card.depCode, arrIata = detail.card.arrCode, phase = detail.card.phase)
-        // P2 wave 2: when to leave (Pro, tracked upcoming flights) and the arrival forecast. Both draw their own hairline.
-        WhenToLeaveCard(detail.card.flightId)
-        ForecastBlock(detail.card.flightId)
-        // P3: type for everyone, ICAO type, and for Pro the age and the swap history.
-        Section { FlightAircraftBlock(detail.card.flightId, detail.aircraftModel, detail.aircraftReg) }
-        if (detail.proInsight != ProInsightUiModel.None) {
-            Section { ProInsightBlock(detail.proInsight) }
-        }
-        detail.booking?.let { booking ->
-            Section { BookingBlock(booking, onEditBooking) }
-        }
-        if (detail.trackingState == TrackingState.TRACKED && detail.alerts.isNotEmpty()) {
-            Section { AlertsBlock(detail.alerts, onAlertChange) }
-        }
-        if (canShare) {
-            Section { ShareFlightBlock(isSharing = isSharing, onShare = { onShare(ShareTarget.WHATSAPP_FIRST) }) }
-        }
-        // P2 wave 2: who sees this flight among friends, and one event in the phone's calendar.
-        ShareWithFriendsRow(detail.card.flightId, tracked = detail.trackingState == TrackingState.TRACKED)
-        Section { AddToCalendarButton(detail.card.flightId) }
         if (detail.trackingState != TrackingState.NOT_TRACKED) {
             Section {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,6 +373,39 @@ private fun DetailContent(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * "Your trip" (spec 7.2): booking, add to calendar, who among friends sees this flight, and share, in one card with
+ * hairlines between. Nothing new: every action is the one the screen already had.
+ */
+@Composable
+private fun YourTripCard(
+    detail: FlightDetailUiModel,
+    canShare: Boolean,
+    isSharing: Boolean,
+    onShare: (ShareTarget) -> Unit,
+    onEditBooking: () -> Unit,
+) {
+    FlyCard(Modifier.padding(top = 20.dp)) {
+        SectionCaption(stringResource(R.string.flights_your_trip))
+        detail.booking?.let { booking ->
+            Spacer(Modifier.height(4.dp))
+            BookingBlock(booking, onEditBooking)
+            Spacer(Modifier.height(12.dp))
+            HairlineDivider()
+        }
+        Spacer(Modifier.height(12.dp))
+        AddToCalendarButton(detail.card.flightId, Modifier.fillMaxWidth())
+        // P2 wave 2: who sees this flight among friends.
+        ShareWithFriendsRow(detail.card.flightId, tracked = detail.trackingState == TrackingState.TRACKED, framed = false, modifier = Modifier.padding(top = 8.dp))
+        if (canShare) {
+            Spacer(Modifier.height(8.dp))
+            HairlineDivider()
+            Spacer(Modifier.height(12.dp))
+            ShareFlightBlock(isSharing = isSharing, onShare = { onShare(ShareTarget.WHATSAPP_FIRST) })
+        }
     }
 }
 
@@ -449,7 +516,7 @@ private fun LittleNumber(value: String, label: String) {
     val spoken = stringResource(R.string.flights_cd_labelled, label, value)
     Column(modifier = Modifier.clearAndSetSemantics { contentDescription = spoken }) {
         Text(text = value, style = FlyTrackTheme.type.numeralSmall, color = MaterialTheme.colorScheme.onSurface)
-        Text(text = label.uppercase(), style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = label, style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -514,7 +581,7 @@ private fun InfoRow(item: FlightInfoUiModel) {
         )
         if (item.isNew) {
             Text(
-                text = stringResource(R.string.flights_chip_new).uppercase(),
+                text = stringResource(R.string.flights_chip_new),
                 style = FlyTrackTheme.type.caption,
                 color = FlyTrackTheme.accentText,
             )
@@ -621,8 +688,12 @@ private fun BookingBlock(booking: BookingUiModel, onEdit: () -> Unit) {
 @Composable
 private fun AlertsBlock(alerts: List<AlertToggleUiModel>, onAlertChange: (AlertGroup, Boolean) -> Unit) {
     SectionCaption(text = stringResource(R.string.flights_alerts_title))
-    Spacer(Modifier.height(4.dp))
-    for (alert in alerts) AlertRow(alert, onAlertChange)
+    // Grouped by where in the trip they matter (spec 7.4), with a small caption per journey.
+    for ((journey, toggles) in alerts.byJourney()) {
+        Spacer(Modifier.height(12.dp))
+        Text(alertJourneyTitle(journey), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (alert in toggles) AlertRow(alert, onAlertChange)
+    }
 }
 
 @Composable
@@ -661,7 +732,7 @@ private fun AlertRow(alert: AlertToggleUiModel, onAlertChange: (AlertGroup, Bool
                     Spacer(Modifier.width(8.dp))
                     StatusPill(
                         text = stringResource(R.string.flights_pro_badge),
-                        tone = FlightStatusTone.ACTIVE,
+                        tone = FlightStatusTone.LANDED,
                         icon = painterResource(R.drawable.ic_lock),
                     )
                 }

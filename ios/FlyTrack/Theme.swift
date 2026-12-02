@@ -2,50 +2,87 @@ import FlyTrackCore
 import SwiftUI
 import UIKit
 
-/// HeyTurbulence's palette from docs/design-brief.md. Every token resolves per appearance (light, dark).
+/// "Midnight & Pearl" (docs/UI_LIVELY_SPEC.md 2.1): warm ivory paper and midnight ink in light, deep midnight and
+/// ivory ink in dark, a pearl-silver accent for marks, rules and progress only. No green, no gold. Every token resolves
+/// per appearance (light, dark). Text tokens meet WCAG AA (4.5:1) on paper, paperRaised and paperSunken.
 enum FlyColor {
     /// Screen background. Also the text colour on `primary` fills.
-    static let paper = adaptive(0xF6F5EF, 0x182E25)
-    /// List rows and cards.
-    static let paperRaised = adaptive(0xFBFAF5, 0x1F3A2F)
-    static let ink = adaptive(0x244735, 0xF6F4E7)
-    static let muted = adaptive(0x5A6C5A, 0xC0CDBB)
-    /// App tint: forest green in light, sage in dark.
-    static let primary = adaptive(0x244735, 0xA0B99F)
-    /// Terracotta for 11 pt text: 5.2:1 on paper in light (the brand #C86842 is only 3.5:1), 4.8:1 on cards in dark.
-    static let accent = adaptive(0xA34E2E, 0xE88A62)
-    /// Brand terracotta for rings, rules and route arrows. Not for small text in light (3.5:1 on paper).
-    static let accentLine = adaptive(0xC86842, 0xDF754E)
-    static let onTime = adaptive(0x4C7B41, 0xA9CFA0)
-    static let delayed = adaptive(0x8D542D, 0xE8C98A)
-    static let cancelled = adaptive(0xA34831, 0xF2BDA3)
-    /// 1 pt borders that must be seen (3:1 on every surface): the "Estimated" chip, progress tracks.
-    static let outline = adaptive(0x768775, 0x7A927E)
+    static let paper = adaptive(0xF7F4EE, 0x0E1117)
+    /// Cards and list rows.
+    static let paperRaised = adaptive(0xFFFFFF, 0x171B23)
+    /// Insets, sunken rows, skeleton bars.
+    static let paperSunken = adaptive(0xFBF9F5, 0x1F2430)
+    /// Pearl highlight: selected rows, chips, progress tracks, settings icon tiles.
+    static let highlight = adaptive(0xD9DCE1, 0x3A404C)
+    /// Midnight ink in light, ivory in dark (14.2:1 / 16.3:1).
+    static let ink = adaptive(0x1C2433, 0xF2EEE6)
+    /// Secondary text, slate (5.5:1 / 8.4:1).
+    static let muted = adaptive(0x5B6472, 0xA7ADB8)
+    /// Icons and disabled glyphs only. Not text (2.9:1).
+    static let faint = adaptive(0x8A909A, 0x6E7583)
+    /// App tint and primary button fill: midnight in light, pearl in dark. Text on it is `paper`.
+    static let primary = adaptive(0x1C2433, 0xE6E8EC)
+    /// Small section captions: slate (they were terracotta).
+    static let accent = adaptive(0x5B6472, 0xB4BAC4)
+    /// Pearl silver for brand marks, rules, the route arc and progress fills. Not for small text in light (2.7:1).
+    static let accentLine = adaptive(0x8E96A3, 0xB4BAC4)
+    /// `accentLine` while pressed.
+    static let accentPressed = adaptive(0x737B88, 0xC9CED6)
+    /// Status text (each AA on paper and on its pill): sage, amber, muted rose.
+    static let onTime = adaptive(0x46725E, 0x7FB39A)
+    static let delayed = adaptive(0x855B22, 0xD9A65E)
+    static let cancelled = adaptive(0xA0464C, 0xD9848A)
+    /// Check-in open, boarding, in the air: dusk blue text.
+    static let active = adaptive(0x40639A, 0x8AA8D6)
+    /// 1 pt borders that must be seen (3:1 on every surface): the "Estimated" chip, hollow timeline dots.
+    static let outline = adaptive(0x7F8794, 0x666E7C)
     /// Decorative hairlines only.
-    static let outlineVariant = adaptive(0xD6DCCF, 0x4C6450)
+    static let outlineVariant = adaptive(0xE4E6EA, 0x2A303C)
 
-    // Map (docs/design-brief.md "Map"; same values as Android's FlightMapStyle). Dark uses the Night palette.
-    static let mapOcean = adaptive(0xE2E9DF, 0x253E36)
-    static let mapLand = adaptive(0x3E6B56, 0x8CA890)
-    static let mapGraticule = adaptive(0xC2D0C1, 0x466055)
+    // Status hues for dots, rules and icons (not small text).
+    static let onTimeLine = adaptive(0x5E8C76, 0x5E8C76)
+    static let delayedLine = adaptive(0xC08A3E, 0xC08A3E)
+    static let cancelledLine = adaptive(0xB4545A, 0xB4545A)
+    static let activeLine = adaptive(0x4A6FA5, 0x4A6FA5)
+    static let landedLine = adaptive(0x1C2433, 0xE6E8EC)
+
+    // Map (same values as Android's FlightMapStyle).
+    static let mapOcean = adaptive(0xE9EBEF, 0x141821)
+    static let mapLand = adaptive(0xC9CED6, 0x2A303C)
+    static let mapGraticule = adaptive(0xDDE0E5, 0x1F2430)
     /// Great-circle route: solid where flown, dashed for the rest.
-    static let mapRoute = adaptive(0xDF754E, 0xDF754E)
-    /// Airport dots: cream with an orange (`mapRoute`) ring.
-    static let mapAirport = adaptive(0xF6F5EF, 0xF6F5EF)
-    static let mapPlane = adaptive(0x244735, 0xF6F4E7)
+    static let mapRoute = adaptive(0x1C2433, 0xE6E8EC)
+    /// Airport dots: a paper fill with a pearl (`mapAirportRing`) ring.
+    static let mapAirport = adaptive(0xFFFFFF, 0x0E1117)
+    static let mapAirportRing = adaptive(0x8E96A3, 0xB4BAC4)
+    static let mapPlane = adaptive(0x1C2433, 0xF2EEE6)
 
+    /// Status text in its tone.
     static func tone(_ tone: FlightStatusTone) -> Color {
         switch tone {
         case .onTime: return onTime
         case .delayed: return delayed
         case .cancelled: return cancelled
-        case .active: return accent
+        case .active: return active
         case .estimated: return muted
+        case .landed: return ink
         }
     }
 
-    /// Status pill fill (docs/design-brief.md "Flight status" pill container). Estimated is outline-only, so clear.
-    /// `.active` doubles as the tertiary container behind a "NEW" chip.
+    /// The tone's base hue: dots, leading rules, the hero tint.
+    static func toneLine(_ tone: FlightStatusTone) -> Color {
+        switch tone {
+        case .onTime: return onTimeLine
+        case .delayed: return delayedLine
+        case .cancelled: return cancelledLine
+        case .active: return activeLine
+        case .estimated: return outline
+        case .landed: return landedLine
+        }
+    }
+
+    /// Status pill fill: the hue at 14% (light) / 16% (dark) over the surface, precomputed. Estimated is outline-only.
+    /// `.active` doubles as the container behind a "NEW" chip.
     static func pillContainer(_ tone: FlightStatusTone) -> Color {
         switch tone {
         case .onTime: return pillOnTime
@@ -53,28 +90,27 @@ enum FlyColor {
         case .cancelled: return pillCancelled
         case .active: return pillActive
         case .estimated: return .clear
+        case .landed: return highlight
         }
     }
 
-    /// Text on `pillContainer` (each ≥ 6.3:1 per the brief). Estimated uses `muted` on the screen surface.
+    /// Text on `pillContainer` (each at least 4.7:1). Estimated uses `muted` on the screen surface.
     static func pillText(_ tone: FlightStatusTone) -> Color {
         switch tone {
-        case .onTime: return pillOnTimeText
-        case .delayed: return pillDelayedText
-        case .cancelled: return pillCancelledText
-        case .active: return pillActiveText
+        case .onTime: return onTime
+        case .delayed: return delayed
+        case .cancelled: return cancelled
+        case .active: return active
         case .estimated: return muted
+        case .landed: return pillLandedText
         }
     }
 
-    private static let pillOnTime = adaptive(0xDFE7D9, 0x2E4A2B)
-    private static let pillOnTimeText = adaptive(0x2F5A28, 0xDFE7D9)
-    private static let pillDelayed = adaptive(0xEFD9A8, 0x4A3518)
-    private static let pillDelayedText = adaptive(0x6B3D1C, 0xEFD9A8)
-    private static let pillCancelled = adaptive(0xF2BDA3, 0x5C2618)
-    private static let pillCancelledText = adaptive(0x6E2A18, 0xF5D3C2)
-    private static let pillActive = adaptive(0xFBF3EA, 0x4A2516)
-    private static let pillActiveText = adaptive(0x8B422A, 0xFBF3EA)
+    private static let pillOnTime = adaptive(0xE8EFEC, 0x222D30)
+    private static let pillDelayed = adaptive(0xF6EFE4, 0x322D27)
+    private static let pillCancelled = adaptive(0xF4E7E8, 0x30242C)
+    private static let pillActive = adaptive(0xE6EBF2, 0x1F2838)
+    private static let pillLandedText = adaptive(0x1C2433, 0xE6E8EC)
 
     private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         func rgb(_ hex: UInt32) -> UIColor {
@@ -99,27 +135,57 @@ enum Appearance: String, CaseIterable {
     }
 }
 
+/// docs/UI_FRIENDLY_PASS.md 1: one font, the phone's own (SF Pro), through text styles so Dynamic Type works.
+/// Hierarchy comes only from size and weight. No slanted type and no bundled typeface anywhere.
 enum FlyFont {
-    static func serif(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("Instrument Serif", size: size, relativeTo: style)
+    /// The system font at a text style: scales with Dynamic Type. The only way to set type in the app.
+    static func text(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+        .system(style, weight: weight)
     }
 
-    static func serifItalic(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
-        .custom("Instrument Serif", size: size, relativeTo: style).italic()
-    }
+    /// "Delayed", "On time" on a card.
+    static let statusWord = Font.title3.weight(.semibold)
+    /// The status word in list rows and widgets.
+    static let statusWordSmall = Font.headline
+    /// Section captions: sentence case, no letter-spacing.
+    static let caption = Font.footnote.weight(.semibold)
 
+    /// Migration shim: keeps the existing `sans(_:weight:relativeTo:)` call sites compiling. The size is
+    /// ignored; the text style decides it, so Dynamic Type works (open issue U2). New code calls `text(_:weight:)`.
     static func sans(_ size: CGFloat, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
-        .custom("DM Sans", size: size, relativeTo: style).weight(weight)
-    }
-
-    static func numeral(_ size: CGFloat) -> Font {
-        .custom("DM Sans", size: size, relativeTo: .largeTitle).monospacedDigit()
+        .system(style, weight: weight)
     }
 }
 
+/// Big tabular numerals (countdown, gate, belt, hero times) that still follow Dynamic Type; a fixed
+/// `.system(size:)` would not.
+struct FlyNumeral: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let weight: Font.Weight
+
+    init(_ base: CGFloat, weight: Font.Weight) {
+        _size = ScaledMetric(wrappedValue: base, relativeTo: .largeTitle)
+        self.weight = weight
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight).monospacedDigit())
+    }
+}
+
+extension View {
+    func numeralFont(_ base: CGFloat, weight: Font.Weight = .semibold) -> some View {
+        modifier(FlyNumeral(base, weight: weight))
+    }
+}
+
+/// At least 44 x 44 pt, and the whole frame is tappable (on `.plain` / `.borderless` buttons the padding
+/// around the label is otherwise not).
 struct HitTarget: ViewModifier {
     func body(content: Content) -> some View {
-        content.frame(minWidth: 44, minHeight: 44)
+        content
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 

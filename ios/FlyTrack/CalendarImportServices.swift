@@ -159,7 +159,7 @@ final class CalendarImportCenter: ObservableObject {
     }
 
     /// The banner's Track for one entry (section 6.4). Returns Add flight's prefill when the user must pick.
-    /// `upsellsHidden` (crew mode): a full free plan gets the archive wording, never Pro.
+    /// `upsellsHidden` (crew mode): a full free plan gets the "stop tracking one" wording, never Pro.
     func track(_ entry: CalendarPendingFind, upsellsHidden: Bool = false) async -> AddFlightPrefill? {
         guard trackingBannerId == nil else { return nil }
         trackingBannerId = entry.id
@@ -168,7 +168,7 @@ final class CalendarImportCenter: ObservableObject {
         switch status {
         case .trackedNow:
             removePending(entry.id)
-            show(String(localized: "Now tracking \(entry.flight)"))
+            show(String(localized: "Tracking \(entry.flight)"))
             return nil
         case .pickOne, .notFound:
             removePending(entry.id)
@@ -178,9 +178,9 @@ final class CalendarImportCenter: ObservableObject {
         case .offline:
             show(String(localized: "You're offline. Try again."))
         case .trackingLimit:
-            show(String(localized: "You're tracking the most flights allowed. Archive some first."))
+            show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
         case .needsPro where upsellsHidden:
-            show(String(localized: "You're tracking the most flights allowed. Archive some first."))
+            show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
         case .needsPro:
             // Pro tiers: the free plan is full. Not an error: say so and offer the plans.
             show(String(localized: "Free plan is full. Go Pro to track this one."), offersPro: true)

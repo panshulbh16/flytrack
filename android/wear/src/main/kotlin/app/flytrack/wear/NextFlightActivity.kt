@@ -80,8 +80,8 @@ class NextFlightActivity : Activity(), DataClient.OnDataChangedListener {
                 route.text = flight.route
                 status.show(flight.statusText)
                 status.setTextColor(flight.tone.argb)
-                // The offline estimate reads in italics, like "Estimated (offline)" on the phone.
-                status.typeface = Typeface.create(Typeface.DEFAULT, if (flight.estimated) Typeface.ITALIC else Typeface.NORMAL)
+                // One plain face: an offline estimate is said by its words ("Expected"), never by italics.
+                status.typeface = Typeface.DEFAULT
                 time.show(flight.whenText)
                 gate.show(flight.gateText)
             }

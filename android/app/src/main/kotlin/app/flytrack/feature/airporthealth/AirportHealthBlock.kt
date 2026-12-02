@@ -165,7 +165,7 @@ private fun HealthTeaser() {
             Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.billing_badge_pro).uppercase(), style = FlyTrackTheme.type.caption)
+                Text(stringResource(R.string.billing_badge_pro), style = FlyTrackTheme.type.caption)
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(R.string.airporthealth_teaser_title), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))

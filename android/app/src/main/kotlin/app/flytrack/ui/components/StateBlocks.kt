@@ -36,6 +36,8 @@ private fun StateBlock(
     actionLabel: String?,
     onAction: (() -> Unit)?,
     modifier: Modifier,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
@@ -70,10 +72,17 @@ private fun StateBlock(
             Spacer(Modifier.height(24.dp))
             PrimaryButton(text = actionLabel, onClick = onAction)
         }
+        if (secondaryLabel != null && onSecondary != null) {
+            Spacer(Modifier.height(8.dp))
+            SecondaryButton(text = secondaryLabel, onClick = onSecondary)
+        }
     }
 }
 
-/** "Nothing here yet" block with an optional call to action. */
+/**
+ * "Nothing here yet" block. Every empty state says what to do next with one [actionLabel] button
+ * (docs/UI_FRIENDLY_PASS.md section 6); a [secondaryLabel] is allowed only where two ways out are equal.
+ */
 @Composable
 fun EmptyState(
     title: String,
@@ -82,16 +91,22 @@ fun EmptyState(
     icon: Painter? = painterResource(R.drawable.ic_plane),
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
 ) {
-    StateBlock(title, message, icon, actionLabel, onAction, modifier)
+    StateBlock(title, message, icon, actionLabel, onAction, modifier, secondaryLabel, onSecondary)
 }
 
-/** "Something went wrong" block. Announced by TalkBack when it appears. Shows "Try again" when [onRetry] is given. */
+/**
+ * "Something went wrong" block. Announced by TalkBack when it appears. Says what happened ([title]),
+ * what to do ([message], a generic "try again in a minute" by default) and shows "Try again" when
+ * [onRetry] is given.
+ */
 @Composable
 fun ErrorState(
     title: String,
     modifier: Modifier = Modifier,
-    message: String? = null,
+    message: String? = stringResource(R.string.state_error_message),
     icon: Painter? = painterResource(R.drawable.ic_warning),
     retryLabel: String = stringResource(R.string.action_retry),
     onRetry: (() -> Unit)? = null,

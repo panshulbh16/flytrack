@@ -7,27 +7,94 @@ import SwiftUI
 
 // MARK: - surfaces
 
-extension View {
-    /// A raised card: `paperRaised`, 10 pt corners (brief "Shapes"), a decorative hairline border.
-    func flyCard(padding: CGFloat = 16) -> some View {
-        self
+/// The one card style (docs/UI_LIVELY_SPEC.md 2.3): 14 pt corners, a 1 pt hairline, and in light mode a soft midnight
+/// shadow. Dark mode has no shadows: the surface steps up from the paper instead.
+private struct FlyCardStyle: ViewModifier {
+    var padding: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.outlineVariant, lineWidth: 1))
+            .background(FlyColor.paperRaised, in: .rect(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(FlyColor.outlineVariant, lineWidth: 1))
+            .shadow(color: shadowColor.opacity(colorScheme == .dark ? 0 : 0.04), radius: 8, y: 2)
     }
 }
 
-/// 11 pt uppercase caption with +1.2 tracking ("UPCOMING", "DEPARTURE"). Terracotta text by default.
+/// The hero: 20 pt corners, 20 pt padding, a deeper shadow in light mode, and a quiet phase tint. Active and delayed
+/// blend 5% of their hue into the card; landed sits on pearl; active, delayed and cancelled add a 3 pt leading rule in
+/// their hue. The status word stays the non-colour cue.
+private struct HeroCardStyle: ViewModifier {
+    var tint: FlightStatusTone?
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20)
+        content
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    shape.fill(FlyColor.paperRaised)
+                    if let wash { shape.fill(wash) }
+                }
+            }
+            .overlay(alignment: .leading) {
+                if let rule {
+                    Rectangle().fill(rule).frame(width: 3).padding(.vertical, 20).accessibilityHidden(true)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.stroke(FlyColor.outlineVariant, lineWidth: 1))
+            .shadow(color: shadowColor.opacity(colorScheme == .dark ? 0 : 0.08), radius: 18, y: 8)
+    }
+
+    private var wash: Color? {
+        switch tint {
+        case .active?, .delayed?: FlyColor.toneLine(tint ?? .active).opacity(0.05)
+        case .landed?: FlyColor.highlight.opacity(0.5)
+        default: nil
+        }
+    }
+
+    private var rule: Color? {
+        switch tint {
+        case .active?, .delayed?, .cancelled?: FlyColor.toneLine(tint ?? .active)
+        default: nil
+        }
+    }
+}
+
+/// Midnight #1C2433, the shadow colour in light mode.
+private let shadowColor = Color(red: 0x1C / 255, green: 0x24 / 255, blue: 0x33 / 255)
+
+extension View {
+    /// A raised card: `paperRaised`, 14 pt corners, a decorative hairline, a soft shadow in light mode.
+    func flyCard(padding: CGFloat = 16) -> some View {
+        modifier(FlyCardStyle(padding: padding))
+    }
+
+    /// The one hero card per screen, tinted for its phase (nil = plain).
+    func heroCard(tint: FlightStatusTone?) -> some View {
+        modifier(HeroCardStyle(tint: tint))
+    }
+}
+
+/// The language the app runs in (English), for weekday and month names ("Thu, 10 Dec"). Clock times stay ASCII.
+var appLocale: Locale {
+    Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+}
+
+/// Section caption in sentence case, footnote semibold, no letter-spacing ("Later", "Departure"). Slate by default.
 struct FlyCaption: View {
     var text: String
     var color: Color = FlyColor.accent
 
     var body: some View {
         Text(text)
-            .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-            .textCase(.uppercase)
-            .tracking(1.2)
+            .font(FlyFont.caption)
             .foregroundStyle(color)
             .accessibilityAddTraits(.isHeader)
     }
@@ -42,20 +109,44 @@ struct Hairline: View {
     }
 }
 
-/// The brief's 44 pt circle with a 1 pt terracotta ring around the plane. Decorative: the status word carries the
-/// meaning.
+/// A 44 pt circle around the plane, aware of the phase: a pearl ring before the day, the active hue's tint from
+/// check-in to the air (tilted for take-off in the air), pearl fill once landed, and no ring for past flights.
+/// Decorative: the status word carries the meaning.
 struct PlaneBadge: View {
     var phase: FlightPhase
+    var isPast = false
 
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: 18, weight: .regular))
-            .foregroundStyle(FlyColor.primary)
-            // SF `airplane` points east; tilt it up like the brief's plane.
-            .rotationEffect(.degrees(symbol == "airplane" ? -45 : 0))
+            .foregroundStyle(isPast ? FlyColor.muted : glyph)
+            // SF `airplane` points east; tilt it up (more steeply in the air).
+            .rotationEffect(.degrees(symbol == "airplane" ? (phase == .inAir ? -65 : -45) : 0))
             .frame(width: 44, height: 44)
-            .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1))
+            .background(isPast ? Color.clear : fill, in: Circle())
+            .overlay(Circle().stroke(isPast ? Color.clear : ring, lineWidth: 1))
             .accessibilityHidden(true)
+    }
+
+    private var isActive: Bool { phase == .checkIn || phase == .boarding || phase == .inAir }
+
+    private var glyph: Color {
+        switch phase {
+        case .cancelled, .diverted: FlyColor.cancelled
+        default: isActive ? FlyColor.active : FlyColor.ink
+        }
+    }
+
+    private var fill: Color {
+        if isActive { return FlyColor.pillContainer(.active) }
+        if phase == .landed { return FlyColor.highlight }
+        return .clear
+    }
+
+    private var ring: Color {
+        if isActive { return FlyColor.activeLine }
+        if phase == .cancelled || phase == .diverted { return FlyColor.cancelledLine }
+        return FlyColor.highlight
     }
 
     private var symbol: String {
@@ -74,8 +165,8 @@ struct StatusPill: View {
 
     var body: some View {
         Text(text)
-            // Brief: "Estimated (offline)" is outline style with an italic serif label.
-            .font(tone == .estimated ? FlyFont.serifItalic(16, relativeTo: .footnote) : FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+            // "Expected" is said by the word, not the style: one font for every tone (docs/UI_FRIENDLY_PASS.md 1.3).
+            .font(FlyFont.text(.footnote, weight: .medium))
             .foregroundStyle(FlyColor.pillText(tone))
             .contentTransition(.opacity)
             .padding(.horizontal, 12)
@@ -101,19 +192,17 @@ struct InfoChip: View {
             if isNew {
                 Text(String(localized: "New"))
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .textCase(.uppercase)
-                    .tracking(1.2)
             }
         }
         .foregroundStyle(isNew ? FlyColor.pillText(.active) : FlyColor.ink)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(isNew ? FlyColor.pillContainer(.active) : Color.clear, in: Capsule())
-        .overlay(Capsule().stroke(isNew ? FlyColor.accent : FlyColor.outline, lineWidth: 1))
+        .overlay(Capsule().stroke(isNew ? FlyColor.activeLine : FlyColor.outline, lineWidth: 1))
         .contentTransition(.opacity)
         .motionAnimation(FlyMotion.standard, value: text)
         .motionAnimation(FlyMotion.standard, value: isNew)
-        // A gate or belt that was just announced glows once in terracotta.
+        // A gate or belt that was just announced glows once in pearl.
         .highlightOnChange(of: text, isActive: isNew, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isNew ? String(localized: "\(text), just announced") : text)
@@ -209,6 +298,109 @@ struct RouteProgressLine: View {
     }
 }
 
+/// The hero's route (docs/UI_LIVELY_SPEC.md 5.3): a quadratic arc between two airport rings, solid midnight where
+/// flown, dashed pearl for the rest, and the plane on the curve turned to its tangent. Before departure the plane
+/// waits at the origin. Only the plane moves, with the critically damped spring (instant with Reduce Motion).
+/// Decorative: the times row and the countdown say the same in words.
+struct RouteArc: View {
+    var progress: Double
+    var depCode: String
+    var arrCode: String
+    var height: CGFloat = 48
+    var showsCodes = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drawn: Double?
+
+    var body: some View {
+        let target = min(1, max(0, progress))
+        let shown = drawn ?? target
+        VStack(spacing: 4) {
+            GeometryReader { geo in
+                let ring = RouteArcShape.ring
+                let (start, control, end) = RouteArcShape.points(in: CGRect(origin: .zero, size: geo.size))
+                ZStack(alignment: .topLeading) {
+                    RouteArcShape()
+                        .stroke(FlyColor.accentLine, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+                    // `trim` animates with the spring, so the flown line grows along the curve.
+                    RouteArcShape()
+                        .trim(from: 0, to: shown)
+                        .stroke(FlyColor.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    airportRing(ring).position(start)
+                    airportRing(ring).position(end)
+                    let point = quadPoint(start, control, end, shown)
+                    let tangent = quadTangent(start, control, end, shown)
+                    Image(systemName: "airplane")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(FlyColor.ink)
+                        .rotationEffect(.radians(atan2(tangent.y, tangent.x)))
+                        .background(Circle().fill(FlyColor.paperRaised).frame(width: 22, height: 22))
+                        .position(point)
+                }
+            }
+            .frame(height: height)
+            if showsCodes {
+                HStack {
+                    Text(verbatim: depCode)
+                    Spacer()
+                    Text(verbatim: arrCode)
+                }
+                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+                .foregroundStyle(FlyColor.muted)
+            }
+        }
+        .onAppear { if drawn == nil { drawn = target } }
+        .onChange(of: target) { _, new in
+            if reduceMotion {
+                drawn = new
+            } else {
+                withAnimation(FlyMotion.spring) { drawn = new }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func airportRing(_ size: CGFloat) -> some View {
+        Circle()
+            .fill(FlyColor.paperRaised)
+            .overlay(Circle().stroke(FlyColor.accentLine, lineWidth: 1.5))
+            .frame(width: size, height: size)
+    }
+
+    private func quadPoint(_ p0: CGPoint, _ p1: CGPoint, _ p2: CGPoint, _ t: Double) -> CGPoint {
+        let t = CGFloat(t)
+        let u = 1 - t
+        return CGPoint(x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y)
+    }
+
+    private func quadTangent(_ p0: CGPoint, _ p1: CGPoint, _ p2: CGPoint, _ t: Double) -> CGPoint {
+        let t = CGFloat(t)
+        return CGPoint(x: 2 * (1 - t) * (p1.x - p0.x) + 2 * t * (p2.x - p1.x), y: 2 * (1 - t) * (p1.y - p0.y) + 2 * t * (p2.y - p1.y))
+    }
+}
+
+/// The arc of `RouteArc`: from the left ring to the right ring, the control point 28% of the width above the chord.
+struct RouteArcShape: Shape {
+    static let ring: CGFloat = 8
+
+    static func points(in rect: CGRect) -> (CGPoint, CGPoint, CGPoint) {
+        let start = CGPoint(x: rect.minX + ring / 2 + 1, y: rect.maxY - ring / 2 - 1)
+        let end = CGPoint(x: rect.maxX - ring / 2 - 1, y: start.y)
+        // 28% of the width above the chord, but the arc's peak (half the control offset) stays inside the frame:
+        // on a wide card (large phones, iPad, landscape) the plane would otherwise ride up into the numeral above.
+        let lift = min(rect.width * 0.28, max(0, 2 * (start.y - rect.minY - 2)))
+        let control = CGPoint(x: rect.midX, y: start.y - lift)
+        return (start, control, end)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let (start, control, end) = Self.points(in: rect)
+        var path = Path()
+        path.move(to: start)
+        path.addQuadCurve(to: end, control: control)
+        return path
+    }
+}
+
 /// One end of a flight: code caption, the big airport-local time (+1 for the next day), the struck-through old
 /// time when it moved, and how sure the time is.
 struct TimeColumn: View {
@@ -224,12 +416,11 @@ struct TimeColumn: View {
             if showsCode {
                 Text(verbatim: code)
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                    .tracking(1.2)
                     .foregroundStyle(FlyColor.muted)
             }
             HStack(alignment: .top, spacing: 2) {
                 Text(verbatim: time?.time ?? "--:--")
-                    .font(FlyFont.numeral(numeralSize))
+                    .numeralFont(numeralSize)
                     .tracking(-1)
                     .foregroundStyle(time == nil ? FlyColor.muted : FlyColor.ink)
                     .lineLimit(1)
@@ -310,7 +501,7 @@ struct FlightTimesRow: View {
 
 // MARK: - flight list
 
-/// Italic serif status word in its tone, the plain-language line, and the short countdown in terracotta.
+/// The status word (semibold system font) in its tone, the plain-language line, and the short countdown in dusk blue.
 struct FlightStatusBlock: View {
     var card: FlightCard
     var wordSize: CGFloat = 26
@@ -319,7 +510,7 @@ struct FlightStatusBlock: View {
         VStack(alignment: .leading, spacing: 2) {
             // A status change cross-fades the word and its colour; the countdown's digits roll.
             Text(statusWord(card.statusWord))
-                .font(FlyFont.serifItalic(wordSize, relativeTo: .title2))
+                .font(wordSize >= 22 ? FlyFont.statusWord : FlyFont.statusWordSmall)
                 .foregroundStyle(FlyColor.tone(card.tone))
                 .contentTransition(.opacity)
                 .motionAnimation(FlyMotion.standard, value: card.statusWord)
@@ -333,60 +524,12 @@ struct FlightStatusBlock: View {
             if let countdown = countdownSentence(card.countdown) {
                 Text(countdown)
                     .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
-                    .foregroundStyle(FlyColor.accent)
+                    .foregroundStyle(FlyColor.active)
                     .monospacedDigit()
                     .rollingDigits(value: countdown)
                     .padding(.top, 2)
             }
         }
-    }
-}
-
-/// The hero card at the top of the list: "IN THE AIR · LANDS IN 36 MIN", the route in serif, the progress line.
-struct NextFlightCard: View {
-    var next: NextFlight
-    var open: () -> Void
-
-    var body: some View {
-        let card = next.card
-        Button(action: open) {
-            VStack(alignment: .leading, spacing: 0) {
-                // "Lands in 36 min" → "35 min": the caption's digits roll.
-                FlyCaption(text: nextCaption(next.countdown))
-                    .monospacedDigit()
-                    .rollingDigits(value: next.countdown)
-                Text(String(localized: "\(card.depCity) to \(card.arrCity)"))
-                    .font(FlyFont.serif(30, relativeTo: .title))
-                    .foregroundStyle(FlyColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 6)
-                Text(verbatim: ([card.designator, flightDateText(card.departureDate, card.departureDay), card.departure?.time] as [String?])
-                    .compactMap { $0 }
-                    .joined(separator: " · "))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-                    .foregroundStyle(FlyColor.muted)
-                    .monospacedDigit()
-                    .rollingDigits(value: card.departure?.time)
-                    .padding(.top, 4)
-                if let progress = card.progress {
-                    RouteProgressLine(progress: progress, depCode: card.depCode, arrCode: card.arrCode, source: card.progressSource)
-                        .padding(.top, 14)
-                }
-                StatusPill(text: statusWord(card.statusWord), tone: card.tone)
-                    .padding(.top, 12)
-            }
-            .flyCard()
-            .contentShape(.rect(cornerRadius: 10))
-        }
-        .buttonStyle(PressableCardStyle())
-        .accessibilityLabel([
-            nextCaption(next.countdown),
-            card.designator,
-            String(localized: "\(card.depCity) to \(card.arrCity)"),
-            flightDateText(card.departureDate, card.departureDay),
-            statusWord(card.statusWord),
-        ].joined(separator: ", "))
-        .accessibilityValue(card.progress.map { String(localized: "\(Int(($0 * 100).rounded())) percent flown") } ?? "")
     }
 }
 
@@ -437,7 +580,7 @@ struct FlightCardView: View {
                 }
             }
             .flyCard()
-            .contentShape(.rect(cornerRadius: 10))
+            .contentShape(.rect(cornerRadius: 14))
         }
         .buttonStyle(PressableCardStyle())
         .accessibilityLabel(spokenCard(card))
@@ -554,7 +697,7 @@ struct SearchResultCard: View {
             }
             HStack(alignment: .center) {
                 Text(statusWord(card.statusWord))
-                    .font(FlyFont.serifItalic(24, relativeTo: .title3))
+                    .font(FlyFont.text(.title2, weight: .semibold))
                     .foregroundStyle(FlyColor.tone(card.tone))
                 Spacer(minLength: 8)
                 Button(action: action) {
@@ -691,7 +834,7 @@ struct LegCard: View {
     private var place: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: end.code)
-                .font(FlyFont.numeral(30))
+                .numeralFont(30)
                 .foregroundStyle(FlyColor.ink)
                 .accessibilityLabel(Text(verbatim: "\(title) \(end.city), \(end.code)"))
             Text(verbatim: end.city)
@@ -725,8 +868,6 @@ struct InfoCell: View {
                 if info.isNew, info.value != nil {
                     Text(String(localized: "New"))
                         .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                        .textCase(.uppercase)
-                        .tracking(1.2)
                         .foregroundStyle(FlyColor.pillText(.active))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -735,7 +876,7 @@ struct InfoCell: View {
                 }
             }
             .motionAnimation(FlyMotion.standard, value: info)
-            // Just announced: the value glows once in terracotta.
+            // Just announced: the value glows once in pearl.
             .highlightOnChange(
                 of: info.value, isActive: info.isNew && info.value != nil, in: RoundedRectangle(cornerRadius: 6), outset: 4
             )
@@ -887,15 +1028,6 @@ func countdownSentence(_ countdown: Countdown?) -> String? {
     }
 }
 
-/// "In the air · Lands in 36 min" / "Next takeoff · in 3 days" (shown uppercase).
-func nextCaption(_ countdown: Countdown) -> String {
-    switch countdown {
-    case .departs(let time): "\(String(localized: "Next takeoff")) · \(relative(time))"
-    case .departsOn(let day): "\(String(localized: "Next takeoff")) · \(dayText(day))"
-    case .lands(let time): "\(String(localized: "In the air")) · \(String(localized: "Lands \(relative(time))"))"
-    }
-}
-
 /// "Today · Wed, 25 Nov" for the three nearest days, else "Wed, 25 Nov".
 func flightDateText(_ date: LocalDate, _ day: RelativeDay) -> String {
     let formatted = FlightTimeFormat.weekdayDayMonth(date)
@@ -922,8 +1054,8 @@ func updatedText(_ updatedAt: Date, asOf: Date) -> String {
 /// How sure a headline time is, in travellers' words.
 func timeKindText(_ kind: TimeKind, isDeparture: Bool) -> String {
     switch kind {
-    case .scheduled: String(localized: "Scheduled")
-    case .estimated: String(localized: "Estimated")
+    case .scheduled: String(localized: "Planned")
+    case .estimated: String(localized: "Expected")
     case .actual: isDeparture ? String(localized: "Departed") : String(localized: "Landed")
     }
 }

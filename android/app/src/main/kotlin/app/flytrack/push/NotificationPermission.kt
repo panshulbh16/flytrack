@@ -43,11 +43,13 @@ import javax.inject.Inject
 
 /**
  * Asks for notification permission once, and afterwards points at system settings when alerts
- * are blocked. Hosted on the flights screen.
+ * are blocked. Hosted on the flights screen. While [suppressed] (the first-run tour is open or about
+ * to open) the ask waits: the tour's alerts card is its primer.
  */
 @Composable
 fun NotificationPermissionPrompt(
     viewModel: NotificationPermissionViewModel = hiltViewModel(),
+    suppressed: Boolean = false,
 ) {
     val asked by viewModel.asked.collectAsStateWithLifecycle()
     val health by viewModel.health.collectAsStateWithLifecycle()
@@ -64,7 +66,7 @@ fun NotificationPermissionPrompt(
         viewModel.refresh()
     }
 
-    val showRationale = asked == false && shouldShowNotificationRationale(
+    val showRationale = !suppressed && asked == false && shouldShowNotificationRationale(
         sdkInt = Build.VERSION.SDK_INT,
         runtimeGranted = runtimeGranted,
         alreadyAsked = false,

@@ -43,13 +43,12 @@ fun ShareFlightBlock(isSharing: Boolean, onShare: () -> Unit, modifier: Modifier
 @Composable
 fun ShareFlightEffect(request: ShareRequest?, onHandled: (ShareRequest) -> Unit) {
     val context = LocalContext.current
-    val hinglish = stringResource(R.string.share_text_hinglish)
     val english = stringResource(R.string.share_text_english)
     val chooserTitle = stringResource(R.string.share_chooser_title)
     LaunchedEffect(request) {
         if (request == null) return@LaunchedEffect
         val flight = request.flight
-        val text = shareMessage(hinglish, english, flight, request.url)
+        val text = shareMessage(english, flight, request.url)
         val subject = context.getString(R.string.share_subject, "${flight.carrierIata} ${flight.flightNumber}")
         if (!shareFlightText(context, text, subject, chooserTitle, request.target)) {
             Toast.makeText(context, R.string.share_message_no_app, Toast.LENGTH_LONG).show()

@@ -65,6 +65,12 @@ fun Flight.toCardUiModel(now: Instant, newFields: Set<FlightField> = emptySet())
         progressArrival = progressFix?.arrival,
         updatedAt = listOfNotNull(lastPolledAt, updatedAt).maxOrNull(),
         asOf = now,
+        arrivalMoment = arrivalMoment(now, newFields),
+        depGate = valueOf(FlightField.DEP_GATE),
+        arrGate = valueOf(FlightField.ARR_GATE),
+        departureAt = bestDep?.instant,
+        arrivalAt = bestArr?.instant,
+        arrTz = arrTz,
     )
 }
 
@@ -88,7 +94,9 @@ private fun Flight.statusWord(departure: Punctuality): FlightStatusWord = when {
 }
 
 /**
- * The model's tone, with two exceptions so the colour never contradicts the words next to it:
+ * The model's tone, with three exceptions so the colour never contradicts the words next to it.
+ * A landed flight (not cancelled or diverted) gets the calm "landed" tone; its words still say how late it was.
+ * The other two:
  * in the air the arrival estimate decides once one exists (a flight that left late but will land
  * on time is not "delayed"), and a flight with an estimate is not "schedule only" just because
  * the provider sent no status.
@@ -99,6 +107,7 @@ private fun Flight.cardTone(): FlightStatusTone {
     return when {
         phase == FlightPhase.IN_AIR && arrivalDelay != null ->
             if (arrivalDelay >= DELAY_THRESHOLD_MINUTES) FlightStatusTone.DELAYED else FlightStatusTone.ACTIVE
+        phase == FlightPhase.LANDED -> FlightStatusTone.LANDED
         tone == FlightStatusTone.ESTIMATED && departureDelayMinutes != null -> FlightStatusTone.ON_TIME
         else -> tone
     }

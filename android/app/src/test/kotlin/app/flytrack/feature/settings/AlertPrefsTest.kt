@@ -1,6 +1,5 @@
 package app.flytrack.feature.settings
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.flytrack.core.result.AuthResult
 import app.flytrack.data.remote.AlertPrefsDto
 import app.flytrack.data.remote.BackendException
@@ -21,7 +20,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 import java.time.LocalTime
@@ -29,26 +27,15 @@ import java.time.LocalTime
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlertPrefsTest {
     @get:Rule val main = MainDispatcherRule()
-    @get:Rule val folder = TemporaryFolder()
 
     private val scope = TestScope()
     private val api = FakeTravelApi()
     private val auth = FakeAuthRepository()
     private val device = object : DeviceLocale {
-        override var language = "en"
         override var timeZone = "Asia/Dubai"
     }
 
-    private fun repo(file: File = File(folder.root, "prefs.preferences_pb")) = SupabaseAlertPrefsRepository(
-        api,
-        auth,
-        PreferenceDataStoreFactory.create(scope = scope.backgroundScope + UnconfinedTestDispatcher(scope.testScheduler)) { file },
-        device,
-        UnconfinedTestDispatcher(scope.testScheduler),
-    )
-
-    private operator fun kotlinx.coroutines.CoroutineScope.plus(context: kotlin.coroutines.CoroutineContext) =
-        kotlinx.coroutines.CoroutineScope(coroutineContext + context)
+    private fun repo() = SupabaseAlertPrefsRepository(api, auth, device, UnconfinedTestDispatcher(scope.testScheduler))
 
     // ---- pure helpers -------------------------------------------------------------------------
 
@@ -64,23 +51,11 @@ class AlertPrefsTest {
     }
 
     @Test
-    fun `alert language defaults to Hindi only on a Hindi phone`() {
-        assertEquals(AlertLanguage.HI, defaultAlertLanguage("hi"))
-        assertEquals(AlertLanguage.HI, defaultAlertLanguage("hi-IN"))
-        assertEquals(AlertLanguage.HI, defaultAlertLanguage("hi_IN"))
-        assertEquals(AlertLanguage.EN, defaultAlertLanguage("en"))
-        assertEquals(AlertLanguage.EN, defaultAlertLanguage("mr"))
-        assertEquals(AlertLanguage.EN, defaultAlertLanguage(null))
-        assertEquals(listOf("en", "hi", "hinglish"), AlertLanguage.entries.map { it.wire })
-        assertEquals(AlertLanguage.EN, AlertLanguage.fromWire("tamil"))
-    }
-
-    @Test
     fun `the server row maps to prefs with the contract defaults`() {
         assertEquals(AlertPrefs(), AlertPrefsDto().toAlertPrefs())
         assertEquals(
-            AlertPrefs(true, LocalTime.of(22, 30), LocalTime.of(6, 0), "Europe/London", AlertLanguage.HINGLISH),
-            AlertPrefsDto(true, "22:30:00", "06:00:00", "Europe/London", "hinglish").toAlertPrefs(),
+            AlertPrefs(true, LocalTime.of(22, 30), LocalTime.of(6, 0), "Europe/London"),
+            AlertPrefsDto(true, "22:30:00", "06:00:00", "Europe/London").toAlertPrefs(),
         )
     }
 
@@ -97,10 +72,6 @@ class AlertPrefsTest {
         assertEquals(
             buildJsonObject { put("quiet_end", "06:45"); put("quiet_tz", "Asia/Kolkata") },
             alertPrefsPatch(AlertPrefsChange.QuietEnd(LocalTime.of(6, 45)), "Asia/Kolkata"),
-        )
-        assertEquals(
-            buildJsonObject { put("alert_language", "hinglish") },
-            alertPrefsPatch(AlertPrefsChange.Language(AlertLanguage.HINGLISH), "Asia/Kolkata"),
         )
     }
 
@@ -160,11 +131,10 @@ class AlertPrefsTest {
             AlertPrefsChange.QuietHoursEnabled(true),
             AlertPrefsChange.QuietStart(LocalTime.NOON),
             AlertPrefsChange.QuietEnd(LocalTime.NOON),
-            AlertPrefsChange.Language(AlertLanguage.HI),
         ).flatMap { alertPrefsPatch(it, "Asia/Kolkata").keys }.toSet()
         assertTrue("not granted: ${written - granted}", granted.containsAll(written))
-        val checked = Regex("""alert_language in \(([^)]*)\)""").find(sql)!!.groupValues[1]
-        assertEquals(AlertLanguage.entries.map { it.wire }, Regex("'([^']+)'").findAll(checked).map { it.groupValues[1] }.toList())
+        // Alerts are English only: the app no longer writes the language column.
+        assertFalse("alert_language" in written)
     }
 
     // ---- repository ---------------------------------------------------------------------------
@@ -189,52 +159,12 @@ class AlertPrefsTest {
         val repo = repo()
         repo.refresh()
         api.updateFailure = BackendException.Network(IOException("down"))
-        assertEquals(AlertPrefsResult.Offline, repo.update(AlertPrefsChange.Language(AlertLanguage.HI)))
-        assertEquals(AlertLanguage.EN, repo.prefs.value!!.language)
+        assertEquals(AlertPrefsResult.Offline, repo.update(AlertPrefsChange.QuietStart(LocalTime.of(21, 0))))
+        assertEquals(LocalTime.of(23, 0), repo.prefs.value!!.quietStart)
 
         auth.nextResult = AuthResult.NotConfigured
         assertEquals(AlertPrefsResult.NotConfigured, repo.update(AlertPrefsChange.QuietHoursEnabled(true)))
         assertFalse(repo.prefs.value!!.quietHoursEnabled)
-    }
-
-    @Test
-    fun `a Hindi phone switches the untouched default to Hindi, once`() = scope.runTest {
-        device.language = "hi"
-        val repo = repo()
-        repo.applyDefaultLanguageOnce(TestData.USER_ID)
-        assertEquals("hi", api.prefsRow!!.alertLanguage)
-        assertEquals(AlertLanguage.HI, repo.prefs.value!!.language)
-
-        // The user picks English later: a new sign-in must not undo it.
-        api.prefsRow = api.prefsRow!!.copy(alertLanguage = "en")
-        api.calls.clear()
-        repo.applyDefaultLanguageOnce(TestData.USER_ID)
-        assertEquals("en", api.prefsRow!!.alertLanguage)
-        assertTrue("already applied: no request at all", api.calls.isEmpty())
-    }
-
-    @Test
-    fun `a choice made elsewhere wins over the phone language`() = scope.runTest {
-        device.language = "hi"
-        api.prefsRow = AlertPrefsDto(alertLanguage = "hinglish")
-        repo().applyDefaultLanguageOnce(TestData.USER_ID)
-        assertEquals("hinglish", api.prefsRow!!.alertLanguage)
-        assertTrue(api.patches.isEmpty())
-    }
-
-    @Test
-    fun `an English phone never writes, and an offline attempt is retried next time`() = scope.runTest {
-        val repo = repo()
-        repo.applyDefaultLanguageOnce(TestData.USER_ID)
-        assertTrue(api.patches.isEmpty())
-
-        device.language = "hi"
-        val other = "other-user"
-        api.failure = BackendException.Network(IOException("down"))
-        repo.applyDefaultLanguageOnce(other)
-        api.failure = null
-        repo.applyDefaultLanguageOnce(other)
-        assertEquals("hi", api.prefsRow!!.alertLanguage)
     }
 
     @Test
@@ -244,7 +174,7 @@ class AlertPrefsTest {
         val vm = AlertPrefsViewModel(repo)
         assertEquals(AlertPrefsProblem.OFFLINE, vm.uiState.value.problem)
         assertFalse(vm.uiState.value.editable)
-        vm.setLanguage(AlertLanguage.HI) // ignored while nothing is loaded
+        vm.setQuietHoursEnabled(true) // ignored while nothing is loaded
         assertTrue(api.patches.isEmpty())
 
         api.failure = null

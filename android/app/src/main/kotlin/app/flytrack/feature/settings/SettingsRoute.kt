@@ -1,7 +1,17 @@
 package app.flytrack.feature.settings
 
+import android.Manifest
 import android.app.Activity
-import androidx.compose.foundation.clickable
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import app.flytrack.feature.billing.ui.LocalCrewMode
+import app.flytrack.feature.billing.ui.LocalProState
+import app.flytrack.feature.calendarimport.CalendarImportStore
+import app.flytrack.feature.friends.ForwardingSettingsRow
+import app.flytrack.feature.friends.FriendsSettingsRow
+import app.flytrack.feature.social.SocialSettingsPart
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +33,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.BuildConfig
 import app.flytrack.R
+import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.core.push.PushContract
 import app.flytrack.data.repo.Appearance
 import app.flytrack.feature.billing.ui.ProSettingsSection
@@ -49,7 +63,6 @@ import app.flytrack.feature.gift.GiftSettingsRows
 import app.flytrack.feature.radar.PlanesNearMeRow
 import app.flytrack.feature.tripit.TripItSettingsSection
 import app.flytrack.feature.social.SocialSettingsSection
-import app.flytrack.feature.friends.Wave2SettingsRows
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.flights.presentation.AlertToggleUiModel
 import app.flytrack.push.ChannelHealth
@@ -69,19 +82,35 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.launch
 
-/** Entry point of the settings screen (account, notifications, privacy opt-ins). */
+/**
+ * Entry point of Settings. [page] null = the short top level (profile, six subcategories, version); otherwise one
+ * subcategory screen (docs/UI_LIVELY_SPEC.md 7.3). Every option of the old single list lives in exactly one page.
+ */
 @Composable
-fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val requester = remember(context) {
-        EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java).googleSignIn()
-    }
+    val entryPoint = remember(context) { EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java) }
+    val requester = remember(entryPoint) { entryPoint.googleSignIn() }
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     val navigator = LocalAppNavigator.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshHealth() }
+
+    // Top-level summaries: only what the phone already holds (no network calls from here).
+    val quiet by entryPoint.alertPrefs().prefs.collectAsStateWithLifecycle()
+    val pickup by entryPoint.calendarImportStore().state.collectAsStateWithLifecycle(initialValue = null)
+    val calendarGranted = remember(context) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    }
+    val summary = SettingsTopSummary(
+        isPro = LocalProState.current.isPro,
+        quietFrom = quiet?.takeIf { it.quietHoursEnabled }?.quietStart?.let { QUIET_FORMAT.format(it) },
+        quietUntil = quiet?.takeIf { it.quietHoursEnabled }?.quietEnd?.let { QUIET_FORMAT.format(it) },
+        calendarAutoCheck = calendarGranted && pickup?.autoPickup == true,
+        crewMode = LocalCrewMode.current,
+    )
 
     SettingsScreen(
         state = state,
@@ -105,38 +134,44 @@ fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMod
         onGmailAutoCheck = viewModel::setGmailAutoCheck,
         onReconnectGmail = navigator::openGmailImport,
         onDisconnectGmail = viewModel::disconnectGmail,
+        page = page,
+        onOpenPage = { navigator.openSettingsPage(it.route) },
+        summary = summary,
         proSection = { ProSettingsSection() },
-        travelSection = {
-            PassportSettingsEntry()
-            // P2 wave 2: Friends and Import by email rows, then the calendar feed.
-            Wave2SettingsRows()
-            // P3: Family sharing, Passport sharing and crew mode.
-            SocialSettingsSection()
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            CalendarSettingsSection()
-            // Calendar import v2: auto-pickup, last check, "Scan again".
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            CalendarImportSettingsSection()
-            // P4: TripIt sync, planes near me, gift codes.
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            TripItSettingsSection()
-            PlanesNearMeRow()
-            GiftSettingsRows()
-        },
+        giftSection = { GiftSettingsRows() },
         alertExtrasSection = { AlertPrefsSection() },
+        importsSection = {
+            // Calendar import v2: auto-pickup, last check, "Scan again"; then the calendar feed.
+            SettingsGroup(null) { CalendarImportSettingsSection() }
+            SettingsGroup(null) { CalendarSettingsSection() }
+            // P2 wave 2: Import by email (Pro).
+            SettingsGroup(null) { ForwardingSettingsRow() }
+            // P4: TripIt sync.
+            SettingsGroup(null) { TripItSettingsSection() }
+        },
+        privacySection = {
+            SettingsGroup(null) {
+                FriendsSettingsRow()
+                // P3: Family sharing and Passport sharing.
+                SocialSettingsSection(part = SocialSettingsPart.SHARING)
+            }
+            SettingsGroup(null) { PassportSettingsEntry() }
+        },
+        travelSection = {
+            SettingsGroup(null) { SocialSettingsSection(part = SocialSettingsPart.CREW) }
+            SettingsGroup(null) { PlanesNearMeRow() }
+        },
     )
 }
+
+private val QUIET_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface SettingsEntryPoint {
     fun googleSignIn(): GoogleIdTokenRequester
+    fun alertPrefs(): AlertPrefsRepository
+    fun calendarImportStore(): CalendarImportStore
 }
 
 @Composable
@@ -158,12 +193,22 @@ fun SettingsScreen(
     onGmailAutoCheck: (Boolean) -> Unit,
     onReconnectGmail: () -> Unit,
     onDisconnectGmail: () -> Unit,
+    /** null = the top level. */
+    page: SettingsPageKind? = null,
+    onOpenPage: (SettingsPageKind) -> Unit = {},
+    summary: SettingsTopSummary = SettingsTopSummary(),
     /** Airbourne Pro block (plan, Go Pro, restore); stateful, so previews leave it empty. */
     proSection: @Composable () -> Unit = {},
-    /** Passport entry (P2); a navigation row, so previews may leave it empty. */
-    travelSection: @Composable () -> Unit = {},
-    /** Quiet hours and alert language (P2); stateful, so previews leave it empty. */
+    /** Redeem a gift code, My gifts, Gift Pro (P4). */
+    giftSection: @Composable () -> Unit = {},
+    /** Quiet hours (P2); stateful, so previews leave it empty. */
     alertExtrasSection: @Composable () -> Unit = {},
+    /** Calendar import, calendar feed, import by email, TripIt. */
+    importsSection: @Composable () -> Unit = {},
+    /** Friends, family, Passport sharing, Passport. */
+    privacySection: @Composable () -> Unit = {},
+    /** Crew mode, planes near me. */
+    travelSection: @Composable () -> Unit = {},
 ) {
     val snackbars = remember { SnackbarHostState() }
     val message = state.message?.let { settingsMessage(it) }
@@ -174,7 +219,13 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        topBar = { FlyTrackTopBar(title = stringResource(R.string.settings_title), onBack = onBack) },
+        topBar = {
+            FlyTrackTopBar(
+                title = stringResource(page?.titleRes() ?: R.string.settings_title),
+                onBack = onBack,
+                large = page == null,
+            )
+        },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Column(
@@ -182,73 +233,67 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            SectionCaption(stringResource(R.string.settings_section_account))
-            Spacer(Modifier.height(8.dp))
-            AccountSection(state, onLinkGoogle, onSignInWithGoogle, onSignOut)
-            Spacer(Modifier.height(20.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            proSection()
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            travelSection()
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            SectionCaption(stringResource(R.string.settings_section_appearance))
-            Spacer(Modifier.height(8.dp))
-            AppearancePicker(appearance, onAppearance)
-            Spacer(Modifier.height(20.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            SectionCaption(stringResource(R.string.settings_section_alerts))
-            Text(
-                text = stringResource(R.string.settings_alerts_message),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-            )
-            state.alerts.forEach { toggle ->
-                AlertSwitch(toggle, onAlertGroup)
+            when (page) {
+                null -> SettingsTopLevel(state, summary, appearance, onOpenPage)
+                SettingsPageKind.ACCOUNT -> {
+                    SettingsGroup(stringResource(R.string.settings_section_account)) {
+                        AccountSection(state, onLinkGoogle, onSignInWithGoogle, onSignOut)
+                    }
+                    SettingsGroup(null) { proSection() }
+                    SettingsGroup(null) { giftSection() }
+                }
+                SettingsPageKind.ALERTS -> {
+                    SettingsGroup(stringResource(R.string.settings_section_notifications)) {
+                        NotificationSection(state, onOpenNotifications, onOpenCriticalChannel, onOpenUpdatesChannel, onOpenBattery)
+                    }
+                    SettingsGroup(stringResource(R.string.settings_section_alerts)) {
+                        Text(
+                            text = stringResource(R.string.settings_alerts_message),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                        )
+                        AlertSwitchesByJourney(state.alerts) { toggle -> AlertSwitch(toggle, onAlertGroup) }
+                    }
+                    SettingsGroup(null) { alertExtrasSection() }
+                }
+                SettingsPageKind.IMPORTS -> {
+                    importsSection()
+                    val gmail = state.gmail
+                    // Hidden while the release switch is off, and until Gmail is connected.
+                    if (BuildConfig.GMAIL_IMPORT_ENABLED && gmail != null) {
+                        SettingsGroup(stringResource(R.string.settings_section_gmail)) {
+                            GmailSection(gmail, onGmailAutoCheck, onReconnectGmail, onDisconnectGmail)
+                        }
+                    }
+                    SettingsGroup(stringResource(R.string.settings_section_tickets)) {
+                        LabeledSwitch(
+                            title = stringResource(R.string.settings_cloud_title),
+                            message = stringResource(R.string.settings_cloud_message),
+                            checked = state.cloudConsent,
+                            onChange = onCloudConsent,
+                        )
+                    }
+                }
+                SettingsPageKind.PRIVACY -> privacySection()
+                SettingsPageKind.TRAVEL -> travelSection()
+                SettingsPageKind.APPEARANCE -> {
+                    SettingsGroup(stringResource(R.string.settings_section_appearance)) {
+                        Spacer(Modifier.height(8.dp))
+                        AppearancePicker(appearance, onAppearance)
+                        Text(
+                            text = stringResource(R.string.settings_appearance_message),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
             }
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            alertExtrasSection()
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            SectionCaption(stringResource(R.string.settings_section_tickets))
-            LabeledSwitch(
-                title = stringResource(R.string.settings_cloud_title),
-                message = stringResource(R.string.settings_cloud_message),
-                checked = state.cloudConsent,
-                onChange = onCloudConsent,
-            )
-            Spacer(Modifier.height(12.dp))
-            HairlineDivider()
-            Spacer(Modifier.height(16.dp))
-            val gmail = state.gmail
-            // Hidden while the release switch is off, and until Gmail is connected.
-            if (BuildConfig.GMAIL_IMPORT_ENABLED && gmail != null) {
-                SectionCaption(stringResource(R.string.settings_section_gmail))
-                GmailSection(gmail, onGmailAutoCheck, onReconnectGmail, onDisconnectGmail)
-                Spacer(Modifier.height(12.dp))
-                HairlineDivider()
-                Spacer(Modifier.height(16.dp))
-            }
-            SectionCaption(stringResource(R.string.settings_section_notifications))
-            NotificationSection(state, onOpenNotifications, onOpenCriticalChannel, onOpenUpdatesChannel, onOpenBattery)
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.settings_version, state.versionName),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -319,13 +364,29 @@ private fun AccountSection(
         )
     }
     if (state.account is AccountUi.Google || state.account is AccountUi.Anonymous) {
+        // A guest who signs out loses their flights, so this always asks first.
+        var confirmSignOut by rememberSaveable { mutableStateOf(false) }
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
             text = stringResource(R.string.settings_action_sign_out),
-            onClick = onSignOut,
+            onClick = { confirmSignOut = true },
             enabled = !state.linking,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (confirmSignOut) {
+            DestructiveConfirmDialog(
+                title = stringResource(R.string.settings_sign_out_confirm_title),
+                message = stringResource(
+                    if (state.account is AccountUi.Google) R.string.settings_sign_out_confirm_google else R.string.settings_sign_out_confirm_guest,
+                ),
+                confirmLabel = stringResource(R.string.settings_action_sign_out),
+                onConfirm = {
+                    confirmSignOut = false
+                    onSignOut()
+                },
+                onDismiss = { confirmSignOut = false },
+            )
+        }
     }
 }
 
@@ -342,6 +403,9 @@ private fun AlertSwitch(toggle: AlertToggleUiModel, onAlertGroup: (AlertGroup, B
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
+            alertHint(toggle.group)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (toggle.locked) {
                 Text(
                     stringResource(R.string.settings_alert_inbound_locked),
@@ -413,11 +477,24 @@ private fun GmailSection(
         onChange = onAutoCheck,
     )
     Spacer(Modifier.height(8.dp))
+    var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     SecondaryButton(
         text = stringResource(R.string.settings_gmail_disconnect),
-        onClick = onDisconnect,
+        onClick = { confirmDisconnect = true },
         modifier = Modifier.fillMaxWidth(),
     )
+    if (confirmDisconnect) {
+        DestructiveConfirmDialog(
+            title = stringResource(R.string.settings_gmail_disconnect_confirm_title),
+            message = stringResource(R.string.settings_gmail_disconnect_confirm_message),
+            confirmLabel = stringResource(R.string.settings_gmail_disconnect),
+            onConfirm = {
+                confirmDisconnect = false
+                onDisconnect()
+            },
+            onDismiss = { confirmDisconnect = false },
+        )
+    }
 }
 
 @Composable
@@ -428,7 +505,8 @@ private fun NotificationSection(
     onOpenUpdatesChannel: () -> Unit,
     onOpenBattery: () -> Unit,
 ) {
-    if (state.push == PushAvailability.NotConfigured) {
+    // A developer note: release builds never show it (spec 5.6).
+    if (state.push == PushAvailability.NotConfigured && BuildConfig.DEBUG) {
         Text(
             text = stringResource(R.string.settings_push_not_configured),
             style = MaterialTheme.typography.bodyMedium,
@@ -440,16 +518,19 @@ private fun NotificationSection(
     HealthRow(
         title = stringResource(R.string.settings_health_permission),
         value = permissionText(health),
+        message = stringResource(R.string.settings_health_permission_message),
         onClick = onOpenNotifications,
     )
     HealthRow(
         title = stringResource(R.string.settings_health_channel_critical),
         value = channelText(health.criticalChannel),
+        message = stringResource(R.string.settings_health_channel_critical_message),
         onClick = onOpenCriticalChannel,
     )
     HealthRow(
         title = stringResource(R.string.settings_health_channel_updates),
         value = channelText(health.updatesChannel),
+        message = stringResource(R.string.settings_health_channel_updates_message),
         onClick = onOpenUpdatesChannel,
     )
     HealthRow(
@@ -457,12 +538,14 @@ private fun NotificationSection(
         value = stringResource(
             if (health.batteryUnrestricted) R.string.settings_health_battery_ok else R.string.settings_health_battery_restricted,
         ),
+        message = stringResource(R.string.settings_health_battery_message),
         onClick = onOpenBattery,
     )
 }
 
+/** A status row: [title], its current [value], and a one-line [message] on what it means. */
 @Composable
-private fun HealthRow(title: String, value: String, onClick: () -> Unit) {
+private fun HealthRow(title: String, value: String, message: String? = null, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -474,12 +557,15 @@ private fun HealthRow(title: String, value: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            message?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun accountText(account: AccountUi): String = when (account) {
+internal fun accountText(account: AccountUi): String = when (account) {
     AccountUi.Loading -> stringResource(R.string.settings_account_loading)
     AccountUi.NotConfigured -> stringResource(R.string.settings_account_not_configured)
     AccountUi.SignedOut -> stringResource(R.string.settings_account_signed_out)

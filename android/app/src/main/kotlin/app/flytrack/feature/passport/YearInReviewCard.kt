@@ -27,7 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,8 +35,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
-import app.flytrack.ui.theme.DmSansFamily
-import app.flytrack.ui.theme.InstrumentSerifFamily
 import java.text.NumberFormat
 import java.time.YearMonth
 
@@ -54,20 +52,20 @@ data class CardPalette(
 ) {
     companion object {
         val Light = CardPalette(
-            paper = Color(0xFFF6F5EF),
-            ink = Color(0xFF244735),
-            muted = Color(0xFF5A6C5A),
-            hairline = Color(0xFFD6DCCF),
-            decoration = Color(0xFFC86842),
-            accentText = Color(0xFFA34E2E),
+            paper = Color(0xFFF7F4EE),
+            ink = Color(0xFF1C2433),
+            muted = Color(0xFF5B6472),
+            hairline = Color(0xFFE4E6EA),
+            decoration = Color(0xFF8E96A3),
+            accentText = Color(0xFF5B6472),
         )
         val Night = CardPalette(
-            paper = Color(0xFF182E25),
-            ink = Color(0xFFF6F4E7),
-            muted = Color(0xFFC0CDBB),
-            hairline = Color(0xFF4C6450),
-            decoration = Color(0xFFDF754E),
-            accentText = Color(0xFFE88A62),
+            paper = Color(0xFF0E1117),
+            ink = Color(0xFFF2EEE6),
+            muted = Color(0xFFA7ADB8),
+            hairline = Color(0xFF2A303C),
+            decoration = Color(0xFFB4BAC4),
+            accentText = Color(0xFFB4BAC4),
         )
     }
 }
@@ -76,7 +74,7 @@ data class CardPalette(
 const val YEAR_CARD_ASPECT = 4f / 5f
 
 /**
- * The Year in Review card, adapted from HeyTurbulence's share card: caption row, hairline, a big serif
+ * The Year in Review card, adapted from HeyTurbulence's share card: caption row, hairline, a big bold
  * title, the little numbers, a by-month strip and three highlights. Everything scales with the card's
  * width, so the captured bitmap has the same layout on every phone.
  */
@@ -101,8 +99,8 @@ fun YearInReviewCard(model: YearInReviewCardModel, palette: CardPalette, modifie
         // Text follows the card's width, not the font-size setting, so the shared image never overflows.
         val s: (Float) -> TextUnit = { units -> with(density) { (u * units).toSp() } }
         val d: (Float) -> Dp = { units -> u * units }
-        val sans = TextStyle(fontFamily = DmSansFamily, fontFeatureSettings = "tnum")
-        val serif = TextStyle(fontFamily = InstrumentSerifFamily)
+        // The phone's own system font, as everywhere else in the app; tabular digits for the numbers.
+        val sans = TextStyle(fontFamily = FontFamily.Default, fontFeatureSettings = "tnum")
 
         Column(Modifier.fillMaxSize().padding(horizontal = d(24f), vertical = d(22f))) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -113,8 +111,8 @@ fun YearInReviewCard(model: YearInReviewCardModel, palette: CardPalette, modifie
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    stringResource(R.string.passport_card_caption).uppercase(),
-                    style = sans.copy(fontSize = s(8f), letterSpacing = s(1.2f)),
+                    stringResource(R.string.passport_card_caption),
+                    style = sans.copy(fontSize = s(8f), fontWeight = FontWeight.Medium),
                     color = palette.muted,
                 )
             }
@@ -123,12 +121,12 @@ fun YearInReviewCard(model: YearInReviewCardModel, palette: CardPalette, modifie
             Spacer(Modifier.height(d(14f)))
             Text(
                 stringResource(R.string.passport_card_title_year, model.year),
-                style = serif.copy(fontSize = s(64f), lineHeight = s(64f)),
+                style = sans.copy(fontSize = s(64f), lineHeight = s(64f), fontWeight = FontWeight.Bold),
                 color = palette.ink,
             )
             Text(
                 stringResource(R.string.passport_card_title_tail),
-                style = serif.copy(fontSize = s(30f), lineHeight = s(32f), fontStyle = FontStyle.Italic),
+                style = sans.copy(fontSize = s(30f), lineHeight = s(32f), fontWeight = FontWeight.SemiBold),
                 color = palette.accentText,
             )
             Spacer(Modifier.height(d(16f)))
@@ -184,10 +182,10 @@ private fun CardNumber(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(value, style = sans.copy(fontSize = s(24f), lineHeight = s(26f), letterSpacing = s(-0.5f)), color = palette.ink, maxLines = 1)
+        Text(value, style = sans.copy(fontSize = s(24f), lineHeight = s(26f), fontWeight = FontWeight.SemiBold), color = palette.ink, maxLines = 1)
         Text(
-            label.uppercase(),
-            style = sans.copy(fontSize = s(7.5f), letterSpacing = s(1f)),
+            label,
+            style = sans.copy(fontSize = s(7.5f)),
             color = palette.muted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -225,8 +223,8 @@ private fun MonthStrip(
 private fun CardHighlight(label: String, value: String, palette: CardPalette, sans: TextStyle, s: (Float) -> TextUnit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            label.uppercase(),
-            style = sans.copy(fontSize = s(7.5f), letterSpacing = s(1f)),
+            label,
+            style = sans.copy(fontSize = s(7.5f)),
             color = palette.muted,
             modifier = Modifier.weight(1f),
             maxLines = 1,

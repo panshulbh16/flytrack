@@ -63,17 +63,18 @@ public struct AirportList: Sendable, Equatable {
         return AirportList(airports.sorted { $0.iata < $1.iata })
     }
 
-    /// The country the pickers list first (the app is India-first).
-    public static let homeCountry = "India"
-
     /// Airports for a picker query: an exact IATA code first, then airports whose city starts with the query, then
     /// whose name starts with it, then whose city or name contains it, then (short queries) whose code starts with
-    /// it; Indian airports first within each group. A blank query lists the Indian airports by city. Same ranking as
-    /// Android's `AirportList.search`.
-    public func search(_ query: String, limit: Int = 30) -> [CatalogAirport] {
+    /// it; airports in `homeCountry` first within each group. A blank query lists the airports of `homeCountry` by
+    /// city, or every airport by city when it has none. Same ranking as Android's `AirportList.search`.
+    ///
+    /// `homeCountry`: the traveller's country as the catalog names it ("India", "United States"); by default the
+    /// country of the phone's region.
+    public func search(_ query: String, limit: Int = 30, homeCountry: String? = deviceCountryName()) -> [CatalogAirport] {
         let q = foldForSearch(query.trimmingCharacters(in: .whitespacesAndNewlines))
         if q.isEmpty {
-            return Array(airports.filter { $0.country == Self.homeCountry }.sorted { $0.city < $1.city }.prefix(limit))
+            let home = airports.filter { $0.country == homeCountry }
+            return Array((home.isEmpty ? airports : home).sorted { $0.city < $1.city }.prefix(limit))
         }
         let exact: CatalogAirport? = q.utf16.count == 3 ? self[q.uppercased()] : nil
         let upper = q.uppercased()
@@ -93,7 +94,7 @@ public struct AirportList: Sendable, Equatable {
             } else {
                 continue
             }
-            ranked.append((rank, airport.country == Self.homeCountry ? 0 : 1, airport))
+            ranked.append((rank, airport.country == homeCountry ? 0 : 1, airport))
         }
         ranked.sort { l, r in
             if l.rank != r.rank { return l.rank < r.rank }
@@ -104,6 +105,13 @@ public struct AirportList: Sendable, Equatable {
         let room = max(0, limit - (exact == nil ? 0 : 1))
         return (exact.map { [$0] } ?? []) + ranked.prefix(room).map(\.airport)
     }
+}
+
+/// The English name of the phone's region ("IN" → "India"), which is how the catalog names countries; nil when the
+/// locale has no region.
+public func deviceCountryName(locale: Locale = .current) -> String? {
+    guard let code = locale.region?.identifier, !code.isEmpty else { return nil }
+    return Locale(identifier: "en_US").localizedString(forRegionCode: code)?.nonEmpty
 }
 
 /// Lower-case with accents removed: "São Paulo" → "sao paulo".

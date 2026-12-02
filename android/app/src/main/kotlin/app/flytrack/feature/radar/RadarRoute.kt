@@ -1,5 +1,7 @@
 package app.flytrack.feature.radar
 
+import app.flytrack.ui.components.CrewProHiddenState
+import app.flytrack.ui.components.EmptyStateBackToFlights
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -180,7 +182,7 @@ fun RadarScreen(
         RadarPhase.LOADING -> LoadingState(centered, label = stringResource(R.string.radar_loading))
         RadarPhase.COMING_SOON -> RadarComingSoon(centered)
         RadarPhase.PRO_REQUIRED -> RadarProLocked()
-        RadarPhase.UNKNOWN_AIRPORT -> EmptyState(
+        RadarPhase.UNKNOWN_AIRPORT -> EmptyStateBackToFlights(
             title = stringResource(R.string.radar_unknown_airport_title),
             message = stringResource(
                 R.string.radar_unknown_airport_message,
@@ -203,7 +205,7 @@ fun RadarScreen(
 
 @Composable
 private fun RadarComingSoon(modifier: Modifier) {
-    EmptyState(
+    EmptyStateBackToFlights(
         title = stringResource(R.string.radar_coming_soon_title),
         message = stringResource(R.string.radar_coming_soon_message),
         icon = painterResource(R.drawable.ic_radar),
@@ -216,7 +218,7 @@ private fun RadarProLocked() {
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
         if (LocalUpsellsHidden.current) {
             // Crew mode: no upsell, just say what the screen needs.
-            EmptyState(title = stringResource(R.string.radar_pro_locked_crew), icon = painterResource(R.drawable.ic_radar))
+            CrewProHiddenState(title = stringResource(R.string.radar_pro_locked_crew), icon = painterResource(R.drawable.ic_radar))
         } else {
             ProFeatureTeaser(title = stringResource(R.string.radar_pro_title), body = stringResource(R.string.radar_pro_message))
         }

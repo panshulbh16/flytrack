@@ -23,7 +23,7 @@
     <string name="state_offline_title">You\'re offline</string>
     <string name="state_offline_message">Check your internet connection and try again.</string>
     <string name="state_error_title">Something went wrong</string>
-    <string name="state_error_message">Please try again in a moment.</string>
+    <string name="state_error_message">Something went wrong on our side. Try again in a minute.</string>
     <string name="state_not_configured_title">Backend not configured</string>
     <string name="state_not_configured_message">This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to android/local.properties and build again.</string>
     <string name="state_not_configured_banner">Backend not configured. Flight data can\'t be loaded in this build.</string>
@@ -70,4 +70,7 @@
     <!-- Notification channels (ids are fixed by the backend: flight_critical / flight_updates) -->
     <string name="fcm_default_channel_id" translatable="false">flight_updates</string>
 
-    </resources>
+        <string name="action_back_to_flights">Back to my flights</string>
+    <string name="action_open_travel_tools">Open Travel tools</string>
+    <string name="crew_pro_hidden_message">Crew mode hides Pro offers. You can turn crew mode off in Travel tools.</string>
+</resources>

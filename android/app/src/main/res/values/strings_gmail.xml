@@ -22,4 +22,5 @@
     <string name="gmail_notice_offline">You\'re offline. Connect to the internet and try again.</string>
     <string name="gmail_notice_not_configured">Gmail import isn\'t set up in this build.</string>
     <string name="gmail_notice_failed">Couldn\'t connect to Gmail. Try again.</string>
+    <string name="gmail_empty_message">We looked at your booking emails from the last few months.</string>
 </resources>

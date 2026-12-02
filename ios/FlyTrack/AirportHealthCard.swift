@@ -13,8 +13,6 @@ struct AirportHealthCard: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "Airport conditions"))
                 .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .textCase(.uppercase)
-                .tracking(1.2)
                 .accessibilityAddTraits(.isHeader)
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 if index > 0 { Divider().overlay(FlyColor.outlineVariant) }
@@ -32,9 +30,7 @@ struct AirportHealthCard: View {
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+        .flyCard()
     }
 }
 
@@ -50,7 +46,7 @@ private struct AirportHealthRowView: View {
                 LevelPill(level: row.health.level)
             }
             Text(headlineText(row.health))
-                .font(FlyFont.serifItalic(19, relativeTo: .title3))
+                .font(FlyFont.text(.title3, weight: .semibold))
                 .foregroundStyle(FlyColor.tone(row.health.level.tone))
             if let detail = row.health.detail {
                 detailLines(detail)

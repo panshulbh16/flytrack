@@ -243,7 +243,7 @@ export async function fanOut(
       if (target.onlyUsers && !target.onlyUsers.has(r.user_id)) continue;
       if (r.notify_prefs?.[e.type] === false) continue; // user muted this alert type
       if (crewMutes(r, e)) continue; // crew mode: no check-in / boarding alerts (P3 B12)
-      // Each recipient gets their own language; info alerts go silent in their quiet hours (P2 sections 3, 4).
+      // Alerts are English for everyone; info alerts go silent in their quiet hours (P2 sections 3, 4).
       const opts = {
         lang: r.alert_language ?? "en",
         quiet: isQuietFor(r, deps.now()),

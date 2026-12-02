@@ -176,10 +176,7 @@ fun AddFlightScreen(
         ) {
             Spacer(Modifier.height(8.dp))
             Text(
-                text = emphasised(
-                    text = stringResource(R.string.addflight_headline, stringResource(R.string.addflight_headline_key)),
-                    key = stringResource(R.string.addflight_headline_key),
-                ),
+                text = stringResource(R.string.addflight_headline_plain),
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,

@@ -127,7 +127,7 @@
             android:resource="@drawable/ic_notification" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/forest" />
+            android:resource="@color/midnight" />
 
         <!--
           Ticket import. PdfRenderer and reading shared/picked files need no permission (content Uris).

@@ -6,9 +6,9 @@
     <string name="billing_paywall_close">Close</string>
 
     <string name="billing_benefit_inbound_title">Where\'s my plane</string>
-    <string name="billing_benefit_inbound_body">See the aircraft\'s previous leg and when it really reaches your gate.</string>
-    <string name="billing_benefit_late_title">Late-aircraft alerts</string>
-    <string name="billing_benefit_late_body">A push when the incoming plane will make your flight late, often before the airline says so.</string>
+    <string name="billing_benefit_inbound_body">See your plane\'s earlier flight and when it really reaches your gate.</string>
+    <string name="billing_benefit_late_title">Late-plane alerts</string>
+    <string name="billing_benefit_late_body">An alert when your plane will make your flight late, often before the airline says so.</string>
     <string name="billing_benefit_live_title">Live notification</string>
     <string name="billing_benefit_live_body">Your flight on the lock screen, from check-in to the baggage belt.</string>
 
@@ -64,16 +64,16 @@
     <string name="billing_badge_pro">Pro</string>
     <string name="billing_badge_trial">Pro free for this flight</string>
     <string name="billing_teaser_title">Where\'s my plane?</string>
-    <string name="billing_teaser_body">Airbourne Pro is following the aircraft that will fly this route and has an early warning for this flight. Go Pro to see where that plane is and when this flight can really leave.</string>
+    <string name="billing_teaser_body">Airbourne Pro is keeping an eye on the plane that will fly this route and has an early warning for this flight. Go Pro to see where that plane is and when this flight can really leave.</string>
 
     <!-- Settings -->
     <string name="billing_settings_section">Airbourne Pro</string>
     <string name="billing_settings_go_pro">Go Pro</string>
-    <!-- Pro tiers: the free plan follows a number of active flights. %1$d is the free limit -->
+    <!-- Pro tiers: the free plan tracks a number of active flights. %1$d is the free limit -->
     <string name="billing_settings_free_plan">Free plan: up to %1$d upcoming flights at a time, with all core alerts. Pro tracks all your trips, updates faster and adds the live notification, Where\'s my plane and delay predictions.</string>
     <!-- Pro tiers (docs/PRO_TIERS.md 4.5). %1$d is the free plan's limit -->
     <string name="billing_benefit_trips_title">Track every trip</string>
-    <string name="billing_benefit_trips_body">Free follows %1$d flights at a time. Pro follows all of them.</string>
+    <string name="billing_benefit_trips_body">The free plan tracks %1$d flights at a time. Pro tracks all of them.</string>
     <string name="billing_benefit_fast_title">Faster updates</string>
     <string name="billing_benefit_fast_body">Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner.</string>
     <string name="billing_benefit_predict_title">Delay predictions</string>
@@ -81,5 +81,5 @@
     <string name="billing_benefit_family_title">Family sharing</string>
     <string name="billing_benefit_family_body">On a yearly plan, share Pro with up to five family members.</string>
     <string name="billing_benefit_more_title">And more</string>
-    <string name="billing_benefit_more_body">When to leave, connection help, airport trends, terminal maps, radar, aircraft swap alerts, your full Passport and email import.</string>
+    <string name="billing_benefit_more_body">When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Passport and email import.</string>
 </resources>

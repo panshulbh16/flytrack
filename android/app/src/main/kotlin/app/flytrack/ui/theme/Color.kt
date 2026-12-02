@@ -8,85 +8,110 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import app.flytrack.core.model.FlightStatusTone
 
-// HeyTurbulence's palette (docs/design-brief.md): warm paper, forest-green ink, terracotta accent.
-// Roles the brief leaves open (marked "derived") follow the same hues. Contrast ratios are in the brief.
+// "Midnight & Pearl" (docs/UI_LIVELY_SPEC.md section 2.1): warm ivory paper and midnight ink in light, deep
+// midnight and ivory in dark, a pearl-silver accent for marks, rules and progress (never small text), and calm,
+// muted status hues. No warm metallic accents. Contrast ratios are in the spec.
+
+/** Midnight navy: primary text and the primary button in light. */
+internal val Midnight = Color(0xFF1C2433)
+
+/** Warm ivory paper (light background). */
+internal val Ivory = Color(0xFFF7F4EE)
+
+/** Deep midnight (dark background). */
+internal val MidnightNight = Color(0xFF0E1117)
+
+/** Ivory text in dark. */
+internal val IvoryText = Color(0xFFF2EEE6)
+
+/** Pearl silver accent line (route arc, rules, progress fill, icons). Not for small text on ivory (2.7:1). */
+internal val PearlLineLight = Color(0xFF8E96A3)
+internal val PearlLineDark = Color(0xFFB4BAC4)
+
+/** Pearl highlight: chips, selected rows, progress track, icon tiles. */
+internal val PearlHighlightLight = Color(0xFFD9DCE1)
+internal val PearlHighlightDark = Color(0xFF3A404C)
+
+/** Tertiary, non-text only (icons, disabled glyphs). */
+internal val FaintLight = Color(0xFF8A909A)
+internal val FaintDark = Color(0xFF6E7583)
 
 internal val LightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFF244735),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD9DFC8),
-    onPrimaryContainer = Color(0xFF244735), // derived
-    inversePrimary = Color(0xFFA0B99F),
-    secondary = Color(0xFF5A6C5A),
-    onSecondary = Color(0xFFFFFFFF), // derived
-    secondaryContainer = Color(0xFFE9EDE3),
-    onSecondaryContainer = Color(0xFF244735), // derived
-    tertiary = Color(0xFFC86842),
-    onTertiary = Color(0xFFFFFFFF), // derived
-    tertiaryContainer = Color(0xFFFBF3EA),
-    onTertiaryContainer = Color(0xFF8B422A),
-    error = Color(0xFFA34831),
-    onError = Color(0xFFFFFFFF), // derived
-    errorContainer = Color(0xFFF5E6D9),
-    onErrorContainer = Color(0xFF7A3220), // derived
-    background = Color(0xFFF6F5EF),
-    onBackground = Color(0xFF244735),
-    surface = Color(0xFFF6F5EF),
-    onSurface = Color(0xFF244735),
-    surfaceVariant = Color(0xFFEAEEE1), // derived: = surfaceContainerHigh
-    onSurfaceVariant = Color(0xFF5A6C5A),
-    surfaceTint = Color(0xFF244735),
-    inverseSurface = Color(0xFF182E25),
-    inverseOnSurface = Color(0xFFF6F4E7),
-    outline = Color(0xFF768775), // darker than HeyTurbulence's #BEC9B9 so borders reach 3:1 on every surface
-    outlineVariant = Color(0xFFD6DCCF),
-    scrim = Color(0xFF142B24),
-    surfaceBright = Color(0xFFFFFDF6), // derived
-    surfaceDim = Color(0xFFE4E8DB), // derived
-    surfaceContainerLowest = Color(0xFFFFFDF6),
-    surfaceContainerLow = Color(0xFFFBFAF5),
-    surfaceContainer = Color(0xFFF3F2EA),
-    surfaceContainerHigh = Color(0xFFEAEEE1),
-    surfaceContainerHighest = Color(0xFFE4E8DB),
+    primary = Midnight,
+    onPrimary = Ivory,
+    primaryContainer = PearlHighlightLight,
+    onPrimaryContainer = Midnight,
+    inversePrimary = Color(0xFFE6E8EC),
+    secondary = Color(0xFF5B6472),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = PearlHighlightLight,
+    onSecondaryContainer = Midnight,
+    tertiary = PearlLineLight,
+    onTertiary = Midnight,
+    tertiaryContainer = Color(0xFFE6EBF2),
+    onTertiaryContainer = Color(0xFF40639A),
+    error = Color(0xFFA0464C),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFF4E7E8),
+    onErrorContainer = Color(0xFF7E343A),
+    background = Ivory,
+    onBackground = Midnight,
+    surface = Ivory,
+    onSurface = Midnight,
+    surfaceVariant = PearlHighlightLight,
+    onSurfaceVariant = Color(0xFF5B6472),
+    surfaceTint = Midnight,
+    inverseSurface = Midnight,
+    inverseOnSurface = IvoryText,
+    outline = Color(0xFF7F8794),
+    outlineVariant = Color(0xFFE4E6EA),
+    scrim = MidnightNight.copy(alpha = 0.4f),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFECE9E2),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFBF9F5),
+    surfaceContainerHigh = PearlHighlightLight,
+    surfaceContainerHighest = Color(0xFFCFD3D9),
 )
 
 internal val DarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFFA0B99F),
-    onPrimary = Color(0xFF173F2A),
-    primaryContainer = Color(0xFF35533E),
-    onPrimaryContainer = Color(0xFFD9DFC8), // derived
-    inversePrimary = Color(0xFF244735),
-    secondary = Color(0xFFC0CDBB),
-    onSecondary = Color(0xFF173F2A), // derived
-    secondaryContainer = Color(0xFF253E36),
-    onSecondaryContainer = Color(0xFFE9EDE3), // derived
-    tertiary = Color(0xFFDF754E),
-    onTertiary = Color(0xFF3A1608), // derived
-    tertiaryContainer = Color(0xFF5A2E1E), // derived
-    onTertiaryContainer = Color(0xFFFBF3EA), // derived
-    error = Color(0xFFF2BDA3), // derived
-    onError = Color(0xFF4A1A0C), // derived
-    errorContainer = Color(0xFF6E2E1E), // derived
-    onErrorContainer = Color(0xFFF5E6D9), // derived
-    background = Color(0xFF182E25),
-    onBackground = Color(0xFFF6F4E7),
-    surface = Color(0xFF182E25),
-    onSurface = Color(0xFFF6F4E7),
-    surfaceVariant = Color(0xFF253E36), // derived
-    onSurfaceVariant = Color(0xFFC0CDBB),
-    surfaceTint = Color(0xFFA0B99F),
-    inverseSurface = Color(0xFFF6F4E7),
-    inverseOnSurface = Color(0xFF244735),
-    outline = Color(0xFF7A927E),
-    outlineVariant = Color(0xFF4C6450),
-    scrim = Color(0xFF142B24),
-    surfaceBright = Color(0xFF2C473D), // derived
-    surfaceDim = Color(0xFF142B24), // derived
-    surfaceContainerLowest = Color(0xFF142B24), // derived
-    surfaceContainerLow = Color(0xFF1B3329), // derived
-    surfaceContainer = Color(0xFF1F3A2F),
-    surfaceContainerHigh = Color(0xFF253E36),
-    surfaceContainerHighest = Color(0xFF2C473D), // derived
+    primary = Color(0xFFE6E8EC),
+    onPrimary = Midnight,
+    primaryContainer = PearlHighlightDark,
+    onPrimaryContainer = IvoryText,
+    inversePrimary = Midnight,
+    secondary = Color(0xFFA7ADB8),
+    onSecondary = MidnightNight,
+    secondaryContainer = PearlHighlightDark,
+    onSecondaryContainer = IvoryText,
+    tertiary = PearlLineDark,
+    onTertiary = MidnightNight,
+    tertiaryContainer = Color(0xFF1F2838),
+    onTertiaryContainer = Color(0xFF8AA8D6),
+    error = Color(0xFFD9848A),
+    onError = MidnightNight,
+    errorContainer = Color(0xFF30242C),
+    onErrorContainer = Color(0xFFF0C9CC),
+    background = MidnightNight,
+    onBackground = IvoryText,
+    surface = MidnightNight,
+    onSurface = IvoryText,
+    surfaceVariant = PearlHighlightDark,
+    onSurfaceVariant = Color(0xFFA7ADB8),
+    surfaceTint = Color(0xFFE6E8EC),
+    inverseSurface = IvoryText,
+    inverseOnSurface = Midnight,
+    outline = Color(0xFF666E7C),
+    outlineVariant = Color(0xFF2A303C),
+    scrim = Color(0x99000000),
+    surfaceBright = Color(0xFF262B36),
+    surfaceDim = MidnightNight,
+    surfaceContainerLowest = MidnightNight,
+    surfaceContainerLow = Color(0xFF171B23),
+    surfaceContainer = Color(0xFF1F2430),
+    surfaceContainerHigh = PearlHighlightDark,
+    surfaceContainerHighest = Color(0xFF444B58),
 )
 
 /**
@@ -96,6 +121,7 @@ internal val DarkColors: ColorScheme = darkColorScheme(
  * @property onContainer text on [container]; darker than [content] in the light theme so small
  *   pill text reaches WCAG AA contrast, which the brief's raw pairs do not
  * @property outline non-null only for "estimated", which is drawn as an outline instead of a fill
+ * @property dot the base hue for dots, rules, icons and the hero's leading rule
  */
 @Immutable
 data class StatusColor(
@@ -103,6 +129,7 @@ data class StatusColor(
     val container: Color,
     val onContainer: Color,
     val outline: Color? = null,
+    val dot: Color = content,
 )
 
 /** The brief's extended flight-status palette. Read it with `FlyTrackTheme.statusColors`. */
@@ -115,6 +142,8 @@ data class FlightStatusColors(
     val active: StatusColor,
     /** No live data, schedule only: outline style. */
     val estimated: StatusColor,
+    /** Landed or at the gate: midnight on pearl (light), pearl (dark). */
+    val landed: StatusColor,
 ) {
     fun forTone(tone: FlightStatusTone): StatusColor = when (tone) {
         FlightStatusTone.ON_TIME -> onTime
@@ -122,42 +151,69 @@ data class FlightStatusColors(
         FlightStatusTone.CANCELLED -> cancelled
         FlightStatusTone.ACTIVE -> active
         FlightStatusTone.ESTIMATED -> estimated
+        FlightStatusTone.LANDED -> landed
     }
 }
 
+// Status hues: [StatusColor.content] is the per-theme text colour, [StatusColor.container] the 14% (light) / 16% (dark)
+// tint precomputed over the surface, [StatusColor.onContainer] the text on it (AA). The base hue for dots and
+// rules is [StatusColor.dot].
 internal val LightStatusColors = FlightStatusColors(
-    onTime = StatusColor(content = Color(0xFF4C7B41), container = Color(0xFFDFE7D9), onContainer = Color(0xFF2F5A28)),
-    delayed = StatusColor(content = Color(0xFF8D542D), container = Color(0xFFEFD9A8), onContainer = Color(0xFF6B3D1C)),
-    cancelled = StatusColor(content = Color(0xFFA34831), container = Color(0xFFF2BDA3), onContainer = Color(0xFF6E2A18)),
-    active = StatusColor(content = Color(0xFFA34E2E), container = Color(0xFFFBF3EA), onContainer = Color(0xFF8B422A)),
+    onTime = StatusColor(content = Color(0xFF46725E), container = Color(0xFFE8EFEC), onContainer = Color(0xFF46725E), dot = Color(0xFF5E8C76)),
+    delayed = StatusColor(content = Color(0xFF855B22), container = Color(0xFFF6EFE4), onContainer = Color(0xFF855B22), dot = Color(0xFFC08A3E)),
+    cancelled = StatusColor(content = Color(0xFFA0464C), container = Color(0xFFF4E7E8), onContainer = Color(0xFFA0464C), dot = Color(0xFFB4545A)),
+    active = StatusColor(content = Color(0xFF40639A), container = Color(0xFFE6EBF2), onContainer = Color(0xFF40639A), dot = Color(0xFF4A6FA5)),
     estimated = StatusColor(
-        content = Color(0xFF5A6C5A),
+        content = Color(0xFF5B6472),
         container = Color.Transparent,
-        onContainer = Color(0xFF5A6C5A),
-        outline = Color(0xFF768775),
+        onContainer = Color(0xFF5B6472),
+        outline = Color(0xFF7F8794),
+        dot = Color(0xFF7F8794),
     ),
+    landed = StatusColor(content = Midnight, container = PearlHighlightLight, onContainer = Midnight, dot = Midnight),
 )
 
 internal val DarkStatusColors = FlightStatusColors(
-    onTime = StatusColor(content = Color(0xFFA9CFA0), container = Color(0xFF2E4A2B), onContainer = Color(0xFFDFE7D9)),
-    delayed = StatusColor(content = Color(0xFFE8C98A), container = Color(0xFF4A3518), onContainer = Color(0xFFEFD9A8)),
-    cancelled = StatusColor(content = Color(0xFFF2BDA3), container = Color(0xFF5C2618), onContainer = Color(0xFFF5D3C2)),
-    active = StatusColor(content = Color(0xFFE88A62), container = Color(0xFF4A2516), onContainer = Color(0xFFFBF3EA)),
+    onTime = StatusColor(content = Color(0xFF7FB39A), container = Color(0xFF222D30), onContainer = Color(0xFF7FB39A), dot = Color(0xFF5E8C76)),
+    delayed = StatusColor(content = Color(0xFFD9A65E), container = Color(0xFF322D27), onContainer = Color(0xFFD9A65E), dot = Color(0xFFC08A3E)),
+    cancelled = StatusColor(content = Color(0xFFD9848A), container = Color(0xFF30242C), onContainer = Color(0xFFD9848A), dot = Color(0xFFB4545A)),
+    active = StatusColor(content = Color(0xFF8AA8D6), container = Color(0xFF1F2838), onContainer = Color(0xFF8AA8D6), dot = Color(0xFF4A6FA5)),
     estimated = StatusColor(
-        content = Color(0xFFC0CDBB),
+        content = Color(0xFFA7ADB8),
         container = Color.Transparent,
-        onContainer = Color(0xFFC0CDBB),
-        outline = Color(0xFF7A927E),
+        onContainer = Color(0xFFA7ADB8),
+        outline = Color(0xFF666E7C),
+        dot = Color(0xFF666E7C),
     ),
+    landed = StatusColor(content = Color(0xFFE6E8EC), container = PearlHighlightDark, onContainer = Color(0xFFE6E8EC), dot = Color(0xFFE6E8EC)),
 )
 
 internal val LocalFlightStatusColors = staticCompositionLocalOf { LightStatusColors }
 
 /**
- * Terracotta for small accent TEXT (uppercase captions). The light theme's `tertiary` (brand #C86842) is
- * too pale for 11sp text on paper (3.5:1), so a darker terracotta (5.2:1) is used there.
+ * Small caption TEXT (sentence-case section captions): slate in light (5.5:1 on ivory), pearl in dark. The pearl accent
+ * line itself is too pale for small text on ivory, so captions use this instead.
  */
-internal val LightAccentText = Color(0xFFA34E2E)
-internal val DarkAccentText = Color(0xFFE88A62)
+internal val LightAccentText = Color(0xFF5B6472)
+internal val DarkAccentText = Color(0xFFB4BAC4)
 
 internal val LocalAccentText = staticCompositionLocalOf { LightAccentText }
+
+/** Extra Midnight & Pearl roles that Material's scheme has no slot for. Read them with `FlyTrackTheme.pearl`. */
+@Immutable
+data class PearlColors(
+    /** The pearl-silver accent line: route arc, emphasised rules, progress fill, brand marks, icons. */
+    val accentLine: Color,
+    /** Pearl highlight: chips, icon tiles, selected rows, progress track. */
+    val highlight: Color,
+    /** Tertiary for non-text glyphs only. */
+    val faint: Color,
+    /** Soft shadow colour for cards in light; [Color.Transparent] in dark (surfaces step up instead). */
+    val shadow: Color,
+    val isDark: Boolean,
+)
+
+internal val LightPearl = PearlColors(PearlLineLight, PearlHighlightLight, FaintLight, Midnight, isDark = false)
+internal val DarkPearl = PearlColors(PearlLineDark, PearlHighlightDark, FaintDark, Color.Transparent, isDark = true)
+
+internal val LocalPearlColors = staticCompositionLocalOf { LightPearl }

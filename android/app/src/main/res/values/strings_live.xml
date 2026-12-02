@@ -19,7 +19,7 @@
     <string name="live_status_cancelled">Cancelled</string>
     <string name="live_status_diverted">Diverted</string>
     <!-- Label of the offline estimate (progress interpolated from the flight times) -->
-    <string name="live_estimated">Estimated</string>
+    <string name="live_estimated">Expected</string>
 
     <!-- %1$s departure airport code, %2$s arrival airport code -->
     <string name="live_route">%1$s → %2$s</string>

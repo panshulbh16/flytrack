@@ -178,11 +178,13 @@ final class TimelineTests: XCTestCase {
 
     func testRowsUseTheAirportOfEachMilestoneAndWordTheDetail() throws {
         let rows = timelineRows(try parseFlightTimeline(data(timelineAnswer)), flight: p3Flight())
-        XCTAssertEqual(rows[0].time, "15:30", "departure side in IST")
-        XCTAssertEqual(rows[7].time, "17:35", "landing in Dubai time")
+        XCTAssertEqual(rows[0].time?.time, "15:30", "departure side in IST")
+        XCTAssertEqual(rows[7].time?.time, "17:35", "landing in Dubai time")
+        XCTAssertEqual(rows[7].time?.dayOffset, 0)
         XCTAssertTrue(rows[7].expected)
         XCTAssertFalse(rows[6].expected)
-        XCTAssertEqual(rows[1].notes, [.checkinCloses(time: "14:30")])
+        guard case .checkinCloses(let closes)? = rows[1].notes.first else { return XCTFail("\(rows[1].notes)") }
+        XCTAssertEqual(closes.time, "14:30")
         XCTAssertEqual(rows[2].notes, [.gate(gate: "42B", terminal: "3")])
         XCTAssertEqual(rows[5].notes, [.delay(minutes: 12)])
         XCTAssertEqual(rows[6].notes, [.taxiOut(minutes: 18)])
@@ -286,13 +288,6 @@ final class DelayPredictionTests: XCTestCase {
         XCTAssertTrue(p3Flight(estDep: at("2026-11-26T11:00:00Z")).wantsDelayPrediction(now: at("2026-11-26T10:30:00Z")))
         XCTAssertFalse(p3Flight(status: .cancelled).wantsDelayPrediction(now: at("2026-11-26T08:00:00Z")))
         XCTAssertFalse(p3Flight(offblock: at("2026-11-26T09:58:00Z")).wantsDelayPrediction(now: at("2026-11-26T09:59:00Z")))
-    }
-
-    func testLabelLanguage() {
-        XCTAssertEqual(predictionLanguage(preferredLanguages: ["hi"]), "hi")
-        XCTAssertEqual(predictionLanguage(preferredLanguages: ["hi-IN", "en"]), "hi")
-        XCTAssertEqual(predictionLanguage(preferredLanguages: ["en-IN"]), "en")
-        XCTAssertEqual(predictionLanguage(preferredLanguages: []), "en")
     }
 }
 
@@ -421,8 +416,8 @@ final class FakeIntelSource: FlightIntelSource {
     var calls: [String] = []
 
     func timeline(flightId: String) async -> RemoteResult<[TimelineItem]> { calls.append("timeline"); return timelineResult }
-    func delayPrediction(flightId: String, language: String) async -> RemoteResult<DelayPrediction?> {
-        calls.append("prediction:\(language)")
+    func delayPrediction(flightId: String) async -> RemoteResult<DelayPrediction?> {
+        calls.append("prediction")
         return predictionResult
     }
     func gatePrediction(flightId: String) async -> RemoteResult<GatePrediction?> { calls.append("gate"); return gateResult }
@@ -465,7 +460,7 @@ final class FlightIntelModelTests: XCTestCase {
             if copy.inFlightId == "a1" { copy.inFlightId = p3FlightId }
             return copy
         })
-        let model = FlightIntelModel(flightId: p3FlightId, source: source, language: "hi")
+        let model = FlightIntelModel(flightId: p3FlightId, source: source)
         await model.update(flight: p3Flight(), pro: true, tracked: true, now: beforeDeparture)
         XCTAssertFalse(model.state.timelineIsLocal)
         XCTAssertEqual(model.state.delay.value?.percentLate15, 42)
@@ -473,7 +468,7 @@ final class FlightIntelModelTests: XCTestCase {
         XCTAssertEqual(model.state.taxi?.taxiOutMin, 18)
         XCTAssertEqual(model.state.aircraft?.ageYears, "3.5")
         XCTAssertEqual(model.state.connections.map(\.outFlightId), ["b1"])
-        XCTAssertTrue(source.calls.contains("prediction:hi"))
+        XCTAssertTrue(source.calls.contains("prediction"))
         XCTAssertTrue(source.calls.contains("taxi:DEL") && source.calls.contains("taxi:DXB"))
 
         let callsAfterFirst = source.calls.count
@@ -481,7 +476,7 @@ final class FlightIntelModelTests: XCTestCase {
         XCTAssertEqual(source.calls.count, callsAfterFirst, "nothing changed: no new calls")
 
         await model.update(flight: p3Flight(), pro: true, tracked: true, now: beforeDeparture.addingTimeInterval(16 * 60))
-        XCTAssertEqual(source.calls.suffix(2), ["prediction:hi", "connections"], "prediction and connections refresh on their own clocks")
+        XCTAssertEqual(source.calls.suffix(2), ["prediction", "connections"], "prediction and connections refresh on their own clocks")
 
         await model.update(flight: p3Flight(depGate: "42B"), pro: true, tracked: true, now: beforeDeparture.addingTimeInterval(17 * 60))
         XCTAssertEqual(model.state.gate, .hidden, "a real gate hides the prediction")

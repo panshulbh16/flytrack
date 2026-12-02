@@ -3,7 +3,7 @@
 <resources>
     <string name="friends_title">Friends</string>
     <string name="friends_settings_row">Friends</string>
-    <string name="friends_settings_row_message">Follow family flights and get "landed" alerts</string>
+    <string name="friends_settings_row_message">Keep an eye on family flights and get “landed” alerts</string>
     <!-- Shown when a friend set no display name. -->
     <string name="friends_name_fallback">Your friend</string>
 
@@ -16,10 +16,9 @@
     <string name="friends_action_invite_more">Share…</string>
     <string name="friends_action_copy_code">Copy code</string>
     <string name="friends_action_enter_code">Have a code? Enter it</string>
-    <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". Both lines are sent together. -->
-    <string name="friends_invite_text_hinglish">Airbourne pe mujhe add karo, meri flights live dekho. Code: %1$s</string>
+    <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". -->
     <string name="friends_invite_text_english">Add me on Airbourne to follow my flights: Settings → Friends → Enter a code: %1$s</string>
-    <string name="friends_invite_subject">Follow my flights on Airbourne</string>
+    <string name="friends_invite_subject">See my flights on Airbourne</string>
     <string name="friends_invite_chooser">Invite a friend</string>
 
     <string name="friends_section_list">Your friends</string>

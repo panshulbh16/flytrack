@@ -1,4 +1,5 @@
-// P2 sections 3 + 4: alert texts in en / hi / hinglish, quiet hours, DIVERTED_DEST, fan-out per recipient.
+// P2 sections 3 + 4: alert texts (English only since 2026-12-01; a stored "hi" / "hinglish" renders in English),
+// quiet hours, DIVERTED_DEST, fan-out per recipient.
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { alertLanguage, TEMPLATES } from "../_shared/alert-text.ts";
 import { evaluateAlerts, snapshotState } from "../_shared/diff.ts";
@@ -17,7 +18,9 @@ import { ALERT_LANGUAGES, EVENT_TYPES, type EventType, type FlightEvent } from "
 import { makeDeps, snap } from "./helpers.ts";
 
 const IST = { dep: "Asia/Kolkata", arr: "Asia/Kolkata" };
-const DEVANAGARI = /[ऀ-ॿ]/;
+/** Old values of profiles.alert_language, and junk: every one of them must render exactly like "en". */
+const OLD_LANGS = ["hi", "hinglish", "fr", "", null, undefined] as const;
+const NON_LATIN = /[\u0900-\u097f]/; // Devanagari: no alert may contain it any more
 const BAD = /undefined|null|NaN|--:--|\[object|\$\{/;
 
 /** A full, realistic payload for every event type (what diff.ts / engine / health.ts produce). */
@@ -125,69 +128,51 @@ function sparseEvent(type: EventType): FlightEvent {
   return { ...e, payload };
 }
 
-Deno.test("templates: every event type exists in every language", () => {
-  for (const lang of ALERT_LANGUAGES) {
-    for (const t of EVENT_TYPES) assert(typeof TEMPLATES[lang][t] === "function", `${lang}/${t} missing`);
-    assertEquals(Object.keys(TEMPLATES[lang]).sort(), [...EVENT_TYPES].sort(), `${lang}: no extra or missing keys`);
-  }
+Deno.test("templates: English is the only language, and every event type has a template", () => {
+  assertEquals([...ALERT_LANGUAGES], ["en"]);
+  assertEquals(Object.keys(TEMPLATES), ["en"]);
+  for (const t of EVENT_TYPES) assert(typeof TEMPLATES.en[t] === "function", `${t} missing`);
+  assertEquals(Object.keys(TEMPLATES.en).sort(), [...EVENT_TYPES].sort(), "no extra or missing keys");
 });
 
-Deno.test("templates: full and sparse payloads never print undefined / null / --:-- in any language", () => {
-  for (const lang of ALERT_LANGUAGES) {
-    for (const t of EVENT_TYPES) {
-      for (const [kind, e] of [["full", fullEvent(t)], ["sparse", sparseEvent(t)]] as const) {
-        for (const tz of [IST, { dep: null, arr: null }, { dep: "Not/AZone", arr: "Asia/Dubai" }]) {
-          const r = renderEvent(e, tz, lang);
-          const where = `${lang}/${t}/${kind}`;
-          assert(r.title.trim().length > 3, `${where}: empty title`);
-          assert(r.body.trim().length > 1, `${where}: empty body "${r.body}"`);
-          assertFalse(BAD.test(r.title) || BAD.test(r.body), `${where}: "${r.title}" / "${r.body}"`);
-          assertFalse(
-            /\s{2,}|\s[.।,]/.test(r.title + " " + r.body),
-            `${where}: stray spaces "${r.title}" / "${r.body}"`,
-          );
-          assert(
-            r.title.includes("6E 2341") || t === "FOG_ALERT" && r.body.includes("6E 2341"),
-            `${where}: flight number`,
-          );
-          if (lang === "hi") assert(DEVANAGARI.test(r.title + r.body), `${where}: Hindi uses Devanagari`);
-          else assertFalse(DEVANAGARI.test(r.title + r.body), `${where}: no Devanagari in ${lang}`);
-        }
+Deno.test("templates: full and sparse payloads never print undefined / null / --:--", () => {
+  for (const t of EVENT_TYPES) {
+    for (const [kind, e] of [["full", fullEvent(t)], ["sparse", sparseEvent(t)]] as const) {
+      for (const tz of [IST, { dep: null, arr: null }, { dep: "Not/AZone", arr: "Asia/Dubai" }]) {
+        const r = renderEvent(e, tz, "en");
+        const where = `${t}/${kind}`;
+        assert(r.title.trim().length > 3, `${where}: empty title`);
+        assert(r.body.trim().length > 1, `${where}: empty body "${r.body}"`);
+        assertFalse(BAD.test(r.title) || BAD.test(r.body), `${where}: "${r.title}" / "${r.body}"`);
+        assertFalse(
+          /\s{2,}|\s[.,]/.test(r.title + " " + r.body),
+          `${where}: stray spaces "${r.title}" / "${r.body}"`,
+        );
+        assert(
+          r.title.includes("6E 2341") || t === "FOG_ALERT" && r.body.includes("6E 2341"),
+          `${where}: flight number`,
+        );
+        assertFalse(NON_LATIN.test(r.title + r.body), `${where}: English only`);
       }
     }
   }
 });
 
-Deno.test("templates: times, codes and numbers stay Latin in Hindi", () => {
-  const d = renderEvent(fullEvent("DELAY"), IST, "hi");
-  assertEquals(d.title, "6E 2341: 45 मिनट की देरी"); // never "6E 2341 45 ..." (two numbers in a row)
-  assertEquals(renderEvent(fullEvent("DELAY"), IST, "hinglish").title, "6E 2341: 45 min late hai");
-  assertEquals(d.body, "DEL→BOM अब 19:35 बजे रवाना होगी (पहले 18:50)। कारण: Late arrival of aircraft");
-  const g = renderEvent(fullEvent("GATE_CHANGE"), IST, "hi");
-  assertEquals(g.title, "गेट बदला: 6E 2341 अब गेट 29 से (T1)");
-  assertEquals(g.body, "पहले गेट 12 था। DEL→BOM, 18:50 बजे रवाना होगी।");
+Deno.test("templates: an old or unknown language renders exactly like English, for every event type", () => {
   for (const t of EVENT_TYPES) {
-    const r = renderEvent(fullEvent(t), IST, "hi");
-    assertFalse(/[०-९]/.test(r.title + r.body), `${t}: Devanagari digits`);
+    for (const e of [fullEvent(t), sparseEvent(t)]) {
+      const en = renderEvent(e, IST, "en");
+      for (const lang of OLD_LANGS) assertEquals(renderEvent(e, IST, lang as string | null), en, `${t} / ${lang}`);
+      assertEquals(renderEvent(e, IST), en, `${t} / no argument`);
+    }
   }
+  for (const lang of OLD_LANGS) assertEquals(alertLanguage(lang), "en");
 });
 
-Deno.test("templates: Hinglish reads like the contract example", () => {
-  const g = renderEvent(fullEvent("GATE_CHANGE"), IST, "hinglish");
-  assertEquals(g.title, "Gate change: 6E 2341 ab Gate 29 se (T1)");
-  assertEquals(g.body, "Pehle gate 12 tha. DEL→BOM, 18:50 baje departure.");
-  const c = renderEvent(fullEvent("CANCELLED"), IST, "hinglish");
-  assertEquals(c.body, "DEL→BOM flight cancel ho gayi hai. Rebooking/refund ke liye airline se baat karein.");
-});
-
-Deno.test("templates: English keeps the existing texts; unknown language falls back to English", () => {
+Deno.test("templates: English texts", () => {
   const g = renderEvent(fullEvent("GATE_CHANGE"), IST);
   assertEquals(g.title, "Gate change: 6E 2341 → Gate 29 (T1)");
   assertEquals(g.body, "Was gate 12. DEL→BOM, departs 18:50.");
-  assertEquals(renderEvent(fullEvent("GATE_CHANGE"), IST, "fr"), g);
-  assertEquals(renderEvent(fullEvent("GATE_CHANGE"), IST, null), g);
-  assertEquals(alertLanguage("hi"), "hi");
-  assertEquals(alertLanguage(undefined), "en");
   const sparse = renderEvent(sparseEvent("DELAY"), IST, "en");
   assertEquals(sparse.body, "DEL→BOM is delayed.");
 });
@@ -195,8 +180,6 @@ Deno.test("templates: English keeps the existing texts; unknown language falls b
 Deno.test("templates: fog and diversion texts", () => {
   const fog = renderEvent(fullEvent("FOG_ALERT"), IST, "en");
   assertEquals(`${fog.title}. ${fog.body}`, "Fog at Delhi: visibility 300 m. Delays likely for 6E 2341.");
-  assertEquals(renderEvent(fullEvent("FOG_ALERT"), IST, "hi").title, "दिल्ली में कोहरा: विज़िबिलिटी 300 m");
-  assertEquals(renderEvent(fullEvent("FOG_ALERT"), IST, "hinglish").title, "Delhi mein fog: visibility 300 m");
   const arr = {
     ...fullEvent("FOG_ALERT"),
     payload: { ...fullEvent("FOG_ALERT").payload, side: "arr", airport: "XYZ", visibility_m: 1200 },
@@ -221,7 +204,6 @@ Deno.test("templates: fog and diversion texts", () => {
   const dd = renderEvent(fullEvent("DIVERTED_DEST"), { dep: "Asia/Kolkata", arr: "Asia/Kolkata" }, "en");
   assertEquals(dd.title, "6E 2341 diverted to AMD");
   assertEquals(dd.body, "Was going to BOM. Now landing at AMD, ETA 21:20 local.");
-  assertEquals(renderEvent(fullEvent("DIVERTED_DEST"), IST, "hinglish").title, "6E 2341 ab AMD ja rahi hai");
 });
 
 // ---------------------------------------------------------------- quiet hours
@@ -277,7 +259,8 @@ Deno.test("quiet hours: info alerts go silent, critical stay loud", () => {
   assertEquals(aps["interruption-level"], "passive");
   assertFalse("sound" in aps);
   assertEquals(quiet.data!.quiet, "1");
-  assert(DEVANAGARI.test(quiet.data!.title), "rendered in the recipient's language");
+  assertEquals(quiet.data!.title, buildAlertMessage("tok", "f1", "e1", info, IST, { quiet: true }).data!.title, "a stored hi renders in English");
+  assertFalse(NON_LATIN.test(quiet.data!.title + quiet.data!.body));
 
   const loud = buildAlertMessage("tok", "f1", "e1", info, IST, { quiet: false });
   assertEquals((loud.android!.notification as Record<string, unknown>).channel_id, CHANNEL_UPDATES);
@@ -329,7 +312,7 @@ Deno.test("DIVERTED_DEST: not sent when DIVERTED already named the new airport",
 
 // ---------------------------------------------------------------- fan-out
 
-Deno.test("fan-out: each recipient gets their language; quiet hours silence info alerts only", async () => {
+Deno.test("fan-out: everyone gets English, whatever their profile says; quiet hours silence info alerts only", async () => {
   const h = makeDeps("2026-11-25T20:00:00Z"); // 01:30 IST
   const [row] = await searchFlight(h.deps, "u", { flight: "6E 2341", date: "2026-11-25" });
   h.repo.track(row.id, {
@@ -371,17 +354,15 @@ Deno.test("fan-out: each recipient gets their language; quiet hours silence info
 
   const by = (tok: string, ev: string) => h.pusher.sent.find((m) => m.token === tok && m.data?.event_id === ev)!;
   const ch = (tok: string, ev: string) => (by(tok, ev).android!.notification as Record<string, unknown>).channel_id;
-  assertEquals(by("tok-hi", "e1").data!.title, `${row.carrier_iata} ${row.flight_number}: गेट 12`);
+  assertEquals(by("tok-hi", "e1").data!.title, `${row.carrier_iata} ${row.flight_number}: Gate 12`, "old hi profile → English");
   assertEquals(ch("tok-hi", "e1"), CHANNEL_QUIET, "info alert inside the quiet window");
   assertEquals(ch("tok-hi", "e2"), CHANNEL_CRITICAL, "critical stays loud");
-  assert(by("tok-hg", "e1").data!.title.includes("Gate 12"));
+  assertEquals(by("tok-hg", "e1").data!.title, by("tok-en", "e1").data!.title, "old hinglish profile → English");
   assertEquals(ch("tok-hg", "e1"), CHANNEL_UPDATES, "15:00 in New York is not quiet");
-  assert(
-    by("tok-hg", "e2").data!.title.startsWith("Gate change:") &&
-      by("tok-hg", "e2").data!.title.includes(" ab Gate 29 se"),
-  );
+  assertEquals(by("tok-hg", "e2").data!.title, by("tok-en", "e2").data!.title);
   assertEquals(by("tok-en", "e1").data!.title, `${row.carrier_iata} ${row.flight_number}: Gate 12`);
   assertEquals(ch("tok-en", "e1"), CHANNEL_UPDATES, "quiet hours off by default");
   assertEquals(by("tok-en", "e3").data!.body, `Delays likely for ${row.carrier_iata} ${row.flight_number}.`);
-  assertEquals(by("tok-hi", "e3").data!.title, "दिल्ली में कोहरा: विज़िबिलिटी 300 m");
+  assertEquals(by("tok-hi", "e3").data!.title, "Fog at Delhi: visibility 300 m");
+  for (const m of h.pusher.sent) assertFalse(NON_LATIN.test(`${m.data?.title}${m.data?.body}`), "English only");
 });

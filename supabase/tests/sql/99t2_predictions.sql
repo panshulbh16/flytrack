@@ -1,6 +1,6 @@
 -- P3 delay + gate prediction (docs/P3_CONTRACTS.md B1, B2). Hand-checked empirical-Bayes numbers (k = 10,
 -- prior mean 12 min, prior tail g(t) = 0.6·e^(−t/25)), adjustments, the 15-minute cache, availability window,
--- Pro gating, labels in en / hi / hinglish, and gate shares.
+-- Pro gating, labels (English only since 20261202000041_english_only.sql; an old 'hi' / 'hinglish' argument is ignored), and gate shares.
 \set QUIET on
 set client_min_messages = warning;
 
@@ -110,13 +110,13 @@ do $$ declare r jsonb; begin
          r::text;
   assert r ->> 'computed_at' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d:00Z$', r::text;
   assert public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000001', 'hi') -> 'factors' -> 0 ->> 'label'
-         = 'यह फ़्लाइट 93% बार लेट होती है';
+         = 'This flight is late 93% of the time', 'an old build asking for hi gets English';
 
   -- P2: inbound 50 min late is a floor: expected 50 = history 33 + inbound 17; P(>=15) = 0.95, P(>=60) unchanged.
   r := public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000002', 'hinglish');
   assert (r ->> 'expected_delay_min')::int = 50 and (r ->> 'p_delay_15')::numeric = 0.95
          and (r ->> 'p_delay_60')::numeric = 0.01, r::text;
-  assert r -> 'factors' -> 1 = '{"key": "inbound", "effect_min": 17, "label": "Aapka plane 50 min late chal raha hai"}'::jsonb,
+  assert r -> 'factors' -> 1 = '{"key": "inbound", "effect_min": 17, "label": "Your plane is running 50 min late"}'::jsonb,
          r::text;
 
   -- P3: fog (800 m) at IXA within 6 h: +15 → 48. Threshold 15 − 15 = 0: all legs count →
@@ -124,9 +124,9 @@ do $$ declare r jsonb; begin
   r := public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000003');
   assert (r ->> 'expected_delay_min')::int = 48 and (r ->> 'p_delay_15')::numeric = 0.95, r::text;
   assert r -> 'factors' -> 1 = '{"key": "weather", "effect_min": 15, "label": "Fog at IXA"}'::jsonb, r::text;
-  assert public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000003', 'hi') -> 'factors' -> 1 ->> 'label' = 'IXA पर कोहरा';
+  assert public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000003', 'hi') -> 'factors' -> 1 ->> 'label' = 'Fog at IXA';
 
-  -- P6: no own legs → the carrier + route estimate 26, labelled by route; unknown language → English.
+  -- P6: no own legs → the carrier + route estimate 26, labelled by route; any language argument → English.
   r := public.delay_prediction('a3b3b3b3-0000-0000-0000-000000000006', 'fr');
   assert (r ->> 'expected_delay_min')::int = 26 and (r ->> 'p_delay_15')::numeric = 0.86, r::text;
   assert r -> 'factors' -> 0 ->> 'label' = 'IXA→IXB flights are late 86% of the time', r::text;

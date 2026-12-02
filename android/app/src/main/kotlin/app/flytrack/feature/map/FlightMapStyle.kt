@@ -29,22 +29,22 @@ data class MapPalette(
 ) {
     companion object {
         val Light = MapPalette(
-            ocean = "#E2E9DF",
-            land = "#3E6B56",
-            landOutline = "#527761",
-            graticule = "#C2D0C1",
-            route = "#DF754E",
-            airportFill = "#F6F5EF",
-            airportRing = "#DF754E",
+            ocean = "#E9EBEF",
+            land = "#C9CED6",
+            landOutline = "#B4BAC4",
+            graticule = "#DDE0E5",
+            route = "#1C2433",
+            airportFill = "#FFFFFF",
+            airportRing = "#8E96A3",
         )
         val Dark = MapPalette(
-            ocean = "#253E36",
-            land = "#8CA890",
-            landOutline = "#A0B99F",
-            graticule = "#466055",
-            route = "#DF754E",
-            airportFill = "#F6F5EF",
-            airportRing = "#DF754E",
+            ocean = "#141821",
+            land = "#2A303C",
+            landOutline = "#3A404C",
+            graticule = "#1F2430",
+            route = "#E6E8EC",
+            airportFill = "#0E1117",
+            airportRing = "#B4BAC4",
         )
 
         fun of(dark: Boolean): MapPalette = if (dark) Dark else Light

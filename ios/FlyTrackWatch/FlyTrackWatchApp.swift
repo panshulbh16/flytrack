@@ -120,12 +120,12 @@ private struct FlightCardView: View {
                 Image(systemName: WatchWording.icon(display.phase)).foregroundStyle(WatchWording.color(display)).accessibilityHidden(true)
             }
             Text(verbatim: "\(display.flight.dep) → \(display.flight.arr)")
-                .font(.system(.title3, design: .rounded).monospacedDigit())
+                .font(.title3.weight(.semibold).monospacedDigit())
                 .foregroundStyle(WatchColor.ink)
             Text(WatchWording.status(display)).font(.footnote.weight(.semibold)).foregroundStyle(WatchWording.color(display))
             if let time = WatchWording.headlineTime(display) {
                 HStack(spacing: 4) {
-                    Text(verbatim: time).font(.system(.title2, design: .rounded).monospacedDigit()).foregroundStyle(WatchColor.ink)
+                    Text(verbatim: time).font(.title2.weight(.semibold).monospacedDigit()).foregroundStyle(WatchColor.ink)
                     if let scheduled = display.schedDepTime {
                         Text(verbatim: scheduled).font(.footnote).strikethrough().foregroundStyle(WatchColor.muted)
                     }
@@ -133,6 +133,7 @@ private struct FlightCardView: View {
             }
             if let gate = WatchWording.gate(display) {
                 Text(gate).font(.footnote).foregroundStyle(WatchColor.ink)
+                    .accessibilityLabel(WatchWording.gateSpoken(display) ?? gate)
             }
             if let target = display.countdownTarget {
                 Text(target, style: .relative).font(.footnote).foregroundStyle(WatchColor.muted)
