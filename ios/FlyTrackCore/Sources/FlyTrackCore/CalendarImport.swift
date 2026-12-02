@@ -5,7 +5,7 @@ import Foundation
 // path with `source = 'calendar'`; past flights go to the server logbook with no provider call. Same rules as
 // Android's CalendarFinds.kt / CalendarImportViewModel.kt. The EventKit reader lives in the app (`DeviceCalendar`).
 
-/// The time zone the import falls back to for dates when the origin is unknown (the app is India-first).
+/// The time zone the import falls back to for dates when the origin is unknown.
 public let calendarHomeZone = "Asia/Kolkata"
 
 /// The local departure date: from the stated departure time, else the all-day date, else the start instant.

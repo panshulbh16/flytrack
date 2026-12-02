@@ -9,7 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Guards for the "user friendly" pass (docs/UI_FRIENDLY_PASS.md sections 1, 2 and 9): one system font
- * with no italics, and plain words in English and Hindi. Reads the module's own files; the working
+ * with no italics, and plain words in English. Reads the module's own files; the working
  * directory of a unit test is the module directory.
  */
 class FriendlyCopyTest {
@@ -58,30 +58,24 @@ class FriendlyCopyTest {
     }
 
     @Test
-    fun `hindi copy uses the glossary words`() {
-        val banned = listOf(
-            "पुशबैक", "टैक्सी-आउट", "टैक्सी-इन", "टेल नंबर", "ICAO", "अकाउंट", "प्लेन", "सिंक", "फ़ीड",
-            "आर्काइव", "ब्लॉक टाइम", "दिखावट", "निर्धारित", "फ़ॉलो", "क्लाउड", "रिफ़्रेश", "फिर कोशिश",
-        )
-        val hits = strings("values-hi").flatMap { (name, text) ->
-            banned.filter { word ->
-                word in text && !(word == "ब्लॉक टाइम" && name.startsWith("social_crew"))
-            }.map { "$name: \"$text\" ($it)" }
+    fun `the app ships English only`() {
+        val localized = listOf("src/main/res", "../wear/src/main/res").flatMap { res ->
+            File(res).listFiles { f -> f.isDirectory && Regex("""values-[a-z]{2}(-r[A-Z]{2})?""").matches(f.name) }.orEmpty().toList()
         }
-        assertTrue("non-glossary words in Hindi strings:\n${hits.joinToString("\n")}", hits.isEmpty())
+        assertTrue("translated resources found: $localized", localized.isEmpty())
+        val leftovers = strings("values").filter { (name, _) -> "hinglish" in name || "alert_language" in name }
+        assertTrue("language leftovers: $leftovers", leftovers.isEmpty())
     }
 
     @Test
-    fun `the tour strings exist in both languages`() {
+    fun `the tour strings exist`() {
         val keys = listOf(
             "tour_add_title", "tour_add_body", "tour_alerts_title", "tour_alerts_body", "tour_calendar_title",
             "tour_calendar_body", "tour_next", "tour_skip", "tour_skip_a11y", "tour_page_a11y",
         )
-        for (folder in listOf("values", "values-hi")) {
-            val names = strings(folder).map { it.first }.toSet()
-            val missing = keys.filterNot { it in names }
-            assertTrue("$folder is missing $missing", missing.isEmpty())
-        }
+        val names = strings("values").map { it.first }.toSet()
+        val missing = keys.filterNot { it in names }
+        assertTrue("values is missing $missing", missing.isEmpty())
     }
 
     /** Every translatable (name, text) in res/[folder]/strings*.xml, one entry per plural item. */

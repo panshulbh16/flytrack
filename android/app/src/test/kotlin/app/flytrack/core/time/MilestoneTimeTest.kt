@@ -79,10 +79,10 @@ class MilestoneTimeTest {
     }
 
     @Test
-    fun `Hindi takes weekday and month from the locale, clock stays ASCII`() {
+    fun `weekday and month come from the locale, clock stays ASCII`() {
         val t = milestoneTime(Instant.parse("2026-12-10T04:50:00Z"), "Asia/Kolkata", ref)
-        val hi = t.label(Locale.forLanguageTag("hi"))
-        assertTrue(hi, hi.endsWith(" · 10:20"))
-        assertFalse(hi, hi.startsWith("Thu"))
+        val ar = t.label(Locale.forLanguageTag("ar-EG"))
+        assertTrue(ar, ar.endsWith(" · 10:20"))
+        assertFalse(ar, ar.startsWith("Thu"))
     }
 }

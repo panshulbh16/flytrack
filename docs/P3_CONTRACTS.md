@@ -1,5 +1,7 @@
 # P3 contracts: finish every remaining Flighty feature
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+
 Renamed to Airbourne on 2026-12-01; old names below are historical.
 
 This step finishes the 5 partial features and builds the 13 missing ones. Six items stay skipped on purpose: ground and proximity radar, Android Auto/CarPlay, TripIt, gift cards, and full terminal maps (reasons in `docs/FLIGHTY_PARITY.md` §4).

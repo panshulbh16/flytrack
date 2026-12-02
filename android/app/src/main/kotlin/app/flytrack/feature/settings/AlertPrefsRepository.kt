@@ -1,9 +1,5 @@
 package app.flytrack.feature.settings
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.edit
 import app.flytrack.core.result.AuthResult
 import app.flytrack.data.remote.BackendException
 import app.flytrack.data.remote.TravelApi
@@ -12,12 +8,9 @@ import app.flytrack.di.IoDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,21 +24,17 @@ sealed interface AlertPrefsResult {
     data class Failed(val message: String?) : AlertPrefsResult
 }
 
-/** The phone's language and time zone (injectable so tests can pin them). */
+/** The phone's time zone (injectable so tests can pin it). */
 interface DeviceLocale {
-    /** ISO 639 language code, e.g. "hi", "en". */
-    val language: String
-
     /** IANA zone id, e.g. "Asia/Kolkata". */
     val timeZone: String
 }
 
 class SystemDeviceLocale @Inject constructor() : DeviceLocale {
-    override val language: String get() = Locale.getDefault().language
     override val timeZone: String get() = TimeZone.getDefault().id
 }
 
-/** Quiet hours and alert language, stored in the user's `profiles` row (P2 contract, sections 3 and 4). */
+/** Quiet hours, stored in the user's `profiles` row (P2 contract, section 3). */
 interface AlertPrefsRepository {
     /** The last known settings; null until the first successful [refresh]. */
     val prefs: StateFlow<AlertPrefs?>
@@ -54,19 +43,12 @@ interface AlertPrefsRepository {
 
     /** Shows [change] at once, writes it, and goes back to the server's row when the write fails. Never throws. */
     suspend fun update(change: AlertPrefsChange): AlertPrefsResult
-
-    /**
-     * Once per user and phone: a Hindi phone whose account still has the server default (`en`) gets `hi`.
-     * Safe to call on every sign-in; never throws.
-     */
-    suspend fun applyDefaultLanguageOnce(userId: String)
 }
 
 @Singleton
 class SupabaseAlertPrefsRepository @Inject constructor(
     private val api: TravelApi,
     private val auth: AuthRepository,
-    private val dataStore: DataStore<Preferences>,
     private val device: DeviceLocale,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : AlertPrefsRepository {
@@ -110,33 +92,6 @@ class SupabaseAlertPrefsRepository @Inject constructor(
         }
     }
 
-    override suspend fun applyDefaultLanguageOnce(userId: String) {
-        withContext(io) {
-            val key = booleanPreferencesKey("$DEFAULT_APPLIED_PREFIX$userId")
-            val done = try {
-                dataStore.data.first()[key] == true
-            } catch (_: IOException) {
-                return@withContext
-            }
-            if (done) return@withContext
-            val wanted = defaultAlertLanguage(device.language)
-            try {
-                val row = api.alertPrefs(userId) ?: return@withContext
-                val current = AlertLanguage.fromWire(row.alertLanguage)
-                // Only replace the untouched server default; a choice made on another phone wins.
-                if (wanted != AlertLanguage.EN && current == AlertLanguage.EN) {
-                    api.updateAlertPrefs(userId, alertPrefsPatch(AlertPrefsChange.Language(wanted), device.timeZone))
-                        ?.let { state.value = it.toAlertPrefs() }
-                }
-                dataStore.edit { it[key] = true }
-            } catch (_: BackendException) {
-                // Not marked: the next sign-in tries again.
-            } catch (_: IOException) {
-                // DataStore write failed: harmless, the check runs again next time.
-            }
-        }
-    }
-
     private suspend fun load(userId: String): AlertPrefsResult = try {
         val row = api.alertPrefs(userId)
         if (row == null) {
@@ -167,9 +122,5 @@ class SupabaseAlertPrefsRepository @Inject constructor(
         is BackendException.Network -> AlertPrefsResult.Offline
         is BackendException.Malformed -> AlertPrefsResult.Failed(message)
         is BackendException.Http -> AlertPrefsResult.Failed(message)
-    }
-
-    private companion object {
-        const val DEFAULT_APPLIED_PREFIX = "alert_language_default_applied_"
     }
 }

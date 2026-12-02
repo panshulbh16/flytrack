@@ -1,5 +1,7 @@
 # Airbourne Pro tiers: free vs Pro (owner-approved split)
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",
 `docs/P3_CONTRACTS.md`, migration 21). Nothing here is live yet.
 
@@ -15,9 +17,8 @@ Rules that bind every builder:
 * **Apps: smallest diffs.** Another branch (`feat/ui-lively`) is restyling the UI. Change only gating logic,
   limit and upsell messages, and paywall feature lists. No new screens, no layout rewrites, no visual restyling.
   Reuse existing surfaces: `NoticeSurface` and `ProUpsell` on Android, and the existing notice, row and section views on iOS.
-* **English + Hindi for every new or changed string.** Android: `values/` + `values-hi/`, checked by
-  `scripts/check-android-translations.py`. iOS: `FlyTrack/Localizable.xcstrings` (`hi` localization; the
-  English text is the key).
+* **English only for every new or changed string** (since 2026-12-01; this line used to ask for Hindi too).
+  Android: `values/`. iOS: `FlyTrack/Localizable.xcstrings` (the English text is the key).
 
 Definitions used below:
 
@@ -48,7 +49,7 @@ Legend: **OK** = already gated as the split wants, no change. Line numbers are o
 | Share links, friends | Free | `shared-flight`, friends migrations 17/28 (friends never get Pro events: `friend-alerts.ts:45`) | Free | Free | **OK** |
 | Passport, last 12 months | Free (Pro: all time) | `passport_core()` latest at `…038_calendar_logbook.sql:269-300`: free + null year → last 12 months, other years cut to the last 12 months, `pro_limited` flag; `friend_passport` uses the caller's rules (`…038:422-433`) | `PassportRoute.kt:87-94,146-147,212-213` (`ProUpsell`, copy `strings_passport.xml:51-53`) | `PassportScreen.swift:96,152-157` | **OK.** Free Year in Review is the current year, which always falls inside the last 12 months. Full past-year reviews are Pro through the same `pro_limited` cut |
 | Widgets | Free | — | `LiveCoordinator.kt:46` (Next flight widget free) | FlyTrackWidget free | **OK** |
-| Hindi / Hinglish | Free | `alert_language` per user | `values-hi` | `xcstrings hi` | **OK** |
+| ~~Hindi / Hinglish~~ | Removed 2026-12-01 (English only) | `alert_language` always `en` (migration 41) | removed | removed | **Removed** |
 
 ### 1.2 PRO features
 
@@ -514,7 +515,7 @@ trip pass are store configuration, not code).
   tracker → unchanged; `last_polled_at` within 2 min → `last_polled_at + 2 min` (as built, see 2.3).
 * `calendar` source insert counts like any other; `add_logbook_legs` never counts.
 
-### 6.3 Android (`./gradlew … :app:testDebugUnitTest :app:assembleDebug`; `python3 scripts/check-android-translations.py`)
+### 6.3 Android (`./gradlew … :app:testDebugUnitTest :app:assembleDebug`)
 Update: `AddFlightViewModelTest.kt:728-757` (100 → 5, `canUpgrade`), `CalendarBulkTest.kt:176-179`
 (free → `NEEDS_PRO`), and check `FlightRepositoryImplTest.kt:184-191`, `FlightRepositoryP3Test.kt:140`.
 New: hint `abuse_cap` → archive copy, `free_limit`/null + free profile → upsell; crew mode → no upsell;

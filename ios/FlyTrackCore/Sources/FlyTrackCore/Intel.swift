@@ -41,7 +41,7 @@ public enum PredictionConfidence: String, CaseIterable, Sendable, Equatable {
 public struct PredictionFactor: Hashable, Sendable {
     public var key: String
     public var effectMin: Int
-    /// Already in the language asked for (`p_lang`).
+    /// In English (the app always asks for `p_lang` "en").
     public var label: String
 
     public init(key: String, effectMin: Int, label: String) {
@@ -151,12 +151,6 @@ extension Flight {
         (depGate ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !hasDeparted && status != .cancelled && status != .diverted
     }
-}
-
-/// The language the server writes factor labels in: Hindi when the app runs in Hindi, else English.
-public func predictionLanguage(preferredLanguages: [String]) -> String {
-    let first = preferredLanguages.first?.lowercased() ?? "en"
-    return first == "hi" || first.hasPrefix("hi-") || first.hasPrefix("hi_") ? "hi" : "en"
 }
 
 // MARK: - B2 gate prediction
@@ -563,7 +557,7 @@ public func parseAirportTrends(_ data: Data) throws -> AirportTrends? {
 @MainActor
 public protocol FlightIntelSource: AnyObject {
     func timeline(flightId: String) async -> RemoteResult<[TimelineItem]>
-    func delayPrediction(flightId: String, language: String) async -> RemoteResult<DelayPrediction?>
+    func delayPrediction(flightId: String) async -> RemoteResult<DelayPrediction?>
     func gatePrediction(flightId: String) async -> RemoteResult<GatePrediction?>
     func taxiStats(iata: String) async -> RemoteResult<TaxiStats?>
     func aircraftSwaps(flightId: String) async -> RemoteResult<[AircraftSwap]>

@@ -183,7 +183,7 @@ private func routeTrackText(_ problem: TrackProblem, upsellsHidden: Bool) -> Str
     }
 }
 
-/// Searchable list over the bundled airports. A blank query lists Indian airports.
+/// Searchable list over the bundled airports. A blank query lists the airports of the phone's country.
 struct AirportPickerSheet: View {
     let title: String
     let airports: AirportList

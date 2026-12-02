@@ -415,8 +415,10 @@ final class ShareTests: XCTestCase {
     }
 
     func testShareMessageJoinsLines() {
-        XCTAssertEqual(shareMessage(lines: ["  Meri flight live track karo: 6E 2341 DEL→BOM ", "", "Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t"]),
-                       "Meri flight live track karo: 6E 2341 DEL→BOM\nTrack my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t")
+        XCTAssertEqual(shareMessage(lines: ["  I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKLM ", "", "Redeem it in Airbourne: Settings → Redeem a gift code."]),
+                       "I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKLM\nRedeem it in Airbourne: Settings → Redeem a gift code.")
+        XCTAssertEqual(shareMessage(lines: [" Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t "]),
+                       "Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t")
     }
 
     func testWhatsAppURLEncodesEverything() throws {

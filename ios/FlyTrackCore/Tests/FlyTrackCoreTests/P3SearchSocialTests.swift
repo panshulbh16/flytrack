@@ -225,9 +225,23 @@ final class AirportCatalogTests: XCTestCase {
         XCTAssertEqual(small.search("De").map(\.iata), ["DED", "DEL"], "city prefix, then contains")
         XCTAssertEqual(small.search("mum").map(\.iata), ["BOM"])
         XCTAssertEqual(small.search("sao").map(\.iata), ["GRU"], "accents folded")
-        XCTAssertEqual(small.search("  ").map(\.iata), ["DED", "BOM", "DEL"], "blank lists Indian airports by city")
-        XCTAssertEqual(small.search("international").first?.country, "India", "home country first within a rank")
+        XCTAssertEqual(small.search("  ", homeCountry: "India").map(\.iata), ["DED", "BOM", "DEL"], "blank lists the home country by city")
+        XCTAssertEqual(small.search("international", homeCountry: "India").first?.country, "India", "home country first within a rank")
+        XCTAssertEqual(small.search("international", homeCountry: "Brazil").first?.iata, "GRU", "the home country is the traveller's, not fixed")
         XCTAssertEqual(small.search("d", limit: 2).count, 2)
+    }
+
+    func testBlankQueryWithoutAHomeCountryListsEveryAirportByCity() {
+        let byCity = ["DED", "DXB", "BOM", "DEL", "GRU"]
+        XCTAssertEqual(small.search("", homeCountry: nil).map(\.iata), byCity)
+        XCTAssertEqual(small.search("", homeCountry: "Iceland").map(\.iata), byCity, "no airport there: the whole list")
+        XCTAssertEqual(small.search("", homeCountry: "Brazil").map(\.iata), ["GRU"])
+    }
+
+    func testDeviceCountryNameIsTheEnglishRegionName() {
+        XCTAssertEqual(deviceCountryName(locale: Locale(identifier: "en_IN")), "India")
+        XCTAssertEqual(deviceCountryName(locale: Locale(identifier: "en_US")), "United States")
+        XCTAssertEqual(deviceCountryName(locale: Locale(identifier: "fr_FR")), "France")
     }
 }
 

@@ -1,5 +1,5 @@
 // P2 wave 2 section 1: friend alerts ("Asha's flight 6E 2341 has landed in Mumbai").
-// Which events go to friends, the friend templates in en / hi / hinglish, the FCM data (role, friend_name),
+// Which events go to friends, the friend templates (English only), the FCM data (role, friend_name),
 // quiet hours and language of the friend, and the fan-out next to the flight's own trackers.
 import { assert, assertEquals, assertFalse } from "@std/assert";
 import { fanOut, ingest } from "../_shared/engine.ts";
@@ -66,16 +66,18 @@ Deno.test("friends: only DEPARTED, LANDED, CANCELLED, REINSTATED, DIVERTED, DIVE
 
 // ---------------------------------------------------------------- texts
 
-Deno.test("friend templates: the contract examples", () => {
+Deno.test("friend templates: the contract example; an old language renders in English", () => {
   const landed = ev("LANDED");
-  assertEquals(renderFriendAlert(landed, IST, "en", "Asha")!.title, "Asha's flight 6E 2341 has landed in Mumbai");
-  assertEquals(renderFriendAlert(landed, IST, "hi", "Asha")!.title, "Asha की फ़्लाइट 6E 2341 मुंबई पहुँच गई");
-  assertEquals(renderFriendAlert(landed, IST, "hinglish", "Asha")!.title, "Asha ki flight 6E 2341 Mumbai land ho gayi");
+  const en = renderFriendAlert(landed, IST, "en", "Asha")!;
+  assertEquals(en.title, "Asha's flight 6E 2341 has landed in Mumbai");
+  for (const lang of ["hi", "hinglish", "fr", "", null]) assertEquals(renderFriendAlert(landed, IST, lang, "Asha"), en);
 });
 
-Deno.test("friend templates: every type, every language, full and sparse payloads", () => {
-  for (const lang of ALERT_LANGUAGES) {
-    assertEquals(Object.keys(FRIEND_TEMPLATES[lang]).sort(), [...FRIEND_EVENT_TYPES].sort(), lang);
+Deno.test("friend templates: every type, full and sparse payloads, English only", () => {
+  assertEquals([...ALERT_LANGUAGES], ["en"]);
+  assertEquals(Object.keys(FRIEND_TEMPLATES), ["en"]);
+  assertEquals(Object.keys(FRIEND_TEMPLATES.en).sort(), [...FRIEND_EVENT_TYPES].sort());
+  for (const lang of ["en", "hi", "hinglish"]) {
     for (const t of FRIEND_EVENT_TYPES) {
       for (const name of ["Asha", null]) {
         for (const e of [FULL[t], ev(t, t === "DELAY" ? { delayMin: 30 } : {})]) {
@@ -83,9 +85,9 @@ Deno.test("friend templates: every type, every language, full and sparse payload
           assert(r.title && r.body, `${lang} ${t} has text`);
           assertFalse(BAD.test(r.title) || BAD.test(r.body), `${lang} ${t}: ${r.title} / ${r.body}`);
           assert(r.title.includes("6E 2341"), `${lang} ${t} names the flight: ${r.title}`);
-          if (name) assert(r.title.startsWith("Asha"), `${lang} ${t} names the friend: ${r.title}`);
-          if (lang === "hi") assert(DEVANAGARI.test(r.title), `${lang} ${t} in Devanagari`);
-          else assertFalse(DEVANAGARI.test(r.title + r.body), `${lang} ${t} in Latin script`);
+          if (name) assert(r.title.startsWith("Asha's"), `${lang} ${t} names the friend: ${r.title}`);
+          assertFalse(DEVANAGARI.test(r.title + r.body), `${lang} ${t} is English`);
+          assertEquals(r, renderFriendAlert(e, IST, "en", name), `${lang} ${t} equals English`);
         }
       }
     }
@@ -103,23 +105,16 @@ Deno.test("friend templates: other texts read naturally", () => {
   assertEquals(en("DIVERTED_DEST").title, "Asha's flight 6E 2341 is diverting to Ahmedabad");
   assertEquals(en("DELAY").title, "Asha's flight 6E 2341 is delayed 45 min");
   assertEquals(en("DELAY").body, "DEL→BOM now departs 19:35.");
-  assertEquals(renderFriendAlert(FULL.DELAY, IST, "hi", "Asha")!.title, "Asha की फ़्लाइट 6E 2341 45 मिनट लेट है");
-  assertEquals(renderFriendAlert(FULL.DELAY, IST, "hinglish", "Asha")!.title, "Asha ki flight 6E 2341 45 min late hai");
-  assertEquals(
-    renderFriendAlert(FULL.DEPARTED, IST, "hinglish", "Asha")!.title,
-    "Asha ki flight 6E 2341 Delhi se ud gayi",
-  );
   // no name → "Your friend"
   assertEquals(
     renderFriendAlert(FULL.LANDED, IST, "en", null)!.title,
     "Your friend's flight 6E 2341 has landed in Mumbai",
   );
-  assertEquals(renderFriendAlert(FULL.LANDED, IST, "hi", "  ")!.title, "आपके दोस्त की फ़्लाइट 6E 2341 मुंबई पहुँच गई");
   assertEquals(
-    renderFriendAlert(FULL.LANDED, IST, "hinglish", null)!.title,
-    "Aapke dost ki flight 6E 2341 Mumbai land ho gayi",
+    renderFriendAlert(FULL.LANDED, IST, "hi", "  ")!.title,
+    "Your friend's flight 6E 2341 has landed in Mumbai",
   );
-  // an airport without a city name prints its code; unknown language → English
+  // an airport without a city name prints its code, whatever language is passed
   assertEquals(
     renderFriendAlert(ev("LANDED", { arr: "IXB" }), IST, "fr", "Asha")!.title,
     "Asha's flight 6E 2341 has landed in IXB",
@@ -127,12 +122,12 @@ Deno.test("friend templates: other texts read naturally", () => {
   assertEquals(renderFriendAlert(ev("GATE_CHANGE"), IST, "en", "Asha"), null, "not a friend event");
 });
 
-Deno.test("friend names: cleaned, capped, with a localised fallback", () => {
+Deno.test("friend names: cleaned, capped, with an English fallback", () => {
   assertEquals(cleanFriendName("  Asha\n\tSharma  "), "Asha Sharma");
   assertEquals(cleanFriendName(""), null);
   assertEquals(cleanFriendName(null), null);
   assertEquals(cleanFriendName(42), null);
-  // bidi overrides / isolates are dropped (they could reverse the rest of the alert); ZWJ / ZWNJ stay (Hindi)
+  // bidi overrides / isolates are dropped (they could reverse the rest of the alert); ZWJ / ZWNJ stay (names in other scripts need them)
   assertEquals(cleanFriendName("As\u202eha\u2066"), "Asha");
   assertEquals(cleanFriendName("\u202e\u2069 "), null);
   assertEquals(cleanFriendName("A\u2028B"), "A B");
@@ -142,8 +137,8 @@ Deno.test("friend names: cleaned, capped, with a localised fallback", () => {
   assert(long.endsWith("…"));
   assertEquals(Array.from(cleanFriendName("माँ".repeat(30))!).length <= 40, true);
   assertEquals(friendNameForData(null, "en"), "Your friend");
-  assertEquals(friendNameForData(null, "hinglish"), "Aapka dost");
-  assertEquals(friendNameForData(" ", "hi"), "आपका दोस्त");
+  assertEquals(friendNameForData(null, "hinglish"), "Your friend");
+  assertEquals(friendNameForData(" ", "hi"), "Your friend");
   assertEquals(friendNameForData("Asha", "hi"), "Asha");
 });
 
@@ -172,9 +167,9 @@ Deno.test("friend FCM: role + friend_name in data; only disruptions stay loud; q
     assert(isFriendCritical(t));
     assertEquals(ch(FULL[t], true), CHANNEL_CRITICAL, `${t} stays loud`);
   }
-  // fallback name in the data follows the recipient's language
+  // the fallback name in the data is English even for a profile that still says "hi"
   const hi = buildAlertMessage("tok", "f1", "e1", FULL.LANDED, IST, { lang: "hi", friend: { name: null } });
-  assertEquals(hi.data!.friend_name, "आपका दोस्त");
+  assertEquals(hi.data!.friend_name, "Your friend");
   // tracker messages carry no role
   const tracker = buildAlertMessage("tok", "f1", "e1", FULL.LANDED, IST, { lang: "en" });
   assertFalse("role" in tracker.data!);
@@ -228,7 +223,7 @@ Deno.test("fan-out: friends get friend texts for friend events only, never Pro-o
 
   const msg = (tok: string, id: string) => h.pusher.sent.find((m) => m.token === tok && m.data!.event_id === id)!;
   const mom = msg("tok-mom-1", "e-landed");
-  assertEquals(mom.data!.title, "Asha की फ़्लाइट 6E 2341 मुंबई पहुँच गई", "the friend's own language");
+  assertEquals(mom.data!.title, "Asha's flight 6E 2341 has landed in Mumbai", "English, though her old profile says hi");
   assertEquals(mom.data!.role, "friend");
   assertEquals(mom.data!.friend_name, "Asha");
   assertEquals(

@@ -53,9 +53,8 @@ class FriendsTest {
         assertEquals("ABC", formatInviteCode("ABC"))
     }
 
-    @Test fun inviteMessageHasBothLines() {
-        val text = inviteMessage("Code: %1\$s", "Enter %1\$s", "ABCD-2345")
-        assertEquals("Code: ABCD-2345\nEnter ABCD-2345", text)
+    @Test fun inviteMessageCarriesTheCode() {
+        assertEquals("Enter ABCD-2345", inviteMessage(" Enter %1\$s ", "ABCD-2345"))
     }
 
     // ---- parsing ---------------------------------------------------------------------------------

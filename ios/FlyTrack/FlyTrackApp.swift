@@ -311,7 +311,6 @@ final class AppShell: ObservableObject {
         if session != .notConfigured {
             _ = await flights.refresh()
             _ = await profiles.refresh()
-            await alertPrefs.applyDeviceDefaultOnce()
             await p3.refresh()
         }
         await pro.identifyAndReload()

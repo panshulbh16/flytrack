@@ -664,6 +664,7 @@ final class TripItModelTests: XCTestCase {
         XCTAssertEqual(model.state.phase, .disconnected)
         XCTAssertFalse(model.state.busy)
         repo.completeResult = .failure(.expired)
+        authorizer.result = .callback(URL(string: "airbourne://tripit/callback?code=\(tripItTestCode.lowercased())")!)
         await model.connect()
         XCTAssertEqual(model.state.message, .expired)
     }

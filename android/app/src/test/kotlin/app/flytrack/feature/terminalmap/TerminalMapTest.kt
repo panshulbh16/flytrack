@@ -131,8 +131,8 @@ class TerminalMapLogicTest {
         assertEquals(2, TerminalMapLogic.filterPois(data.pois, "", TerminalKind.FOOD, labels).size)
         assertTrue(TerminalMapLogic.filterPois(data.pois, "pizza", null, labels).isEmpty())
         // The localised word counts too.
-        val hindi: (TerminalKind) -> String = { if (it == TerminalKind.FOOD) "खाना" else it.wire }
-        assertEquals(2, TerminalMapLogic.filterPois(data.pois, "खाना", null, hindi).size)
+        val custom: (TerminalKind) -> String = { if (it == TerminalKind.FOOD) "Eat & drink" else it.wire }
+        assertEquals(2, TerminalMapLogic.filterPois(data.pois, "eat & dr", null, custom).size)
     }
 
     @Test

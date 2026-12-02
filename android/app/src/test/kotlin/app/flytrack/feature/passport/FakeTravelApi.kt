@@ -54,7 +54,6 @@ class FakeTravelApi : TravelApi {
             quietStart = str("quiet_start")?.let { "$it:00" } ?: row.quietStart,
             quietEnd = str("quiet_end")?.let { "$it:00" } ?: row.quietEnd,
             quietTz = str("quiet_tz") ?: row.quietTz,
-            alertLanguage = str("alert_language") ?: row.alertLanguage,
         )
         return prefsRow
     }

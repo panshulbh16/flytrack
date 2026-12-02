@@ -821,10 +821,9 @@ func giftDaysText(_ days: Int) -> String {
     String(localized: "Pro for \(days) days. Share it with the person it's for.")
 }
 
-/// Hinglish line, then the English line, then how to redeem (bilingual like the flight share text).
+/// The gift line, then how to redeem.
 func giftShareMessage(_ gift: Gift) -> String {
     shareMessage(lines: [
-        String(localized: "Maine aapko Airbourne Pro gift kiya hai! Code: \(gift.code)"),
         String(localized: "I've gifted you Airbourne Pro! Code: \(gift.code)"),
         String(localized: "Redeem it in Airbourne: Settings → Redeem a gift code. \(giftRedeemLink(code: gift.code))"),
     ])

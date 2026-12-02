@@ -1,17 +1,15 @@
 import FlyTrackCore
 import SwiftUI
 
-/// Settings → quiet hours and "Language for alerts" (P2 contract sections 3 and 4). Stored on the server in
-/// `profiles`, so every phone of the account and the backend's renderer use the same choice. The settings screen
-/// owns the store and loads it; the sections stay hidden until a profile is there.
+/// Settings → quiet hours (P2 contract section 3). Stored on the server in `profiles`, so every phone of the
+/// account and the backend use the same choice. The settings screen owns the store and loads it; the section
+/// stays hidden until a profile is there.
 struct AlertPrefsSection: View {
     var store: AlertPrefsStore
 
     var body: some View {
         if store.state.available {
             quietHours(store)
-                .listRowBackground(FlyColor.paperRaised)
-            language(store)
                 .listRowBackground(FlyColor.paperRaised)
         }
     }
@@ -51,24 +49,6 @@ struct AlertPrefsSection: View {
         }
     }
 
-    private func language(_ store: AlertPrefsStore) -> some View {
-        Section {
-            Picker(String(localized: "Language for alerts"), selection: Binding(
-                get: { store.state.prefs.language },
-                set: { value in Task { await store.apply(.language(value)) } }
-            )) {
-                ForEach(AlertLanguage.allCases, id: \.self) { language in
-                    Text(languageName(language)).tag(language)
-                }
-            }
-            .disabled(store.state.isSaving)
-        } header: {
-            Text(String(localized: "Language for alerts"))
-        } footer: {
-            Text(String(localized: "Flight numbers, airport codes and times stay in English letters and digits."))
-        }
-    }
-
     /// Today at that wall-clock time on this phone, for the DatePicker.
     private func date(_ time: ClockTime) -> Date {
         Calendar.current.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: Date()) ?? Date()
@@ -85,15 +65,6 @@ struct AlertPrefsSection: View {
         case .saveFailed: String(localized: "Couldn't save. Try again.")
         case .loadFailed: String(localized: "Couldn't load your alert settings.")
         }
-    }
-}
-
-/// Shown in the language's own script, so a reader finds it whatever the app language.
-private func languageName(_ language: AlertLanguage) -> String {
-    switch language {
-    case .en: "English"
-    case .hi: "हिन्दी"
-    case .hinglish: "Hinglish"
     }
 }
 

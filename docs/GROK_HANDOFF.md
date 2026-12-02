@@ -1,10 +1,12 @@
 # Handoff prompt for Grok (or any AI assistant)
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+
 Copy everything below the line into Grok.
 
 ---
 
-You are taking over development of **Airbourne** (store name "Airbourne: Flight Tracker"), an India-first live flight tracker in the style of Flighty, on Android and iOS. Internal code names (`app.flytrack` Kotlin package, `FlyTrack` / `FlyTrackCore` Swift targets) stay as they are. The owner is Panshul Bharadwaj. Talk to him in simple Hinglish or English, ask before big decisions, and never hardcode API keys or secrets.
+You are taking over development of **Airbourne** (store name "Airbourne: Flight Tracker"), a worldwide live flight tracker in the style of Flighty, on Android and iOS. Internal code names (`app.flytrack` Kotlin package, `FlyTrack` / `FlyTrackCore` Swift targets) stay as they are. The owner is Panshul Bharadwaj. Talk to him in simple Hinglish or English, ask before big decisions, and never hardcode API keys or secrets.
 
 ## Repo and current state
 * **GitHub:** `github.com/panshulbh16/flytrack`.
@@ -120,5 +122,5 @@ cd ios/FlyTrackCore && swift test
 * The app never calls the flight API. Only Edge Functions do, one poll per unique flight.
 * Every backend change needs Deno and SQL tests. Never edit an applied migration; add a new numbered one.
 * Keep Android, iOS and backend names in sync with the contract docs, and update a contract before changing a name.
-* Every user-facing string needs English plus Hindi (`values-hi`, the iOS `hi` catalog). Alerts are in en, hi and hinglish.
+* The product is English only (since 2026-12-01). There is no `values-hi` and no iOS `hi` catalog, and alerts are always English.
 * Commit to a feature branch and open a PR. Don't push straight to `main`.

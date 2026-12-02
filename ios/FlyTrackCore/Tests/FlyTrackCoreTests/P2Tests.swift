@@ -3,7 +3,7 @@ import XCTest
 @testable import FlyTrackCore
 
 // P2 contract (docs/P2_CONTRACTS.md): offline estimate and map (section 5), Airport Health (1), Passport (2),
-// alert extras (3) and alert language (4). The estimate cases are the same fixture file as Android's.
+// and alert extras (3). The estimate cases are the same fixture file as Android's.
 
 private func fixtureData(_ name: String) throws -> Data {
     let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
@@ -733,17 +733,6 @@ final class PushAckTests: XCTestCase {
 }
 
 final class AlertPrefsTests: XCTestCase {
-    func testLanguagesAndDefaults() {
-        XCTAssertEqual(AlertLanguage.allCases.map(\.wire), ["en", "hi", "hinglish"])
-        XCTAssertEqual(AlertLanguage.fromWire("tamil"), .en)
-        XCTAssertEqual(AlertLanguage.fromWire(nil), .en)
-        XCTAssertEqual(defaultAlertLanguage(deviceLanguage: "hi-IN"), .hi)
-        XCTAssertEqual(defaultAlertLanguage(deviceLanguage: "hi_IN"), .hi)
-        XCTAssertEqual(defaultAlertLanguage(deviceLanguage: "HI"), .hi)
-        XCTAssertEqual(defaultAlertLanguage(deviceLanguage: "en-IN"), .en)
-        XCTAssertEqual(defaultAlertLanguage(deviceLanguage: nil), .en)
-    }
-
     func testPostgresTimes() {
         XCTAssertEqual(parsePgTime("23:00:00"), ClockTime(hour: 23, minute: 0))
         XCTAssertEqual(parsePgTime("07:30"), ClockTime(hour: 7, minute: 30))
@@ -757,21 +746,24 @@ final class AlertPrefsTests: XCTestCase {
     func testProfileRowAndDefaults() {
         let prefs = AlertPrefs(profileRow: [
             "quiet_hours_enabled": true, "quiet_start": "22:30:00", "quiet_end": "06:00:00",
-            "quiet_tz": "Asia/Dubai", "alert_language": "hinglish",
+            "quiet_tz": "Asia/Dubai", "alert_language": "hinglish", // an old row's language is ignored: alerts are English
         ])
         XCTAssertEqual(prefs, AlertPrefs(quietHoursEnabled: true, quietStart: ClockTime(hour: 22, minute: 30),
-                                         quietEnd: ClockTime(hour: 6, minute: 0), quietTz: "Asia/Dubai", language: .hinglish))
+                                         quietEnd: ClockTime(hour: 6, minute: 0), quietTz: "Asia/Dubai"))
         XCTAssertEqual(AlertPrefs(profileRow: [:]), AlertPrefs())
     }
 
-    func testPatchWritesTheZoneWithEveryQuietHoursChange() {
+    func testPatchWritesTheZoneWithEveryChangeAndNeverTheLanguage() {
         XCTAssertEqual(alertPrefsPatch(.quietHoursEnabled(true), deviceTz: "Asia/Kolkata"),
                        ["quiet_hours_enabled": .bool(true), "quiet_tz": .text("Asia/Kolkata")])
         XCTAssertEqual(alertPrefsPatch(.quietStart(ClockTime(hour: 22, minute: 0)), deviceTz: "Europe/London"),
                        ["quiet_start": .text("22:00"), "quiet_tz": .text("Europe/London")])
         XCTAssertEqual(alertPrefsPatch(.quietEnd(ClockTime(hour: 6, minute: 45)), deviceTz: "Asia/Kolkata"),
                        ["quiet_end": .text("06:45"), "quiet_tz": .text("Asia/Kolkata")])
-        XCTAssertEqual(alertPrefsPatch(.language(.hi), deviceTz: "Asia/Kolkata"), ["alert_language": .text("hi")])
+        let changes: [AlertPrefsChange] = [.quietHoursEnabled(false), .quietStart(ClockTime(hour: 1, minute: 0)), .quietEnd(ClockTime(hour: 2, minute: 0))]
+        for change in changes {
+            XCTAssertNil(alertPrefsPatch(change, deviceTz: "Asia/Kolkata")["alert_language"])
+        }
     }
 
     func testQuietWindowWrapsMidnight() {
@@ -800,8 +792,8 @@ final class AlertPrefsTests: XCTestCase {
         XCTAssertEqual(model.state.prefs.quietTz, "Asia/Dubai")
         XCTAssertEqual(repo.saved, [.quietHoursEnabled(true)])
         repo.saveResult = .failure(.offline)
-        await model.apply(.language(.hinglish))
-        XCTAssertEqual(model.state.prefs.language, .en, "rolled back")
+        await model.apply(.quietStart(ClockTime(hour: 22, minute: 0)))
+        XCTAssertEqual(model.state.prefs.quietStart, AlertPrefs.defaultQuietStart, "rolled back")
         XCTAssertEqual(model.state.message, .offline)
         await model.apply(.quietHoursEnabled(true))
         XCTAssertEqual(repo.saved.count, 2, "no change, no request")
@@ -814,24 +806,25 @@ final class AlertPrefsTests: XCTestCase {
         await model.load()
         let first = Task { await model.apply(.quietHoursEnabled(true)) }
         await repo.waitFor(1)
-        let second = Task { await model.apply(.language(.hi)) }
+        let tenPM = ClockTime(hour: 22, minute: 0)
+        let second = Task { await model.apply(.quietStart(tenPM)) }
         await repo.waitFor(2)
         XCTAssertTrue(model.state.isSaving)
         XCTAssertTrue(model.state.prefs.quietHoursEnabled)
-        XCTAssertEqual(model.state.prefs.language, .hi)
+        XCTAssertEqual(model.state.prefs.quietStart, tenPM)
 
         repo.results[.quietHoursEnabled(true)] = .failure(.failed)
         repo.release(.quietHoursEnabled(true))
         await first.value
         XCTAssertFalse(model.state.prefs.quietHoursEnabled, "the refused change is rolled back")
-        XCTAssertEqual(model.state.prefs.quietTz, "Asia/Kolkata", "with the zone it wrote")
-        XCTAssertEqual(model.state.prefs.language, .hi, "the change still on its way stays")
+        XCTAssertEqual(model.state.prefs.quietStart, tenPM, "the change still on its way stays")
+        XCTAssertEqual(model.state.prefs.quietTz, "Asia/Dubai", "with the zone it writes")
         XCTAssertTrue(model.state.isSaving, "one save still running")
         XCTAssertEqual(model.state.message, .saveFailed)
 
-        repo.release(.language(.hi))
+        repo.release(.quietStart(tenPM))
         await second.value
-        XCTAssertEqual(model.state.prefs.language, .hi)
+        XCTAssertEqual(model.state.prefs.quietStart, tenPM)
         XCTAssertFalse(model.state.prefs.quietHoursEnabled)
         XCTAssertFalse(model.state.isSaving)
     }
@@ -842,7 +835,7 @@ final class AlertPrefsTests: XCTestCase {
         let model = AlertPrefsModel(repository: repo, deviceTz: { "Asia/Kolkata" })
         await model.load()
         XCTAssertFalse(model.state.available)
-        await model.apply(.language(.hi))
+        await model.apply(.quietHoursEnabled(true))
         XCTAssertTrue(repo.saved.isEmpty)
     }
 }
@@ -918,7 +911,7 @@ final class FlightDetailP2Tests: XCTestCase {
 final class AlertPrefsJSONTests: XCTestCase {
     func testProfilesSelectAnswer() {
         let data = Data(#"[{"quiet_hours_enabled":true,"quiet_start":"23:00:00","quiet_end":"07:00:00","quiet_tz":"Asia/Kolkata","alert_language":"hi"}]"#.utf8)
-        XCTAssertEqual(alertPrefs(fromProfilesJSON: data), AlertPrefs(quietHoursEnabled: true, language: .hi))
+        XCTAssertEqual(alertPrefs(fromProfilesJSON: data), AlertPrefs(quietHoursEnabled: true), "alert_language is ignored")
         XCTAssertNil(alertPrefs(fromProfilesJSON: Data("[]".utf8)))
         XCTAssertNil(alertPrefs(fromProfilesJSON: Data("{}".utf8)))
     }

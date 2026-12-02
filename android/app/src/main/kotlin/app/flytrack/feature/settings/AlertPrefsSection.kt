@@ -4,18 +4,13 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,12 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
-import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.SectionCaption
 import app.flytrack.ui.nav.LocalAppNavigator
 import java.time.LocalTime
 
-/** Settings rows for quiet hours and the alert language (stateful; [SettingsRoute] passes it in as a slot). */
+/** Settings rows for quiet hours (stateful; [SettingsRoute] passes it in as a slot). */
 @Composable
 fun AlertPrefsSection(viewModel: AlertPrefsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -59,7 +53,6 @@ fun AlertPrefsSection(viewModel: AlertPrefsViewModel = hiltViewModel()) {
         onQuietEnabled = viewModel::setQuietHoursEnabled,
         onQuietStart = viewModel::setQuietStart,
         onQuietEnd = viewModel::setQuietEnd,
-        onLanguage = viewModel::setLanguage,
     )
 }
 
@@ -69,7 +62,6 @@ fun AlertPrefsContent(
     onQuietEnabled: (Boolean) -> Unit,
     onQuietStart: (LocalTime) -> Unit,
     onQuietEnd: (LocalTime) -> Unit,
-    onLanguage: (AlertLanguage) -> Unit,
 ) {
     val prefs = state.prefs ?: AlertPrefs()
     val enabled = state.editable
@@ -130,31 +122,6 @@ fun AlertPrefsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 4.dp),
             )
-        }
-        Spacer(Modifier.height(12.dp))
-        HairlineDivider()
-        Spacer(Modifier.height(16.dp))
-        SectionCaption(stringResource(R.string.settings_section_alert_language))
-        Text(
-            text = stringResource(R.string.settings_alert_language_message),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
-        )
-        val options = listOf(
-            AlertLanguage.EN to R.string.settings_alert_language_en,
-            AlertLanguage.HI to R.string.settings_alert_language_hi,
-            AlertLanguage.HINGLISH to R.string.settings_alert_language_hinglish,
-        )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = prefs.language == value,
-                    onClick = { onLanguage(value) },
-                    enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) { Text(stringResource(label)) }
-            }
         }
     }
 }

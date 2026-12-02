@@ -26,7 +26,7 @@ data class AlertPrefsUiState(
     val editable: Boolean get() = prefs != null
 }
 
-/** Quiet hours and alert language rows of Settings (P2 contract, sections 3 and 4). */
+/** Quiet hours rows of Settings (P2 contract, section 3). */
 @HiltViewModel
 class AlertPrefsViewModel @Inject constructor(
     private val repository: AlertPrefsRepository,
@@ -57,8 +57,6 @@ class AlertPrefsViewModel @Inject constructor(
     fun setQuietStart(time: LocalTime) = update(AlertPrefsChange.QuietStart(time))
 
     fun setQuietEnd(time: LocalTime) = update(AlertPrefsChange.QuietEnd(time))
-
-    fun setLanguage(language: AlertLanguage) = update(AlertPrefsChange.Language(language))
 
     fun saveFailedShown() {
         saveFailed.value = false

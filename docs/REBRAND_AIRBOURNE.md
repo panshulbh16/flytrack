@@ -1,5 +1,7 @@
 # Rebrand to Airbourne: rename map and file inventory
 
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+
 Decided 2026-12-01 by the owner. The product is **Airbourne** (with the "u"). This file is the plan for the
 rename branch `feat/rebrand-airbourne`: what changes, where, and what must stay as it is.
 
@@ -400,5 +402,5 @@ for f in ios/*/Localizable.xcstrings; do python3 -m json.tool "$f" >/dev/null &&
 cd supabase/functions && deno test -A
 service postgresql start; su postgres -c "bash scripts/test-sql.sh"
 cd android && ./gradlew --continue -q :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest
-python3 scripts/check-android-translations.py
+# (scripts/check-android-translations.py was removed on 2026-12-01: the app is English only)
 ```

@@ -18,7 +18,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
 
-/** The quiet-hours and alert-language columns of `profiles` (P2 contract, sections 3 and 4). */
+/** The quiet-hours columns of `profiles` (P2 contract, section 3). */
 @Serializable
 data class AlertPrefsDto(
     @SerialName("quiet_hours_enabled") val quietHoursEnabled: Boolean = false,
@@ -26,7 +26,6 @@ data class AlertPrefsDto(
     @SerialName("quiet_start") val quietStart: String? = null,
     @SerialName("quiet_end") val quietEnd: String? = null,
     @SerialName("quiet_tz") val quietTz: String? = null,
-    @SerialName("alert_language") val alertLanguage: String? = null,
 )
 
 /**
@@ -121,6 +120,6 @@ class SupabaseTravelApi(
         const val RPC_AIRPORT_HEALTH = "get_airport_health"
         const val RPC_TRACKING_QUOTA = "tracking_quota"
         const val PROFILES = "profiles"
-        val ALERT_COLUMNS = listOf("quiet_hours_enabled", "quiet_start", "quiet_end", "quiet_tz", "alert_language")
+        val ALERT_COLUMNS = listOf("quiet_hours_enabled", "quiet_start", "quiet_end", "quiet_tz")
     }
 }

@@ -82,7 +82,7 @@ extension View {
     }
 }
 
-/// The language the app runs in, for weekday and month names ("गुरु, 10 दिस॰" in Hindi). Clock times stay ASCII.
+/// The language the app runs in (English), for weekday and month names ("Thu, 10 Dec"). Clock times stay ASCII.
 var appLocale: Locale {
     Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
 }

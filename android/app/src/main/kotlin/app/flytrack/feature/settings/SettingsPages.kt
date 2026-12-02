@@ -1,13 +1,8 @@
 package app.flytrack.feature.settings
 
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,7 +43,6 @@ import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.SectionCaption
 import app.flytrack.ui.motion.pressScale
 import app.flytrack.ui.theme.FlyTrackTheme
-import java.util.Locale
 
 // Settings, split into a short top level and six subcategory screens (docs/UI_LIVELY_SPEC.md 7.3). Every option of
 // the old single list lives in exactly one page; the page bodies reuse the existing sections unchanged.
@@ -148,15 +141,11 @@ private fun pageSummary(
     SettingsPageKind.PRIVACY -> stringResource(R.string.settings_sum_privacy) to false
     SettingsPageKind.TRAVEL -> stringResource(if (summary.crewMode) R.string.settings_sum_crew_on else R.string.settings_sum_travel_default) to false
     SettingsPageKind.APPEARANCE -> stringResource(
-        R.string.settings_sum_joined,
-        stringResource(
-            when (appearance) {
-                Appearance.SYSTEM -> R.string.settings_appearance_system
-                Appearance.LIGHT -> R.string.settings_appearance_light
-                Appearance.DARK -> R.string.settings_appearance_dark
-            },
-        ),
-        Locale.getDefault().let { it.getDisplayLanguage(it).replaceFirstChar { c -> c.titlecase(it) } },
+        when (appearance) {
+            Appearance.SYSTEM -> R.string.settings_appearance_system
+            Appearance.LIGHT -> R.string.settings_appearance_light
+            Appearance.DARK -> R.string.settings_appearance_dark
+        },
     ) to false
 }
 
@@ -278,52 +267,3 @@ internal fun AlertSwitchesByJourney(
 @Composable
 internal fun alertHint(group: AlertGroup): String? =
     if (group == AlertGroup.BAGGAGE && group.alwaysSounds) stringResource(R.string.settings_alert_always_sound) else null
-
-/**
- * "App language": the phone's per-app language page (Android 13+). Hidden below 13, where the app follows the
- * phone's language.
- */
-@Composable
-internal fun AppLanguageRow() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val context = LocalContext.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 56.dp)
-            .clickable(role = Role.Button) {
-                val intent = Intent(AndroidSettings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                runCatching { context.startActivity(intent) }
-            }
-            .semantics(mergeDescendants = true) {}
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.settings_app_language), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                stringResource(R.string.settings_app_language_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** A plain navigation row inside a page ("Language for alerts" → Alerts & notifications). */
-@Composable
-internal fun SettingsLinkRow(title: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}

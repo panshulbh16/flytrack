@@ -45,7 +45,6 @@ public final class FlightIntelModel {
 
     private let flightId: String
     private let source: FlightIntelSource
-    private let language: String
 
     private var timelineItems: [TimelineItem]?
     private var timelineKey: [String?]?
@@ -63,11 +62,9 @@ public final class FlightIntelModel {
     private var connectionList: [FlightConnection] = []
     private var connectionsAskedAt: Date?
 
-    /// `language`: the label language for `delay_prediction` ("en" or "hi"), see `predictionLanguage`.
-    public init(flightId: String, source: FlightIntelSource, language: String = "en") {
+    public init(flightId: String, source: FlightIntelSource) {
         self.flightId = flightId
         self.source = source
-        self.language = language
     }
 
     /// `pro`: Pro for this flight (plan, family or the trial flight); nil while the screen has not worked it out (only
@@ -135,7 +132,7 @@ public final class FlightIntelModel {
         guard stale || predictionKey != .some(key) else { return }
         predictionAskedAt = now
         predictionKey = .some(key)
-        let result = await source.delayPrediction(flightId: flightId, language: language)
+        let result = await source.delayPrediction(flightId: flightId)
         switch result {
         case .ok(let value):
             prediction = value

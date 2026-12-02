@@ -59,9 +59,9 @@ extension Flight {
     /// Check-in counts from the estimated departure when there is one, else the timetable (same as the SQL trigger).
     public var checkinBaseDeparture: Date? { estDep ?? schedDep }
 
-    /// International when the two airports are in different time zones. The app has no airport country, and for
-    /// India-first traffic every Indian airport is Asia/Kolkata. An unknown zone counts as international, which only
-    /// makes the close earlier.
+    /// International when the two airports are in different time zones. The app has no airport country, so "same
+    /// zone" stands in for "same country" (true for single-zone countries such as India; a domestic flight across
+    /// zones counts as international). An unknown zone counts as international. Both only make the close earlier.
     public var isInternationalForCheckin: Bool {
         guard let dep = depAirport?.tz, let arr = arrAirport?.tz else { return true }
         return dep != arr

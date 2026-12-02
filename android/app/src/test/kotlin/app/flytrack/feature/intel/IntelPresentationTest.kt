@@ -279,13 +279,4 @@ class IntelPresentationTest {
         assertEquals(0f, barFraction(10, 0))
         assertEquals(1f, barFraction(40, 20))
     }
-
-    @Test
-    fun `prediction labels are asked for in Hindi on a Hindi phone`() {
-        assertEquals("hi", predictionLanguage("hi"))
-        assertEquals("hi", predictionLanguage("hi-IN"))
-        assertEquals("en", predictionLanguage("en"))
-        assertEquals("en", predictionLanguage("ta"))
-        assertEquals("en", predictionLanguage(null))
-    }
 }

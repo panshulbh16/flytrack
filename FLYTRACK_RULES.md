@@ -1,10 +1,11 @@
 # Airbourne (code name FlyTrack) — Project Rules & Notes (for any AI assistant: Claude, ChatGPT, Grok Bot, Cursor)
 
 Repo: github.com/panshulbh16/flytrack (private). Owner: Panshul Bharadwaj.
-Last updated: 23 Nov 2026.
+Last updated: 1 Dec 2026.
 
 ## Rules
-1. **Product:** India-first live flight tracker like Flighty — Android-first, AND iOS.
+1. **Product:** worldwide live flight tracker like Flighty — Android-first, AND iOS. (Not "India-first":
+   owner decision 1 Dec 2026, "keep it global".)
 2. **Core product = instant notifications.** Gate change, delay and cancellation alerts must arrive
    even when the phone screen is off / app is killed.
 3. **Android reliability:** Background restrictions are strict (Doze, OEM battery killers on Xiaomi,
@@ -17,7 +18,8 @@ Last updated: 23 Nov 2026.
    notifications, ticket import (Android). iOS app (Airbourne) also built by Cursor.
 6. **Remaining:** home-screen widget, live (ongoing) notification, offline/airplane-mode estimate,
    map, payments. App NOT yet tested on a real device.
-7. **User-facing language:** Hinglish/Hindi preferred.
+7. **User-facing language:** English only for now (owner decision 1 Dec 2026). No Hindi or Hinglish in the
+   apps, alerts, website or store listings.
 
 ## Working notes
 - Never hardcode API keys; keep them in env / local.properties / Supabase secrets.
