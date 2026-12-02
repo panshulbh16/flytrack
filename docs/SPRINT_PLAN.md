@@ -121,6 +121,9 @@ I checked the draft against the repo (read only) and the four audits. These are 
 - [ ] [iOS][Android] Debug builds use staging with the mock provider. Release builds use prod. (S)
 - [ ] [CI] Nightly `supabase db dump` to an encrypted private Cloudflare R2 bucket. iOS Hindi check script. (S)
 
+- [ ] [Backend][iOS][Android] **Air Time** (the stats and history feature, renamed from Passport; owner's Flighty recording, 1 Dec; full list and exit checks in `docs/AIR_TIME_PLAN.md`): rename every user-facing "Passport": bottom tabs + Search button + profile menu; year tabs; summary card with long-haul and "x around the world"; delay card and full Delay report (percent delayed, hours lost, worst delay, airline ranking); most-flown aircraft; Past flights with search, sort/group and density toggle; route map with flags; 3D globe; share images. (L)
+- [ ] [Backend][iOS][Android] Country setting and India-only Hindi/Hinglish (`docs/GLOBAL_COUNTRY.md`), global wording everywhere. (M)
+
 **Exit criteria**
 - An AAB is on the closed track and 12 or more testers have opted in. Day 1 of 14 is logged.
 - 5 or more iPhone friends are tracking at least 1 flight each.
