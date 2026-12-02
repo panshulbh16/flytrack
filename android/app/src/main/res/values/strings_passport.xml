@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Passport and Year in Review (P2 contract, section 2). -->
+<!-- Air Time stats and Year in Review (P2 contract, section 2). Key names keep the old prefix. -->
 <resources>
-    <string name="passport_title">Passport</string>
+    <string name="passport_title">Air Time</string>
     <string name="passport_tab_overview_all">All time</string>
     <string name="passport_tab_overview_last12">Last 12 months</string>
     <string name="passport_tab_year">%1$d in review</string>
 
-    <string name="passport_heading_all">Your passport</string>
+    <string name="passport_heading_all">Your Air Time</string>
     <string name="passport_heading_last12">Your last 12 months</string>
     <string name="passport_heading_year">%1$d in the air</string>
     <string name="passport_since">First flight %1$s</string>
@@ -48,14 +48,12 @@
     <string name="passport_co2_value">About %1$s kg CO₂</string>
     <string name="passport_co2_note">Estimate for one economy seat, from the distance flown. Real emissions depend on the plane, the cabin and how full the flight was.</string>
 
-    <string name="passport_pro_title">Your full history is in Pro</string>
-    <string name="passport_pro_body">The free plan shows your last 12 months and this year\'s review. Airbourne Pro counts every flight you have ever tracked.</string>
     <string name="passport_pro_action">See plans</string>
 
     <string name="passport_empty_title">No flights yet</string>
     <string name="passport_empty_message">Flights you track show up here once they take off.</string>
     <string name="passport_empty_year_message">Nothing flown in %1$d yet. Flights you track show up here once they take off.</string>
-    <string name="passport_error_title">Couldn\'t load your passport</string>
+    <string name="passport_error_title">Couldn\'t load your Air Time</string>
 
     <!-- Year in Review share card. -->
     <string name="passport_card_caption">Year in review</string>

@@ -5,8 +5,8 @@
     <string name="flights_title">My flights</string>
     <string name="flights_section_upcoming">Upcoming</string>
     <string name="flights_section_past">Past</string>
-    <string name="flights_empty_title">No flights yet</string>
-    <string name="flights_empty_message">Add your flight number and Airbourne will watch the gate, delays and baggage belt for you.</string>
+    <string name="flights_empty_title">Where to next?</string>
+    <string name="flights_empty_message">Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you.</string>
     <string name="flights_action_import_ticket">Import a ticket</string>
     <string name="flights_action_open_details">Open flight details</string>
     <!-- %s is a flight such as "6E 2341" -->

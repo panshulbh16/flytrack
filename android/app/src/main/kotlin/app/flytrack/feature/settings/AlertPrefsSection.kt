@@ -160,31 +160,3 @@ private fun TimeRow(label: String, pickerTitle: String, time: LocalTime, enabled
         )
     }
 }
-
-/** "Passport and Year in Review" row of Settings. */
-@Composable
-fun PassportSettingsEntry() {
-    val navigator = LocalAppNavigator.current
-    Column {
-        SectionCaption(stringResource(R.string.settings_section_travel))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp)
-                .clickable { navigator.openPassport() }
-                .semantics(mergeDescendants = true) {}
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.settings_open_passport), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    stringResource(R.string.settings_open_passport_message),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}

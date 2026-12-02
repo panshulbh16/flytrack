@@ -50,9 +50,6 @@
         }
       }
     },
-    "%@ in review" : {
-
-    },
     "%@ in the air" : {
 
     },
@@ -268,7 +265,7 @@
         }
       }
     },
-    "%lld flights added to your Passport" : {
+    "%lld flights added to your Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -277,13 +274,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld flight added to your Passport"
+                  "value" : "%lld flight added to your Air Time"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld flights added to your Passport"
+                  "value" : "%lld flights added to your Air Time"
                 }
               }
             }
@@ -601,7 +598,7 @@
         }
       }
     },
-    "Add %lld past flights to Passport" : {
+    "Add %lld past flights to Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -610,13 +607,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Add %lld past flight to Passport"
+                  "value" : "Add %lld past flight to Air Time"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Add %lld past flights to Passport"
+                  "value" : "Add %lld past flights to Air Time"
                 }
               }
             }
@@ -630,13 +627,13 @@
     "Add a flight by number" : {
 
     },
-    "Add a flight number, or import a ticket, and Airbourne will watch the gate, delays and baggage belt." : {
+    "Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a flight number, or import a ticket, and Airbourne will watch the gate, delays and baggage belt."
+            "value" : "Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you."
           }
         }
       }
@@ -707,24 +704,24 @@
         }
       }
     },
-    "Added to Passport" : {
+    "Added to Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added to Passport"
+            "value" : "Added to Air Time"
           }
         }
       }
     },
-    "Adding past flights to your Passport…" : {
+    "Adding past flights to your Air Time…" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adding past flights to your Passport…"
+            "value" : "Adding past flights to your Air Time…"
           }
         }
       }
@@ -1182,7 +1179,7 @@
     "Camera view for the boarding pass barcode" : {
 
     },
-    "Can't compare Passports" : {
+    "Can't compare Air Time" : {
 
     },
     "Cancel" : {
@@ -1513,13 +1510,13 @@
         }
       }
     },
-    "Couldn't add to your Passport. Check your connection and try again." : {
+    "Couldn't add to your Air Time. Check your connection and try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Couldn't add to your Passport. Check your connection and try again."
+            "value" : "Couldn't add to your Air Time. Check your connection and try again."
           }
         }
       }
@@ -1576,7 +1573,7 @@
     "Couldn't load your friends" : {
 
     },
-    "Couldn't load your passport" : {
+    "Couldn't load your Air Time" : {
 
     },
     "Couldn't read the ticket online. Type the flight number instead." : {
@@ -1947,9 +1944,6 @@
     "First" : {
 
     },
-    "First flight %@" : {
-
-    },
     "Flew most with" : {
 
     },
@@ -2080,9 +2074,6 @@
         }
       }
     },
-    "Free shows your last 12 months and this year's review. Airbourne Pro counts every flight you have ever tracked." : {
-
-    },
     "Friend code" : {
       "localizations" : {
         "en" : {
@@ -2176,7 +2167,7 @@
         }
       }
     },
-    "Friends, family and Passport sharing" : {
+    "Friends, family and Air Time sharing" : {
 
     },
     "From" : {
@@ -2444,13 +2435,13 @@
     "Imports & calendar" : {
 
     },
-    "In your Passport" : {
+    "In your Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In your Passport"
+            "value" : "In your Air Time"
           }
         }
       }
@@ -2664,13 +2655,13 @@
         }
       }
     },
-    "Past · for your Passport" : {
+    "Past · for your Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Past · for your Passport"
+            "value" : "Past · for your Air Time"
           }
         }
       }
@@ -2774,35 +2765,35 @@
         }
       }
     },
-    "Remove from Passport" : {
+    "Remove from Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove from Passport"
+            "value" : "Remove from Air Time"
           }
         }
       }
     },
-    "Remove this flight from your Passport?" : {
+    "Remove this flight from your Air Time?" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove this flight from your Passport?"
+            "value" : "Remove this flight from your Air Time?"
           }
         }
       }
     },
-    "Removed from your Passport" : {
+    "Removed from your Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removed from your Passport"
+            "value" : "Removed from your Air Time"
           }
         }
       }
@@ -2829,13 +2820,13 @@
         }
       }
     },
-    "See my Passport" : {
+    "See my Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See my Passport"
+            "value" : "See my Air Time"
           }
         }
       }
@@ -3284,7 +3275,7 @@
     "We're building it from OpenStreetMap. This can take up to a minute, only the first time." : {
 
     },
-    "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Passport and email import." : {
+    "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import." : {
       "extractionState" : "manual"
     },
     "Where's my plane (Pro)" : {
@@ -3422,16 +3413,13 @@
     "Your flights stay in your Google account. Sign in again to see them." : {
 
     },
-    "Your flights, countries and distance flown." : {
-
-    },
-    "Your Passport" : {
+    "Your Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your Passport"
+            "value" : "Your Air Time"
           }
         }
       }
@@ -3775,7 +3763,7 @@
     "Loading your friends…" : {
 
     },
-    "Loading your passport…" : {
+    "Loading your Air Time…" : {
 
     },
     "Loading…" : {
@@ -3848,13 +3836,13 @@
         }
       }
     },
-    "My Airbourne passport: %@ flights, %@ km." : {
+    "My Air Time on Airbourne: %@ flights, %@ km." : {
 
     },
     "My last 12 months in the air: %@ flights, %@ km. Tracked with Airbourne." : {
 
     },
-    "My passport" : {
+    "My Air Time" : {
 
     },
     "My year" : {
@@ -4147,10 +4135,7 @@
     "Paper" : {
 
     },
-    "Passport" : {
-
-    },
-    "Passport view" : {
+    "Air Time" : {
 
     },
     "Past" : {
@@ -4500,7 +4485,7 @@
         }
       }
     },
-    "Share my passport" : {
+    "Share my Air Time" : {
 
     },
     "Share my year" : {
@@ -4515,7 +4500,7 @@
     "Share your flight" : {
 
     },
-    "Share your passport" : {
+    "Share your Air Time" : {
 
     },
     "Share…" : {
@@ -4738,9 +4723,6 @@
           }
         }
       }
-    },
-    "That's %@ times around the Earth" : {
-
     },
     "That's your own code. Send it to a friend instead." : {
       "localizations" : {
@@ -5358,15 +5340,6 @@
         }
       }
     },
-    "Your full history is in Pro" : {
-
-    },
-    "Your last 12 months" : {
-
-    },
-    "Your passport" : {
-
-    },
     "Your plane has landed here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5679,13 +5652,13 @@
     "Distance" : {
 
     },
-    "%@ doesn't share their Passport." : {
+    "%@ doesn't share their Air Time." : {
 
     },
     "Crew mode" : {
 
     },
-    "Friends can compare Passports with me" : {
+    "Friends can compare Air Time with me" : {
 
     },
     "Your totals only: flights, distance, airports, countries and top airlines." : {
@@ -5868,10 +5841,10 @@
     "By route" : {
 
     },
-    "Add a past flight (for Passport)" : {
+    "Add a past flight (for Air Time)" : {
 
     },
-    "Add to Passport" : {
+    "Add to Air Time" : {
 
     },
     "Pro via your family" : {
@@ -5880,7 +5853,7 @@
     "%lld h" : {
 
     },
-    "Compare Passports" : {
+    "Compare Air Time" : {
 
     },
     "On a yearly plan, share Pro with up to five family members." : {
@@ -6294,6 +6267,301 @@
     },
     "Your trip" : {
 
+    },
+    "Profile and settings" : {
+
+    },
+    "Add your name" : {
+
+    },
+    "Edit profile" : {
+
+    },
+    "Manage friends" : {
+
+    },
+    "Where to next?" : {
+
+    },
+    "Your name" : {
+
+    },
+    "Friends you add see this name." : {
+
+    },
+    "Use 40 characters or fewer" : {
+
+    },
+    "Saved" : {
+
+    },
+    "Couldn't save your name. Try again." : {
+
+    },
+    "See where your friends are flying" : {
+
+    },
+    "Add a friend on Airbourne to see their flights here." : {
+
+    },
+    "%@, older flights need Pro" : {
+
+    },
+    "Time in the air" : {
+
+    },
+    "%lldd %lldh" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldd %2$lldh"
+          }
+        }
+      }
+    },
+    "%lldh %lldm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lldh %2$lldm"
+          }
+        }
+      }
+    },
+    "%lldm" : {
+
+    },
+    "%@ km" : {
+
+    },
+    "%@× around the world" : {
+
+    },
+    "Route map and all stats" : {
+
+    },
+    "Late flights arrived %@ late on average" : {
+
+    },
+    "Every flight arrived on time" : {
+
+    },
+    "No arrival times yet. Delays show up after flights you track have landed." : {
+
+    },
+    "Most-flown plane" : {
+
+    },
+    "See your full Air Time" : {
+
+    },
+    "The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers." : {
+
+    },
+    "Flight log" : {
+
+    },
+    "See all" : {
+
+    },
+    "Delay report" : {
+
+    },
+    "Route map" : {
+
+    },
+    "Search flights, cities, airlines" : {
+
+    },
+    "To" : {
+
+    },
+    "Airline" : {
+
+    },
+    "Plane registration" : {
+
+    },
+    "Date, newest first" : {
+
+    },
+    "Date, oldest first" : {
+
+    },
+    "Not known" : {
+
+    },
+    "%@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "added from your calendar" : {
+
+    },
+    "No flights match" : {
+
+    },
+    "Try a flight number, a city or an airline." : {
+
+    },
+    "Couldn't load more flights." : {
+
+    },
+    "Countries: %@" : {
+
+    },
+    "+%lld" : {
+
+    },
+    "Flying with Airbourne since %@" : {
+
+    },
+    "Map of your routes: %lld routes between %lld airports" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Map of your routes: %1$lld routes between %2$lld airports"
+          }
+        }
+      }
+    },
+    "Showing your %lld most-flown routes" : {
+
+    },
+    "Routes show up here after your first flight." : {
+
+    },
+    "Year in the air" : {
+
+    },
+    "%lld%%" : {
+
+    },
+    "of your flights arrived late" : {
+
+    },
+    "%lld of %lld flights arrived 15 minutes or more after the planned time" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld flights arrived 15 minutes or more after the planned time"
+          }
+        }
+      }
+    },
+    "That is %lld%% of your time in the air" : {
+
+    },
+    "That is less than %lld%% of your time in the air" : {
+
+    },
+    "Airlines by time lost" : {
+
+    },
+    "%lld of %lld flights late" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld flights late"
+          }
+        }
+      }
+    },
+    "%@, %@ lost, %lld of %lld flights late" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@ lost, %3$lld of %4$lld flights late"
+          }
+        }
+      }
+    },
+    "No delays to report" : {
+
+    },
+    "Delays show up after flights you track have landed." : {
+
+    },
+    "%lld long-haul" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld long-haul"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld long-haul"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld older flights are in Pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld older flight is in Pro"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld older flights are in Pro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld flights have no arrival time and are left out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flight has no arrival time and is left out."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld flights have no arrival time and are left out."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

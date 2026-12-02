@@ -1,17 +1,26 @@
 # Air Time: build spec (binding)
 
-Status: binding for three parallel builders (backend, iOS, Android) on branch `feat/air-time`
-(= `feat/ui-lively` merged with `main`). The builders do not talk to each other, so this file is the only
-agreement between them. Inputs: `docs/AIR_TIME_PLAN.md` (owner-approved plan, sections A to E),
-`docs/UI_LIVELY_SPEC.md` (Midnight & Pearl tokens), `docs/UI_FRIENDLY_PASS.md` (system font, glossary),
-`docs/PRO_TIERS.md` (free = last 12 months, Pro = full history), and the owner's screen recording of another
-app's stats tab (six contact sheets).
+Status: **final**, binding for three parallel builders (backend, iOS, Android) on branch `feat/air-time`
+(up to date with `main`). The builders do not talk to each other, so this file is the only agreement between
+them. Inputs: `docs/AIR_TIME_PLAN.md` (owner-approved plan, sections A to E), `docs/UI_LIVELY_SPEC.md`
+(Midnight & Pearl tokens), `docs/UI_FRIENDLY_PASS.md` (system font, plain wording), `docs/PRO_TIERS.md`
+(free = last 12 months, Pro = full history), and the owner's screen recording of another app's stats tab (six
+contact sheets). Where this file and the plan disagree, this file wins.
+
+Owner decisions that are final (they override anything older in the plan or in other docs):
+
+- **English only.** Airbourne is a worldwide app and ships in English. No Hindi or Hinglish anywhere: no
+  `values-hi`, no `hi` entries in a string catalog, no translation check. Ignore Hindi columns in older docs.
+- **Android gets a flat world route map.** Its MapLibre has no globe. **iOS gets the MapKit globe** (after
+  the MVP line, section 0.2).
+- **Friends' flights live in the Friends tab**, not in the My flights list.
+- **Screen names:** Air Time (tab), Flight log, Route map, Delay report, Year in the air (yearly share card).
 
 Rules that bind every builder:
 
-1. **The feature is called Air Time.** No user-facing text says "Passport" / "पासपोर्ट" (section 9.2 lists every
-   string to rename; a guard test keeps the word out). Internal names (`passport_core`, `my_passport`,
-   `feature/passport`, `PassportScreen.swift`, `Route.passport`, `strings_passport.xml`, key names) stay.
+1. **The feature is called Air Time.** No user-facing text says "Passport" (section 9.2 lists every string to
+   rename; a guard test keeps the word out). Internal names (`passport_core`, `my_passport`,
+   `feature/passport`, `PassportScreen.swift`, `Route.passport`, `strings_passport.xml`, Android key names) stay.
 2. **Same functions, original design.** The recording tells us which functions to build. It is not a design
    reference. Do not reproduce its artwork, colours (blue/red/lilac gradient cards, purple map), layout, wording,
    passport-page header, stamp, "pass/pasaporte" line, machine-readable code line, split-flap counter, or airline
@@ -20,13 +29,16 @@ Rules that bind every builder:
 3. **The server decides** the numbers, the year list and the 12-month cut. Apps never recount flights on the device.
 4. **Tokens only.** Colours, type, radii and motion come from `UI_LIVELY_SPEC.md` sections 2 and 8 and
    `UI_FRIENDLY_PASS.md` section 1. System font only, no italic, no gold or champagne, no confetti, nothing that
-   loops for decoration. The only new colours in this spec are the airline monogram colours (section 3.5) and the
+   loops for decoration. The only new colours in this spec are the airline monogram colours (section 3.7) and the
    fixed share-image palette (section 4.5).
-5. **English + Hindi** for every new or changed string (section 9). Do not touch country or language code:
-   `feat/global-country` owns `profiles.country`, migration `20261202000041_country.sql`, the country setting and
-   the India-only Hindi/Hinglish rules.
+5. **English only** for every new or changed string (section 9). One key per platform, one English text.
 6. **No new third-party dependencies** on either platform.
-7. If a builder finds a contradiction, they take the more conservative reading and list it under open issues.
+7. **Nobody commits, pushes, deploys or calls live services.** The main session does that. Migrations 01 to 41
+   are live and must not be edited.
+8. If a builder finds a contradiction, they take the more conservative reading and list it in their summary.
+
+Sections marked **(after the MVP line)** are built only when every MVP step of section 0.2 is done and green.
+Sections marked **(out of scope)** are not built in this pass at all.
 
 ---
 
@@ -36,69 +48,104 @@ Rules that bind every builder:
 
 | Builder | Owns | Must not edit |
 |---|---|---|
-| Backend | `supabase/**`, `scripts/**` | `android/**`, `ios/**`, `docs/**` |
-| Android | `android/**` | `ios/**`, `supabase/**`, `scripts/**`, `docs/**` |
-| iOS | `ios/**` | `android/**`, `supabase/**`, `scripts/**`, `docs/**` |
+| Backend | `supabase/migrations/20261202000042_air_time.sql`, `supabase/tests/sql/99z1_air_time.sql` (new) | everything else, including migrations 01 to 41, `scripts/**`, `supabase/functions/**`, `android/**`, `ios/**`, `docs/**` |
+| Android | `android/**` | `ios/**`, `supabase/**`, `scripts/**`, `docs/**`, `.github/**`, `web/**` |
+| iOS | `ios/**` | `android/**`, `supabase/**`, `scripts/**`, `docs/**`, `.github/**`, `web/**` |
 
-`web/**` and store text are not owned by any of the three builders (open issue O1).
+Nobody edits `docs/**`, `.github/**` or `web/**` (the website already says Air Time). Store text is not part of
+this pass.
 
-Backend files:
+**Backend files.** The work list is section 13.
 
-- **new** `supabase/migrations/20261202000042_air_time.sql` (the number is fixed: `…041_country.sql` comes from
-  another branch and will be inserted before it at merge).
-- `scripts/test-sql.sh`: add `supabase/migrations/20261202000042_air_time.sql` to the list **directly after**
-  `…040_pro_tiers.sql` and before `supabase/seed.sql`. Do not add or reserve a line for 41.
-- **new** `supabase/tests/sql/99y1_air_time.sql`.
-- No Edge Function change is needed. If one is made, `cd supabase/functions && deno test -A` must pass.
+- `supabase/migrations/20261202000042_air_time.sql` exists as a draft. It is not live yet, so it is edited in
+  place. It is already registered in `scripts/test-sql.sh` after `…041_english_only.sql`; that script needs no
+  change.
+- **new** `supabase/tests/sql/99z1_air_time.sql` (`99y1` is taken by `99y1_english_only.sql`; the test runner
+  picks up `supabase/tests/sql/[1-9]*.sql` in name order, so no registration is needed).
+- No Edge Function changes.
 
-Android files (new unless marked):
+**Android files** (package root `android/app/src/main/kotlin/app/flytrack/`; new unless marked):
 
-- `feature/airtime/AirTime.kt` (pure models, parsers, formatters), `AirTimeRepository.kt`, `AirTimeViewModel.kt`,
-  `AirTimeRoute.kt` (the tab), `AirTimeCards.kt`, `FlightLog.kt` (pure), `FlightLogViewModel.kt`,
-  `FlightLogRoute.kt`, `AirlineMonogram.kt` (pure + composable), `RouteMapRoute.kt`, `RouteMapStyle.kt`,
-  `DelayReportRoute.kt`, `WorldViewRoute.kt`, `AirTimeShareCards.kt`, `WorldProjection.kt` (pure).
+- `feature/airtime/AirTime.kt` (pure models, parsers, formatters), `AirTimeRepository.kt`, `AirTimeModule.kt`
+  (Hilt bindings), `AirTimeViewModel.kt`, `AirTimeRoute.kt` (the tab), `AirTimeCards.kt`, `FlightLog.kt` (pure),
+  `FlightLogViewModel.kt`, `FlightLogRoute.kt`, `AirlineMonogram.kt` (pure + composable), `RouteMapRoute.kt`,
+  `RouteMapStyle.kt`, `DelayReportRoute.kt`, `AirTimeShareCards.kt`. After the MVP line only: `WorldProjection.kt`
+  (pure, for the route map share image).
 - `feature/profile/Initials.kt` (pure), `EditProfileRoute.kt`, `EditProfileViewModel.kt`, `ProfileMenu.kt`.
 - `feature/friends/FriendsTabRoute.kt`; `ui/nav/BottomBar.kt`.
-- edited: `ui/nav/FlyTrackNavHost.kt`, `ui/nav/*` routes and `AppNavigator`, `feature/flights/FlightsRoute.kt`,
-  `feature/passport/*` (content moves into the new screens; the package stays), `feature/settings/*` (remove the
-  Air Time entry row), `data/remote/*` (two new RPCs, profile name update), `data/repo/OtherRepositories.kt`
-  (`ProfileRepository.updateDisplayName`), `res/values*/strings_*.xml` (section 9), `test/**`.
-- **new** `res/values/strings_airtime.xml` and `res/values-hi/strings_airtime.xml` for every new string.
+- edited: `ui/nav/FlyTrackNavHost.kt`, `ui/nav/Routes.kt`, `ui/nav/AppNavigator.kt`,
+  `feature/flights/FlightsRoute.kt` (top bar, FAB removed, friends' flights section removed),
+  `feature/passport/*` (its composables are reused by the Route map screen; the package stays),
+  `feature/settings/SettingsRoute.kt` and `AlertPrefsSection.kt` (remove `PassportSettingsEntry`),
+  `feature/calendarimport/*` only where "See my Air Time" navigates, `data/repo/OtherRepositories.kt`
+  (`ProfileRepository.updateDisplayName`), `data/remote/*` (the profile name update; `my_past_flights`).
+- resources: **new** `res/values/strings_airtime.xml` for every new string; edited `res/values/strings_*.xml`
+  for the renames of 9.2; **new** `res/drawable/ic_airtime.xml` (and, after the MVP line,
+  `ic_density_comfortable.xml`, `ic_density_compact.xml`). There is no `values-hi` folder and none is created.
+- tests under `android/app/src/test/kotlin/app/flytrack/`: `feature/airtime/AirTimeTest.kt`, `FlightLogTest.kt`,
+  `AirlineMonogramTest.kt`, `AirTimeViewModelTest.kt`, `FlightLogViewModelTest.kt`, `RouteMapStyleTest.kt`,
+  `AirTimeWordingTest.kt`; `feature/profile/InitialsTest.kt`, `EditProfileViewModelTest.kt`; fixtures in
+  `android/app/src/test/resources/airtime/air_time.json` and `past_flights.json`; existing tests that the
+  changes touch are updated, not deleted.
 
-iOS files (new unless marked):
+**iOS files** (new unless marked). New Swift files under `ios/FlyTrack/` are picked up by `project.yml`
+automatically (the target's sources are the whole `FlyTrack` folder), and new files under
+`ios/FlyTrackCore/Sources/FlyTrackCore/` by the Swift package. **`project.yml` is not edited.**
 
-- `FlyTrackCore/Sources/FlyTrackCore/AirTime.swift` (pure models, parsers, formatters), `FlightLog.swift`,
-  `AirlineMonogram.swift`, `Initials.swift`, `WorldProjection.swift`; tests in
-  `FlyTrackCore/Tests/FlyTrackCoreTests/AirTimeTests.swift` plus `Fixtures/air_time.json`, `Fixtures/past_flights.json`.
-- `FlyTrack/AppTabs.swift` (tab shell, profile menu), `AirTimeScreen.swift`, `AirTimeCards.swift`,
-  `FlightLogScreen.swift`, `RouteMapScreen.swift`, `DelayReportScreen.swift`, `GlobeScreen.swift`,
-  `AirTimeShareCards.swift`, `EditProfileScreen.swift`, `FriendsTabScreen.swift`, `AirTimeServices.swift`.
-- `FlyTrack/Resources/land-110m.geojson`: a byte-for-byte copy of
-  `android/app/src/main/assets/map/land-110m.geojson` (Natural Earth, public domain), added to the app target in
-  `project.yml`. It is used only for the share image (section 4.5).
-- edited: `FlyTrackApp.swift` (`RootView`, `AppShell`), `Screens.swift` (`FlightsScreen` toolbar and floating
-  button), `PassportScreen.swift`, `FriendsScreen.swift`, `SettingsPages.swift`, `P2Services.swift`,
-  `P3Screens.swift`, `CalendarImportScreens.swift`, `PaywallScreen.swift`, `Backend.swift`,
-  `FlyTrack/Localizable.xcstrings`, `project.yml`.
+- `FlyTrackCore/Sources/FlyTrackCore/AirTime.swift` (pure models, parsers, formatters, the `AirTimeModel` state
+  holder), `FlightLog.swift` (pure + `FlightLogModel`), `AirlineMonogram.swift`, `Initials.swift`; after the MVP
+  line only: `WorldProjection.swift`.
+- tests: `FlyTrackCore/Tests/FlyTrackCoreTests/AirTimeTests.swift`, plus
+  `FlyTrackCore/Tests/FlyTrackCoreTests/Fixtures/air_time.json` and `past_flights.json` (the `Fixtures` folder is
+  already copied into the test bundle; load them with `Bundle.module` as `P2Tests.swift` does).
+- `FlyTrack/AppTabs.swift` (tab shell, shared destination modifier, profile button and menu),
+  `AirTimeScreen.swift`, `AirTimeCards.swift`, `FlightLogScreen.swift`, `RouteMapScreen.swift`,
+  `DelayReportScreen.swift`, `AirTimeShareCards.swift`, `EditProfileScreen.swift`, `AirTimeServices.swift`
+  (live sources for `my_past_flights` and the profile name update). After the MVP line only: `GlobeScreen.swift`
+  and `FlyTrack/Resources/land-110m.json` (a byte-for-byte copy of
+  `android/app/src/main/assets/map/land-110m.geojson`, Natural Earth, public domain, saved with the `.json`
+  extension so it is bundled like `airports.json`).
+- edited: `FlyTrackApp.swift` (`RootView`, `AppShell`, `Route`), `Screens.swift` (`FlightsScreen` toolbar and
+  floating button), `PassportScreen.swift` (its section views are reused by the Route map screen),
+  `FriendsScreen.swift`, `SettingsPages.swift`, `P2Services.swift`, `P3Screens.swift`, `P4Screens.swift` and
+  `CalendarImportScreens.swift` ("Back to my flights", "See my Air Time"), `PaywallScreen.swift`, `Backend.swift`,
+  `FlyTrack/Localizable.xcstrings`.
 
-### 0.2 Order of work (each step compiles and passes tests before the next)
+iOS code cannot be compiled locally (no Swift toolchain here) and **will** be compiled by CI on every pull
+request: `swift test` in `ios/FlyTrackCore`, then `xcodegen` and `xcodebuild` of scheme `FlyTrack` for the
+simulator (Xcode 27, Swift 6, strict concurrency). So the iOS builder writes conservative Swift: copy the
+actor-isolation annotations, `Sendable` conformances and store patterns of the nearest existing type
+(`PassportModel`, `PassportSource`, `LivePassport`, `PassportScreen`) instead of inventing new ones; use only
+APIs that the existing code already uses or that this spec names; re-read every new file once for missing
+imports, non-exhaustive `switch`es (a new `Route` case must be handled in the one shared destination switch)
+and non-`Sendable` captures.
 
-Backend: migration → SQL tests → run both suites.
+### 0.2 Order of work (each step compiles and passes its tests before the next)
 
-Apps:
+Backend: section 13, top to bottom.
 
-1. Rename strings (section 9.2) and add the guard test. This is the first commit-sized step.
-2. Pure logic and its tests (section 11.2), with the fixtures from section 8.6.
-3. App shell: bottom navigation, Search button, profile menu, share buttons (section 1).
-4. Air Time tab (section 2).
-5. Flight log (section 3).
-6. Delay report (section 5).
-7. Route map and its share image (section 4).
-8. Edit profile (section 7).
-9. Globe / world view (section 6).
-10. Promotion banner slot (section 1.9).
+Apps (both platforms, same order):
 
-If time runs short, cut from the bottom. Steps 1 to 8 are must-haves.
+| Step | What | Sections |
+|---|---|---|
+| 1 | Rename "Passport" → "Air Time" in every user-facing string, plus the guard test | 9.2, 9.3 |
+| 2 | Pure logic and its tests, with the fixtures of 8.6 | 8.7, 3.7, 7.2, 11.2 |
+| 3 | App shell: three bottom tabs, the round Search button, the profile button and menu, Edit profile, the Friends tab; every old entry re-homed | 1, 7 |
+| 4 | Air Time tab: year chips, summary card, delay card, most-flown plane card, Pro prompt, flight log preview | 2 |
+| 5 | Flight log with search and sort (comfortable rows only) | 3 |
+| 6 | Delay report | 5 |
+| 7 | Route map (flat map on both platforms) with the flags row and the moved stats sections | 4.1 to 4.4 |
+| 8 | Share image for the summary card, and the share button on the Air Time tab | 2.9 |
+| **— MVP line —** | **Steps 1 to 8 are must-haves. A pull request is acceptable when they are done and CI is green.** | |
+| 9 | iOS only: the globe | 6 |
+| 10 | Share images for the route map and the delay report, and their share buttons | 4.5, 5.4 |
+| 11 | Compact / comfortable row toggle in the Flight log | 3.4 |
+| 12 | Extras: share buttons on My flights and Friends (1.4), per-friend filter chips (1.5), removing a calendar leg from the Flight log (3.5), the Delay report's opening count-up (5.2) | |
+
+Out of scope for this pass: the promotion banner (1.9), miles, the website, store text.
+
+A control that belongs to a later step is **not drawn at all** until that step is built (no disabled or
+dead buttons). If time runs short, stop at the end of a finished step.
 
 ### 0.3 Do not change
 
@@ -108,6 +155,7 @@ If time runs short, cut from the bottom. Steps 1 to 8 are must-haves.
 - The tracking limit, the trial, polling, push, Live Activities, widgets, the watch apps, Gmail and calendar
   import logic, the first-run tour logic, crew mode rules (crew mode keeps hiding Pro offers).
 - Flight detail, add-flight, radar, terminal map, family and gift screens (only how they are reached changes).
+- `profiles.alert_language` and anything else migration 41 (English only) settled.
 
 ---
 
@@ -137,26 +185,43 @@ button plus a profile button at the top right of each tab.
 
 ### 1.2 iOS specifics (iOS 26 only, as today)
 
-- `RootView` becomes a `TabView(selection:)` built with the `Tab` API: three `Tab(title, systemImage:, value:)`
-  entries and one `Tab(value: .search, role: .search)`. The system draws the floating glass bar and the separate
-  round search button. Do not draw a custom bar.
-- Each of the three tabs holds its own `NavigationStack(path:)` with the existing
-  `navigationDestination(for: Route.self)` switch (move the switch into one shared `ViewModifier` so the three
-  stacks use the same code). `flightZoom` stays on the flights stack.
-- `AppShell` gets `@Published var tab: AppTab` (`flights`, `friends`, `airTime`) and
-  `@Published var paths: [AppTab: [Route]]`. **`shell.path` stays** as a computed property that reads and writes
-  `paths[tab]`, so every existing `shell.path.append(…)` keeps working on the tab the user is looking at.
-- The search tab is never selected. The `TabView` selection is a custom `Binding`: when the new value is
-  `.search`, the setter leaves `tab` unchanged and appends `Route.add(AddFlightPrefill())` to the current path.
-  When the new value equals the current tab, it clears that tab's path (pop to root).
-- Deep links, notification taps, share-extension imports, the Gmail suggestion and widget links first set
-  `shell.tab = .flights` and then change the path as they do today.
-- `Route.passport` stays, but nothing pushes it any more: add `shell.openAirTime()` (`tab = .airTime`, clear that
-  path) and use it where `Route.passport` was appended (`CalendarImportScreens.swift` "See my Air Time").
-- Pushed destinations get `.toolbarVisibility(.hidden, for: .tabBar)` (apply it once, in the shared destination
-  modifier).
+- New `enum AppTab: Hashable { case flights, friends, airTime, search }`.
+- `RootView` becomes a `TabView(selection:)` built with the `Tab` API: three
+  `Tab(title, systemImage:, value:)` entries and one `Tab(value: AppTab.search, role: .search) { Color.clear }`.
+  The system draws the floating glass bar and the separate round search button. Do not draw a custom bar.
+- Each of the three tabs holds its own `NavigationStack(path:)`. Move today's
+  `navigationDestination(for: Route.self)` switch out of `RootView` into one shared `ViewModifier` in
+  `AppTabs.swift`, applied to each tab's root, so the three stacks use the same code. The modifier also applies
+  `.toolbarVisibility(.hidden, for: .tabBar)` to every destination it builds. `.environment(\.flightZoomNamespace,
+  flightZoom)`, `.tint`, `.preferredColorScheme` and `.task { await shell.bootstrap() }` stay on the `TabView`.
+- `AppShell` today has `@Published var path = NavigationPath()` (a `NavigationPath`, because `SettingsPage`
+  values are pushed too; it stays a `NavigationPath`). Replace it with:
+  - `@Published var tab: AppTab = .flights` (it only ever holds one of the first three cases);
+  - `@Published var flightsPath = NavigationPath()`, `friendsPath`, `airTimePath`;
+  - `var path: NavigationPath` as a **computed** property that reads and writes the path of the current `tab`.
+    Every existing `shell.path.append(…)`, `shell.path.removeLast()` and `shell.path.isEmpty` keeps compiling and
+    acts on the tab the user is looking at.
+- Each stack binds to its own stored path (`$shell.flightsPath`, and so on), not to `$shell.path`.
+- The search tab is never selected. The `TabView` selection is a custom `Binding<AppTab>`: `get` returns
+  `shell.tab`; `set` with `.search` leaves `tab` unchanged and appends `Route.add(AddFlightPrefill())` to the
+  current path; `set` with the current tab replaces that tab's path with an empty `NavigationPath()` (pop to
+  root); any other value sets `shell.tab`. If the system still shows an empty search tab on a device, the
+  fallback is: make the search tab's content the Add flight screen in its own stack and return to `.flights`
+  after tracking. Build the fallback only if the first form fails on a device; it cannot be told from CI.
+- New helpers on `AppShell`: `showFlights()` (`tab = .flights`, clear `flightsPath`) and `openAirTime()`
+  (`tab = .airTime`, clear `airTimePath`).
+  - The four `shell.path = NavigationPath()` call sites ("Back to my flights" in `P4Screens.swift`, "done" in
+    `CalendarImportScreens.swift`) become `shell.showFlights()`.
+  - Entry points that start outside the UI set `shell.tab = .flights` before they touch the path:
+    `open(_ url:)`, the share-inbox branch of `bootstrap()`, `openGmailSuggestion`. `openFlight(_:zoomFrom:)`
+    itself does **not** switch tabs: a friend's flight opened from the Friends tab, or a row of the Flight log,
+    pushes on the tab it was opened from.
+- `Route.passport` stays and its destination becomes `AirTimeScreen`, so an old push still shows something
+  sensible; nothing pushes it any more. `CalendarImportScreens.swift`
+  "See my Air Time" calls `shell.openAirTime()`. New `Route` cases: `flightLog`, `routeMap`, `delayReport`,
+  `editProfile`.
 - Top bar on each tab root: large system title, then `ToolbarItem(placement: .topBarTrailing)` items in this
-  order: share button (1.4), profile button (1.3). Toolbar items already have a 44 pt target.
+  order: share button (1.4, where built), profile button (1.3). Toolbar items already have a 44 pt target.
 
 ### 1.3 Profile button and menu (both platforms)
 
@@ -170,13 +235,15 @@ button plus a profile button at the top right of each tab.
 | # | Row | Action |
 |---|---|---|
 | 1 | Header: the display name (or "Add your name"), with "Edit profile" as the second line | opens Edit profile (section 7) |
-| 2 | Manage friends | opens the existing friends management screen (`Route.friends` / `Friends` route): invites, codes, the friends list, Compare Air Time, remove |
+| 2 | Manage friends | iOS: selects the Friends tab and pops it to its root (that screen holds invites, codes, the friends list, Compare Air Time, remove). Android: opens the existing `Friends` route (the same content) |
 | 3 | Settings | opens the existing Settings screen |
 | 4 | Planes near me | opens radar "near me", exactly as the old entry did (iOS: always shown; Android: shown for Pro users only, as today; free Android users keep the entry in Settings) |
 
 ### 1.4 Share button per tab
 
-A share icon button (`square.and.arrow.up` / `ic_share`) left of the profile button.
+A share icon button (`square.and.arrow.up` / `ic_share`) left of the profile button. The Air Time row is built in
+step 8. The My flights and Friends rows are **after the MVP line (step 12)**; until then those two tabs have no
+share button.
 
 | Tab | What it shares | When hidden |
 |---|---|---|
@@ -188,32 +255,40 @@ Accessibility labels: "Share my next flight", "Invite a friend", "Share my Air T
 
 ### 1.5 Friends tab
 
-A new root that shows friends' flights. Managing friends stays in the existing screen (menu row 2).
+The tab shows friends' flights. No backend change: it uses the existing `friends_flights()` source and the
+existing friends list.
 
-- Data: the existing friends' flights source that feeds the "Friends' flights" section of the flights list today,
-  and the existing friends list. No backend change.
-- Layout: large title "Friends"; a chip row: "Everyone" (selected by default), one chip per friend who has a
-  flight in the list (display name, or the existing fallback name), then a text button "Add friend" with a plus
-  glyph that starts the existing invite flow. Below it, the friends' flight rows (the existing row component),
-  earliest departure first, filtered by the chip.
-- The "Friends' flights" section is **removed from the My flights list** (it lives here now). My flights is empty
-  when the user has no flights of their own; update the affected view-model tests.
-- States: loading = the list skeleton; error = the standard error block with "Try again"; no friends or no
-  friends' flights = empty state, headline "See where your friends are flying", body "Add a friend on Airbourne
-  to see their flights here.", primary button "Add friend", secondary text button "Enter a friend's code"
-  (existing string and action).
+- **iOS:** the tab root is the **existing `FriendsScreen`** (it already lists friends' flights above the
+  invite and the friends list). Only its place changes: it is the root of the Friends stack instead of a pushed
+  screen, with the large title "Friends" and the profile button. Profile menu row "Manage friends" selects the
+  Friends tab and pops it to its root. `Route.friends` stays and still pushes the same screen (deep links).
+- **Android:** new `FriendsTabRoute`: large title "Friends", then the friends' flight rows (the existing
+  `friendsFlightsItems` rows and `FriendsFlightsViewModel`), earliest departure first, then a text button
+  "Add friend" with a plus glyph that opens the existing `Friends` route (invite, codes, list). Profile menu
+  row "Manage friends" opens that same `Friends` route. The "Friends' flights" section is **removed from the
+  My flights list** (`FlightsRoute.kt`): My flights shows its empty state when the user has no flights of their
+  own, even if friends have flights. Update the affected tests.
+- States (both): loading = the list skeleton; error = the standard error block with "Try again"; no friends'
+  flights = empty state, headline "See where your friends are flying", body "Add a friend on Airbourne to see
+  their flights here.", primary button "Add friend" (opens the invite flow / the `Friends` route), secondary
+  text button "Enter a friend's code" (existing action). On iOS the existing `FriendsScreen` content below the
+  flights section stays as it is; the new empty-state headline and body replace its current "no flights" text
+  only.
+- **(after the MVP line, step 12)** a chip row under the title: "Everyone" (selected by default) and one chip
+  per friend who has a flight in the list; it filters the rows. With a friend selected and no rows: "No flights
+  from {name} right now".
 
 ### 1.6 Where every existing entry goes (nothing is lost)
 
 | Today | iOS today | Android today | New home |
 |---|---|---|---|
-| Friends | leading toolbar icon | Settings row | Friends tab; management under profile menu → Manage friends; the Settings row stays |
+| Friends | leading toolbar icon | Settings row | Friends tab; profile menu → Manage friends; the Android Settings row stays |
 | Passport | leading toolbar icon; Settings → Friends & privacy row | Settings entry (`PassportSettingsEntry`) | Air Time tab. Both Settings rows are removed |
 | Add flight | floating capsule; toolbar "+" when empty | extended FAB | round Search button; the empty state's own buttons stay |
 | Settings | "…" menu | top-bar icon | profile menu → Settings |
 | Planes near me | "…" menu | top-bar icon (Pro only) | profile menu → Planes near me (same visibility rule) |
 | Import a ticket | inside Add flight and the empty state | top-bar icon (with the Gmail chooser) | Android keeps the `ic_ticket` top-bar action on My flights, left of share. iOS unchanged |
-| Friends' flights section | in the flights list | in the flights list | Friends tab |
+| Friends' flights section | at the top of the Friends screen | in the flights list | Friends tab (1.5) |
 | Year in review card and "Share my year" | Passport screen | Passport screen | Route map screen, "Year in the air" section (4.4) |
 | Month bars, highlights, airports, airlines, planes, countries, CO₂, gate-to-gate hours (crew) | Passport screen | Passport screen | Route map screen, below the stats block (4.4) |
 | "Added from your calendar" list with remove | Passport screen | Passport screen | Flight log (calendar rows, 3.3) and Route map screen (4.4) |
@@ -235,10 +310,14 @@ Android top bar on My flights after the change, left to right: Import a ticket, 
   the others use `onSurfaceVariant`. Right, 12 dp away: a 64 dp circle, `primary` fill, `onPrimary` `ic_search`.
 - Semantics: the three items are `Role.Tab` with `selected`; the Search button is `Role.Button` with the content
   description "Search or add a flight". Targets are at least 48 dp.
-- Tab switch: `navigate(route) { popUpTo<Flights> { saveState = true }; launchSingleTop = true; restoreState = true }`.
+- Tab switch to Friends or Air Time: `navigate(route) { popUpTo<Flights> { saveState = true }; launchSingleTop = true; restoreState = true }`.
+  Tab switch to My flights (the start destination): `popBackStack<Flights>(inclusive = false, saveState = true)`,
+  never a restoring navigate (that can bring the tab just left straight back; `ShellNavigationTest` covers it).
   System back on Friends or Air Time goes to My flights; back on My flights leaves the app.
 - `AppNavigator.openPassport()` becomes "switch to the Air Time tab". Add `openFriendsTab()`, `openEditProfile()`,
-  `openFlightLog()`, `openRouteMap()`, `openDelayReport()`, `openWorldView()`.
+  `openFlightLog()`, `openRouteMap()`, `openDelayReport()` (each with a default `= Unit` body in the interface, as
+  the existing optional methods have). New routes in `Routes.kt`: `FriendsTab`, `AirTime`, `FlightLog`,
+  `RouteMap`, `DelayReport`, `EditProfile` (all `data object`s).
 - The bar animates in and out with `FlyMotion.standard()` (slide + fade); with reduced motion it appears instantly.
 - Content on tab roots adds bottom padding equal to the bar height so the last row is not covered.
 
@@ -248,14 +327,10 @@ The existing empty state stays (illustration, buttons, calendar and Gmail cards)
 it points at the Search button: headline "Where to next?", body "Tap Search and add your flight number. Airbourne will watch the gate, delays
 and baggage belt for you." (strings in 9.1)
 
-### 1.9 Promotion banner slot (last step, cut first)
+### 1.9 Promotion banner (out of scope)
 
-- Backend: `promo_banner()` (section 8.5) returns `null` (default) or `{ "id", "kind" }`.
-- Apps know one kind, `annual_offer`. Any other kind, a Pro account, or crew mode shows nothing.
-- Shown at the top of My flights and Friends, under the title: a `flyCard` with title "Pay yearly, pay less",
-  body "Airbourne Pro costs less when you pay once a year.", the whole card opens the paywall, and a close
-  button (44 pt / 48 dp, label "Dismiss") stores the banner `id` on the device so it does not come back.
-- No countdowns, no oversized type, no colour outside the tokens.
+Not built in this pass: no banner in the apps, no `promo_banner()` on the server, no strings. The draft
+migration's banner code is removed (section 13). A later pass can add it on its own.
 
 ---
 
@@ -278,11 +353,11 @@ Air Time surface:
 
 ### 2.2 Screen layout (top to bottom)
 
-1. Large title "Air Time"; share and profile buttons (1.3, 1.4). iOS only: a leading toolbar button
-   `globe.europe.africa` "Open globe" (section 6). Android: `ic_map_route` "Open world map" as the first
-   top-bar action, left of share (the large top bar has no leading slot).
+1. Large title "Air Time"; share (step 8) and profile buttons (1.3, 1.4). iOS only, step 9: a leading toolbar
+   button `globe.europe.africa` "Open globe" (section 6). Android has no map button here; the Route map is
+   reached from the summary card.
 2. Year chips (2.3). They stay pinned under the title while the content scrolls.
-3. Promotion banner slot is **not** shown on this tab.
+3. (No promotion banner: it is out of scope, 1.9.)
 4. Pro prompt (2.7), only when the answer is limited.
 5. Summary card (2.4).
 6. Delay card (2.5).
@@ -317,7 +392,7 @@ Gutter 16 (20 on widths of 400 pt and up), 16 between cards. Pull to refresh rel
 Top part (padding 20):
 
 - Row: caption "Time in the air" on the left; on the right a share icon button (44 pt / 48 dp, `muted`) that
-  shares the Air Time card image (2.9).
+  shares the Air Time card image (2.9; step 8, not drawn before).
 - The big number: time in the air, `numeralHero`, formatted by `airTimeText` (section 8.7): "11d 15h", "21h 24m",
   "45m". `minimumScaleFactor(0.6)` / auto-size down to 40 sp.
 - Under it, `footnote` in `muted`: the scope line: "All time", "Last 12 months" or the year.
@@ -350,11 +425,11 @@ long-haul"). The share button and the row button are separate elements.
 A `flyCard` (radius 14) with a 3 pt leading rule in the `delayed` base hue.
 
 - Row: caption "Time lost to delays" (existing string); share icon button on the right (shares the Delay report
-  image, section 5.4).
+  image, section 5.4; **step 10**, not drawn before).
 - Big number: `lostTimeText(delayed.total_min)` (section 8.7) in `numeralHero` 64, e.g. "12 h" or "52 min". The
   unit is drawn in `title2`, `muted`, on the same baseline.
 - `callout`, `muted`: "Late flights arrived 25 min late on average" (from `avg_delay_min`).
-- Row button: "Delay report" (opens section 5).
+- Row button: "Delay report" (string `delayreport_title`; opens section 5).
 
 Variants:
 
@@ -429,7 +504,7 @@ and counts; the app only draws.
 
 ### 3.1 Layout
 
-1. Inline title "Flight log". Trailing: the density toggle (3.4).
+1. Inline title "Flight log". Trailing: the density toggle (3.4; step 11, not drawn before).
 2. Year chips (2.3, shared selection).
 3. Search field (3.2).
 4. Sort chips (3.3), one horizontally scrolling row.
@@ -467,7 +542,9 @@ and counts; the app only draws.
   the server's `groups[].count` for the whole filtered set, not the number of rows loaded so far.
 - Changing sort keeps the query and the year and resets paging. The chosen sort is kept for the session only.
 
-### 3.4 Density
+### 3.4 Density (after the MVP line, step 11)
+
+Until this step is built, every row uses the comfortable layout and there is no toggle.
 
 - A toggle button in the top bar with two states: comfortable (default) and compact. Icon: `rectangle.grid.1x2`
   / `list.bullet` on iOS; `ic_expand_more` rotated is not acceptable, so Android adds two small vector drawables
@@ -496,7 +573,7 @@ Compact (min height 44 pt / 48 dp), one line: tile 28 × 28, then "6E 1248" (`ca
 Behaviour:
 
 - Tap: a tracked leg (`flight_id` set) opens the flight detail. A calendar leg does nothing on tap.
-- Calendar leg: swipe (iOS trailing swipe action; Android long-press menu) "Remove from Air Time", with the
+- **(After the MVP line, step 12.)** Calendar leg: swipe (iOS trailing swipe action; Android long-press menu) "Remove from Air Time", with the
   existing confirm dialog and the existing `delete_logbook_leg` flow. After a removal, reload the list and
   invalidate the Air Time chip cache.
 - Rows use press feedback (`PressableCardStyle` / `pressScale`) only when tappable.
@@ -577,7 +654,7 @@ A pushed screen, title "Route map", opened from the summary card's row button. D
 
 ### 4.1 Layout (top to bottom, one scroll view)
 
-1. Inline title "Route map"; trailing share button (shares the route map image, 4.5).
+1. Inline title "Route map"; trailing share button (shares the route map image, 4.5; step 10, not drawn before).
 2. Year chips (2.3).
 3. The map (4.2), full width, height = 0.62 × width, clamped to 220 … 360 pt, radius 20, inside the gutters.
 4. Countries row (4.3).
@@ -629,12 +706,15 @@ glyphs, no network. Rotation and tilt gestures are disabled. `FlightMapStyleTest
   `flagEmoji("IN")` = the two regional-indicator scalars `U+1F1E6 + (letter − 'A')`. Codes that are not two
   letters `A–Z` are skipped.
 - Size `title2`; up to 12 flags, then a "+5" chip. The row wraps to a second line at large text sizes.
-- Leading label, `caption`: "Countries" and the count.
+- Leading label, `caption`: "Countries" (the existing `passport_tile_countries` string) and the count.
 - Accessibility: one element, "Countries: India, Singapore, United States" (names from the device locale:
   `Locale.localizedString(forRegionCode:)` / `Locale("", code).displayCountry`). The emoji are hidden from
   assistive tech.
 
 ### 4.4 "All stats" sections (moved from the old screen, behaviour unchanged)
+
+These are the existing views of `PassportScreen.swift` / `PassportRoute.kt`, reused as they are (same data,
+same strings after the rename of 9.2). Do not restyle or rewrite them in this pass.
 
 In this order, each a `flyCard` with a `caption` header, shown only when it has content: Highlights (longest
 flight, most flown route, departed on time, longest delay: the existing rows and strings); Flights by month (the
@@ -643,6 +723,9 @@ the existing note); Year in the air (the existing Year in Review card preview wi
 the current year as today); Added from your calendar (the existing list with remove, show-all and its note).
 
 ### 4.5 Route map image (share) and the share palette
+
+The palette is needed in step 8 (the Air Time card image, 2.9). The route map image itself is **after the MVP
+line (step 10)**.
 
 All three share images (Air Time card 2.9, route map, delay report 5.4) use one fixed dark palette in both
 themes, so a shared image always looks the same:
@@ -683,7 +766,7 @@ A pushed screen, title "Delay report", opened from the delay card. Data: `delaye
 
 ### 5.1 Layout
 
-1. Inline title "Delay report"; trailing share button (5.4).
+1. Inline title "Delay report"; trailing share button (5.4; step 10, not drawn before).
 2. Year chips (2.3).
 3. **Share of late flights** (`flyCard`): `numeralHero` "59%" in `ink`; `title3` "of your flights arrived
    late"; `footnote`, `muted`: "29 of 49 flights arrived 15 minutes or more after the planned time". When
@@ -708,8 +791,10 @@ A pushed screen, title "Delay report", opened from the delay card. Data: `delaye
 
 ### 5.2 Motion
 
-- When the screen opens, the two big numbers roll once from 0 to their value (0.4 s, `FlyMotion.emphasized`) and
-  the bars grow from 0 width with the same timing. When the chip changes, numbers roll and bars resize with
+- **(After the MVP line, step 12.)** When the screen opens, the two big numbers roll once from 0 to their value
+  (0.4 s, `FlyMotion.emphasized`) and the bars grow from 0 width with the same timing. In the MVP they appear
+  at their final values.
+- When the chip changes, numbers roll and bars resize with
   `FlyMotion.standard`.
 - Reduce Motion / animator scale 0: final values at once, no roll, no growing bars.
 - No haptics on this screen other than the chip change.
@@ -722,7 +807,7 @@ A pushed screen, title "Delay report", opened from the delay card. Data: `delaye
 - `delayed.count == 0` with `known > 0`: card 3 shows "0%" and "Every flight arrived on time" in the `onTime`
   colour; cards 4 to 6 are hidden.
 
-### 5.4 Delay report image (share)
+### 5.4 Delay report image (share; after the MVP line, step 10)
 
 1080 × 1350 px, the share palette (4.5), a stub card. Top part: "Airbourne" and "Delay report · 2026" (or the
 overview scope line); the percent in a 96 pt bold numeral with "of my flights arrived late"; the time lost
@@ -736,21 +821,27 @@ flights arrived late. 29 of 49 flights arrived 15 minutes or more after the plan
 
 ---
 
-## 6. Globe / world view
+## 6. Globe (iOS only, after the MVP line)
+
+**Android has no globe and no separate world view.** MapLibre Android 13.7.1 (the bundled version) has no
+globe projection, and adding or upgrading a map dependency is not allowed. On Android the flat Route map
+(section 4) is the map; nothing in this section is built there.
+
+On iOS the globe is step 9. Until it is built, the Air Time tab has no globe button.
 
 A full-screen view of every route of the selected chip, behind a draggable sheet. Opened from the Air Time
-tab's globe / world-map top-bar button (2.2). It is presented as a full-screen cover (iOS `fullScreenCover`; Android a
-pushed route `WorldView`), so the tab bar is not involved.
+tab's leading toolbar button (`globe.europe.africa`, label "Open globe"). It is presented with
+`fullScreenCover`, so the tab bar is not involved.
 
-### 6.1 iOS: MapKit globe
+### 6.1 The globe
 
 - `Map(position:)` with `.mapStyle(.imagery(elevation: .realistic))`, filling the screen and ignoring safe
   areas. Camera: `MapCamera(centerCoordinate:, distance: 20_000_000, heading: 0, pitch: 0)`, so the earth is
   shown as a globe. Centre: the most visited airport (`airports[0]`, coordinates from the first route that has
-  it), else latitude 20, longitude 78. Interaction: pan, zoom and rotate.
-- Routes: one `MapPolyline` per route as a geodesic (`MKGeodesicPolyline` coordinates through the existing
-  `geodesic()` helper), stroke `#E6E8EC` at 80 %, width 1.5. Airport dots: `Annotation`, 6 pt, fill `#0E1117`,
-  ring `#B4BAC4` (they sit on imagery, so they use the dark-map values in both themes).
+  it), else latitude 20, longitude 0. Interaction: pan, zoom and rotate.
+- Routes: one `MapPolyline` per route as a geodesic (the existing `geodesic()` helper), stroke `#E6E8EC` at
+  80 %, width 1.5. Airport dots: `Annotation`, 6 pt, fill `#0E1117`, ring `#B4BAC4` (they sit on imagery, so
+  they use the dark-map values in both themes).
 - Top left: a close button (glass circle, `xmark`, label "Close"). Top right: a toggle (glass circle,
   `map` / `globe`, labels "Flat map" / "Globe") that switches the style between the globe and
   `.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll)` at the same centre.
@@ -759,8 +850,8 @@ pushed route `WorldView`), so the tab bar is not involved.
   `.presentationBackgroundInteraction(.enabled(upThrough: .medium))`, `.interactiveDismissDisabled()`,
   `.presentationDragIndicator(.visible)` and the `paperRaised` background. Content: the year chips, then the
   summary card's fields as a compact grid (time in the air first), then the countries row. At `.height(132)`
-  only the chips and one line ("53 flights · 196,901 km · 11d 15h") are visible. Dragging the sheet to `.large`
-  covers the globe; dragging it down reveals it. Closing the cover dismisses the sheet first.
+  only the chips and one line ("53 flights · 196,901 km · 11d 15h") are visible. Closing the cover dismisses
+  the sheet first.
 - Motion: when the screen opens, the camera moves once from a distance of 30,000,000 to 20,000,000 over 1.2 s
   (`.easeInOut`). When the chip changes, the camera re-centres over 0.6 s. **The globe never spins by itself.**
 - Reduce Motion: no opening move and no re-centre animation (the camera is set directly); arcs appear at once.
@@ -768,27 +859,12 @@ pushed route `WorldView`), so the tab bar is not involved.
   "The numbers are in the sheet below". Close and the toggle come first in the focus order, then the sheet.
 - The Apple Maps legal label must stay visible above the smallest detent.
 
-### 6.2 Android: flat world view
+### 6.2 States
 
-MapLibre Android 13.7.1 (the bundled version) has **no globe projection** (checked: no projection API in the
-AAR's classes and no globe support in `libmaplibre.so`). Adding or upgrading a map dependency is out of scope.
-So Android shows the **flat** route map here:
-
-- `WorldViewRoute`: the `RouteMapStyle` map (4.2) filling the screen, under a Material 3 `BottomSheetScaffold`
-  (peek height 132 dp, `surfaceContainerLow`, drag handle shown, partially expanded at start) with the same
-  sheet content as iOS. Top left: a back button on a `surfaceContainerLow` circle. There is no globe / flat
-  toggle. The top-bar action on the Air Time tab is labelled "Open world map".
-- The initial camera fits all dots. No automatic camera movement at all.
-- Reduced motion: the sheet still follows the finger; nothing else animates.
-- TalkBack: map element "Map of your routes: 24 routes between 17 airports"; the sheet content follows.
-
-When a later MapLibre upgrade brings a globe projection, only `WorldViewRoute` changes (open issue O3).
-
-### 6.3 States
-
-Loading: the map without routes and a skeleton line in the sheet. Empty: the plain globe / world and, in the
-sheet, the Air Time empty text. Error: the sheet shows "Couldn't load your Air Time" with "Try again". No
-network on iOS: MapKit may show a blank globe; the sheet numbers still come from the cache.
+Loading: the globe without routes and a skeleton line in the sheet. Empty: the plain globe and, in the sheet,
+the Air Time empty text. Error: the sheet shows "Couldn't load your Air Time" with "Try again". Free plan and
+a limited answer: the sheet shows one line with the text of `airtime_pro_title`. No network: MapKit may show a
+blank globe; the sheet numbers still come from the cache.
 
 ---
 
@@ -830,7 +906,8 @@ Examples are in section 11.2 (I1 to I8). The avatar's accessibility label is the
 ## 8. Data contract
 
 Migration `supabase/migrations/20261202000042_air_time.sql`. It extends the existing functions (`create or
-replace`, same signatures, same grants restated) and adds two RPCs. All functions are `security definer`,
+replace`, same signatures, same grants restated), adds one RPC (`my_past_flights`) and one internal function
+(`air_time_legs`). All functions are `security definer`,
 `set search_path = ''`, `stable`.
 
 ### 8.1 Definitions (used by SQL, both apps and all copy)
@@ -852,10 +929,9 @@ The existing `delay` object (`total_min`, `on_time_pct`, `worst`) stays **depart
 "Departed on time" highlight. The new Air Time cards and the Delay report use only the new, arrival-based
 `delayed`, `avg_delay_min` and `airline_delay`.
 
-Recommended implementation (not binding, but the counts must agree): move the `tracked_rows ∪ logbook_rows`
-set into one internal function, for example
-`public.air_time_legs(p_user uuid, p_from date, p_to date) returns table (…)` (service role only), and use it
-from both `passport_core` and `my_past_flights`.
+Implementation (as in the draft migration): the set of counted legs comes from one internal function,
+`public.air_time_legs(p_user uuid, p_from date, p_to date) returns table (…)` (executable by the service role
+only), used by both `passport_core` and `my_past_flights`, so their counts always agree.
 
 ### 8.2 `passport_core` additions (also returned by `my_passport`)
 
@@ -977,7 +1053,7 @@ Sort keys (every order ends with `date desc, id` so paging is stable; null or em
 | `date_asc` | `date asc` | the year |
 | `from` | `dep asc` | `dep` |
 | `to` | `arr asc` | `arr` |
-| `airline` | `coalesce(airline_name, carrier) asc` (case-insensitive) | `carrier`, or `""` when unknown |
+| `airline` | the carrier's one name (the name rule of the `airline_name` field below, else the carrier code), ascending, case-insensitive; then `carrier`, so all rows of a carrier stay together | `carrier`, or `""` when unknown |
 | `plane` | `aircraft_model asc` (case-insensitive) | `aircraft_model`, or `""` |
 | `reg` | `aircraft_reg asc` | `aircraft_reg`, or `""` |
 
@@ -1062,10 +1138,10 @@ Field rules:
 | `groups` | one entry per distinct `group` value over the **whole** matching set (not just this page), in the same order as the rows, capped at 400 entries. Sent with every page |
 | `rows[].id` | `"t:" || flight_id` or `"l:" || logbook_id`; stable, used as the list key |
 | `carrier`, `number` | null together for an unnumbered calendar leg |
-| `airline_name` | tracked: `flights.airline_name`. Calendar leg with a carrier: the newest non-null `airline_name` of any `public.flights` row with that carrier, else null |
+| `airline_name` | tracked: `flights.airline_name` of that flight. Calendar leg with a carrier: the carrier's one name = the newest non-null `airline_name` among the caller's own legs of that carrier, else one non-null `airline_name` of any `public.flights` row with that carrier, else null |
 | `dep_city`, `arr_city`, `dep_country`, `arr_country` | from `public.airports`; null when the airport is unknown |
 | `distance_km` | integer, null when unknown |
-| `aircraft_model` | `flights.aircraft_model`, else `public.aircraft.model` for the flight's registration, else null |
+| `aircraft_model` | `flights.aircraft_model`, else `public.aircraft.model` for the flight's registration, else null (note: the `aircraft` list and `aircraft_top` of `passport_core` use only `flights.aircraft_model`, decision O14) |
 | `aircraft_reg` | `flights.aircraft_reg`, else null |
 | `arr_delay_min` | the arrival delay (8.1), rounded; may be negative; null when unknown |
 
@@ -1077,13 +1153,10 @@ No new function. `profiles.display_name` (max 80 characters in the table) is alr
 (column grant in the init migration). Apps send `update profiles set display_name = <cleaned or null> where
 id = auth.uid()` through PostgREST and then re-read the profile. The app-side limit is 40 characters (7.1).
 
-### 8.5 `promo_banner()`
+### 8.5 Promotion banner
 
-`public.promo_banner() returns jsonb`, granted to `authenticated`. It reads the `app_config` row with key
-`promo_banner`; when the row is missing, empty, not valid JSON, has no text `id` and `kind`, or carries an
-`until` date ("YYYY-MM-DD", `Asia/Kolkata`) that has passed, it returns `null`. Otherwise it returns
-`{ "id": text, "kind": text }`. The migration does **not** insert the row (off by default) and adds a check
-constraint in the style of migration 37 so that a stored value is valid JSON of at most 300 characters.
+Out of scope (1.9). The migration contains no `promo_banner()`, no `is_json_text()` and no new constraint on
+`app_config`.
 
 ### 8.6 Fixtures for the app tests
 
@@ -1109,12 +1182,12 @@ Names are the Swift ones; Kotlin uses the same names in `AirTime.kt`. All are pu
 | `flightLogSections(rows, groups) → [Section]` | walks the rows in order and starts a new section whenever `group` changes; the section count comes from `groups` (by key), falling back to the number of rows seen |
 | `nextSort(current, tapped)` | tapping Date when `date_desc` is selected gives `date_asc` and the reverse; any other chip gives its key; tapping Date from another chip gives `date_desc` |
 | `routeArcs(routes, segments = 48) → [[GeoPoint]]` | great-circle points per route, split into two lines where consecutive longitudes differ by more than 180° |
-| `projectEquirect(lat, lon, width, height) → (x, y)` | `x = (lon + 180) / 360 × width`, `y = (90 − lat) / 180 × height` |
+| `projectEquirect(lat, lon, width, height) → (x, y)` (step 10) | `x = (lon + 180) / 360 × width`, `y = (90 − lat) / 180 × height` |
 | `barFraction(value, max)` | `0` when `max ≤ 0`, else `value / max` clamped to 0 … 1 |
 
 ### 8.8 Caps and performance
 
-- Caps: `routes` 300, `airline_delay` 5, `groups` 400, page size 100, offset 5000, query 40 characters.
+- Caps (all enforced by the server): `routes` 300, `airline_delay` 5, `groups` 400, page size 100, offset 5000, query 40 characters.
 - `passport_core` builds its base set once (mark the CTEs `materialized` or use the internal function once) and
   computes every aggregate from it. `years` needs one extra pass over the user's legs without the date filter.
 - Indexes that already serve these queries: `user_flights_unique (user_id, flight_id)`,
@@ -1132,180 +1205,183 @@ Names are the Swift ones; Kotlin uses the same names in `AirTime.kt`. All are pu
 
 Rules:
 
-- Android: new strings go in `res/values/strings_airtime.xml` and `res/values-hi/strings_airtime.xml` with the
-  keys below. `python3 scripts/check-android-translations.py` must pass.
-- iOS: `FlyTrack/Localizable.xcstrings`; **the English text is the key**, with a `hi` localisation. Where the
-  table shows `%1$d` / `%1$s`, the iOS key uses `%lld` / `%@` (string interpolation in `String(localized:)`),
-  and the Hindi value uses positional forms (`%1$lld`, `%2$@`) when the order changes. Plurals use xcstrings
-  plural variations (`one`, `other`) in both languages.
-- Glossary (`UI_FRIENDLY_PASS.md` section 2): "plane" (विमान), not "aircraft"; "Plane registration" (विमान का
-  रजिस्ट्रेशन), not "tail"; फ़्लाइट for a trip; "Try again" = फिर से कोशिश करें; Settings = सेटिंग्स; Pro stays
-  "Pro"; Airbourne = एयरबॉर्न. The feature name in Hindi is **एयर टाइम**.
-- Flight numbers, IATA codes, registrations, years, clock times and all digits stay ASCII in both languages.
-- "Reuse" means the string already exists on that platform: do not add a duplicate.
+- **English only.** No other language is added anywhere: no `values-hi` folder, no `hi` (or any other)
+  localisation in a string catalog, no translation check script.
+- **One key per platform, one English text.**
+  - Android: the key in the first column. New strings go in `res/values/strings_airtime.xml`; "reuse" means the
+    key already exists in another `strings_*.xml` and is used as it is (no duplicate).
+  - iOS: `FlyTrack/Localizable.xcstrings`, where **the English text is the key** (the catalog's existing
+    convention, source language `en`). Where the table shows `%1$d` / `%1$s`, the iOS key uses `%lld` / `%@`
+    (written as string interpolation in `String(localized:)`). A plural is one catalog entry whose key is the
+    "other" form, with `one` and `other` plural variations in `en`. Two rows with the same English text are one
+    iOS key. "Reuse" rows that the iOS catalog does not have yet (for example "To", "Airline", "Saved",
+    "Preparing your card…") are added to it.
+- Wording (`UI_FRIENDLY_PASS.md` section 2): "plane", not "aircraft"; "Plane registration", not "tail";
+  "Try again"; Pro stays "Pro".
+- Flight numbers, IATA codes, registrations, years and clock times are shown as they are, in ASCII digits.
+- Rows marked **(step N)** belong to a step after the MVP line and are added only when that step is built.
 
 ### 9.1 New strings
 
 Shell and profile:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| reuse `flights_title` | My flights | मेरी फ़्लाइट्स (existing) |
-| reuse `friends_title` | Friends | दोस्त (existing) |
-| reuse `passport_title` (renamed, 9.2) | Air Time | एयर टाइम |
-| `shell_search` | Search | खोजें |
-| `shell_search_a11y` | Search or add a flight | फ़्लाइट खोजें या जोड़ें |
-| `shell_profile_a11y` | Profile and settings | प्रोफ़ाइल और सेटिंग्स |
-| `shell_profile_add_name` | Add your name | अपना नाम जोड़ें |
-| `shell_menu_edit_profile` | Edit profile | प्रोफ़ाइल बदलें |
-| `shell_menu_manage_friends` | Manage friends | दोस्तों को मैनेज करें |
-| reuse `action_settings` | Settings | सेटिंग्स (existing) |
-| reuse `radar_action_near_me` | Planes near me | आसपास के विमान (existing) |
-| `shell_share_flight_a11y` | Share my next flight | मेरी अगली फ़्लाइट शेयर करें |
-| `shell_share_invite_a11y` | Invite a friend | दोस्त को बुलाएँ |
-| `shell_share_airtime_a11y` | Share my Air Time | मेरा एयर टाइम शेयर करें |
-| `flights_empty_title` (value changes) | Where to next? | अगली फ़्लाइट कहाँ की? |
-| `flights_empty_message` (value changes) | Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you. | खोजें पर टैप करके अपना फ़्लाइट नंबर जोड़ें। एयरबॉर्न आपके लिए गेट, देरी और बैगेज बेल्ट पर नज़र रखेगा। |
-| `profile_edit_title` | Edit profile | प्रोफ़ाइल बदलें |
-| `profile_name_label` | Your name | आपका नाम |
-| `profile_name_helper` | Friends you add see this name. | जिन दोस्तों को आप जोड़ते हैं, उन्हें यही नाम दिखता है। |
-| `profile_name_too_long` | Use 40 characters or fewer | 40 या उससे कम अक्षर रखें |
-| `profile_save` | Save | सेव करें |
-| `profile_saved` | Saved | सेव हो गया |
-| `profile_save_failed` | Couldn't save your name. Try again. | आपका नाम सेव नहीं हो पाया। फिर से कोशिश करें। |
-| `promo_annual_title` | Pay yearly, pay less | सालाना भुगतान करें, कम दें |
-| `promo_annual_body` | Airbourne Pro costs less when you pay once a year. | साल में एक बार भुगतान करने पर एयरबॉर्न Pro सस्ता पड़ता है। |
-| `promo_dismiss_a11y` | Dismiss | हटाएँ |
+| Android key | English (iOS key) |
+|---|---|
+| reuse `flights_title` | My flights |
+| reuse `friends_title` | Friends |
+| reuse `passport_title` (renamed, 9.2) | Air Time |
+| `shell_search` | Search |
+| `shell_search_a11y` | Search or add a flight |
+| `shell_profile_a11y` | Profile and settings |
+| `shell_profile_add_name` | Add your name |
+| `profile_edit_title` (menu row and screen title) | Edit profile |
+| `shell_menu_manage_friends` | Manage friends |
+| reuse `action_settings` | Settings |
+| reuse `radar_action_near_me` | Planes near me |
+| `shell_share_flight_a11y` (step 12) | Share my next flight |
+| reuse `friends_invite_chooser` (step 12) | Invite a friend |
+| `shell_share_airtime_a11y` (step 8) | Share my Air Time |
+| `flights_empty_title` (value changes) | Where to next? |
+| `flights_empty_message` (value changes) | Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you. |
+| `profile_name_label` | Your name |
+| `profile_name_helper` | Friends you add see this name. |
+| `profile_name_too_long` | Use 40 characters or fewer |
+| `profile_save` | Save |
+| `profile_saved` | Saved |
+| `profile_save_failed` | Couldn't save your name. Try again. |
 
 On iOS the My flights empty state uses its existing keys for the headline and body: replace those two keys
-with the two English texts above (and their Hindi), and remove the old keys if nothing else uses them.
+with the two English texts above. The old key "No flights yet" stays in the catalog (the Air Time empty
+state uses it).
 
 Friends tab:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| `friendstab_filter_everyone` | Everyone | सभी |
-| `friendstab_add` | Add friend | दोस्त जोड़ें |
-| `friendstab_empty_title` | See where your friends are flying | देखें आपके दोस्त कहाँ उड़ रहे हैं |
-| `friendstab_empty_body` | Add a friend on Airbourne to see their flights here. | एयरबॉर्न पर दोस्त जोड़ें और उनकी फ़्लाइट्स यहाँ देखें। |
-| `friendstab_none_for` | No flights from %1$s right now | अभी %1$s की कोई फ़्लाइट नहीं |
-| reuse the existing "Enter a friend's code" string | Enter a friend's code | (existing) |
+| Android key | English (iOS key) |
+|---|---|
+| `friendstab_filter_everyone` (step 12) | Everyone |
+| `friendstab_add` | Add friend |
+| `friendstab_empty_title` | See where your friends are flying |
+| `friendstab_empty_body` | Add a friend on Airbourne to see their flights here. |
+| `friendstab_none_for` (step 12) | No flights from %1$s right now |
+| `friendstab_enter_code` (Android: new; iOS: the key already exists) | Enter a friend's code |
 
 Air Time tab:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| reuse `passport_tab_overview_all` | All time | अब तक (existing) |
-| reuse `passport_tab_overview_last12` | Last 12 months | पिछले 12 महीने (existing) |
-| `airtime_chip_locked_a11y` | %1$d, older flights need Pro | %1$d, पुरानी फ़्लाइट्स के लिए Pro चाहिए |
-| `airtime_time_label` | Time in the air | हवा में बिताया समय |
-| `airtime_time_dh` | %1$dd %2$dh | %1$d दिन %2$d घं |
-| `airtime_time_hm` | %1$dh %2$dm | %1$d घं %2$d मि |
-| `airtime_time_m` | %1$dm | %1$d मि |
-| reuse `passport_tile_flights` | Flights | फ़्लाइट्स (existing) |
-| `airtime_long_haul` (plural) | %1$d long-haul \| %1$d long-haul | %1$d लंबी दूरी की \| %1$d लंबी दूरी की |
-| `airtime_field_distance` | Distance | दूरी |
-| `airtime_distance_km` | %1$s km | %1$s कि.मी. |
-| `airtime_earth_laps` | %1$s× around the world | दुनिया के %1$s चक्कर |
-| reuse `passport_tile_airports` / `_airlines` / `_countries` | Airports / Airlines / Countries | (existing) |
-| reuse `social_passport_tile_block_hours` | Gate-to-gate hours | (existing) |
-| `airtime_open_routemap` | Route map and all stats | रूट मैप और सारे आँकड़े |
-| reuse `passport_total_delay` | Time lost to delays | देरी में गया समय (existing) |
-| `airtime_unit_h` | %1$d h | %1$d घं |
-| `airtime_unit_min` | %1$d min | %1$d मि |
-| `airtime_duration_h_min` | %1$d h %2$d min | %1$d घं %2$d मि |
-| `airtime_delay_avg` | Late flights arrived %1$s late on average | देर से पहुँची फ़्लाइट्स औसतन %1$s देर से पहुँचीं |
-| `airtime_delay_none` | Every flight arrived on time | हर फ़्लाइट समय पर पहुँची |
-| `airtime_delay_unknown` | No arrival times yet. Delays show up after flights you track have landed. | अभी पहुँचने का समय पता नहीं। आपकी ट्रैक की गई फ़्लाइट्स के लैंड होने के बाद देरी यहाँ दिखेगी। |
-| `airtime_open_delay` | Delay report | देरी की रिपोर्ट |
-| `airtime_plane_caption` | Most-flown plane | सबसे ज़्यादा उड़ा विमान |
-| `airtime_flights_count` (plural) | %1$d flight \| %1$d flights | %1$d फ़्लाइट \| %1$d फ़्लाइट्स |
-| `airtime_pro_title` | See your full Air Time | अपना पूरा एयर टाइम देखें |
-| `airtime_pro_body` | The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers. | मुफ़्त प्लान में आपके पिछले 12 महीने दिखते हैं। एयरबॉर्न Pro हर पुरानी फ़्लाइट को आपके मैप और आँकड़ों में जोड़ता है। |
-| reuse `passport_pro_action` | See plans | प्लान देखें (existing) |
-| `airtime_log_title` | Flight log | फ़्लाइट लॉग |
-| `airtime_log_see_all` | See all | सभी देखें |
-| `airtime_open_globe_a11y` (iOS only) | Open globe | ग्लोब खोलें |
-| `airtime_open_world_a11y` (Android only) | Open world map | दुनिया का मैप खोलें |
-| reuse `passport_empty_title` / `_message` / `_year_message` | No flights yet / … | (existing) |
-| reuse `action_add_flight` | Add flight | (existing) |
-| reuse `passport_error_title` (renamed, 9.2) | Couldn't load your Air Time | आपका एयर टाइम लोड नहीं हो पाया |
-| reuse `action_retry` | Try again | फिर से कोशिश करें (existing) |
-| `airtime_share_text` | My Air Time on Airbourne: %1$s flights, %2$s km. | एयरबॉर्न पर मेरा एयर टाइम: %1$s फ़्लाइट्स, %2$s कि.मी.। |
-| `airtime_card_in_the_air` | in the air | हवा में |
-| reuse `passport_card_footer` | Tracked with Airbourne | एयरबॉर्न से ट्रैक किया गया (existing) |
-| reuse `passport_share_preparing` / `passport_share_failed` | Preparing your card… / Couldn't share the card. Try again. | (existing) |
+| Android key | English (iOS key) |
+|---|---|
+| reuse `passport_tab_overview_all` | All time |
+| reuse `passport_tab_overview_last12` | Last 12 months |
+| `airtime_chip_locked_a11y` | %1$d, older flights need Pro |
+| `airtime_time_label` | Time in the air |
+| `airtime_time_dh` | %1$dd %2$dh |
+| `airtime_time_hm` | %1$dh %2$dm |
+| `airtime_time_m` | %1$dm |
+| reuse `passport_tile_flights` | Flights |
+| `airtime_long_haul` (plural) | %1$d long-haul \| %1$d long-haul |
+| `airtime_field_distance` | Distance |
+| `airtime_distance_km` | %1$s km |
+| `airtime_earth_laps` | %1$s× around the world |
+| reuse `passport_tile_airports` | Airports |
+| reuse `passport_tile_airlines` | Airlines |
+| reuse `passport_tile_countries` | Countries |
+| reuse `social_passport_tile_block_hours` | Gate-to-gate hours |
+| `airtime_open_routemap` | Route map and all stats |
+| reuse `passport_total_delay` | Time lost to delays |
+| `airtime_unit_h` | %1$d h |
+| `airtime_unit_min` | %1$d min |
+| `airtime_duration_h_min` | %1$d h %2$d min |
+| `airtime_delay_avg` | Late flights arrived %1$s late on average |
+| `airtime_delay_none` | Every flight arrived on time |
+| `airtime_delay_unknown` | No arrival times yet. Delays show up after flights you track have landed. |
+| `airtime_plane_caption` | Most-flown plane |
+| `airtime_flights_count` (plural) | %1$d flight \| %1$d flights |
+| `airtime_pro_title` | See your full Air Time |
+| `airtime_pro_body` | The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers. |
+| reuse `passport_pro_action` | See plans |
+| `airtime_log_title` | Flight log |
+| `airtime_log_see_all` | See all |
+| iOS only, step 9 (no Android key) | Open globe |
+| reuse `passport_empty_title` | No flights yet |
+| reuse `passport_empty_message` | Flights you track show up here once they take off. |
+| reuse `passport_empty_year_message` | Nothing flown in %1$d yet. Flights you track show up here once they take off. (iOS: the existing key, which uses `%@` for the year) |
+| reuse `action_add_flight` | Add flight |
+| reuse `passport_error_title` (renamed, 9.2) | Couldn't load your Air Time |
+| reuse `action_retry` | Try again |
+| `airtime_share_text` (step 8) | My Air Time on Airbourne: %1$s flights, %2$s km. |
+| `airtime_card_in_the_air` (step 8) | in the air |
+| reuse `passport_card_footer` | Tracked with Airbourne |
+| reuse `passport_share_preparing` (step 8) | Preparing your card… |
+| reuse `passport_share_failed` (step 8) | Couldn't share the card. Try again. |
 
 Flight log:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| `flightlog_search_hint` | Search flights, cities, airlines | फ़्लाइट, शहर, एयरलाइन खोजें |
-| `flightlog_sort_date` | Date | तारीख़ |
-| `flightlog_sort_from` | From | कहाँ से |
-| `flightlog_sort_to` | To | कहाँ तक |
-| `flightlog_sort_airline` | Airline | एयरलाइन |
-| `flightlog_sort_plane` | Plane | विमान |
-| `flightlog_sort_reg` | Plane registration | विमान का रजिस्ट्रेशन |
-| `flightlog_sort_newest_a11y` | Date, newest first | तारीख़, सबसे नई पहले |
-| `flightlog_sort_oldest_a11y` | Date, oldest first | तारीख़, सबसे पुरानी पहले |
-| `flightlog_group_unknown` | Not known | पता नहीं |
-| `flightlog_group_place` | %1$s · %2$s | %1$s · %2$s |
-| `flightlog_row_cities` | %1$s to %2$s | %1$s से %2$s |
-| `flightlog_row_a11y` | %1$s, %2$s to %3$s, %4$s | %1$s, %2$s से %3$s, %4$s |
-| `flightlog_from_calendar_a11y` | added from your calendar | आपके कैलेंडर से जोड़ी गई |
-| `flightlog_density_compact_a11y` | Show compact rows | छोटी पंक्तियाँ दिखाएँ |
-| `flightlog_density_comfortable_a11y` | Show larger rows | बड़ी पंक्तियाँ दिखाएँ |
-| `flightlog_no_results_title` | No flights match | कोई फ़्लाइट नहीं मिली |
-| `flightlog_no_results_body` | Try a flight number, a city or an airline. | फ़्लाइट नंबर, शहर या एयरलाइन लिखकर देखें। |
-| `flightlog_hidden` (plural) | %1$d older flight is in Pro \| %1$d older flights are in Pro | %1$d पुरानी फ़्लाइट Pro में है \| %1$d पुरानी फ़्लाइट्स Pro में हैं |
-| `flightlog_more_failed` | Couldn't load more flights. | और फ़्लाइट्स लोड नहीं हो पाईं। |
-| reuse `calendarimport_passport_remove` and its confirm / done / failed strings (renamed, 9.2) | Remove from Air Time | एयर टाइम से हटाएँ |
+| Android key | English (iOS key) |
+|---|---|
+| `flightlog_search_hint` | Search flights, cities, airlines |
+| `flightlog_sort_date` | Date |
+| `flightlog_sort_from` | From |
+| `flightlog_sort_to` | To |
+| `flightlog_sort_airline` | Airline |
+| `flightlog_sort_plane` | Plane |
+| `flightlog_sort_reg` | Plane registration |
+| `flightlog_sort_newest_a11y` | Date, newest first |
+| `flightlog_sort_oldest_a11y` | Date, oldest first |
+| `flightlog_group_unknown` | Not known |
+| `flightlog_group_place` | %1$s · %2$s |
+| `flightlog_row_cities` | %1$s to %2$s |
+| `flightlog_row_a11y` | %1$s, %2$s to %3$s, %4$s |
+| `flightlog_from_calendar_a11y` | added from your calendar |
+| `flightlog_density_compact_a11y` (step 11) | Show compact rows |
+| `flightlog_density_comfortable_a11y` (step 11) | Show larger rows |
+| `flightlog_no_results_title` | No flights match |
+| `flightlog_no_results_body` | Try a flight number, a city or an airline. |
+| `flightlog_hidden` (plural) | %1$d older flight is in Pro \| %1$d older flights are in Pro |
+| `flightlog_more_failed` | Couldn't load more flights. |
+| reuse `calendarimport_passport_remove` (renamed, 9.2; step 12 in the Flight log) | Remove from Air Time |
 
 Route map and globe:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| `routemap_title` | Route map | रूट मैप |
-| `routemap_countries_label` | Countries | देश |
-| `routemap_countries_a11y` | Countries: %1$s | देश: %1$s |
-| `routemap_more` | +%1$d | +%1$d |
-| `routemap_since` | Flying with Airbourne since %1$s | %1$s से एयरबॉर्न के साथ |
-| `routemap_map_a11y` | Map of your routes: %1$d routes between %2$d airports | आपके रूट का मैप: %2$d एयरपोर्ट के बीच %1$d रूट |
-| `routemap_capped` | Showing your %1$d most-flown routes | आपके सबसे ज़्यादा उड़े %1$d रूट दिख रहे हैं |
-| `routemap_empty` | Routes show up here after your first flight. | आपकी पहली फ़्लाइट के बाद रूट यहाँ दिखेंगे। |
-| `routemap_share_a11y` | Share route map | रूट मैप शेयर करें |
-| `routemap_year_section` | Year in the air | हवा में बीता साल |
-| `globe_a11y` (iOS only) | Globe with your routes: %1$d routes between %2$d airports | आपके रूट वाला ग्लोब: %2$d एयरपोर्ट के बीच %1$d रूट |
-| `globe_a11y_hint` (iOS only) | The numbers are in the sheet below | आँकड़े नीचे की शीट में हैं |
-| `globe_flat` (iOS only) | Flat map | सपाट मैप |
-| `globe_globe` (iOS only) | Globe | ग्लोब |
-| `globe_summary_line` | %1$s · %2$s · %3$s | %1$s · %2$s · %3$s |
-| reuse the existing "Close" string | Close | (existing) |
+| Android key | English (iOS key) |
+|---|---|
+| `routemap_title` | Route map |
+| `routemap_countries_a11y` | Countries: %1$s |
+| `routemap_more` | +%1$d |
+| `routemap_since` | Flying with Airbourne since %1$s |
+| `routemap_map_a11y` | Map of your routes: %1$d routes between %2$d airports |
+| `routemap_capped` | Showing your %1$d most-flown routes |
+| `routemap_empty` | Routes show up here after your first flight. |
+| `routemap_share_a11y` (step 10) | Share route map |
+| `routemap_year_section` | Year in the air |
+| iOS only, step 9 | Globe with your routes: %1$d routes between %2$d airports |
+| iOS only, step 9 | The numbers are in the sheet below |
+| iOS only, step 9 | Flat map |
+| iOS only, step 9 | Globe |
+| iOS only, step 9 | %@ · %@ · %@ |
+| reuse `action_close` | Close |
 
 Delay report:
 
-| Android key | English (iOS key) | Hindi |
-|---|---|---|
-| `delayreport_title` | Delay report | देरी की रिपोर्ट |
-| `delayreport_pct` | %1$d%% | %1$d%% |
-| `delayreport_pct_caption` | of your flights arrived late | आपकी फ़्लाइट्स देर से पहुँचीं |
-| `delayreport_pct_detail` | %1$d of %2$d flights arrived 15 minutes or more after the planned time | %2$d में से %1$d फ़्लाइट्स तय समय से 15 मिनट या उससे ज़्यादा देर से पहुँचीं |
-| `delayreport_unknown` (plural) | %1$d flight has no arrival time and is left out. \| %1$d flights have no arrival time and are left out. | %1$d फ़्लाइट के पहुँचने का समय पता नहीं, इसलिए वह नहीं गिनी गई। \| %1$d फ़्लाइट्स के पहुँचने का समय पता नहीं, इसलिए वे नहीं गिनी गईं। |
-| `delayreport_share_of_air` | That is %1$d%% of your time in the air | यह हवा में बिताए आपके समय का %1$d%% है |
-| `delayreport_share_small` | That is less than 1% of your time in the air | यह हवा में बिताए आपके समय के 1% से भी कम है |
-| reuse `passport_worst_delay` | Longest delay | सबसे लंबी देरी (existing) |
-| `delayreport_worst_detail` | %1$s · %2$s → %3$s · %4$s | %1$s · %2$s → %3$s · %4$s |
-| `delayreport_airlines_title` | Airlines by time lost | देरी में गए समय के हिसाब से एयरलाइंस |
-| `delayreport_airline_detail` | %1$d of %2$d flights late | %2$d में से %1$d फ़्लाइट्स देर से |
-| `delayreport_airline_a11y` | %1$s, %2$s lost, %3$d of %4$d flights late | %1$s, %2$s गया, %4$d में से %3$d फ़्लाइट्स देर से |
-| `delayreport_empty_title` | No delays to report | बताने लायक कोई देरी नहीं |
-| `delayreport_empty_body` | Delays show up after flights you track have landed. | आपकी ट्रैक की गई फ़्लाइट्स के लैंड होने के बाद देरी यहाँ दिखेगी। |
-| `delayreport_share_a11y` | Share delay report | देरी की रिपोर्ट शेयर करें |
-| `delayreport_card_caption` | of my flights arrived late | मेरी फ़्लाइट्स देर से पहुँचीं |
-| `delayreport_card_lost` | %1$s lost to delays | देरी में %1$s गया |
-| `delayreport_card_worst` | Longest delay: %1$s · %2$s | सबसे लंबी देरी: %1$s · %2$s |
-| `delayreport_share_text` | My delay report on Airbourne: %1$d%% of my flights arrived late, %2$s lost. | एयरबॉर्न पर मेरी देरी की रिपोर्ट: मेरी %1$d%% फ़्लाइट्स देर से पहुँचीं, %2$s गया। |
+| Android key | English (iOS key) |
+|---|---|
+| `delayreport_title` | Delay report |
+| `delayreport_pct` | %1$d%% |
+| `delayreport_pct_caption` | of your flights arrived late |
+| `delayreport_pct_detail` | %1$d of %2$d flights arrived 15 minutes or more after the planned time |
+| `delayreport_unknown` (plural) | %1$d flight has no arrival time and is left out. \| %1$d flights have no arrival time and are left out. |
+| `delayreport_share_of_air` | That is %1$d%% of your time in the air |
+| `delayreport_share_small` | That is less than 1% of your time in the air |
+| reuse `passport_worst_delay` | Longest delay |
+| `delayreport_worst_detail` | %1$s · %2$s → %3$s · %4$s |
+| `delayreport_airlines_title` | Airlines by time lost |
+| `delayreport_airline_detail` | %1$d of %2$d flights late |
+| `delayreport_airline_a11y` | %1$s, %2$s lost, %3$d of %4$d flights late |
+| `delayreport_empty_title` | No delays to report |
+| `delayreport_empty_body` | Delays show up after flights you track have landed. |
+| `delayreport_share_a11y` (step 10) | Share delay report |
+| `delayreport_card_caption` (step 10) | of my flights arrived late |
+| `delayreport_card_lost` (step 10) | %1$s lost to delays |
+| `delayreport_card_worst` (step 10) | Longest delay: %1$s · %2$s |
+| `delayreport_share_text` (step 10) | My delay report on Airbourne: %1$d%% of my flights arrived late, %2$s lost. |
 
 Spoken durations (VoiceOver / TalkBack) are not strings: use the platform formatter in wide style (iOS
 `Duration.formatted(.units(allowed: [.days, .hours, .minutes], width: .wide))`, Android
@@ -1314,77 +1390,77 @@ Spoken durations (VoiceOver / TalkBack) are not strings: use the platform format
 ### 9.2 Rename table: "Passport" → "Air Time"
 
 Every existing user-facing string that contains the word, on both platforms. Key names do not change on
-Android. On iOS the key is the English text, so the key changes; carry the Hindi value over and update it.
+Android. On iOS the key is the English text, so the key changes: rename the catalog entry and every call site.
 XML comments and code identifiers are not user-facing and may stay.
 
-Android (`res/values/…` and `res/values-hi/…`):
+Android (`res/values/…`):
 
-| File | Key | English old → new | Hindi old → new |
-|---|---|---|---|
-| `strings_alertextras.xml` | `settings_open_passport` | Passport and Year in Review → **delete** (the Settings row is removed, 1.6) | पासपोर्ट और साल की झलक → **delete** |
-| `strings_alertextras.xml` | `settings_open_passport_message` | (no "Passport" in it) → **delete** with the row | **delete** |
-| `strings_billing.xml` | `billing_benefit_more_body` | "… plane change alerts, your full Passport and email import." → "… plane change alerts, your full Air Time history and email import." | "… पूरा पासपोर्ट और ईमेल से इम्पोर्ट।" → "… पूरा एयर टाइम इतिहास और ईमेल से इम्पोर्ट।" |
-| `strings_calendarimport.xml` | `calendarimport_section_past` | Past · for your Passport → Past · for your Air Time | पुरानी · आपके पासपोर्ट के लिए → पुरानी · आपके एयर टाइम के लिए |
-| `strings_calendarimport.xml` | `calendarimport_row_in_passport` | In your Passport → In your Air Time | आपके पासपोर्ट में है → आपके एयर टाइम में है |
-| `strings_calendarimport.xml` | `calendarimport_progress_passport` | Adding past flights to your Passport… → Adding past flights to your Air Time… | पुरानी फ़्लाइट्स आपके पासपोर्ट में जोड़ी जा रही हैं… → पुरानी फ़्लाइट्स आपके एयर टाइम में जोड़ी जा रही हैं… |
-| `strings_calendarimport.xml` | `calendarimport_status_added` | Added to Passport → Added to Air Time | पासपोर्ट में जुड़ गई → एयर टाइम में जुड़ गई |
-| `strings_calendarimport.xml` | `calendarimport_done_passport_caption` | Your Passport → Your Air Time | आपका पासपोर्ट → आपका एयर टाइम |
-| `strings_calendarimport.xml` | `calendarimport_done_open_passport` | See my Passport → See my Air Time | मेरा पासपोर्ट देखें → मेरा एयर टाइम देखें |
-| `strings_calendarimport.xml` | `calendarimport_passport_remove` | Remove from Passport → Remove from Air Time | पासपोर्ट से हटाएँ → एयर टाइम से हटाएँ |
-| `strings_calendarimport.xml` | `calendarimport_passport_remove_confirm` | Remove this flight from your Passport? → Remove this flight from your Air Time? | यह फ़्लाइट पासपोर्ट से हटाएँ? → यह फ़्लाइट एयर टाइम से हटाएँ? |
-| `strings_calendarimport.xml` | `calendarimport_passport_removed` | Removed from your Passport → Removed from your Air Time | पासपोर्ट से हटा दी गई → एयर टाइम से हटा दी गई |
-| `strings_calendarimport.xml` | `calendarimport_add_failed` | Couldn't add to your Passport. Check your connection and try again. → Couldn't add to your Air Time. Check your connection and try again. | पासपोर्ट में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर से कोशिश करें। → एयर टाइम में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर से कोशिश करें। |
-| `strings_calendarimport.xml` | `calendarimport_add_past` (plural) | Add %1$d past flight(s) to Passport → Add %1$d past flight(s) to Air Time | %1$d पुरानी फ़्लाइट(्स) पासपोर्ट में जोड़ें → %1$d पुरानी फ़्लाइट(्स) एयर टाइम में जोड़ें |
-| `strings_calendarimport.xml` | `calendarimport_done_added` (plural) | %1$d flight(s) added to your Passport → %1$d flight(s) added to your Air Time | %1$d फ़्लाइट आपके पासपोर्ट में जुड़ी / %1$d फ़्लाइट्स आपके पासपोर्ट में जुड़ीं → %1$d फ़्लाइट आपके एयर टाइम में जुड़ी / %1$d फ़्लाइट्स आपके एयर टाइम में जुड़ीं |
-| `strings_passport.xml` | `passport_title` | Passport → Air Time | पासपोर्ट → एयर टाइम |
-| `strings_passport.xml` | `passport_heading_all` | Your passport → Your Air Time | आपका पासपोर्ट → आपका एयर टाइम |
-| `strings_passport.xml` | `passport_error_title` | Couldn't load your passport → Couldn't load your Air Time | आपका पासपोर्ट लोड नहीं हो पाया → आपका एयर टाइम लोड नहीं हो पाया |
-| `strings_passport.xml` | `passport_pro_title`, `passport_pro_body` | (no "Passport" in them) → **delete**, replaced by `airtime_pro_title` / `airtime_pro_body` | **delete** |
-| `strings_search.xml` | `search_past_title` | Add a past flight (for Passport) → Add a past flight (for Air Time) | पुरानी फ़्लाइट जोड़ें (पासपोर्ट के लिए) → पुरानी फ़्लाइट जोड़ें (एयर टाइम के लिए) |
-| `strings_search.xml` | `search_past_message` | "… They go straight into your Passport, without alerts." → "… They go straight into your Air Time, without alerts." | "… सीधे आपके पासपोर्ट में जुड़ जाती हैं।" → "… सीधे आपके एयर टाइम में जुड़ जाती हैं।" |
-| `strings_search.xml` | `search_past_add` | Add to Passport → Add to Air Time | पासपोर्ट में जोड़ें → एयर टाइम में जोड़ें |
-| `strings_search.xml` | `search_past_add_description` | Add %1$s from %2$s to %3$s to your Passport → Add %1$s from %2$s to %3$s to your Air Time | %2$s से %3$s की %1$s अपने पासपोर्ट में जोड़ें → %2$s से %3$s की %1$s अपने एयर टाइम में जोड़ें |
-| `strings_settings.xml` | `settings_sum_privacy` | Friends, family and Passport sharing → Friends, family and Air Time sharing | दोस्त, परिवार और पासपोर्ट शेयरिंग → दोस्त, परिवार और एयर टाइम शेयरिंग |
-| `strings_social.xml` | `social_share_passport_title` | Share my Passport with friends → Share my Air Time with friends | मेरा पासपोर्ट दोस्तों के साथ शेयर करें → मेरा एयर टाइम दोस्तों के साथ शेयर करें |
-| `strings_social.xml` | `social_compare_action` | Compare Passports → Compare Air Time | पासपोर्ट की तुलना करें → एयर टाइम की तुलना करें |
-| `strings_social.xml` | `social_compare_not_shared_title` | %1$s isn't sharing their Passport → %1$s isn't sharing their Air Time | %1$s अपना पासपोर्ट शेयर नहीं कर रहे → %1$s अपना एयर टाइम शेयर नहीं कर रहे |
-| `strings_social.xml` | `social_compare_not_shared_message` | %1$s can turn on "Share my Passport with friends" in Settings. Then you can compare. → %1$s can turn on "Share my Air Time with friends" in Settings. Then you can compare. | %1$s सेटिंग्स में “मेरा पासपोर्ट दोस्तों के साथ शेयर करें” चालू कर सकते हैं। फिर आप तुलना कर पाएँगे। → %1$s सेटिंग्स में “मेरा एयर टाइम दोस्तों के साथ शेयर करें” चालू कर सकते हैं। फिर आप तुलना कर पाएँगे। |
+| File | Key | English old → new |
+|---|---|---|
+| `strings_alertextras.xml` | `settings_open_passport` | Passport and Year in Review → **delete** (the Settings row is removed, 1.6) |
+| `strings_alertextras.xml` | `settings_open_passport_message` | (no "Passport" in it) → **delete** with the row |
+| `strings_billing.xml` | `billing_benefit_more_body` | "… plane change alerts, your full Passport and email import." → "… plane change alerts, your full Air Time history and email import." |
+| `strings_calendarimport.xml` | `calendarimport_section_past` | Past · for your Passport → Past · for your Air Time |
+| `strings_calendarimport.xml` | `calendarimport_row_in_passport` | In your Passport → In your Air Time |
+| `strings_calendarimport.xml` | `calendarimport_progress_passport` | Adding past flights to your Passport… → Adding past flights to your Air Time… |
+| `strings_calendarimport.xml` | `calendarimport_status_added` | Added to Passport → Added to Air Time |
+| `strings_calendarimport.xml` | `calendarimport_done_passport_caption` | Your Passport → Your Air Time |
+| `strings_calendarimport.xml` | `calendarimport_done_open_passport` | See my Passport → See my Air Time |
+| `strings_calendarimport.xml` | `calendarimport_passport_remove` | Remove from Passport → Remove from Air Time |
+| `strings_calendarimport.xml` | `calendarimport_passport_remove_confirm` | Remove this flight from your Passport? → Remove this flight from your Air Time? |
+| `strings_calendarimport.xml` | `calendarimport_passport_removed` | Removed from your Passport → Removed from your Air Time |
+| `strings_calendarimport.xml` | `calendarimport_add_failed` | Couldn't add to your Passport. Check your connection and try again. → Couldn't add to your Air Time. Check your connection and try again. |
+| `strings_calendarimport.xml` | `calendarimport_add_past` (plural) | Add %1$d past flight(s) to Passport → Add %1$d past flight(s) to Air Time |
+| `strings_calendarimport.xml` | `calendarimport_done_added` (plural) | %1$d flight(s) added to your Passport → %1$d flight(s) added to your Air Time |
+| `strings_passport.xml` | `passport_title` | Passport → Air Time |
+| `strings_passport.xml` | `passport_heading_all` | Your passport → Your Air Time |
+| `strings_passport.xml` | `passport_error_title` | Couldn't load your passport → Couldn't load your Air Time |
+| `strings_passport.xml` | `passport_pro_title`, `passport_pro_body` | (no "Passport" in them) → **delete**, replaced by `airtime_pro_title` / `airtime_pro_body` |
+| `strings_search.xml` | `search_past_title` | Add a past flight (for Passport) → Add a past flight (for Air Time) |
+| `strings_search.xml` | `search_past_message` | "… They go straight into your Passport, without alerts." → "… They go straight into your Air Time, without alerts." |
+| `strings_search.xml` | `search_past_add` | Add to Passport → Add to Air Time |
+| `strings_search.xml` | `search_past_add_description` | Add %1$s from %2$s to %3$s to your Passport → Add %1$s from %2$s to %3$s to your Air Time |
+| `strings_settings.xml` | `settings_sum_privacy` | Friends, family and Passport sharing → Friends, family and Air Time sharing |
+| `strings_social.xml` | `social_share_passport_title` | Share my Passport with friends → Share my Air Time with friends |
+| `strings_social.xml` | `social_compare_action` | Compare Passports → Compare Air Time |
+| `strings_social.xml` | `social_compare_not_shared_title` | %1$s isn't sharing their Passport → %1$s isn't sharing their Air Time |
+| `strings_social.xml` | `social_compare_not_shared_message` | %1$s can turn on "Share my Passport with friends" in Settings. Then you can compare. → %1$s can turn on "Share my Air Time with friends" in Settings. Then you can compare. |
 
 No other Android resource (app, `wear`, manifest labels) contains the word in user-facing text.
 
 iOS (`FlyTrack/Localizable.xcstrings`; the other four string catalogs do not contain the word):
 
-| Old key (English) | New key (English) | New Hindi |
-|---|---|---|
-| Passport | Air Time | एयर टाइम |
-| Passport view | **delete** (the picker is replaced by the year chips) | |
-| Your passport | Your Air Time | आपका एयर टाइम |
-| Your Passport | Your Air Time (one key now; both call sites use it) | आपका एयर टाइम |
-| My passport | My Air Time | मेरा एयर टाइम |
-| Loading your passport… | Loading your Air Time… | आपका एयर टाइम लोड हो रहा है… |
-| Couldn't load your passport | Couldn't load your Air Time | आपका एयर टाइम लोड नहीं हो पाया |
-| Share my passport | Share my Air Time | मेरा एयर टाइम शेयर करें |
-| Share your passport | Share your Air Time | अपना एयर टाइम शेयर करें |
-| My Airbourne passport: %@ flights, %@ km. | My Air Time on Airbourne: %@ flights, %@ km. | एयरबॉर्न पर मेरा एयर टाइम: %1$@ फ़्लाइट्स, %2$@ कि.मी.। |
-| Past · for your Passport | Past · for your Air Time | पुरानी · आपके एयर टाइम के लिए |
-| In your Passport | In your Air Time | आपके एयर टाइम में है |
-| Added to Passport | Added to Air Time | एयर टाइम में जुड़ गई |
-| Adding past flights to your Passport… | Adding past flights to your Air Time… | पुरानी फ़्लाइट्स आपके एयर टाइम में जोड़ी जा रही हैं… |
-| Add %lld past flights to Passport (plural) | Add %lld past flights to Air Time (one: "Add %lld past flight to Air Time") | %lld पुरानी फ़्लाइट एयर टाइम में जोड़ें / %lld पुरानी फ़्लाइट्स एयर टाइम में जोड़ें |
-| %lld flights added to your Passport (plural) | %lld flights added to your Air Time (one: "%lld flight added to your Air Time") | %lld फ़्लाइट आपके एयर टाइम में जुड़ी / %lld फ़्लाइट्स आपके एयर टाइम में जुड़ीं |
-| See my Passport | See my Air Time | मेरा एयर टाइम देखें |
-| Remove from Passport | Remove from Air Time | एयर टाइम से हटाएँ |
-| Remove this flight from your Passport? | Remove this flight from your Air Time? | यह फ़्लाइट एयर टाइम से हटाएँ? |
-| Removed from your Passport | Removed from your Air Time | एयर टाइम से हटा दी गई |
-| Couldn't add to your Passport. Check your connection and try again. | Couldn't add to your Air Time. Check your connection and try again. | एयर टाइम में नहीं जोड़ पाए। अपना इंटरनेट जाँचें और फिर से कोशिश करें। |
-| Add a past flight (for Passport) | Add a past flight (for Air Time) | पुरानी फ़्लाइट जोड़ें (एयर टाइम के लिए) |
-| Add to Passport | Add to Air Time | एयर टाइम में जोड़ें |
-| Friends, family and Passport sharing | Friends, family and Air Time sharing | दोस्त, परिवार और एयर टाइम शेयरिंग |
-| Friends can compare Passports with me | Friends can compare Air Time with me | दोस्त मेरे साथ एयर टाइम की तुलना कर सकते हैं |
-| Compare Passports | Compare Air Time | एयर टाइम की तुलना करें |
-| Can't compare Passports | Can't compare Air Time | एयर टाइम की तुलना नहीं हो सकती |
-| %@ doesn't share their Passport. | %@ doesn't share their Air Time. | %@ अपना एयर टाइम शेयर नहीं करते। |
-| When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Passport and email import. | When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import. | कब निकलें, कनेक्शन में मदद, एयरपोर्ट पर देरी के रुझान, टर्मिनल मैप, आसपास के विमान, विमान बदलने के अलर्ट, पूरा एयर टाइम इतिहास और ईमेल इंपोर्ट। |
+| Old key (English) | New key (English) |
+|---|---|
+| Passport | Air Time |
+| Passport view | **delete** (the picker is replaced by the year chips) |
+| Your passport | Your Air Time |
+| Your Passport | Your Air Time (one key now; both call sites use it) |
+| My passport | My Air Time |
+| Loading your passport… | Loading your Air Time… |
+| Couldn't load your passport | Couldn't load your Air Time |
+| Share my passport | Share my Air Time |
+| Share your passport | Share your Air Time |
+| My Airbourne passport: %@ flights, %@ km. | My Air Time on Airbourne: %@ flights, %@ km. |
+| Past · for your Passport | Past · for your Air Time |
+| In your Passport | In your Air Time |
+| Added to Passport | Added to Air Time |
+| Adding past flights to your Passport… | Adding past flights to your Air Time… |
+| Add %lld past flights to Passport (plural) | Add %lld past flights to Air Time (one: "Add %lld past flight to Air Time") |
+| %lld flights added to your Passport (plural) | %lld flights added to your Air Time (one: "%lld flight added to your Air Time") |
+| See my Passport | See my Air Time |
+| Remove from Passport | Remove from Air Time |
+| Remove this flight from your Passport? | Remove this flight from your Air Time? |
+| Removed from your Passport | Removed from your Air Time |
+| Couldn't add to your Passport. Check your connection and try again. | Couldn't add to your Air Time. Check your connection and try again. |
+| Add a past flight (for Passport) | Add a past flight (for Air Time) |
+| Add to Passport | Add to Air Time |
+| Friends, family and Passport sharing | Friends, family and Air Time sharing |
+| Friends can compare Passports with me | Friends can compare Air Time with me |
+| Compare Passports | Compare Air Time |
+| Can't compare Passports | Can't compare Air Time |
+| %@ doesn't share their Passport. | %@ doesn't share their Air Time. |
+| When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Passport and email import. | When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import. |
 
 Swift call sites to update with the new keys: `PassportScreen.swift` (lines near 23, 26, 50, 64, 76, 174, 254,
 268, 288, 441, 449, 533), `P3Screens.swift` (102, 174, 265), `CalendarImportScreens.swift` (194, 329, 381, 507,
@@ -1392,16 +1468,22 @@ Swift call sites to update with the new keys: `PassportScreen.swift` (lines near
 `Screens.swift` (46: the toolbar button is removed; 493, 676), `FriendsScreen.swift` (224),
 `PaywallScreen.swift` (69).
 
-Not in scope of the three builders but listed in the plan: the website (`web/index.html`,
-`web/privacy/index.html`, `web/assets/site.css` contain the word) and store text (open issue O1).
+The line numbers above are hints from the time of writing; search for the old key text. The website already
+says Air Time (only internal CSS class names keep the old word) and is not touched.
 
-### 9.3 Guard test (both platforms)
+### 9.3 Guard test (both platforms, step 1)
 
 - Android: a JVM unit test `AirTimeWordingTest` reads every `src/main/res/values*/strings*.xml` of the `app`
-  module (and `wear`), and fails when the text of any `<string>` or plural `<item>` matches
-  `(?i)passport|पासपोर्ट`. Comments and key names are ignored.
-- iOS: `AirTimeTests.testNoPassportWording` loads the five `Localizable.xcstrings` files by path relative to
-  `#filePath` and fails when any key, English value or Hindi value matches the same pattern.
+  module and of `../wear`, and fails when the text of any `<string>` or plural `<item>` matches
+  `(?i)passport`. Comments and key names are ignored. It also fails when a folder `res/values-hi` exists in
+  either module.
+- iOS: `AirTimeTests.testNoPassportWording` loads the five `Localizable.xcstrings` files (`FlyTrack`,
+  `FlightActivity`, `FlyTrackWidget`, `FlyTrackWatch`, `FlyTrackWatchComplication`) by path relative to
+  `#filePath` (as `P3SearchSocialTests.swift` does) and fails when any key or any value matches `(?i)passport`,
+  or when any entry has a localisation other than `en`. A second test, `testNoPassportInSwiftStrings`, reads
+  every `.swift` file under `ios/FlyTrack` and fails when a string literal contains "passport"
+  (case-insensitive) **and** a space or an upper-case letter (so `"my_passport"` and `"friend_passport"` pass,
+  `"Share my passport"` and `"Passport"` fail).
 
 ---
 
@@ -1422,7 +1504,7 @@ Not in scope of the three builders but listed in the plan: the website (`web/ind
   `.accessibilityAddTraits(.isHeader)`, Android `semantics { heading() }`).
 - **Announcements**: after a chip change finishes loading, post one polite announcement with the scope and the
   flight count ("2025, 18 flights"). Nothing is announced while numbers roll.
-- **Language**: Hindi strings for everything in section 9; numbers, codes and years stay ASCII.
+- **Language**: English only (section 9); numbers, codes and years stay ASCII.
 - **Right-to-left** is not supported by the apps today and is not added here.
 
 ### 10.2 Dynamic Type / font scale
@@ -1465,7 +1547,7 @@ confirm. Nothing on scroll, number rolls, map gestures or sheet drags.
 | Flight log | eight skeleton rows; footer spinner while paging | Air Time empty state, or "No flights match" for a query | first page: error block; next page: footer row with "Try again" | footer row "N older flights are in Pro" (3.6) |
 | Route map | map frame with a skeleton, then sections | plain world + "Routes show up here after your first flight." | as Air Time tab | Pro prompt under the chips |
 | Delay report | skeleton cards | "No delays to report" (5.3) | as Air Time tab | Pro prompt under the chips |
-| Globe / world view | map without routes, skeleton line in the sheet | plain globe / world, empty text in the sheet | sheet shows the error text + "Try again" | sheet shows one line "Older flights are in Pro" using `airtime_pro_title` |
+| Globe (iOS, step 9) | globe without routes, skeleton line in the sheet | plain globe, empty text in the sheet | sheet shows the error text + "Try again" | sheet shows one line with the text of `airtime_pro_title` |
 | Edit profile | field filled from the cached profile at once | n/a | inline notice, text kept (7.1) | n/a |
 
 Crew mode: every Pro prompt above is hidden (text-only variants stay where noted), as on the rest of the app.
@@ -1474,12 +1556,12 @@ Crew mode: every Pro prompt above is hidden (text-only variants stay where noted
 
 ## 11. Tests
 
-### 11.1 Backend: `supabase/tests/sql/99y1_air_time.sql`
+### 11.1 Backend: `supabase/tests/sql/99z1_air_time.sql`
 
 Run: `service postgresql start; su postgres -c "DB=flytrack_airtime bash scripts/test-sql.sh"` (the script
 reads the database name from `DB`; use this name so runs on other branches do not collide), then
 `cd supabase/functions && deno test -A`. Both must pass, and every existing SQL test must still pass unchanged
-(`92_passport.sql`, `99s3_social.sql`, `99v1_calendar_logbook.sql`, `99x1_pro_tiers.sql`).
+(`92_passport.sql`, `99s3_social.sql`, `99v1_calendar_logbook.sql`, `99x1_pro_tiers.sql`, `99y1_english_only.sql`).
 
 Test users: a Pro user P with tracked and calendar legs across three years, a free user F with legs inside and
 outside the last 12 months, a friend of P, and a user with nothing. Use the seed airports and dates relative to
@@ -1502,21 +1584,20 @@ today (`Asia/Kolkata`), as `99v1_calendar_logbook.sql` does.
 | S13 | `friend_passport` | has none of: `long_haul`, `earth_laps`, `aircraft_top`, `delayed`, `avg_delay_min`, `airline_delay`, `routes`, `routes_total`, `years`, `locked_years`, `member_since`; its other fields are unchanged |
 | S14 | `my_past_flights` basics | `total` = `my_passport` `flights` for `all` and for each year (Pro and free); tracked and calendar legs both present; a calendar leg that is the same flight as a tracked one appears once (as tracked) |
 | S15 | Row fields | ids prefixed `t:` / `l:`; calendar row has `flight_id null`, `aircraft_*` null, `arr_delay_min null`; tracked row has model from `flights`, else from `aircraft` by registration; calendar row with a carrier gets the airline name from a `flights` row of that carrier |
-| S16 | Sort keys | each of the seven keys returns the documented order; unknown airline / model / registration rows come last with `group ""`; `date_asc` is the reverse of `date_desc` |
+| S16 | Sort keys | each of the seven keys returns the documented order; `date_desc` over legs in three different years returns the newest year first and `groups` in that same order; unknown airline / model / registration rows come last with `group ""`; `date_asc` is the reverse of `date_desc` |
 | S17 | `groups` | counts sum to `total`; same order as the rows; identical on page 1 and page 2 |
 | S18 | Paging | `p_limit 2, p_offset 0/2/4` returns disjoint rows in order; `has_more` false on the last page; limit 0 → 1, limit 1000 → 100, negative offset → 0 |
 | S19 | Search | "6e1248", "6E 1248", "sin", "bengal", "indigo", "a321", "vt-iua" each find the row; "%" and "_" find nothing (no wildcard); a 60-character query is cut to 40; blank query = no filter |
 | S20 | Free limit | `scope "last12"`, `pro_limited true`, `visible_from` = today − 12 months, `hidden` = number of older legs; for an old year: `rows []`, `total 0`, `hidden` = that year's legs |
 | S21 | Errors and rights | `invalid_scope`, `invalid_year`, `invalid_sort` (`22023`); anon cannot execute; `not_authenticated` without a session; a user never sees another user's legs |
-| S22 | `promo_banner` | null without the row; `{id, kind}` with a valid row; null when `until` has passed; a non-JSON value is rejected by the constraint |
 | S23 | Owner's manual lifetime Pro (`plan = 'pro'`, `pro_until is null`) | treated as Pro: `scope "all"`, `locked_years []`, `hidden 0` |
 
 ### 11.2 Apps: pure logic, identical cases on both platforms
 
-iOS: `FlyTrackCoreTests/AirTimeTests.swift` (XCTest; there is no Swift toolchain in the build sandbox, so
+iOS: `FlyTrackCoreTests/AirTimeTests.swift` (XCTest; it cannot be run locally, CI runs `swift test`, so
 review the code carefully). Android: `app/src/test/kotlin/app/flytrack/feature/airtime/AirTimeTest.kt`,
 `FlightLogTest.kt`, `AirlineMonogramTest.kt`, `feature/profile/InitialsTest.kt`, run with
-`./gradlew :app:testDebugUnitTest :app:assembleDebug` and `python3 scripts/check-android-translations.py`.
+`./gradlew :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest` (the CI command).
 
 Parsers (fixtures from 8.6):
 
@@ -1544,7 +1625,7 @@ Formatters:
 | F9 | `earthLapsText(4.9)`, `(0.04)` | "4.9"; the sub-line is hidden below 0.1 |
 | F10 | `barFraction(310, 310)`, `(185, 310)`, `(5, 0)` | 1.0, 0.5968 (±0.0001), 0.0 |
 | F11 | `flagEmoji("IN")`, `("us")`, `("U1")`, `("IND")`, `("")` | "🇮🇳" (U+1F1EE U+1F1F3), "🇺🇸" (input is upper-cased first), nil, nil, nil |
-| F12 | `projectEquirect(0, 0, 360, 180)`, `(90, -180, 360, 180)`, `(-90, 180, 360, 180)`, `(28.5665, 77.1031, 1080, 540)` | (180, 90), (0, 0), (360, 180), (771.309, 184.301) ±0.001 |
+| F12 (step 10) | `projectEquirect(0, 0, 360, 180)`, `(90, -180, 360, 180)`, `(-90, 180, 360, 180)`, `(28.5665, 77.1031, 1080, 540)` | (180, 90), (0, 0), (360, 180), (771.309, 184.301) ±0.001 |
 
 Chips, sort and sections:
 
@@ -1582,7 +1663,7 @@ Profile (section 7):
 | I2 | "  asha  " | "asha" | "A" |
 | I3 | "Mary Jane Watson" | same | "MW" |
 | I4 | "" and "   " | "" (stored as null) | nil |
-| I5 | "अमित वर्मा" | same | "अव" |
+| I5 | "e\u{301}mile zola" (e + combining acute accent) | same | "E\u{301}Z" (the accent stays with its letter: one user-perceived character per word) |
 | I6 | "A\u{202E}B  C" | "AB C" | "AC" |
 | I7 | "émile zola" | same | "ÉZ" |
 | I8 | a 41-character name | invalid (too long); a 40-character name is valid | first grapheme(s) as usual |
@@ -1592,8 +1673,8 @@ Wording and wiring:
 | # | Test |
 |---|---|
 | W1 | the guard test of 9.3 |
-| W2 | Android: `check-android-translations.py` passes (every new key has a Hindi value; plurals have `one` and `other`) |
-| W3 | iOS: every new key in section 9.1 exists in `Localizable.xcstrings` with a `hi` value (test reads the catalog) |
+| W2 | Android: every key of section 9.1 for the built steps exists in `res/values` with the English text given (spot-checked by the wording test for at least `passport_title` = "Air Time"); plurals have `one` and `other` |
+| W3 | iOS: every plural key of section 9.1 for the built steps exists in `Localizable.xcstrings` with `one` and `other` variations in `en` (test reads the catalog) |
 | W4 | Android view-model tests: `AirTimeViewModel` (chip change uses the cache then refreshes; error with and without cache; removal of a calendar leg invalidates the cache), `FlightLogViewModel` (query debounce resets paging; sort change resets paging; next page appends; `hidden` row shown only when limited), `EditProfileViewModel` (Save disabled when unchanged; failure keeps the text) with the existing fakes |
 | W5 | iOS: the same behaviours in the core store / model types, driven by fake repositories |
 | W6 | Android `RouteMapStyleTest` (layer order, palette per theme, no remote URL in the style JSON) |
@@ -1611,45 +1692,78 @@ Wording and wiring:
 4. Flight log: each sort, search, both densities, paging past 50 rows, removing a calendar leg.
 5. Route map: arcs and dots per year, flags, the since line; the share image opens in the share sheet.
 6. Delay report: the three cards; share image.
-7. Globe (iOS) / world view (Android): sheet detents, close, toggle (iOS).
+7. Globe (iOS, only if step 9 was built): sheet detents, close, toggle.
 8. Edit profile: the initials change on every tab after Save.
 9. VoiceOver / TalkBack pass on the six new screens; largest text size; Reduce Motion / animator scale 0;
-   Hindi; dark and light.
+   dark and light.
 10. No "Passport" anywhere in the UI, share images or share text.
 
 ---
 
-## 12. Acceptance checklist and open issues
+## 12. Acceptance checklist and decisions
 
 ### 12.1 Checklist (each builder ticks their part)
 
-- [ ] Backend: migration 42 applies after 40 on a fresh database; `scripts/test-sql.sh` lists it after 40; all
-      SQL and Deno tests pass; no existing field changed; `friend_passport` unchanged.
-- [ ] Apps: step 1 (rename + guard test) done first; no user-facing "Passport" / "पासपोर्ट".
+- [ ] Backend: every item of section 13 done; migration 42 applies after 41 on a fresh database; all SQL and
+      Deno tests pass; no existing field changed; `friend_passport` unchanged; migrations 01 to 41 untouched.
+- [ ] Apps: step 1 (rename + guard test) done first; no user-facing "Passport".
+- [ ] Apps: English only: no `values-hi`, no non-`en` catalog entries.
 - [ ] Apps: shell as in section 1; nothing from table 1.6 lost.
-- [ ] Apps: Air Time tab, Flight log, Route map, Delay report, Globe / world view, Edit profile as specified.
-- [ ] Apps: three share images (Air Time card, route map, delay report) with the fixed palette.
-- [ ] Apps: all test cases of 11.2 present with the same ids in comments (P1 … W8).
-- [ ] Apps: every string of section 9 in English and Hindi.
-- [ ] Apps: Reduce Motion / animator scale 0 turns off rolling numbers, count-ups, growing bars and the globe
-      camera moves.
+- [ ] Apps: MVP steps 1 to 8 done: Air Time tab, Flight log (search + sort), Delay report, Route map (flat)
+      with flags, Edit profile, the summary card share image.
+- [ ] Apps: every test case of 11.2 that belongs to a built step is present with its id in a comment.
+- [ ] Apps: every string of section 9 for the built steps exists under its key with the English text given.
+- [ ] Apps: Reduce Motion / animator scale 0 turns off rolling numbers and growing bars.
 - [ ] Apps: no new dependency; no gold or champagne; no passport imagery; nothing copied from the recording.
-- [ ] Apps: country and language code untouched.
+- [ ] Apps: no control for a step that was not built.
+- [ ] Android: `./gradlew :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest` passes.
+- [ ] iOS: code re-read against the checklist at the end of 0.1 (CI compiles it).
+- [ ] Each builder's summary lists: steps finished, steps not started, and anything they read conservatively.
 
-### 12.2 Open issues known at spec time
+### 12.2 Decisions on the earlier open issues
 
-| # | Issue | Handling |
+| # | Issue | Decision |
 |---|---|---|
-| O1 | The website (`web/**`) and store text still say "Passport"; no builder in this sprint owns them | separate task; the plan's exit criterion "website guard test" is not covered here |
-| O2 | Distances are in km only; a miles setting does not exist | out of scope |
-| O3 | Android has no globe: MapLibre 13.7.1 has no globe projection and new dependencies are not allowed | flat world view (6.2); revisit on a MapLibre upgrade |
-| O4 | "Now", the current year and the 12-month cut use `Asia/Kolkata` on the server although the app is global | existing behaviour, kept; a user west of India can see the year change a few hours early |
-| O5 | Two delay definitions are visible: "Departed on time" (departure, existing highlight) and the Delay report (arrival, 15 minutes) | both are labelled in words; unify in a later pass if the owner wants one |
-| O6 | Monogram colours are plain colours near each airline's main colour, not logos | owner / legal check before store release; the table can be swapped without code changes elsewhere |
-| O7 | Friends' flights leave the My flights list for the Friends tab | intended by the three-tab shell; tests updated (W8) |
-| O8 | What the My flights share button shares is our choice (the hero flight) | owner can change it; it is one action |
-| O9 | Migration 41 (`country`) arrives from another branch | at merge, `scripts/test-sql.sh` gets 41 inserted before 42; migration 42 must not read or write `profiles.country` |
-| O10 | iOS bundles `land-110m.geojson` (about 86 kB) for the share image only | accepted; no network or MapKit snapshot is needed for sharing |
-| O11 | The iOS search-role tab that never becomes selected (1.2) relies on the custom selection binding | verify on a device; fallback: a real search tab whose root is the Add flight screen and which returns to My flights after tracking |
-| O12 | The promotion banner has only one known kind and fixed copy | enough for the slot; new kinds need an app release |
-| O13 | iOS has no build toolchain in the sandbox, so iOS code is reviewed, not compiled | same as earlier specs |
+| O1 | Website and store text | The website already says Air Time (done on `main`). Store text is not part of this pass |
+| O2 | Distances are in km only | Kept. No miles setting in this pass |
+| O3 | Globe on Android | **Owner: no.** Android shows the flat Route map (section 4) and has no separate world view. iOS gets the MapKit globe after the MVP line (section 6) |
+| O4 | "Now", the current year and the 12-month cut use `Asia/Kolkata` on the server | Kept, because the live functions (migration 38) use it and the numbers must agree with them. A user far west of India can see the year change a few hours early. Moving to the user's own time zone is a later, separate change |
+| O5 | Two delay definitions: "Departed on time" (departure, existing highlight) and the Delay report (arrival, 15 minutes) | Both kept, each labelled in words. The existing `delay` object is a live wire format and is not changed |
+| O6 | Monogram colours | Shipped as specified in 3.7: plain colours, two letters, no logos. The table lives in one file per platform and can be swapped without other changes |
+| O7 | Friends' flights | **Owner: they move to the Friends tab** (1.5) and leave the My flights list |
+| O8 | What the My flights share button shares | The hero flight (1.4). It is built after the MVP line (step 12); until then My flights and Friends have no share button |
+| O9 | Migration 41 | It is `…041_english_only.sql` and is already on this branch and live. Migration 42 runs after it. There is no `profiles.country` |
+| O10 | iOS land outline for the route map share image | Bundled as `FlyTrack/Resources/land-110m.json`, only when step 10 is built |
+| O11 | The iOS search-role tab that never becomes selected | Built with the selection-binding form of 1.2. The fallback described there is used only if the first form fails on a device |
+| O12 | Promotion banner | **Out of scope** (1.9, 8.5) |
+| O13 | iOS cannot be compiled locally | CI compiles and tests it on every pull request; the iOS builder follows the conservative-Swift rules of 0.1 |
+| O14 | `aircraft_top` and the `aircraft` list count only the model stored on the flight; Flight log rows also fall back to the model looked up by registration | Kept (the `aircraft` list is a live wire format). The "Most-flown plane" card can therefore count slightly fewer flights than the Flight log's Plane groups |
+| O15 | A free user's year chip carries the lock for every year except the current one, even when most of that year is inside the last 12 months | Kept: it matches the server's `pro_limited`, and the Pro prompt explains it |
+
+---
+
+## 13. Backend to-do (migration 42 and its tests)
+
+The draft `supabase/migrations/20261202000042_air_time.sql` was checked against section 8 on a local database.
+It applies cleanly after 41 and every existing SQL test still passes. Its `passport_core` additions,
+`air_time_legs`, the search, the groups, paging, the free 12-month rule and the grants match section 8. The
+work left, in order:
+
+| # | Change | Why |
+|---|---|---|
+| B1 | **Fix the `date_desc` order in `my_past_flights`.** Today the `row_number()` ordering sorts the group key (`grp`, the year) ascending before `flight_date desc`, so `date_desc` returns the oldest year first (checked: 2023, 2024, 2025, 2026 with dates descending only inside each year). Required: `date_desc` = `flight_date desc, id`; `date_asc` = the exact reverse; groups for both in row order (newest year first for `date_desc`). The other five sorts are correct and stay: key ascending (nulls and empty last), then group, then `flight_date desc`, then id | Section 8.3; the Flight log's default sort |
+| B2 | **Remove the promotion banner:** delete `promo_banner()`, `is_json_text()`, the `app_config_promo_banner_check` constraint, their grants and the banner lines of the header comment | Out of scope (1.9); it also leaves the migration as `create or replace` plus grants only, so it can be re-run safely |
+| B3 | **Airline name lookup in `my_past_flights` (`names` CTE).** Today it sorts every `public.flights` row of a carrier by date to find the newest name; on the live table that can read a very large number of rows per carrier. Change it to: the newest non-null `airline_name` among **the caller's own legs** of that carrier; only when there is none, one non-null `airline_name` of any `public.flights` row with that carrier, taken in the order of the existing index `flights_unique_leg (carrier_iata, flight_number, flight_date, dep_iata)` with `limit 1` (no sort over the whole carrier). Section 8.3 describes this rule | Performance target of 8.8 |
+| B4 | **Header comment:** it says migration 41 is "another branch" and mentions `profiles.country`. Migration 41 is `english_only` and is live; there is no country column. Correct the comment | Accuracy |
+| B5 | **Write `supabase/tests/sql/99z1_air_time.sql`** with cases S1 to S21 and S23 of 11.1 (S22 is dropped with the banner). Use its own users (ids that no other test uses), dates relative to today in `Asia/Kolkata` as `99v1_calendar_logbook.sql` does, and leave no helper functions behind that clash with other tests. S16 must check `date_desc` across several years (B1) | No test exists yet |
+| B6 | **Check the speed** once with about 2 000 legs for one user (`explain analyze` of `my_passport(null)` and of `my_past_flights` with and without a query) and note the timings in the summary. Add no index unless the plan shows the need | 8.8 |
+| B7 | Run `service postgresql start; su postgres -c "DB=flytrack_airtime bash scripts/test-sql.sh"` and `cd supabase/functions && deno test -A`. Both must pass with every existing test file unchanged | 11.1 |
+
+Things that were checked and need **no** change: `my_past_flights` uses `is_pro(auth.uid())` and `my_passport`
+uses `current_user_is_pro()`; they are the same test. `flight_leg_history` has one row per flight, so the join
+cannot duplicate legs. `profiles.display_name` is already updatable by its owner (column grant, own-row
+policy, at most 80 characters), so Edit profile needs no SQL. `scripts/test-sql.sh` already lists migration 42
+after 41.
+
+If the backend builder changes any name, type or meaning that section 8 states, the builder must say so at
+the top of their summary, because the app builders work from section 8 at the same time.

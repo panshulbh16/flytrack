@@ -155,7 +155,6 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
                 // P3: Family sharing and Passport sharing.
                 SocialSettingsSection(part = SocialSettingsPart.SHARING)
             }
-            SettingsGroup(null) { PassportSettingsEntry() }
         },
         travelSection = {
             SettingsGroup(null) { SocialSettingsSection(part = SocialSettingsPart.CREW) }
@@ -205,7 +204,7 @@ fun SettingsScreen(
     alertExtrasSection: @Composable () -> Unit = {},
     /** Calendar import, calendar feed, import by email, TripIt. */
     importsSection: @Composable () -> Unit = {},
-    /** Friends, family, Passport sharing, Passport. */
+    /** Friends, family and Air Time sharing. */
     privacySection: @Composable () -> Unit = {},
     /** Crew mode, planes near me. */
     travelSection: @Composable () -> Unit = {},

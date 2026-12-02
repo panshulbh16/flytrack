@@ -115,8 +115,8 @@ struct CalendarImportScreen: View {
             if let finish = results.finish {
                 CalendarFinishView(
                     finish: finish,
-                    openPassport: { shell.path.append(Route.passport) },
-                    done: { shell.path = NavigationPath() },
+                    openPassport: { shell.openAirTime() },
+                    done: { shell.showFlights() },
                     reviewRest: { store.model.reviewRest() },
                     openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
                 )
@@ -191,7 +191,7 @@ private struct CalendarResultsView: View {
                         section(.upcoming, String(localized: "Upcoming"), results.finds.upcoming)
                     }
                     if !results.finds.past.isEmpty {
-                        section(.past, String(localized: "Past · for your Passport"), results.finds.past)
+                        section(.past, String(localized: "Past · for your Air Time"), results.finds.past)
                     }
                 }
                 if !results.finds.isEmpty {
@@ -326,7 +326,7 @@ private struct CalendarResultsView: View {
             if let run = results.run {
                 HStack(alignment: .firstTextBaseline) {
                     Text(run.stage == .past
-                         ? String(localized: "Adding past flights to your Passport…")
+                         ? String(localized: "Adding past flights to your Air Time…")
                          : String(localized: "Adding your flights…"))
                         .font(FlyFont.sans(15, weight: .medium, relativeTo: .headline))
                     Spacer()
@@ -378,7 +378,7 @@ private struct CalendarResultsView: View {
     private func primaryTitle(_ action: CalendarPrimaryAction) -> String {
         switch action {
         case .trackAll(let n): String(localized: "Track all (\(n))")
-        case .addPast(let n): String(localized: "Add \(n) past flights to Passport")
+        case .addPast(let n): String(localized: "Add \(n) past flights to Air Time")
         case .addAll(let n): String(localized: "Add all (\(n))")
         case .nothingSelected: String(localized: "Choose flights to add")
         }
@@ -504,7 +504,7 @@ private struct CalendarFindRow: View {
         if find.state == .tracked {
             line(String(localized: "Tracking"), "checkmark.circle", FlyColor.onTime)
         } else if find.state == .inPassport {
-            line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
+            line(String(localized: "In your Air Time"), "checkmark.seal", FlyColor.onTime)
         } else if let status {
             statusLine(status)
         } else if find.confidence == .unsure {
@@ -523,8 +523,8 @@ private struct CalendarFindRow: View {
         switch status {
         case .searching: line(String(localized: "Looking it up…"), "magnifyingglass", FlyColor.muted)
         case .trackedNow: line(String(localized: "Tracking"), "checkmark.circle.fill", FlyColor.onTime)
-        case .added: line(String(localized: "Added to Passport"), "checkmark.seal.fill", FlyColor.onTime)
-        case .inPassport: line(String(localized: "In your Passport"), "checkmark.seal", FlyColor.onTime)
+        case .added: line(String(localized: "Added to Air Time"), "checkmark.seal.fill", FlyColor.onTime)
+        case .inPassport: line(String(localized: "In your Air Time"), "checkmark.seal", FlyColor.onTime)
         case .pickOne: line(String(localized: "Pick one · tap to choose"), "hand.tap", FlyColor.accent)
         case .notFound: line(String(localized: "Not found for this date · tap to check"), "questionmark.circle", FlyColor.delayed)
         case .limit: line(String(localized: "Daily search limit reached. Try again tomorrow."), "clock", FlyColor.delayed)
@@ -599,7 +599,7 @@ private struct CalendarFinishView: View {
                         finishLine(String(localized: "Tracking \(counts.tracked) new flights"), "airplane", FlyColor.onTime)
                     }
                     if counts.added > 0 {
-                        finishLine(String(localized: "\(counts.added) flights added to your Passport"), "globe.asia.australia", FlyColor.onTime)
+                        finishLine(String(localized: "\(counts.added) flights added to your Air Time"), "globe.asia.australia", FlyColor.onTime)
                     }
                     if counts.pick > 0 {
                         finishLine(String(localized: "\(counts.pick) flights need a quick pick"), "hand.tap", FlyColor.accent)
@@ -630,7 +630,7 @@ private struct CalendarFinishView: View {
                 }
                 VStack(spacing: 12) {
                     Button(action: openPassport) {
-                        Text(String(localized: "See my Passport"))
+                        Text(String(localized: "See my Air Time"))
                             .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 6)
@@ -688,7 +688,7 @@ private struct CalendarFinishView: View {
 
     private func teaserCard(_ teaser: CalendarPassportTeaser) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            FlyCaption(text: String(localized: "Your Passport"))
+            FlyCaption(text: String(localized: "Your Air Time"))
             if reduceMotion || countStart == nil || countDone {
                 Text(teaserLine(teaser, fraction: 1))
                     .font(FlyFont.sans(20, weight: .medium, relativeTo: .title3))
@@ -901,7 +901,7 @@ struct CalendarImportSettingsSection: View {
 // MARK: - Passport: "Added from your calendar"
 
 /// The calendar legs in the logbook (section 7.7): the first 20, "Show all (N)", a "From calendar" chip, and
-/// "Remove from Passport" from the row's menu.
+/// "Remove from Air Time" from the row's menu.
 struct LogbookSection: View {
     let legs: [LogbookLeg]
     let remove: (LogbookLeg) -> Void
@@ -928,7 +928,7 @@ struct LogbookSection: View {
                     .foregroundStyle(FlyColor.muted)
             }
             .confirmationDialog(
-                String(localized: "Remove this flight from your Passport?"),
+                String(localized: "Remove this flight from your Air Time?"),
                 isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
                 titleVisibility: .visible,
                 presenting: pendingRemoval
@@ -959,18 +959,18 @@ struct LogbookSection: View {
             }
             Spacer(minLength: 8)
             Menu {
-                Button(String(localized: "Remove from Passport"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
+                Button(String(localized: "Remove from Air Time"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .font(.system(size: 20))
                     .foregroundStyle(FlyColor.muted)
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel(String(localized: "Remove from Passport"))
+            .accessibilityLabel(String(localized: "Remove from Air Time"))
         }
         .flyCard(padding: 12)
         .contextMenu {
-            Button(String(localized: "Remove from Passport"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
+            Button(String(localized: "Remove from Air Time"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
         }
     }
 }

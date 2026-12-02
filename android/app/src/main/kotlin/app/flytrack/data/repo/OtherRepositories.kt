@@ -175,6 +175,12 @@ interface ProfileRepository {
 
     /** Fetches the `profiles` row (plan, pro_until) into Room. */
     suspend fun refresh(): ActionResult
+
+    /**
+     * Saves the user's display name ([name] already cleaned; null clears it) and puts the answer into Room, so
+     * every observer of [observeProfile] sees it at once. [ActionResult.NotFound] when the profile row is missing.
+     */
+    suspend fun updateDisplayName(name: String?): ActionResult
 }
 
 class ProfileRepositoryImpl @Inject constructor(
@@ -199,6 +205,19 @@ class ProfileRepositoryImpl @Inject constructor(
         val userId = auth.currentUserId ?: return@withContext ActionResult.Failed("no user")
         try {
             val profile = api.profile(userId) ?: return@withContext ActionResult.NotFound
+            profileDao.upsert(profile.toEntity())
+            ActionResult.Success
+        } catch (e: BackendException) {
+            e.toActionResult()
+        }
+    }
+
+    override suspend fun updateDisplayName(name: String?): ActionResult = withContext(io) {
+        val signedIn = auth.ensureSignedIn().toActionResult()
+        if (signedIn != ActionResult.Success) return@withContext signedIn
+        val userId = auth.currentUserId ?: return@withContext ActionResult.Failed("no user")
+        try {
+            val profile = api.updateDisplayName(userId, name?.ifEmpty { null }) ?: return@withContext ActionResult.NotFound
             profileDao.upsert(profile.toEntity())
             ActionResult.Success
         } catch (e: BackendException) {

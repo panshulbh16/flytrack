@@ -276,6 +276,16 @@ class FakeProfileRepository(initial: UserProfile? = TestData.profile()) : Profil
         refreshCalls++
         return refreshResult
     }
+
+    /** Returned by [updateDisplayName]; on success the name is written into [profile]. */
+    var updateNameResult: ActionResult = ActionResult.Success
+    val savedNames = mutableListOf<String?>()
+
+    override suspend fun updateDisplayName(name: String?): ActionResult {
+        savedNames += name
+        if (updateNameResult == ActionResult.Success) profile.update { it?.copy(displayName = name) }
+        return updateNameResult
+    }
 }
 
 class FakeSettingsStore(

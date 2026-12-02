@@ -56,9 +56,33 @@ data object GmailImport
 @Serializable
 data object Paywall
 
-/** Passport and Year in Review: the user's flown flights, counted by `my_passport`. */
+/** The old stats screen's route. Nothing pushes it any more; it is kept and redirects to the [AirTime] tab. */
 @Serializable
 data object Passport
+
+/** Tab root: flights that friends share with the user. */
+@Serializable
+data object FriendsTab
+
+/** Tab root: Air Time, the user's flown flights as counted by `my_passport`. */
+@Serializable
+data object AirTime
+
+/** Flight log: every past flight of the chip selected on the Air Time tab, with search and sort. */
+@Serializable
+data object FlightLog
+
+/** Route map with the countries row and all the stats sections. */
+@Serializable
+data object RouteMap
+
+/** Delay report for the chip selected on the Air Time tab. */
+@Serializable
+data object DelayReport
+
+/** Edit profile: the display name friends see. */
+@Serializable
+data object EditProfile
 
 /** Friends: invite code, list with alert switches (P2 wave 2). */
 @Serializable

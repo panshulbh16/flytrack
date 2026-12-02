@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -83,12 +82,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import app.flytrack.feature.flights.ui.PreviewFlights
-import app.flytrack.feature.friends.FriendsFlightsUiState
 import app.flytrack.feature.intel.ConnectionsUiState
 import app.flytrack.feature.intel.connectionsItems
 import app.flytrack.feature.intel.rememberConnections
-import app.flytrack.feature.friends.friendsFlightsItems
-import app.flytrack.feature.friends.rememberFriendsFlights
+import app.flytrack.feature.profile.ProfileButton
+import app.flytrack.ui.nav.LocalBottomBarClearance
+import app.flytrack.ui.nav.LocalShellChrome
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.flow.drop
 import app.flytrack.feature.gmailimport.GmailSuggestion
 import app.flytrack.feature.gmailimport.ImportChooserSheet
 import app.flytrack.feature.gmailimport.isGmailImportAvailable
@@ -111,7 +115,6 @@ import app.flytrack.ui.theme.FlyTrackTheme
 fun FlightsRoute(
     onAddFlight: () -> Unit,
     onOpenFlight: (flightId: String) -> Unit,
-    onOpenSettings: () -> Unit,
     onOpenCalendarFind: (FindAction) -> Unit = {},
 ) {
     val viewModel: FlightsViewModel = hiltViewModel()
@@ -133,8 +136,12 @@ fun FlightsRoute(
     LaunchedEffect(tour) {
         if (tour == TourDecision.MARK_SEEN_SILENTLY) tourViewModel.markSeen()
     }
-    // P2 wave 2: flights friends share with the user; refreshed on resume and pull-to-refresh.
-    val friends = rememberFriendsFlights()
+    // The tour covers the whole screen, the bottom bar included.
+    val chrome = LocalShellChrome.current
+    DisposableEffect(tour == TourDecision.SHOW) {
+        chrome.barCovered = tour == TourDecision.SHOW
+        onDispose { chrome.barCovered = false }
+    }
     // P3: connection assistant (Pro; a teaser for free users who track a connecting trip).
     val connections = rememberConnections()
 
@@ -157,10 +164,8 @@ fun FlightsRoute(
                 // Without Gmail there is only one way to import, so the chooser is skipped.
                 onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
                 onOpenFlight = onOpenFlight,
-                onOpenSettings = onOpenSettings,
                 onRefresh = {
                     viewModel.refresh()
-                    friends.refresh()
                     connections.refresh()
                 },
                 onArchive = viewModel::archive,
@@ -174,8 +179,8 @@ fun FlightsRoute(
                 // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
                 calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
                 onFindMyFlights = navigator::openCalendarImport,
-                friendsFlights = friends.state.value,
                 connections = connections.state.value,
+                profileAction = { ProfileButton() },
             )
         }
         if (tour == TourDecision.SHOW) {
@@ -199,7 +204,6 @@ fun FlightsScreen(
     onAddFlight: () -> Unit,
     onImportTicket: () -> Unit,
     onOpenFlight: (flightId: String) -> Unit,
-    onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
     onArchive: (flightId: String) -> Unit,
     onUntrack: (flightId: String) -> Unit,
@@ -210,8 +214,9 @@ fun FlightsScreen(
     topContent: @Composable () -> Unit = {},
     calendarCards: @Composable (listEmpty: Boolean) -> Unit = {},
     onFindMyFlights: () -> Unit = {},
-    friendsFlights: FriendsFlightsUiState = FriendsFlightsUiState(),
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
+    /** The profile button of the tab root (it needs the signed-in user, so the Route passes it in). */
+    profileAction: @Composable () -> Unit = {},
 ) {
     val snackbars = remember { SnackbarHostState() }
     FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown, onRetry = onRefresh)
@@ -230,8 +235,10 @@ fun FlightsScreen(
         )
     }
     val askUntrack: (String) -> Unit = { id -> confirmUntrackId = id }
-    // Friends' flights alone are enough for the list (someone who only follows family).
-    val showEmpty = state.isEmpty && friendsFlights.flights.isEmpty()
+    // Friends' flights live on the Friends tab: with no flights of the user's own, this tab is empty.
+    val showEmpty = state.isEmpty
+    // Room for the floating bottom bar: below the last row and under the snackbars.
+    val clearance = LocalBottomBarClearance.current
 
     Scaffold(
         topBar = {
@@ -239,41 +246,18 @@ fun FlightsScreen(
                 title = stringResource(R.string.flights_title),
                 large = true,
                 actions = {
-                    // P4: "Planes near me" for Pro users (free users find it in Settings, with the Pro note).
-                    if (LocalProState.current.isPro) {
-                        val navigator = LocalAppNavigator.current
-                        IconAction(
-                            icon = painterResource(R.drawable.ic_radar),
-                            contentDescription = stringResource(R.string.radar_action_near_me),
-                            onClick = { navigator.openRadar(iata = null) },
-                        )
-                    }
+                    // Import a ticket, then the profile button. Settings and "Planes near me" are in the profile menu;
+                    // adding a flight is the round Search button of the bottom bar.
                     IconAction(
                         icon = painterResource(R.drawable.ic_ticket),
                         contentDescription = stringResource(R.string.flights_action_import_ticket),
                         onClick = onImportTicket,
                     )
-                    IconAction(
-                        icon = painterResource(R.drawable.ic_settings),
-                        contentDescription = stringResource(R.string.action_settings),
-                        onClick = onOpenSettings,
-                    )
+                    profileAction()
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbars) },
-        floatingActionButton = {
-            // The empty state carries its own "Add flight" button.
-            if (!state.isLoading && !showEmpty) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddFlight,
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_add_flight)) },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-        },
+        snackbarHost = { SnackbarHost(snackbars, Modifier.padding(bottom = clearance)) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             topContent()
@@ -288,8 +272,8 @@ fun FlightsScreen(
         ) {
             when {
                 state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
-                showEmpty -> EmptyFlights(state.isBackendConfigured, onAddFlight, onImportTicket, onFindMyFlights)
-                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, friendsFlights, connections)
+                showEmpty -> EmptyFlights(state.isBackendConfigured, onAddFlight, onImportTicket, onFindMyFlights, clearance)
+                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, connections, clearance)
             }
             }
         }
@@ -364,9 +348,15 @@ internal fun trackingLimitMessage(): String =
 
 /** Scrollable so that pull-to-refresh also works on the empty list. */
 @Composable
-private fun EmptyFlights(isBackendConfigured: Boolean, onAddFlight: () -> Unit, onImportTicket: () -> Unit, onFindMyFlights: () -> Unit) {
+private fun EmptyFlights(
+    isBackendConfigured: Boolean,
+    onAddFlight: () -> Unit,
+    onImportTicket: () -> Unit,
+    onFindMyFlights: () -> Unit,
+    bottomClearance: Dp = 0.dp,
+) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = bottomClearance),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -429,15 +419,22 @@ private fun FlightList(
     onOpenFlight: (String) -> Unit,
     onArchive: (String) -> Unit,
     onUntrack: (String) -> Unit,
-    friendsFlights: FriendsFlightsUiState = FriendsFlightsUiState(),
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
+    bottomClearance: Dp = 0.dp,
 ) {
     val navigator = LocalAppNavigator.current
     val reduced = rememberReducedMotion()
+    val listState = rememberLazyListState()
+    // The tab was tapped again while it is shown: back to the top.
+    val chrome = LocalShellChrome.current
+    LaunchedEffect(chrome) {
+        snapshotFlow { chrome.reselected }.drop(1).collect { listState.animateScrollToItem(0) }
+    }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        // Bottom room so the last card's menu is not hidden behind the "Add flight" button.
-        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+        // Bottom room so the last card's menu is not hidden behind the floating bottom bar.
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp + bottomClearance),
     ) {
         state.next?.let { next ->
             // Same key as the flight's list row: when the hero lands past its window, the next row moves up.
@@ -473,8 +470,6 @@ private fun FlightList(
             }
             groupedRows(state.upcoming, past = false, reduced, onOpenFlight, onArchive, onUntrack)
         }
-        // P2 wave 2: friends' upcoming and just-landed flights, above the user's own past ones.
-        friendsFlightsItems(friendsFlights, onOpenFlight)
         if (state.past.isNotEmpty()) {
             item(key = "past-header", contentType = "header") {
                 SectionCaption(text = stringResource(R.string.flights_section_past), modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
@@ -644,7 +639,6 @@ private fun PreviewScreen(state: FlightsUiState) {
         onAddFlight = {},
         onImportTicket = {},
         onOpenFlight = {},
-        onOpenSettings = {},
         onRefresh = {},
         onArchive = {},
         onUntrack = {},

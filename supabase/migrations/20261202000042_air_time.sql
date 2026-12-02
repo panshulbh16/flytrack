@@ -8,8 +8,9 @@
 --     not touched, so none of the new fields reach a friend.
 --   * my_past_flights(scope, year, sort, q, limit, offset): the Flight log list (search, sort, groups, paging)
 --     under the same free 12-month rule as my_passport.
---   * promo_banner(): the promotion banner slot, driven by app_config key 'promo_banner' (no row = off).
--- Does not read or write profiles.country (migration 41, another branch).
+-- Runs after 20261202000041_english_only.sql. Only "create or replace" and grants: no table, column, index
+-- or constraint is added, so the file can be run again safely. Sort keys are checked against a fixed list
+-- and the search text is only ever a bound value (no dynamic SQL anywhere in this file).
 
 -- =================================================================================================
 -- Counted legs (internal)
@@ -19,7 +20,7 @@
 --   aircraft_model = flights.aircraft_model as stored (feeds the existing "aircraft" list);
 --   model_any      = that, else public.aircraft.model for the registration (Flight log rows);
 --   arr_delay      = act_arr − sched_arr in minutes, else flight_leg_history.arr_delay_min, else null;
---                    always null for calendar legs.
+--                    rounded to whole minutes; always null for calendar legs.
 create or replace function public.air_time_legs(p_user uuid, p_from date default null, p_to date default null)
 returns table (
   src text, id uuid, carrier text, number text, flight_date date, dep text, arr text,
@@ -53,9 +54,10 @@ language sql stable security definer set search_path = '' as $$
                    then extract(epoch from f.act_arr - f.act_dep) / 60.0
                  when f.sched_dep is not null and f.sched_arr is not null and f.sched_arr > f.sched_dep
                    then extract(epoch from f.sched_arr - f.sched_dep) / 60.0 end)::numeric as block_min,
-           (case when f.act_arr is not null and f.sched_arr is not null
-                   then extract(epoch from f.act_arr - f.sched_arr) / 60.0
-                 else h.arr_delay_min end)::numeric as arr_delay
+           -- whole minutes, so that "delayed" (>= 15) always agrees with the arr_delay_min a row shows
+           round((case when f.act_arr is not null and f.sched_arr is not null
+                         then extract(epoch from f.act_arr - f.sched_arr) / 60.0
+                       else h.arr_delay_min end)::numeric) as arr_delay
       from public.user_flights uf
       join public.flights f on f.id = uf.flight_id
       left join public.airports da on da.iata = f.dep_iata
@@ -367,12 +369,20 @@ begin
     select l.*, case l.src when 'tracked' then 't:' else 'l:' end || l.id::text as rid
       from public.air_time_legs(v_uid, v_from, v_to) l
   ),
-  -- one name per carrier: the newest non-null airline_name of any flights row with that carrier
+  -- one name per carrier: the newest non-null airline_name among the caller's own legs in this answer
+  -- (the same set and rule as "airlines" in passport_core, so nothing outside the 12-month limit is read);
+  -- only when there is none, one non-null airline_name of any flights row with that carrier, taken in the
+  -- order of the index flights_unique_leg (carrier_iata, flight_number, flight_date, dep_iata): no sort
+  -- over the whole carrier
   names as materialized (
     select c.carrier,
-           (select f.airline_name from public.flights f
-             where f.carrier_iata = c.carrier and f.airline_name is not null
-             order by f.flight_date desc, f.id desc limit 1) as name
+           coalesce(
+             (select o.airline_name from legs o
+               where o.carrier = c.carrier and o.airline_name is not null
+               order by o.flight_date desc, o.rid collate "C" limit 1),
+             (select f.airline_name from public.flights f
+               where f.carrier_iata = c.carrier and f.airline_name is not null
+               order by f.carrier_iata, f.flight_number, f.flight_date, f.dep_iata limit 1)) as name
       from (select distinct l.carrier from legs l where l.carrier is not null) c
   ),
   named as (
@@ -405,10 +415,13 @@ begin
   numbered as materialized (
     select m.*,
            row_number() over (order by
+             -- date_asc: the exact reverse of date_desc
              case when v_sort = 'date_asc' then m.flight_date end asc nulls last,
              case when v_sort = 'date_asc' then m.rid end collate "C" desc nulls last,
+             -- the five key sorts: key ascending (null / empty last), then the group so that its rows stay
+             -- together; for the two date sorts k is null and the group (the year) follows the date
              m.k collate "C" asc nulls last,
-             m.grp collate "C" asc,
+             case when v_sort not in ('date_desc', 'date_asc') then m.grp end collate "C" asc nulls last,
              m.flight_date desc,
              m.rid collate "C" asc) as rn
       from matched m
@@ -455,59 +468,6 @@ begin
 end $$;
 
 -- =================================================================================================
--- Promotion banner slot (off by default: no row is inserted)
--- =================================================================================================
--- true when p_value parses as JSON (used by the app_config check below; IS JSON needs PostgreSQL 16)
-create or replace function public.is_json_text(p_value text) returns boolean
-language plpgsql immutable set search_path = '' as $$
-begin
-  if p_value is null then return false; end if;
-  perform p_value::jsonb;
-  return true;
-exception when others then
-  return false;
-end $$;
-
-alter table public.app_config
-  add constraint app_config_promo_banner_check check (
-    key <> 'promo_banner'
-    or (char_length(value) <= 300 and public.is_json_text(value))
-  );
-
--- { id, kind } from app_config 'promo_banner' ({"id": text, "kind": text, "until": "YYYY-MM-DD" optional});
--- null when the row is missing, not a JSON object with a text id and kind, or "until" (IST date) has passed
--- or is not a date.
-create or replace function public.promo_banner() returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
-declare
-  v_raw   text := nullif(trim((select value from public.app_config where key = 'promo_banner')), '');
-  v_today date := (now() at time zone 'Asia/Kolkata')::date;
-  v_j     jsonb;
-  v_until date;
-begin
-  if auth.uid() is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
-  if v_raw is null or not public.is_json_text(v_raw) then return null; end if;
-  v_j := v_raw::jsonb;
-  if jsonb_typeof(v_j) <> 'object'
-     or coalesce(jsonb_typeof(v_j -> 'id'), '') <> 'string' or trim(v_j ->> 'id') = ''
-     or coalesce(jsonb_typeof(v_j -> 'kind'), '') <> 'string' or trim(v_j ->> 'kind') = '' then
-    return null;
-  end if;
-  if v_j ? 'until' and jsonb_typeof(v_j -> 'until') <> 'null' then
-    if jsonb_typeof(v_j -> 'until') <> 'string' or (v_j ->> 'until') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
-      return null;
-    end if;
-    begin
-      v_until := to_date(v_j ->> 'until', 'YYYY-MM-DD');
-      if to_char(v_until, 'YYYY-MM-DD') <> (v_j ->> 'until') then return null; end if;  -- 2026-02-30
-    exception when others then return null;
-    end;
-    if v_until < v_today then return null; end if;
-  end if;
-  return jsonb_build_object('id', v_j ->> 'id', 'kind', v_j ->> 'kind');
-end $$;
-
--- =================================================================================================
 -- Execute rights
 -- =================================================================================================
 revoke execute on function public.air_time_legs(uuid, date, date) from public, anon, authenticated;
@@ -521,7 +481,3 @@ revoke execute on function public.friend_passport(uuid, int) from public, anon;
 grant execute on function public.friend_passport(uuid, int) to authenticated;
 revoke execute on function public.my_past_flights(text, int, text, text, int, int) from public, anon;
 grant execute on function public.my_past_flights(text, int, text, text, int, int) to authenticated;
-revoke execute on function public.is_json_text(text) from public, anon, authenticated;
-grant execute on function public.is_json_text(text) to service_role;
-revoke execute on function public.promo_banner() from public, anon;
-grant execute on function public.promo_banner() to authenticated;

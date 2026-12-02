@@ -58,6 +58,24 @@ final class LivePassport: PassportSource {
     }
 }
 
+/// The same call read with the Air Time additions of migration 42 (docs/AIR_TIME_SPEC.md section 8.2).
+extension LivePassport: AirTimeSource {
+    func airTime(year: Int?) async -> AirTimeResult {
+        guard let client = stack.client else { return .notConfigured }
+        guard client.auth.currentSession != nil else { return .failed }
+        do {
+            let data = try await client.rpc("my_passport", params: PassportParams(p_year: year)).execute().data
+            let fallback = year ?? passportToday(Date()).year
+            guard let answer = parseAirTime(data, fallbackYear: fallback) else { return .failed }
+            return .airTime(answer)
+        } catch is URLError {
+            return .offline
+        } catch {
+            return .failed
+        }
+    }
+}
+
 private struct PassportParams: Encodable {
     var p_year: Int?
 

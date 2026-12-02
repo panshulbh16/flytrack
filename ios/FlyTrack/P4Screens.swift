@@ -294,7 +294,7 @@ struct RadarScreen: View {
 
     /// The one next step when there is nothing to retry (docs/UI_FRIENDLY_PASS.md 6.2).
     private var backToFlights: some View {
-        Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+        Button(String(localized: "Back to my flights")) { shell.showFlights() }
             .buttonStyle(.bordered)
             .hitTarget()
     }
@@ -1068,7 +1068,7 @@ struct TerminalMapScreen: View {
         if shell.p3.crewMode {
             P4Notice(symbol: "map", title: String(localized: "Terminal maps are part of Pro"),
                      message: String(localized: "Gates, food, toilets and lounges at the airport, even offline.")) {
-                Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+                Button(String(localized: "Back to my flights")) { shell.showFlights() }
                     .buttonStyle(.bordered)
                     .hitTarget()
             }
@@ -1164,7 +1164,7 @@ struct TerminalMapScreen: View {
                     .hitTarget()
                 } else {
                     // Nothing to retry: one clear way back (docs/UI_FRIENDLY_PASS.md 6.2).
-                    Button(String(localized: "Back to my flights")) { shell.path = NavigationPath() }
+                    Button(String(localized: "Back to my flights")) { shell.showFlights() }
                         .buttonStyle(.bordered)
                         .hitTarget()
                 }

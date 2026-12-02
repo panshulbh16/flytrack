@@ -37,52 +37,10 @@ struct FlightsScreen: View {
         }
         .navigationTitle(String(localized: "My flights"))
         .toolbar {
-            // Toolbar items already get the system 44 pt target, so no hitTarget() here. Icons keep their titles as
-            // the VoiceOver labels. Order: Friends, Passport, then the "…" menu with Settings and Planes near me.
-            ToolbarItem(placement: .topBarLeading) {
-                Button(String(localized: "Friends"), systemImage: "person.2") { shell.path.append(Route.friends) }
-            }
-            ToolbarItem(placement: .topBarLeading) {
-                Button(String(localized: "Passport"), systemImage: "globe.asia.australia") { shell.path.append(Route.passport) }
-            }
-            // The empty state hides the floating Add flight button, so adding by flight number stays one tap away
-            // up here (docs/UI_LIVELY_SPEC.md 5.6 "the toolbar plus stays").
-            if let store, store.state.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "Add flight"), systemImage: "plus") {
-                        shell.path.append(Route.add(AddFlightPrefill()))
-                    }
-                }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                Button(String(localized: "Settings"), systemImage: "gearshape") { shell.path.append(Route.settings) }
-            }
-            // P4 section 1: "Planes near me" from the flight list (in the overflow menu).
-            ToolbarItem(placement: .secondaryAction) {
-                Button(String(localized: "Planes near me"), systemImage: "dot.radiowaves.left.and.right") {
-                    shell.path.append(Route.radar(.nearMe))
-                }
-            }
-        }
-        // Add flight floats over the list as a prominent capsule (Android's extended FAB). The empty state has its
-        // own buttons, so it hides there (the toolbar keeps a way in).
-        .overlay(alignment: .bottomTrailing) {
-            if let store, !store.state.isEmpty {
-                Button {
-                    shell.path.append(Route.add(AddFlightPrefill()))
-                } label: {
-                    Label(String(localized: "Add flight"), systemImage: "plus")
-                        .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.glassProminent)
-                .tint(FlyColor.primary)
-                .foregroundStyle(FlyColor.paper)
-                .controlSize(.large)
-                .hitTarget()
-                .padding(.trailing, 20)
-                .padding(.bottom, 12)
+            // docs/AIR_TIME_SPEC.md 1.2: the profile button at the top right of each tab root. Friends and Air Time are
+            // tabs now, Add flight is the round Search button, Settings and Planes near me are in the profile menu.
+            ToolbarItem(placement: .topBarTrailing) {
+                ProfileMenuButton(shell: shell)
             }
         }
         .task {
@@ -152,11 +110,6 @@ struct FlightsScreen: View {
                     empty
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(String(localized: "Add flight"), systemImage: "plus") { shell.path.append(Route.add(AddFlightPrefill())) }
-                }
-            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
@@ -211,8 +164,7 @@ struct FlightsScreen: View {
                 }
                 .padding(.horizontal, horizontalGutter)
                 .padding(.top, 8)
-                // Room for the floating Add flight button over the last card.
-                .padding(.bottom, 96)
+                .padding(.bottom, 24)
                 // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
                 .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
                 // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
@@ -289,11 +241,12 @@ struct FlightsScreen: View {
             RouteArc(progress: 0.55, depCode: "", arrCode: "", height: 120, showsCodes: false)
                 .frame(maxWidth: 260)
                 .padding(.bottom, 8)
-            Text(String(localized: "No flights yet"))
+            // docs/AIR_TIME_SPEC.md 1.8: the text points at the Search button.
+            Text(String(localized: "Where to next?"))
                 .font(FlyFont.text(.title2, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "Add a flight number, or import a ticket, and Airbourne will watch the gate, delays and baggage belt."))
+            Text(String(localized: "Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you."))
                 .font(FlyFont.sans(16, relativeTo: .body))
                 .foregroundStyle(FlyColor.ink)
                 .multilineTextAlignment(.center)
@@ -456,6 +409,8 @@ struct AddFlightScreen: View {
         }
         .onChange(of: store?.state.finishedFlightId) { _, id in
             guard let id else { return }
+            // A past flight counts in Air Time at once: the numbers kept from earlier are out of date.
+            if store?.state.pastMode == true { shell.airTimeStore.invalidate() }
             guard trackTapped == id else {
                 shell.openFlight(id)
                 return
@@ -490,7 +445,7 @@ struct AddFlightScreen: View {
         }
         Section {
             if store.state.canAddPastFlights {
-                Toggle(String(localized: "Add a past flight (for Passport)"), isOn: Binding(
+                Toggle(String(localized: "Add a past flight (for Air Time)"), isOn: Binding(
                     get: { store.state.pastMode },
                     set: { store.model.setPastMode($0); store.pull() }
                 ))
@@ -673,7 +628,7 @@ struct AddFlightScreen: View {
                     SearchResultCard(
                         leg: leg,
                         actionTitle: tracked && justTracked != leg.id ? String(localized: "Open")
-                            : (store.state.pastMode ? String(localized: "Add to Passport") : String(localized: "Track")),
+                            : (store.state.pastMode ? String(localized: "Add to Air Time") : String(localized: "Track")),
                         actionImage: tracked ? "arrow.right" : "plus",
                         busy: store.state.trackingFlightId == leg.id,
                         disabled: store.state.isTracking,

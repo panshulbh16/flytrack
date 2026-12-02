@@ -103,6 +103,15 @@ class SupabaseBackendApi(
         decode(ListSerializer(ProfileDto.serializer()), result.data).firstOrNull()
     }
 
+    override suspend fun updateDisplayName(userId: String, name: String?): ProfileDto? = call { client ->
+        val patch = buildJsonObject { put("display_name", name) }
+        val result = client.postgrest.from(PROFILES).update(patch) {
+            filter { eq("id", userId) }
+            select()
+        }
+        decode(ListSerializer(ProfileDto.serializer()), result.data).firstOrNull()
+    }
+
     override suspend fun registerDevice(params: RegisterDeviceParams): String = call { client ->
         val args = json.encodeToJsonElement(RegisterDeviceParams.serializer(), params).jsonObject
         decode(String.serializer(), client.postgrest.rpc(RPC_REGISTER_DEVICE, args).data)

@@ -66,7 +66,7 @@ struct PaywallScreen: View {
             benefit("person.3", String(localized: "Family sharing"),
                     String(localized: "On a yearly plan, share Pro with up to five family members."))
             benefit("ellipsis.circle", String(localized: "And more"),
-                    String(localized: "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Passport and email import."))
+                    String(localized: "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import."))
         }
     }
 

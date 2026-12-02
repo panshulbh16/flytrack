@@ -1,0 +1,46 @@
+{
+  "scope": "all",
+  "year": 2026,
+  "pro_limited": false,
+  "flights": 53,
+  "sources": { "tracked": 49, "calendar": 4 },
+  "distance_km": 196901,
+  "airborne_minutes": 16740,
+  "block_minutes": 18010,
+  "airports": [ { "iata": "BLR", "count": 31 }, { "iata": "DEL", "count": 18 } ],
+  "countries": [ "AE", "IN", "MX", "MY", "SG", "US" ],
+  "airlines": [ { "carrier": "6E", "name": "IndiGo", "count": 24 }, { "carrier": "AI", "name": "Air India", "count": 11 } ],
+  "aircraft": [ { "model": "A321neo", "count": 16 }, { "model": "A320neo", "count": 9 } ],
+  "longest": { "flight_id": "5f0c2a9e-0000-4000-8000-000000000001", "carrier": "AI", "number": "173", "dep": "DEL", "arr": "SFO", "distance_km": 12380 },
+  "top_route": { "dep": "BLR", "arr": "DEL", "count": 6 },
+  "delay": { "total_min": 610, "on_time_pct": 61, "worst": { "carrier": "6E", "number": "6876", "dep_delay_min": 64 } },
+  "co2_kg": 17820,
+  "co2_method": "estimate-v1",
+  "by_month": [ { "month": "2026-11", "flights": 3 } ],
+  "first_flight_date": "2023-12-23",
+
+  "long_haul": 11,
+  "earth_laps": 4.9,
+  "aircraft_top": { "model": "A321neo", "count": 16 },
+  "delayed": {
+    "count": 29,
+    "known": 49,
+    "pct": 59,
+    "total_min": 725,
+    "worst": { "flight_id": "9a1e77b0-0000-4000-8000-000000000003", "carrier": "AI", "number": "174", "dep": "SFO", "arr": "DEL", "date": "2024-02-23", "arr_delay_min": 72 }
+  },
+  "avg_delay_min": 25,
+  "airline_delay": [
+    { "carrier": "6E", "name": "IndiGo", "total_min": 310, "delayed": 14, "flights": 24 },
+    { "carrier": "AI", "name": "Air India", "total_min": 185, "delayed": 7, "flights": 11 },
+    { "carrier": "EK", "name": "Emirates", "total_min": 120, "delayed": 3, "flights": 4 }
+  ],
+  "routes": [
+    { "dep": "BLR", "arr": "DEL", "dep_lat": 13.1979, "dep_lon": 77.7063, "arr_lat": 28.5665, "arr_lon": 77.1031, "n": 11 },
+    { "dep": "DEL", "arr": "SFO", "dep_lat": 28.5665, "dep_lon": 77.1031, "arr_lat": 37.6188, "arr_lon": -122.375, "n": 4 }
+  ],
+  "routes_total": 24,
+  "years": [ 2026, 2025, 2024, 2023 ],
+  "locked_years": [],
+  "member_since": "2025-03-14"
+}
