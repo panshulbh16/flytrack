@@ -444,6 +444,16 @@ struct AddFlightScreen: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         }
         Section {
+            LabeledInput(
+                label: String(localized: "PNR (optional)"),
+                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
+                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
+            ) {
+                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
+                          prompt: Text(verbatim: "QX7RTL"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
             if store.state.canAddPastFlights {
                 Toggle(String(localized: "Add a past flight (for Air Time)"), isOn: Binding(
                     get: { store.state.pastMode },
@@ -474,16 +484,6 @@ struct AddFlightScreen: View {
         }
         .listRowBackground(FlyColor.paperRaised)
         Section {
-            LabeledInput(
-                label: String(localized: "PNR (optional)"),
-                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
-                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
-            ) {
-                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
-                          prompt: Text(verbatim: "QX7RTL"))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-            }
             LabeledInput(
                 label: String(localized: "Seat (optional)"),
                 helper: String(localized: "Like 12A"),
@@ -1183,51 +1183,59 @@ struct DetailScreen: View {
     private func alertsCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
         let showsLive = detail.trackingState == .tracked && live != nil
         if !detail.alerts.isEmpty || showsLive {
-            VStack(alignment: .leading, spacing: 8) {
-                FlyCaption(text: String(localized: "Alerts for this flight"))
-                ForEach(alertJourneySections(detail.alerts)) { section in
-                    Text(journeyTitle(section.journey))
-                        .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                        .foregroundStyle(FlyColor.muted)
-                        .padding(.top, 8)
-                        .accessibilityAddTraits(.isHeader)
-                    ForEach(section.toggles, id: \.group) { toggle in
-                        AlertToggleRow(
-                            toggle: toggle,
-                            set: { value in Task { await store.setAlert(toggle.group, value) } },
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
-                        )
-                        if toggle.group != section.toggles.last?.group { Hairline() }
-                    }
-                }
-                if detail.alerts.contains(where: \.locked) {
-                    Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        .hitTarget()
-                }
-                // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
-                // removed.
-                if showsLive, let live {
-                    Hairline().padding(.vertical, 4)
-                    if live || store.state.proAccess.unlocked {
-                        Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
-                            Task { await toggleLive(live) }
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(alertJourneySections(detail.alerts)) { section in
+                        Text(journeyTitle(section.journey))
+                            .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+                            .foregroundStyle(FlyColor.muted)
+                            .padding(.top, 8)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(section.toggles, id: \.group) { toggle in
+                            AlertToggleRow(
+                                toggle: toggle,
+                                set: { value in Task { await store.setAlert(toggle.group, value) } },
+                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            )
+                            if toggle.group != section.toggles.last?.group { Hairline() }
                         }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        .hitTarget()
-                    } else {
-                        Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
+                    }
+                    if detail.alerts.contains(where: \.locked) {
+                        Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
                             .tint(FlyColor.primary)
                             .hitTarget()
                     }
+                    // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
+                    // removed.
+                    if showsLive, let live {
+                        Hairline().padding(.vertical, 4)
+                        if live || store.state.proAccess.unlocked {
+                            Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
+                                Task { await toggleLive(live) }
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .tint(FlyColor.primary)
+                            .hitTarget()
+                        } else {
+                            Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .tint(FlyColor.primary)
+                                .hitTarget()
+                        }
+                    }
                 }
+            } label: {
+                Text(String(localized: "Alerts for this flight"))
+                    .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
+                    .foregroundStyle(FlyColor.primary)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
+            .tint(FlyColor.muted)
             .flyCard()
         }
     }
