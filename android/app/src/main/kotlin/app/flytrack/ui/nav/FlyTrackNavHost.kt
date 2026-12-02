@@ -1,8 +1,35 @@
 package app.flytrack.ui.nav
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.currentBackStackEntryAsState
+import app.flytrack.feature.airtime.AirTimeRoute
+import app.flytrack.feature.airtime.AirTimeViewModel
+import app.flytrack.feature.airtime.DelayReportRoute
+import app.flytrack.feature.airtime.FlightLogRoute
+import app.flytrack.feature.airtime.RouteMapRoute
+import app.flytrack.feature.friends.FriendsTabRoute
+import app.flytrack.feature.profile.EditProfileRoute
+import app.flytrack.ui.motion.FlyMotion
+import app.flytrack.ui.motion.rememberReducedMotion
 import kotlinx.coroutines.flow.filterNotNull
 import app.flytrack.feature.tripit.TripItDeepLinks
 import androidx.compose.runtime.remember
@@ -29,7 +56,6 @@ import app.flytrack.feature.friends.FriendsRoute
 import app.flytrack.feature.gmailimport.GmailImportRoute
 import app.flytrack.feature.gmailimport.GmailSuggestion
 import app.flytrack.feature.importticket.ImportTicketRoute
-import app.flytrack.feature.passport.PassportRoute
 import app.flytrack.feature.settings.SettingsRoute
 import app.flytrack.feature.settings.SettingsPageKind
 import app.flytrack.feature.gift.MyGiftsRoute
@@ -76,9 +102,52 @@ class NavControllerNavigator(private val navController: NavHostController) : App
         navController.navigate(SettingsPage(page)) { launchSingleTop = true }
     }
 
-    override fun openPassport() {
-        navController.navigate(Passport) { launchSingleTop = true }
+    /**
+     * Shows the root of [tab]. Each tab keeps its own state while another one is shown. System back on Friends or
+     * Air Time returns to My flights, and back on My flights leaves the app.
+     * @param keepState false when the switch starts on a pushed screen (calendar import's "See my Air Time"):
+     *   that screen is dropped instead of being put back when its tab is shown again
+     */
+    fun selectTab(tab: AppTab, keepState: Boolean = true) {
+        if (tab == AppTab.FLIGHTS) {
+            // My flights is the bottom of the stack: showing it is a pop, never a navigate with restoreState.
+            // (Popping to the start destination with saveState files the popped tab's state under My flights
+            // as well, so a restoring navigate to My flights could bring that other tab straight back.)
+            if (!navController.popBackStack<Flights>(inclusive = false, saveState = keepState)) {
+                navController.navigate(Flights) { launchSingleTop = true }
+            }
+            return
+        }
+        navController.navigate(tab.route()) {
+            popUpTo<Flights> { saveState = keepState }
+            launchSingleTop = true
+            restoreState = keepState
+        }
     }
+
+    /** "Open Air Time" is now "switch to the Air Time tab". */
+    override fun openPassport() = selectTab(AppTab.AIR_TIME, keepState = currentTab() != null)
+
+    override fun openFriendsTab() = selectTab(AppTab.FRIENDS, keepState = currentTab() != null)
+
+    override fun openEditProfile() {
+        navController.navigate(EditProfile) { launchSingleTop = true }
+    }
+
+    override fun openFlightLog() {
+        navController.navigate(FlightLog) { launchSingleTop = true }
+    }
+
+    override fun openRouteMap() {
+        navController.navigate(RouteMap) { launchSingleTop = true }
+    }
+
+    override fun openDelayReport() {
+        navController.navigate(DelayReport) { launchSingleTop = true }
+    }
+
+    /** The tab whose root is on screen, null on a pushed screen. */
+    fun currentTab(): AppTab? = navController.currentDestination?.tabOrNull()
 
     override fun openFriends() {
         navController.navigate(Friends) { launchSingleTop = true }
@@ -171,6 +240,37 @@ class NavControllerNavigator(private val navController: NavHostController) : App
     }
 }
 
+private fun AppTab.route(): Any = when (this) {
+    AppTab.FLIGHTS -> Flights
+    AppTab.FRIENDS -> FriendsTab
+    AppTab.AIR_TIME -> AirTime
+}
+
+/** The tab this destination is the root of; null for every pushed screen (they hide the bottom bar). */
+private fun NavDestination.tabOrNull(): AppTab? = when {
+    hasRoute<Flights>() -> AppTab.FLIGHTS
+    hasRoute<FriendsTab>() -> AppTab.FRIENDS
+    hasRoute<AirTime>() -> AppTab.AIR_TIME
+    else -> null
+}
+
+/**
+ * The Air Time tab's store, shared with the screens pushed on top of it (Flight log, Route map, Delay report)
+ * so they all show the same chip: it lives in the tab's own navigation entry.
+ */
+@Composable
+private fun airTimeViewModel(navController: NavHostController, entry: NavBackStackEntry): AirTimeViewModel {
+    val owner = remember(entry) {
+        try {
+            navController.getBackStackEntry<AirTime>()
+        } catch (_: IllegalArgumentException) {
+            // Not above the tab (should not happen): the screen keeps a store of its own.
+            entry
+        }
+    }
+    return hiltViewModel(owner)
+}
+
 /**
  * The app's navigation graph. Each destination delegates to one feature entry point
  * (`app.flytrack.feature.*.XxxRoute`); features never reference the NavController.
@@ -188,16 +288,86 @@ fun FlyTrackNavHost(
             navigator.openSettingsPage(SettingsPageKind.IMPORTS.route)
         }
     }
-    CompositionLocalProvider(LocalAppNavigator provides navigator) {
+    val chrome = remember { ShellChrome() }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentTab = backStackEntry?.destination?.tabOrNull()
+    // The bar slides out while a pushed screen comes in: it keeps showing the tab it was left on.
+    var lastTab by remember { mutableStateOf(AppTab.FLIGHTS) }
+    if (currentTab != null) lastTab = currentTab
+    val reduced = rememberReducedMotion()
+    CompositionLocalProvider(
+        LocalAppNavigator provides navigator,
+        LocalShellChrome provides chrome,
+        LocalBottomBarClearance provides BottomBarClearance,
+    ) {
         ProStateProvider(onOpenPaywall = { navController.navigate(Paywall) { launchSingleTop = true } }) {
-            NavHost(navController = navController, startDestination = Flights, modifier = modifier) {
+            Scaffold(
+                modifier = modifier,
+                containerColor = Color.Transparent,
+                // Every screen handles the system bars itself, as before.
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    AnimatedVisibility(
+                        visible = currentTab != null && !chrome.barCovered,
+                        enter = if (reduced) EnterTransition.None else slideInVertically(FlyMotion.standard()) { it } + fadeIn(FlyMotion.standard()),
+                        exit = if (reduced) ExitTransition.None else slideOutVertically(FlyMotion.standard()) { it } + fadeOut(FlyMotion.standard()),
+                    ) {
+                        AirbourneBottomBar(
+                            selected = lastTab,
+                            onSelect = { tab ->
+                                // The bar is only on tab roots, so the current tab is already at its root: scroll it to the top.
+                                if (tab == navigator.currentTab()) chrome.reselected++ else navigator.selectTab(tab)
+                            },
+                            onSearch = { navigator.openAddFlight() },
+                        )
+                    }
+                },
+            ) { _ ->
+            // The bar floats over the content: tab roots leave LocalBottomBarClearance free below their last row.
+            NavHost(navController = navController, startDestination = Flights) {
                 composable<Flights> {
                     FlightsRoute(
                         onAddFlight = { navigator.openAddFlight() },
                         onOpenCalendarFind = navigator::openCalendarFind,
                         onOpenFlight = { flightId -> navigator.openFlight(flightId) },
-                        onOpenSettings = { navigator.openSettings() },
                     )
+                }
+                composable<FriendsTab> {
+                    FriendsTabRoute(
+                        onOpenFlight = { flightId -> navigator.openFlight(flightId) },
+                        onAddFriend = navigator::openFriends,
+                        onEnterCode = { navigator.openAcceptFriendInvite() },
+                    )
+                }
+                composable<AirTime> {
+                    AirTimeRoute(
+                        onOpenFlightLog = navigator::openFlightLog,
+                        onOpenRouteMap = navigator::openRouteMap,
+                        onOpenDelayReport = navigator::openDelayReport,
+                        onOpenFlight = { flightId -> navigator.openFlight(flightId) },
+                        onAddFlight = { navigator.openAddFlight() },
+                    )
+                }
+                composable<FlightLog> { entry ->
+                    FlightLogRoute(
+                        airTime = airTimeViewModel(navController, entry),
+                        onOpenFlight = { flightId -> navigator.openFlight(flightId) },
+                        onAddFlight = { navigator.openAddFlight() },
+                        onBack = { navigator.back() },
+                    )
+                }
+                composable<RouteMap> { entry ->
+                    RouteMapRoute(airTime = airTimeViewModel(navController, entry), onBack = { navigator.back() })
+                }
+                composable<DelayReport> { entry ->
+                    DelayReportRoute(
+                        airTime = airTimeViewModel(navController, entry),
+                        onOpenFlight = { flightId -> navigator.openFlight(flightId) },
+                        onBack = { navigator.back() },
+                    )
+                }
+                composable<EditProfile> {
+                    EditProfileRoute(onBack = { navigator.back() })
                 }
                 composable<AddFlight> { entry ->
                     val route = entry.toRoute<AddFlight>()
@@ -237,7 +407,11 @@ fun FlyTrackNavHost(
                     )
                 }
                 composable<Passport> {
-                    PassportRoute(onBack = { navigator.back() })
+                    // Kept for old callers: it only forwards to the Air Time tab.
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                        navigator.selectTab(AppTab.AIR_TIME, keepState = false)
+                    }
                 }
                 composable<Friends> {
                     FriendsRoute(onEnterCode = { navigator.openAcceptFriendInvite() }, onBack = { navigator.back() })
@@ -255,12 +429,8 @@ fun FlyTrackNavHost(
                 composable<CalendarImport> {
                     CalendarImportRoute(
                         onOpen = navigator::openCalendarFind,
-                        onOpenPassport = {
-                            navController.navigate(Passport) {
-                                popUpTo<Flights>()
-                                launchSingleTop = true
-                            }
-                        },
+                        // "See my Air Time": the import screens are dropped and the Air Time tab is shown.
+                        onOpenPassport = { navigator.selectTab(AppTab.AIR_TIME, keepState = false) },
                         onDone = navigator::openFlightsList,
                         onBack = { navigator.back() },
                     )
@@ -304,6 +474,7 @@ fun FlyTrackNavHost(
                         onBack = { navigator.back() },
                     )
                 }
+            }
             }
         }
     }

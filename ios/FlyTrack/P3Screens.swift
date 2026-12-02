@@ -99,7 +99,7 @@ struct FriendCompareScreen: View {
             // What happened, what to do, one button (docs/UI_FRIENDLY_PASS.md 6).
             if problem == .notShared {
                 FlyStateView(
-                    title: String(localized: "Can't compare Passports"),
+                    title: String(localized: "Can't compare Air Time"),
                     message: problemText(problem, friend: name(state.displayName)),
                     systemImage: "lock",
                     actionTitle: String(localized: "Back to friends"),
@@ -171,7 +171,7 @@ struct FriendCompareScreen: View {
 
     private func problemText(_ problem: FriendCompareProblem, friend: String) -> String {
         switch problem {
-        case .notShared: String(localized: "\(friend) doesn't share their Passport.")
+        case .notShared: String(localized: "\(friend) doesn't share their Air Time.")
         case .offline: FlyStateText.offline
         case .notConfigured: String(localized: "Backend not configured.")
         case .failed: FlyStateText.error
@@ -262,7 +262,7 @@ struct SharingSettingsSection: View {
             if let store {
                 Toggle(isOn: Binding(get: { store.state.flags.sharePassportWithFriends }, set: { on in Task { await store.model.setSharePassport(on) } })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Friends can compare Passports with me"))
+                        Text(String(localized: "Friends can compare Air Time with me"))
                         Text(String(localized: "Your totals only: flights, distance, airports, countries and top airlines."))
                             .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                     }

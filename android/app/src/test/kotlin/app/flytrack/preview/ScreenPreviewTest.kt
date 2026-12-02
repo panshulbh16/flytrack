@@ -65,6 +65,36 @@ import app.flytrack.feature.forecast.ForecastViewModel
 import app.flytrack.feature.friends.Friend
 import app.flytrack.feature.friends.FriendFlight
 import app.flytrack.feature.friends.FriendsFlightsUiState
+import app.flytrack.feature.friends.FriendsTabScreen
+import app.flytrack.feature.airtime.AirTime
+import app.flytrack.feature.airtime.AirTimeContent
+import app.flytrack.feature.airtime.AirTimeFixtures
+import app.flytrack.feature.airtime.AirTimeScreen
+import app.flytrack.feature.airtime.AirTimeUiState
+import app.flytrack.feature.airtime.DelayReportScreen
+import app.flytrack.feature.airtime.FlightLogScreen
+import app.flytrack.feature.airtime.FlightLogStatus
+import app.flytrack.feature.airtime.FlightLogUiState
+import app.flytrack.feature.airtime.RouteMapScreen
+import app.flytrack.feature.airtime.ShareCardKind
+import app.flytrack.feature.airtime.drawShareCard
+import app.flytrack.feature.airtime.parseAirTime
+import app.flytrack.feature.airtime.parseLandRings
+import app.flytrack.feature.airtime.parsePastFlights
+import app.flytrack.feature.airtime.shareCardContent
+import app.flytrack.feature.profile.EditProfileScreen
+import app.flytrack.feature.profile.EditProfileUiState
+import app.flytrack.feature.profile.ProfileMenuButton
+import app.flytrack.ui.nav.AirbourneBottomBar
+import app.flytrack.ui.nav.AppTab
+import app.flytrack.ui.nav.BottomBarClearance
+import app.flytrack.ui.nav.LocalBottomBarClearance
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import app.flytrack.feature.friends.FriendsLoad
 import app.flytrack.feature.friends.FriendsScreen
 import app.flytrack.feature.friends.FriendsUiState
@@ -81,18 +111,13 @@ import app.flytrack.feature.passport.DelayStats
 import app.flytrack.feature.passport.LongestFlight
 import app.flytrack.feature.passport.MonthCount
 import app.flytrack.feature.passport.Passport
-import app.flytrack.feature.passport.PassportContent
 import app.flytrack.feature.passport.PassportScope
-import app.flytrack.feature.passport.PassportScreen
-import app.flytrack.feature.passport.PassportTab
-import app.flytrack.feature.passport.PassportUiState
 import app.flytrack.feature.passport.TopRoute
 import app.flytrack.feature.passport.WorstDelay
 import app.flytrack.feature.settings.AccountUi
 import app.flytrack.feature.settings.AlertPrefs
 import app.flytrack.feature.settings.AlertPrefsContent
 import app.flytrack.feature.settings.AlertPrefsUiState
-import app.flytrack.feature.settings.PassportSettingsEntry
 import app.flytrack.feature.settings.SettingsScreen
 import app.flytrack.feature.settings.SettingsUiState
 import app.flytrack.feature.settings.alertToggles
@@ -196,36 +221,79 @@ class ScreenPreviewTest {
         )
     }
 
-    // ---- 5. Passport / Year in Review -----------------------------------------------------------------
+    // ---- 5. Air Time: the tab, Flight log, Route map, Delay report, Edit profile (spec 11.2, W7) --------------
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h2100dp-xxhdpi")
-    fun passportYearInReview() = shoot("05-passport-year-in-review") {
-        PassportScreen(
-            state = PassportUiState(
-                tab = PassportTab.YEAR,
-                currentYear = 2026,
-                today = java.time.LocalDate.of(2026, 11, 25),
-                content = PassportContent.Loaded(samplePassport(PassportScope.YEAR)),
-            ),
-            overviewAllTime = false,
-            onBack = {}, onTab = {}, onRefresh = {}, onUpgrade = {},
+    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi")
+    fun airTimeTabLight() = shoot("05-air-time-light", pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi")
+    fun airTimeTabDark() = shoot("05-air-time-dark", dark = true, pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1500dp-xxhdpi")
+    fun airTimeTabFreePlan() = shoot("05b-air-time-free-plan") {
+        val limited = sampleAirTime.copy(
+            core = sampleAirTime.core.copy(scope = PassportScope.LAST_12_MONTHS, proLimited = true),
+            lockedYears = listOf(2025, 2024, 2023),
+            delayed = sampleAirTime.delayed.copy(count = 0, pct = 0, totalMin = 0, worst = null),
+            avgDelayMin = null,
         )
+        WithBottomBar(AppTab.AIR_TIME) {
+            AirTimeScreen(
+                state = airTimeState(limited), isPro = false,
+                onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
+                onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton(null) },
+            )
+        }
     }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h2200dp-xxhdpi")
-    fun passportOverview() = shoot("05b-passport-overview") {
-        PassportScreen(
-            state = PassportUiState(
-                tab = PassportTab.OVERVIEW,
-                currentYear = 2026,
-                today = java.time.LocalDate.of(2026, 11, 25),
-                content = PassportContent.Loaded(samplePassport(PassportScope.LAST_12_MONTHS).copy(proLimited = true)),
-            ),
-            overviewAllTime = false,
-            onBack = {}, onTab = {}, onRefresh = {}, onUpgrade = {},
-        )
+    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi", fontScale = 1.5f)
+    fun airTimeTabLargeText() = shoot("05c-air-time-large-text", pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
+
+    @Test
+    fun flightLogLight() = shoot("05d-flight-log-light", pro = PRO) { FlightLog() }
+
+    @Test
+    fun flightLogDark() = shoot("05d-flight-log-dark", dark = true, pro = PRO) { FlightLog() }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h2900dp-xxhdpi")
+    fun routeMapLight() = shoot("05e-route-map-light", pro = PRO) { RouteMap(airTimeState(sampleAirTime.forYear(2026), selectedYear = 2026)) }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h2400dp-xxhdpi")
+    fun routeMapDark() = shoot("05e-route-map-dark", dark = true, pro = PRO) { RouteMap(airTimeState(sampleAirTime)) }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1400dp-xxhdpi")
+    fun delayReportLight() = shoot("05f-delay-report-light", pro = PRO) { DelayReport() }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1400dp-xxhdpi")
+    fun delayReportDark() = shoot("05f-delay-report-dark", dark = true, pro = PRO) { DelayReport() }
+
+    @Test
+    fun editProfileLight() = shoot("05g-edit-profile-light") { EditProfile() }
+
+    @Test
+    fun editProfileDark() = shoot("05g-edit-profile-dark", dark = true) { EditProfile() }
+
+    /** The three share images are drawn off screen at 1080 × 1350; here they are only written out to be looked at. */
+    @Test
+    fun shareImages() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val land = parseLandRings(File("src/main/assets/map/land-110m.geojson").readText())
+        ShareCardKind.entries.forEach { kind ->
+            val bitmap = drawShareCard(shareCardContent(context, kind, sampleAirTime), land)
+            org.junit.Assert.assertEquals(1080, bitmap.width)
+            org.junit.Assert.assertEquals(1350, bitmap.height)
+            File(outputDir(), "05h-share-${kind.name.lowercase()}.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
     }
 
     // ---- 6. Add flight --------------------------------------------------------------------------------
@@ -278,7 +346,6 @@ class ScreenPreviewTest {
             proSection = {
                 ProSettingsContent(pro = ProState.Free, state = ProSettingsUiState(), billingAvailable = true, onGoPro = {}, onRestore = {})
             },
-            travelSection = { PassportSettingsEntry() },
             alertExtrasSection = {
                 AlertPrefsContent(
                     state = AlertPrefsUiState(
@@ -310,13 +377,27 @@ class ScreenPreviewTest {
         )
     }
 
+    // The friends' flights section moved from the My flights list to the Friends tab.
     @Test
-    @Config(qualifiers = "$PHONE_W-h2150dp-xxhdpi")
-    fun friendsFlightsOnHome() = shoot("08b-flights-list-with-friends-flights") {
-        FlightsList(
-            PreviewFlights.listState(),
-            FriendsFlightsUiState(friendFlightCards(friendFlights, NOW)),
-        )
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
+    fun friendsTab() = shoot("08b-friends-tab") {
+        WithBottomBar(AppTab.FRIENDS) {
+            FriendsTabScreen(
+                state = FriendsFlightsUiState(friendFlightCards(friendFlights, NOW)),
+                onOpenFlight = {}, onAddFriend = {}, onEnterCode = {}, onRefresh = {},
+                profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
+            )
+        }
+    }
+
+    @Test
+    fun friendsTabEmpty() = shoot("08c-friends-tab-empty", dark = true) {
+        WithBottomBar(AppTab.FRIENDS) {
+            FriendsTabScreen(
+                state = FriendsFlightsUiState(), onOpenFlight = {}, onAddFriend = {}, onEnterCode = {}, onRefresh = {},
+                profileAction = { PreviewProfileButton(null) },
+            )
+        }
     }
 
     // ---- helpers --------------------------------------------------------------------------------------
@@ -351,13 +432,86 @@ class ScreenPreviewTest {
     }
 
     @Composable
-    private fun FlightsList(state: FlightsUiState, friends: FriendsFlightsUiState = FriendsFlightsUiState()) {
-        FlightsScreen(
-            state = state,
-            onAddFlight = {}, onImportTicket = {}, onOpenFlight = {}, onOpenSettings = {}, onRefresh = {},
-            onArchive = {}, onUntrack = {}, onUndo = {}, onMessageShown = {},
-            friendsFlights = friends,
+    private fun FlightsList(state: FlightsUiState) {
+        WithBottomBar(AppTab.FLIGHTS) {
+            FlightsScreen(
+                state = state,
+                onAddFlight = {}, onImportTicket = {}, onOpenFlight = {}, onRefresh = {},
+                onArchive = {}, onUntrack = {}, onUndo = {}, onMessageShown = {},
+                profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
+            )
+        }
+    }
+
+    /** A tab root as the app shell shows it: the floating bottom bar over the screen. */
+    @Composable
+    private fun WithBottomBar(tab: AppTab, content: @Composable () -> Unit) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            CompositionLocalProvider(LocalBottomBarClearance provides BottomBarClearance) { content() }
+            AirbourneBottomBar(selected = tab, onSelect = {}, onSearch = {}, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+    }
+
+    @Composable
+    private fun PreviewProfileButton(name: String?) {
+        ProfileMenuButton(name = name, showPlanesNearMe = true, onEditProfile = {}, onManageFriends = {}, onSettings = {}, onPlanesNearMe = {})
+    }
+
+    private fun airTimeState(airTime: AirTime, selectedYear: Int? = null) = AirTimeUiState(
+        selectedYear = selectedYear,
+        today = java.time.LocalDate.of(2026, 11, 25),
+        years = airTime.years,
+        lockedYears = airTime.lockedYears,
+        overviewIsAllTime = airTime.scope == PassportScope.ALL,
+        chipsKnown = true,
+        content = AirTimeContent.Loaded(airTime),
+        preview = samplePastFlights.rows,
+    )
+
+    @Composable
+    private fun AirTimeTab(tab: AppTab) {
+        WithBottomBar(tab) {
+            AirTimeScreen(
+                state = airTimeState(sampleAirTime), isPro = true,
+                onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
+                onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
+            )
+        }
+    }
+
+    @Composable
+    private fun FlightLog() {
+        val page = samplePastFlights
+        FlightLogScreen(
+            state = FlightLogUiState(
+                status = FlightLogStatus.LOADED, rows = page.rows, groups = page.groups, total = page.total,
+                proLimited = true, hidden = 12,
+            ),
+            chips = airTimeState(sampleAirTime).chips(isPro = true),
+            onBack = {}, onSelectYear = {}, onQueryChange = {}, onSortChip = {}, onRefresh = {}, onLoadMore = {}, onRetryMore = {},
+            onOpenFlight = {}, onAddFlight = {}, onUpgrade = {},
         )
+    }
+
+    /** The screen with a plain stand-in for the map: MapLibre is a native library and cannot run here. */
+    @Composable
+    private fun RouteMap(state: AirTimeUiState) {
+        RouteMapScreen(
+            state = state, isPro = true, onBack = {}, onSelect = {}, onRefresh = {}, onUpgrade = {},
+            map = { _, _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) },
+        )
+    }
+
+    @Composable
+    private fun DelayReport() {
+        DelayReportScreen(
+            state = airTimeState(sampleAirTime), isPro = true, onBack = {}, onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlight = {},
+        )
+    }
+
+    @Composable
+    private fun EditProfile() {
+        EditProfileScreen(state = EditProfileUiState(text = "Panshul Bharadwaj", stored = "Panshul"), onBack = {}, onTextChange = {}, onSave = {})
     }
 
     @Composable
@@ -560,6 +714,20 @@ private fun addFlightState() = AddFlightUiState(
     firstSelectableDate = LocalDate(2026, 11, 24),
     lastSelectableDate = LocalDate(2027, 11, 25),
 )
+
+/** The spec's example answers (8.2 and 8.3), with the old stats sections filled from [samplePassport]. */
+private val sampleAirTime: AirTime = parseAirTime(AirTimeFixtures.airTime, 2026).let { parsed ->
+    parsed.copy(
+        core = samplePassport(PassportScope.ALL).copy(
+            flights = parsed.core.flights, distanceKm = parsed.core.distanceKm, airborneMinutes = parsed.core.airborneMinutes,
+            countries = parsed.core.countries,
+        ),
+    )
+}
+
+private val samplePastFlights = parsePastFlights(AirTimeFixtures.pastFlights)
+
+private fun AirTime.forYear(year: Int) = copy(core = core.copy(scope = PassportScope.YEAR, year = year))
 
 private fun samplePassport(scope: PassportScope) = Passport(
     scope = scope,

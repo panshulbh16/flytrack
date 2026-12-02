@@ -44,11 +44,11 @@
     <string name="search_airport_city_country">%1$s, %2$s</string>
 
     <!-- Past flights (B6) -->
-    <string name="search_past_title">Add a past flight (for Passport)</string>
-    <string name="search_past_message">Search flights from the last 12 months. They go straight into your Passport, without alerts.</string>
-    <string name="search_past_add">Add to Passport</string>
+    <string name="search_past_title">Add a past flight (for Air Time)</string>
+    <string name="search_past_message">Search flights from the last 12 months. They go straight into your Air Time, without alerts.</string>
+    <string name="search_past_add">Add to Air Time</string>
     <!-- Accessibility label. %1$s flight number, %2$s and %3$s cities -->
-    <string name="search_past_add_description">Add %1$s from %2$s to %3$s to your Passport</string>
+    <string name="search_past_add_description">Add %1$s from %2$s to %3$s to your Air Time</string>
     <string name="search_past_not_found_message">Check the date: it is the day the flight took off, in local time at the departure airport. Then check the airline code, for example 6E for IndiGo and AI for Air India.</string>
 
     <!-- Calendar suggestions opening add-flight (A3) -->

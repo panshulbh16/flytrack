@@ -49,10 +49,10 @@
     <!-- %1$s is calendarimport_summary_upcoming, %2$s is calendarimport_summary_past -->
     <string name="calendarimport_summary_both">We found %1$s and %2$s</string>
     <string name="calendarimport_section_upcoming">Upcoming</string>
-    <string name="calendarimport_section_past">Past · for your Passport</string>
+    <string name="calendarimport_section_past">Past · for your Air Time</string>
     <string name="calendarimport_select_all">Select all</string>
     <string name="calendarimport_select_none">Select none</string>
-    <string name="calendarimport_row_in_passport">In your Passport</string>
+    <string name="calendarimport_row_in_passport">In your Air Time</string>
     <string name="calendarimport_row_unsure">Check the details before adding</string>
     <string name="calendarimport_row_needs_details">Needs details · tap to add</string>
     <string name="calendarimport_row_no_action">Not enough details to add</string>
@@ -66,11 +66,11 @@
     <string name="calendarimport_progress_title">Adding your flights…</string>
     <!-- %1$d rows done, %2$d rows in this run -->
     <string name="calendarimport_progress_count">%1$d of %2$d</string>
-    <string name="calendarimport_progress_passport">Adding past flights to your Passport…</string>
+    <string name="calendarimport_progress_passport">Adding past flights to your Air Time…</string>
     <string name="calendarimport_stop">Stop</string>
     <string name="calendarimport_status_searching">Looking it up…</string>
     <string name="calendarimport_status_tracked">Tracking</string>
-    <string name="calendarimport_status_added">Added to Passport</string>
+    <string name="calendarimport_status_added">Added to Air Time</string>
     <string name="calendarimport_status_pick">Pick one · tap to choose</string>
     <string name="calendarimport_status_not_found">Not found for this date · tap to check</string>
     <string name="calendarimport_status_limit">Daily search limit reached. Try again tomorrow.</string>
@@ -80,10 +80,10 @@
     <string name="calendarimport_status_failed_past">Couldn\'t add: check the airports</string>
     <string name="calendarimport_done_title">You\'re all set!</string>
     <string name="calendarimport_done_nothing_title">Nothing new to add</string>
-    <string name="calendarimport_done_passport_caption">Your Passport</string>
+    <string name="calendarimport_done_passport_caption">Your Air Time</string>
     <!-- %1$s is a formatted number -->
     <string name="calendarimport_stat_km">%1$s km</string>
-    <string name="calendarimport_done_open_passport">See my Passport</string>
+    <string name="calendarimport_done_open_passport">See my Air Time</string>
     <string name="calendarimport_done_close">Done</string>
     <string name="calendarimport_done_review">Review the rest</string>
     <!-- %1$s flight number, %2$s day such as 12 Dec -->
@@ -103,13 +103,13 @@
     <string name="calendarimport_from_calendar_label">From calendar</string>
     <!-- %1$d is the number of legs -->
     <string name="calendarimport_passport_show_all">Show all (%1$d)</string>
-    <string name="calendarimport_passport_remove">Remove from Passport</string>
-    <string name="calendarimport_passport_remove_confirm">Remove this flight from your Passport?</string>
+    <string name="calendarimport_passport_remove">Remove from Air Time</string>
+    <string name="calendarimport_passport_remove_confirm">Remove this flight from your Air Time?</string>
     <string name="calendarimport_passport_remove_action">Remove</string>
-    <string name="calendarimport_passport_removed">Removed from your Passport</string>
+    <string name="calendarimport_passport_removed">Removed from your Air Time</string>
     <string name="calendarimport_passport_remove_failed">Couldn\'t remove it. Try again.</string>
     <string name="calendarimport_passport_note">Distances are worked out from the airports. Times and delays are not known for these flights.</string>
-    <string name="calendarimport_add_failed">Couldn\'t add to your Passport. Check your connection and try again.</string>
+    <string name="calendarimport_add_failed">Couldn\'t add to your Air Time. Check your connection and try again.</string>
     <!-- %1$s time such as 09:30 -->
     <string name="calendarimport_relative_today">today, %1$s</string>
     <!-- %1$s time such as 09:30 -->
@@ -138,16 +138,16 @@
     </plurals>
     <!-- %1$d number of selected past flights -->
     <plurals name="calendarimport_add_past">
-        <item quantity="one">Add %1$d past flight to Passport</item>
-        <item quantity="other">Add %1$d past flights to Passport</item>
+        <item quantity="one">Add %1$d past flight to Air Time</item>
+        <item quantity="other">Add %1$d past flights to Air Time</item>
     </plurals>
     <plurals name="calendarimport_done_tracked">
         <item quantity="one">Tracking %1$d new flight</item>
         <item quantity="other">Tracking %1$d new flights</item>
     </plurals>
     <plurals name="calendarimport_done_added">
-        <item quantity="one">%1$d flight added to your Passport</item>
-        <item quantity="other">%1$d flights added to your Passport</item>
+        <item quantity="one">%1$d flight added to your Air Time</item>
+        <item quantity="other">%1$d flights added to your Air Time</item>
     </plurals>
     <plurals name="calendarimport_done_pick">
         <item quantity="one">%1$d flight needs a quick pick</item>

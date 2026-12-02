@@ -38,7 +38,7 @@ import app.flytrack.ui.components.SectionCaption
 import app.flytrack.ui.nav.LocalAppNavigator
 
 /**
- * Friends' flights for the flights screen. Call it in the Route; it refreshes when the screen resumes.
+ * Friends' flights for the Friends tab. Call it in the Route; it refreshes when the screen resumes.
  * Pass the state to [friendsFlightsItems] and call [FriendsFlightsHandle.refresh] on pull-to-refresh.
  */
 class FriendsFlightsHandle internal constructor(
@@ -47,7 +47,7 @@ class FriendsFlightsHandle internal constructor(
 ) {
     val hasFlights: Boolean get() = state.value.flights.isNotEmpty()
 
-    fun refresh() = viewModel.refresh()
+    fun refresh() = viewModel.refresh(pull = true)
 }
 
 @Composable
@@ -58,14 +58,11 @@ fun rememberFriendsFlights(): FriendsFlightsHandle {
     return FriendsFlightsHandle(state, viewModel)
 }
 
-/** "Friends' flights" header and one card per flight; nothing when there are none. */
+/** One card per friend's flight, each under "Asha's flight"; nothing when there are none. */
 fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight: (String) -> Unit) {
     if (state.flights.isEmpty()) return
-    item(key = "friends-header", contentType = "header") {
-        SectionCaption(text = stringResource(R.string.friends_flights_section), modifier = Modifier.padding(top = 8.dp))
-    }
     items(state.flights, key = { "friend:${it.friendId}:${it.card.flightId}" }, contentType = { "friend-flight" }) { item ->
-        Column {
+        Column(Modifier.padding(bottom = 16.dp)) {
             Text(
                 stringResource(R.string.friends_flight_of, friendName(item.friendName)),
                 style = MaterialTheme.typography.labelLarge,

@@ -52,6 +52,8 @@ struct SettingsScreen: View {
         .navigationDestination(for: SettingsPage.self) { page in
             if let store {
                 SettingsPageScreen(shell: shell, page: page, store: store, gmail: gmail, alertPrefs: alertPrefs)
+                    // Pushed screens hide the tab bar (docs/AIR_TIME_SPEC.md 1.1).
+                    .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
         .task {
@@ -139,7 +141,7 @@ struct SettingsScreen: View {
             if sources.isEmpty { return String(localized: "Calendar, Gmail, TripIt and email") }
             return String(localized: "Connected: \(sources.map(importSourceName).formatted(.list(type: .and)))")
         case .privacy:
-            return String(localized: "Friends, family and Passport sharing")
+            return String(localized: "Friends, family and Air Time sharing")
         case .travel:
             return shell.p3.crewMode ? String(localized: "Crew mode on") : String(localized: "Crew mode and planes near me")
         case .appearance:
@@ -448,16 +450,6 @@ struct SettingsPageScreen: View {
         .listRowBackground(FlyColor.paperRaised)
         SharingSettingsSection(shell: shell)
             .listRowBackground(FlyColor.paperRaised)
-        Section {
-            Button { shell.path.append(Route.passport) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(String(localized: "Passport"), systemImage: "globe.asia.australia")
-                    settingsFootnote(String(localized: "Your flights, countries and distance flown."))
-                }
-            }
-            .hitTarget()
-        }
-        .listRowBackground(FlyColor.paperRaised)
     }
 
     // MARK: Travel tools

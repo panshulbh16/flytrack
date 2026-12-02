@@ -28,10 +28,25 @@ interface AppNavigator {
     /** A Settings subcategory ("account", "alerts", "imports", "privacy", "travel", "appearance"). */
     fun openSettingsPage(page: String) = Unit
 
-    /** Passport and Year in Review (P2). */
+    /** Switches to the Air Time tab (the old name of the feature is kept in the method name). */
     fun openPassport() = Unit
 
-    /** Friends (P2 wave 2). */
+    /** Switches to the Friends tab. */
+    fun openFriendsTab() = Unit
+
+    /** Edit profile (the display name). */
+    fun openEditProfile() = Unit
+
+    /** Flight log, on top of the Air Time tab. */
+    fun openFlightLog() = Unit
+
+    /** Route map and all stats, on top of the Air Time tab. */
+    fun openRouteMap() = Unit
+
+    /** Delay report, on top of the Air Time tab. */
+    fun openDelayReport() = Unit
+
+    /** Manage friends: invite, codes, the friends list (P2 wave 2). */
     fun openFriends() = Unit
 
     /** "Enter a friend code" (P2 wave 2). */

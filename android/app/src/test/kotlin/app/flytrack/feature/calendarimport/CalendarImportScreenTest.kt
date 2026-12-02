@@ -54,7 +54,7 @@ class CalendarImportScreenTest {
         }
         compose.onNodeWithText("We found 1 upcoming flight and 2 past flights").assertExists()
         compose.onNodeWithText("Upcoming").assertExists()
-        compose.onNodeWithText("Past · for your Passport").assertExists()
+        compose.onNodeWithText("Past · for your Air Time").assertExists()
         compose.onNodeWithText("Add all (3)").assertIsEnabled().performClick()
         assertEquals(1, added)
     }
@@ -80,7 +80,7 @@ class CalendarImportScreenTest {
     }
 
     @Test
-    fun `the finish state shows the counts and the Passport teaser`() {
+    fun `the finish state shows the counts and the Air Time teaser`() {
         val state = CalendarImportState.Results(
             upcoming = emptyList(),
             past = listOf(find("p1", "101", "2026-03-03", FindKind.PAST)),
@@ -98,7 +98,7 @@ class CalendarImportScreenTest {
         }
         compose.onNodeWithText("You're all set!").assertExists()
         compose.onNodeWithText("Tracking 2 new flights").assertExists()
-        compose.onNodeWithText("1 flight added to your Passport").assertExists()
+        compose.onNodeWithText("1 flight added to your Air Time").assertExists()
         compose.onNodeWithText("1 flight needs a quick pick").assertExists()
         compose.onNodeWithText("Review the rest").assertExists()
         compose.waitForIdle()

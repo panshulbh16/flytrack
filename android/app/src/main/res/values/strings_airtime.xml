@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Air Time: the app shell (tabs, profile), the Friends tab, the Air Time tab, Flight log, Route map and
+  Delay report (docs/AIR_TIME_SPEC.md section 9.1). English only. Strings the spec marks "reuse" stay in
+  their own files (strings_passport.xml keeps its old key prefix).
+-->
+<resources>
+    <!-- Shell and profile -->
+    <string name="shell_search">Search</string>
+    <string name="shell_search_a11y">Search or add a flight</string>
+    <string name="shell_profile_a11y">Profile and settings</string>
+    <string name="shell_profile_add_name">Add your name</string>
+    <string name="profile_edit_title">Edit profile</string>
+    <string name="shell_menu_manage_friends">Manage friends</string>
+    <string name="shell_share_airtime_a11y">Share my Air Time</string>
+    <string name="profile_name_label">Your name</string>
+    <string name="profile_name_helper">Friends you add see this name.</string>
+    <string name="profile_name_too_long">Use 40 characters or fewer</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Saved</string>
+    <string name="profile_save_failed">Couldn\'t save your name. Try again.</string>
+
+    <!-- Friends tab -->
+    <string name="friendstab_add">Add friend</string>
+    <string name="friendstab_empty_title">See where your friends are flying</string>
+    <string name="friendstab_empty_body">Add a friend on Airbourne to see their flights here.</string>
+    <string name="friendstab_enter_code">Enter a friend\'s code</string>
+
+    <!-- Air Time tab -->
+    <!-- %1$d is a year. -->
+    <string name="airtime_chip_locked_a11y">%1$d, older flights need Pro</string>
+    <string name="airtime_time_label">Time in the air</string>
+    <string name="airtime_time_dh">%1$dd %2$dh</string>
+    <string name="airtime_time_hm">%1$dh %2$dm</string>
+    <string name="airtime_time_m">%1$dm</string>
+    <plurals name="airtime_long_haul">
+        <item quantity="one">%1$d long-haul</item>
+        <item quantity="other">%1$d long-haul</item>
+    </plurals>
+    <string name="airtime_field_distance">Distance</string>
+    <string name="airtime_distance_km">%1$s km</string>
+    <string name="airtime_earth_laps">%1$s× around the world</string>
+    <string name="airtime_open_routemap">Route map and all stats</string>
+    <string name="airtime_unit_h">%1$d h</string>
+    <string name="airtime_unit_min">%1$d min</string>
+    <string name="airtime_duration_h_min">%1$d h %2$d min</string>
+    <!-- %1$s is a duration such as "25 min". -->
+    <string name="airtime_delay_avg">Late flights arrived %1$s late on average</string>
+    <string name="airtime_delay_none">Every flight arrived on time</string>
+    <string name="airtime_delay_unknown">No arrival times yet. Delays show up after flights you track have landed.</string>
+    <string name="airtime_plane_caption">Most-flown plane</string>
+    <plurals name="airtime_flights_count">
+        <item quantity="one">%1$d flight</item>
+        <item quantity="other">%1$d flights</item>
+    </plurals>
+    <string name="airtime_pro_title">See your full Air Time</string>
+    <string name="airtime_pro_body">The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers.</string>
+    <string name="airtime_log_title">Flight log</string>
+    <string name="airtime_log_see_all">See all</string>
+    <!-- %1$s flights, %2$s kilometres, both already grouped. -->
+    <string name="airtime_share_text">My Air Time on Airbourne: %1$s flights, %2$s km.</string>
+    <string name="airtime_card_in_the_air">in the air</string>
+
+    <!-- Flight log -->
+    <string name="flightlog_search_hint">Search flights, cities, airlines</string>
+    <string name="flightlog_sort_date">Date</string>
+    <string name="flightlog_sort_from">From</string>
+    <string name="flightlog_sort_to">To</string>
+    <string name="flightlog_sort_airline">Airline</string>
+    <string name="flightlog_sort_plane">Plane</string>
+    <string name="flightlog_sort_reg">Plane registration</string>
+    <string name="flightlog_sort_newest_a11y">Date, newest first</string>
+    <string name="flightlog_sort_oldest_a11y">Date, oldest first</string>
+    <string name="flightlog_group_unknown">Not known</string>
+    <!-- "BLR · Bengaluru" -->
+    <string name="flightlog_group_place">%1$s · %2$s</string>
+    <string name="flightlog_row_cities">%1$s to %2$s</string>
+    <!-- %1$s flight, %2$s and %3$s cities, %4$s date -->
+    <string name="flightlog_row_a11y">%1$s, %2$s to %3$s, %4$s</string>
+    <string name="flightlog_from_calendar_a11y">added from your calendar</string>
+    <string name="flightlog_no_results_title">No flights match</string>
+    <string name="flightlog_no_results_body">Try a flight number, a city or an airline.</string>
+    <plurals name="flightlog_hidden">
+        <item quantity="one">%1$d older flight is in Pro</item>
+        <item quantity="other">%1$d older flights are in Pro</item>
+    </plurals>
+    <string name="flightlog_more_failed">Couldn\'t load more flights.</string>
+
+    <!-- Route map -->
+    <string name="routemap_title">Route map</string>
+    <!-- %1$s is a list of country names. -->
+    <string name="routemap_countries_a11y">Countries: %1$s</string>
+    <string name="routemap_more">+%1$d</string>
+    <!-- %1$s is a month and year, e.g. "March 2025". -->
+    <string name="routemap_since">Flying with Airbourne since %1$s</string>
+    <string name="routemap_map_a11y">Map of your routes: %1$d routes between %2$d airports</string>
+    <string name="routemap_capped">Showing your %1$d most-flown routes</string>
+    <string name="routemap_empty">Routes show up here after your first flight.</string>
+    <string name="routemap_share_a11y">Share route map</string>
+    <string name="routemap_year_section">Year in the air</string>
+
+    <!-- Delay report -->
+    <string name="delayreport_title">Delay report</string>
+    <string name="delayreport_pct">%1$d%%</string>
+    <string name="delayreport_pct_caption">of your flights arrived late</string>
+    <string name="delayreport_pct_detail">%1$d of %2$d flights arrived 15 minutes or more after the planned time</string>
+    <plurals name="delayreport_unknown">
+        <item quantity="one">%1$d flight has no arrival time and is left out.</item>
+        <item quantity="other">%1$d flights have no arrival time and are left out.</item>
+    </plurals>
+    <string name="delayreport_share_of_air">That is %1$d%% of your time in the air</string>
+    <string name="delayreport_share_small" formatted="false">That is less than 1% of your time in the air</string>
+    <!-- flight, from, to, date: "AI 174 · SFO → DEL · 23 Feb 2024" -->
+    <string name="delayreport_worst_detail">%1$s · %2$s → %3$s · %4$s</string>
+    <string name="delayreport_airlines_title">Airlines by time lost</string>
+    <string name="delayreport_airline_detail">%1$d of %2$d flights late</string>
+    <!-- airline, spoken duration, late count, flight count -->
+    <string name="delayreport_airline_a11y">%1$s, %2$s lost, %3$d of %4$d flights late</string>
+    <string name="delayreport_empty_title">No delays to report</string>
+    <string name="delayreport_empty_body">Delays show up after flights you track have landed.</string>
+    <string name="delayreport_share_a11y">Share delay report</string>
+    <string name="delayreport_card_caption">of my flights arrived late</string>
+    <!-- %1$s is a duration such as "12 h". -->
+    <string name="delayreport_card_lost">%1$s lost to delays</string>
+    <!-- duration, flight: "Longest delay: 1 h 12 min · AI 174" -->
+    <string name="delayreport_card_worst">Longest delay: %1$s · %2$s</string>
+    <string name="delayreport_share_text">My delay report on Airbourne: %1$d%% of my flights arrived late, %2$s lost.</string>
+</resources>

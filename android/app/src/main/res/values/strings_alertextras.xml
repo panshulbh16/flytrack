@@ -25,8 +25,5 @@
     <string name="settings_alert_prefs_failed">Couldn\'t save alert settings. Try again.</string>
     <string name="settings_alert_prefs_unavailable">Alert settings need the Airbourne server, which this build is not connected to.</string>
 
-    <!-- Settings: passport entry. -->
     <string name="settings_section_travel">Your travel</string>
-    <string name="settings_open_passport">Passport and Year in Review</string>
-    <string name="settings_open_passport_message">Your flights, kilometres and airports, ready to share</string>
 </resources>

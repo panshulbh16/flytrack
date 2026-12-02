@@ -52,6 +52,12 @@ interface TravelApi {
 
     /** `tracking_quota()` RPC (Pro tiers): `{plan, limit, active, remaining, over_limit}` of the caller. */
     suspend fun trackingQuota(): JsonObject
+
+    /**
+     * `my_past_flights(p_scope, p_year, p_sort, p_q, p_limit, p_offset)` RPC (Air Time, migration 42): the raw
+     * jsonb page. [year] null asks for scope `all` (the server cuts it to the last 12 months on the free plan).
+     */
+    suspend fun myPastFlights(year: Int?, sort: String, query: String?, limit: Int, offset: Int): JsonObject
 }
 
 class SupabaseTravelApi(
@@ -92,6 +98,19 @@ class SupabaseTravelApi(
         element as? JsonObject ?: throw BackendException.Malformed(IllegalStateException("tracking_quota returned ${element::class.simpleName}"))
     }
 
+    override suspend fun myPastFlights(year: Int?, sort: String, query: String?, limit: Int, offset: Int): JsonObject = call { client ->
+        val args = buildJsonObject {
+            put("p_scope", if (year == null) "all" else "year")
+            if (year != null) put("p_year", year)
+            put("p_sort", sort)
+            if (query != null) put("p_q", query)
+            put("p_limit", limit)
+            put("p_offset", offset)
+        }
+        val element = json.parseToJsonElement(client.postgrest.rpc(RPC_MY_PAST_FLIGHTS, args).data)
+        element as? JsonObject ?: throw BackendException.Malformed(IllegalStateException("my_past_flights returned ${element::class.simpleName}"))
+    }
+
     /** Same error conversion as [SupabaseBackendApi]. */
     private suspend fun <T> call(block: suspend (SupabaseClient) -> T): T {
         val client = provider.client ?: throw BackendException.NotConfigured()
@@ -117,6 +136,7 @@ class SupabaseTravelApi(
 
     private companion object {
         const val RPC_MY_PASSPORT = "my_passport"
+        const val RPC_MY_PAST_FLIGHTS = "my_past_flights"
         const val RPC_AIRPORT_HEALTH = "get_airport_health"
         const val RPC_TRACKING_QUOTA = "tracking_quota"
         const val PROFILES = "profiles"

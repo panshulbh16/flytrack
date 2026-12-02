@@ -57,7 +57,12 @@ import app.flytrack.R
 import app.flytrack.ui.nav.LocalAppNavigator
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.feature.billing.ui.LocalCrewMode
+import app.flytrack.feature.airtime.AirlineMonogramTile
+import app.flytrack.feature.airtime.airlineDisplayName
+import app.flytrack.feature.calendarimport.LogbookLeg
 import app.flytrack.feature.calendarimport.LogbookSection
+import app.flytrack.ui.components.FlyCard
+import androidx.compose.foundation.layout.ColumnScope
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.billing.ui.LocalProState
@@ -79,238 +84,72 @@ import kotlin.time.Duration.Companion.minutes
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Entry point of the Passport screen (P2 contract, section 2). */
+/**
+ * The "All stats" sections of the Route map screen (docs/AIR_TIME_SPEC.md 4.4). They are the blocks of the old
+ * stats screen, moved as they were: Highlights, Flights by month, Airports, Airlines (with monogram tiles),
+ * Planes, Carbon footprint, Year in the air and "Added from your calendar". Each is a card with a caption and is
+ * shown only when it has content. Call it inside a Column that spaces its children.
+ */
 @Composable
-fun PassportRoute(onBack: () -> Unit, viewModel: PassportViewModel = hiltViewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val paywall = LocalPaywallLauncher.current
-    val isPro = LocalProState.current.isPro
-    PassportScreen(
-        state = state,
-        overviewAllTime = state.overviewIsAllTime || isPro,
-        onBack = onBack,
-        onTab = viewModel::selectTab,
-        onRefresh = viewModel::refresh,
-        onUpgrade = paywall::openPaywall,
-        onRemoveLogbookLeg = viewModel::removeLogbookLeg,
-        onLogbookMessageShown = viewModel::logbookMessageShown,
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PassportScreen(
-    state: PassportUiState,
-    overviewAllTime: Boolean,
-    onBack: () -> Unit,
-    onTab: (PassportTab) -> Unit,
-    onRefresh: () -> Unit,
-    onUpgrade: () -> Unit,
-    onRemoveLogbookLeg: (String) -> Unit = {},
-    onLogbookMessageShown: () -> Unit = {},
+fun ColumnScope.AllStatsSections(
+    passport: Passport,
+    today: java.time.LocalDate,
+    yearCard: YearInReviewCardModel?,
+    logbook: List<LogbookLeg>,
+    onRemoveLogbookLeg: (String) -> Unit,
 ) {
-    val navigator = LocalAppNavigator.current
-    val snackbars = remember { SnackbarHostState() }
-    val message = state.logbookMessage
-    val messageText = when (message) {
-        null -> null
-        LogbookMessage.REMOVED -> stringResource(R.string.calendarimport_passport_removed)
-        LogbookMessage.REMOVE_FAILED -> stringResource(R.string.calendarimport_passport_remove_failed)
-    }
-    LaunchedEffect(message) {
-        if (messageText == null) return@LaunchedEffect
-        snackbars.showSnackbar(messageText)
-        onLogbookMessageShown()
-    }
-    Scaffold(
-        topBar = { FlyTrackTopBar(title = stringResource(R.string.passport_title), onBack = onBack) },
-        snackbarHost = { SnackbarHost(snackbars) },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(state, overviewAllTime, onTab)
-            val content = state.content
-            val modifier = Modifier.fillMaxSize()
-            when (content) {
-                PassportContent.Loading -> LoadingState(modifier)
-                PassportContent.Offline -> OfflineState(modifier, onRetry = onRefresh)
-                PassportContent.NotConfigured -> BackendNotConfiguredState(modifier)
-                PassportContent.Failed -> ErrorState(
-                    title = stringResource(R.string.passport_error_title),
-                    modifier = modifier,
-                    retryLabel = stringResource(R.string.action_retry),
-                    onRetry = onRefresh,
-                )
-                is PassportContent.Loaded -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier) {
-                    val passport = content.passport
-                    if (passport.isEmpty) {
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            if (passport.proLimited && state.tab == PassportTab.OVERVIEW) {
-                                ProUpsell(onUpgrade, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-                            }
-                            EmptyState(
-                                title = stringResource(R.string.passport_empty_title),
-                                message = if (state.tab == PassportTab.YEAR) {
-                                    stringResource(R.string.passport_empty_year_message, state.currentYear)
-                                } else {
-                                    stringResource(R.string.passport_empty_message)
-                                },
-                                icon = painterResource(R.drawable.ic_plane),
-                                actionLabel = stringResource(R.string.action_add_flight),
-                                onAction = { navigator.openAddFlight() },
-                            )
-                        }
-                    } else {
-                        PassportContentView(passport, state, onUpgrade, onRemoveLogbookLeg)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TabRow(state: PassportUiState, overviewAllTime: Boolean, onTab: (PassportTab) -> Unit) {
-    val labels = listOf(
-        PassportTab.OVERVIEW to stringResource(if (overviewAllTime) R.string.passport_tab_overview_all else R.string.passport_tab_overview_last12),
-        PassportTab.YEAR to stringResource(R.string.passport_tab_year, state.currentYear),
-    )
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
-        labels.forEachIndexed { index, (tab, label) ->
-            SegmentedButton(
-                selected = state.tab == tab,
-                onClick = { onTab(tab) },
-                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
-            ) { Text(label, maxLines = 1) }
-        }
-    }
-}
-
-@Composable
-private fun PassportContentView(passport: Passport, state: PassportUiState, onUpgrade: () -> Unit, onRemoveLogbookLeg: (String) -> Unit) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = when (passport.scope) {
-                PassportScope.ALL -> stringResource(R.string.passport_heading_all)
-                PassportScope.LAST_12_MONTHS -> stringResource(R.string.passport_heading_last12)
-                PassportScope.YEAR -> stringResource(R.string.passport_heading_year, passport.year)
-            },
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        passport.firstFlightDate?.let { iso ->
-            runCatching { kotlinx.datetime.LocalDate.parse(iso) }.getOrNull()?.let { date ->
-                Text(
-                    stringResource(R.string.passport_since, FlightTimeFormat.fullDate(date)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (passport.proLimited) {
-            ProUpsell(onUpgrade, Modifier.padding(top = 16.dp))
-        }
-        Spacer(Modifier.height(16.dp))
-        StatGrid(passport, numbers)
-        passport.earthLaps?.let { laps ->
-            Text(
-                text = stringResource(R.string.passport_earth_laps, "%.1f".format(Locale.getDefault(), laps)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = FlyTrackTheme.accentText,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        state.yearCard?.let { card ->
-            Section { YearCardBlock(card) }
-        }
-        Section {
+    if (passport.hasHighlights) {
+        FlyCard { Highlights(passport, numbers) }
+    }
+    if (!passport.isEmpty) {
+        FlyCard {
             SectionCaption(stringResource(R.string.passport_section_months))
             Spacer(Modifier.height(12.dp))
-            MonthChart(passport.monthBars(state.today))
+            MonthChart(passport.monthBars(today))
         }
-        Section { Highlights(passport, numbers) }
-        if (passport.airports.isNotEmpty()) {
-            Section {
-                CountList(stringResource(R.string.passport_section_airports), passport.airports.take(PASSPORT_LIST_LIMIT).map { it.iata to it.count })
-            }
+    }
+    if (passport.airports.isNotEmpty()) {
+        FlyCard {
+            CountList(stringResource(R.string.passport_section_airports), passport.airports.take(PASSPORT_LIST_LIMIT).map { CountRow(it.iata, it.count) })
         }
-        if (passport.airlines.isNotEmpty()) {
-            Section {
-                CountList(
-                    stringResource(R.string.passport_section_airlines),
-                    passport.airlines.take(PASSPORT_LIST_LIMIT).map { (it.name?.let { n -> "$n (${it.carrier})" } ?: it.carrier) to it.count },
-                )
-            }
+    }
+    if (passport.airlines.isNotEmpty()) {
+        FlyCard {
+            CountList(
+                stringResource(R.string.passport_section_airlines),
+                passport.airlines.take(PASSPORT_LIST_LIMIT).map {
+                    val name = airlineDisplayName(it.name, it.carrier)?.takeIf { n -> n != it.carrier }
+                    CountRow(name?.let { n -> "$n (${it.carrier})" } ?: it.carrier, it.count, carrier = it.carrier)
+                },
+                withTiles = true,
+            )
         }
-        if (passport.aircraft.isNotEmpty()) {
-            Section {
-                CountList(stringResource(R.string.passport_section_aircraft), passport.aircraft.take(PASSPORT_LIST_LIMIT).map { it.model to it.count })
-            }
+    }
+    if (passport.aircraft.isNotEmpty()) {
+        FlyCard {
+            CountList(stringResource(R.string.passport_section_aircraft), passport.aircraft.take(PASSPORT_LIST_LIMIT).map { CountRow(it.model, it.count) })
         }
-        if (passport.countries.isNotEmpty()) {
-            Section {
-                SectionCaption(stringResource(R.string.passport_section_countries))
-                Text(
-                    passport.countries.joinToString(" · ") { countryName(it) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+    }
+    if (!passport.isEmpty) {
+        FlyCard { Co2Block(passport, numbers) }
+    }
+    yearCard?.let { card ->
+        FlyCard {
+            SectionCaption(stringResource(R.string.routemap_year_section))
+            Spacer(Modifier.height(12.dp))
+            YearCardBlock(card)
         }
-        Section { Co2Block(passport, numbers) }
-        // Calendar import v2: legs added from the calendar, with "Remove from Passport".
-        if (state.logbook.isNotEmpty()) {
-            Section { LogbookSection(state.logbook, onRemoveLogbookLeg) }
-        }
-        Spacer(Modifier.height(24.dp))
+    }
+    // Calendar import v2: flights added from the calendar, with "Remove from Air Time".
+    if (logbook.isNotEmpty()) {
+        FlyCard { LogbookSection(logbook, onRemoveLogbookLeg) }
     }
 }
 
-@Composable
-private fun Section(content: @Composable () -> Unit) {
-    Spacer(Modifier.height(20.dp))
-    HairlineDivider()
-    Spacer(Modifier.height(16.dp))
-    content()
-}
-
-@Composable
-private fun StatGrid(passport: Passport, numbers: NumberFormat) {
-    val tiles = passport.statTiles(crewMode = LocalCrewMode.current)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        tiles.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { tile -> StatTileView(numbers.format(tile.value), statLabel(tile.kind), Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatTileView(value: String, label: String, modifier: Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}) {
-        Text(value, style = FlyTrackTheme.type.numeralSmall, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
-        Text(label, style = FlyTrackTheme.type.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-    }
-}
-
-@Composable
-private fun statLabel(kind: StatKind): String = stringResource(
-    when (kind) {
-        StatKind.FLIGHTS -> R.string.passport_tile_flights
-        StatKind.DISTANCE_KM -> R.string.passport_tile_km
-        StatKind.HOURS -> R.string.passport_tile_hours
-        StatKind.BLOCK_HOURS -> R.string.social_passport_tile_block_hours
-        StatKind.AIRPORTS -> R.string.passport_tile_airports
-        StatKind.COUNTRIES -> R.string.passport_tile_countries
-        StatKind.AIRLINES -> R.string.passport_tile_airlines
-    },
-)
+/** Longest flight, most flown route, departed on time or longest delay: at least one of them is known. */
+private val Passport.hasHighlights: Boolean
+    get() = longest != null || topRoute != null || delay.onTimePct != null || (delay.worst?.depDelayMin ?: 0) > 0
 
 @Composable
 private fun MonthChart(bars: List<MonthBar>) {
@@ -379,9 +218,6 @@ private fun Highlights(passport: Passport, numbers: NumberFormat) {
     passport.delay.onTimePct?.let {
         Highlight(stringResource(R.string.passport_on_time), stringResource(R.string.passport_on_time_value, it))
     }
-    if (passport.delay.totalMin > 0) {
-        Highlight(stringResource(R.string.passport_total_delay), minutesText(passport.delay.totalMin))
-    }
     passport.delay.worst?.takeIf { it.depDelayMin > 0 }?.let {
         Highlight(stringResource(R.string.passport_worst_delay), stringResource(R.string.passport_worst_delay_value, it.carrier, it.number, minutesText(it.depDelayMin)))
     }
@@ -403,18 +239,25 @@ private fun Highlight(label: String, value: String) {
     }
 }
 
+/** One row of a count list; [carrier] draws the airline's monogram tile in front. */
+private data class CountRow(val name: String, val count: Int, val carrier: String? = null)
+
 @Composable
-private fun CountList(title: String, rows: List<Pair<String, Int>>) {
+private fun CountList(title: String, rows: List<CountRow>, withTiles: Boolean = false) {
     SectionCaption(title)
     Spacer(Modifier.height(4.dp))
-    rows.forEach { (name, count) ->
+    rows.forEach { row ->
         Row(
             Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            if (withTiles) {
+                AirlineMonogramTile(row.carrier, size = 28.dp)
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(row.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(
-                pluralStringResource(R.plurals.passport_times, count, count),
+                pluralStringResource(R.plurals.passport_times, row.count, row.count),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -436,27 +279,6 @@ private fun Co2Block(passport: Passport, numbers: NumberFormat) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp),
     )
-}
-
-@Composable
-private fun ProUpsell(onUpgrade: () -> Unit, modifier: Modifier = Modifier) {
-    // P3 B12: crew mode hides every upsell.
-    if (LocalUpsellsHidden.current) return
-    Surface(
-        onClick = onUpgrade,
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.passport_pro_title), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.passport_pro_body), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(10.dp))
-            Text(stringResource(R.string.passport_pro_action), style = MaterialTheme.typography.labelLarge)
-        }
-    }
 }
 
 /** The card on screen, recorded into a [GraphicsLayer] so "Share" can turn exactly that into a PNG. */
@@ -508,14 +330,4 @@ private fun YearCardBlock(card: YearInReviewCardModel) {
         icon = painterResource(R.drawable.ic_share),
         modifier = Modifier.fillMaxWidth(),
     )
-}
-
-/** "IN" → "India" in the phone's language; the code itself when unknown. */
-private fun countryName(code: String): String {
-    val region = try {
-        Locale.Builder().setRegion(code).build()
-    } catch (_: java.util.IllformedLocaleException) {
-        return code
-    }
-    return region.getDisplayCountry(Locale.getDefault()).ifBlank { code }
 }

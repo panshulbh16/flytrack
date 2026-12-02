@@ -2,220 +2,82 @@ import FlyTrackCore
 import SwiftUI
 import UIKit
 
-/// Passport and Year in Review (P2 contract section 2). Overview: all time for Pro, the last 12 months for free.
-/// Year in Review: the current year, free for everyone. Both can be shared as an image (ImageRenderer).
-struct PassportScreen: View {
+/// The "All stats" sections of the Route map screen (docs/AIR_TIME_SPEC.md 4.4), moved here from the old stats screen
+/// with the same data and wording: highlights, flights by month, airports, airlines, planes, carbon footprint, the
+/// Year in the air card with "Share my year", and the flights added from the calendar.
+struct AirTimeAllStats: View {
     @ObservedObject var shell: AppShell
-    var initialTab: PassportTab = .overview
-    @State private var store: PassportStore?
+    let airTime: AirTime
+    let today: LocalDate
+    /// Calendar import v2 section 7.7: flights added from the calendar (`my_logbook()`).
+    let logbookLegs: [LogbookLeg]
+    let removeLeg: (LogbookLeg) -> Void
     @State private var palette = CardPalette.light
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
-    /// Calendar import v2 section 7.7: legs added from the calendar (`my_logbook()`), loaded with the passport.
-    @State private var logbookLegs: [LogbookLeg] = []
-    @State private var logbookMessage: String?
+
+    private var passport: Passport { airTime.base }
 
     var body: some View {
-        PaperScreen {
-            if let store {
-                content(store)
-            } else {
-                ProgressView(String(localized: "Loading your passport…"))
+        VStack(alignment: .leading, spacing: 16) {
+            if !passport.isEmpty {
+                highlights
+                MonthChart(bars: passport.monthBars(today: today))
+                    .flyCard()
+                countedList(String(localized: "Airports"), passport.airports.prefix(passportListLimit).map { CountedRow(title: $0.iata, count: $0.count) })
+                countedList(String(localized: "Airlines"), passport.airlines.prefix(passportListLimit).map {
+                    CountedRow(title: airlineDisplayName(name: $0.name, carrier: $0.carrier) ?? $0.carrier, count: $0.count, carrier: $0.carrier, showsTile: true)
+                })
+                countedList(String(localized: "Planes"), passport.aircraft.prefix(passportListLimit).map { CountedRow(title: $0.model, count: $0.count) })
+                section(String(localized: "Carbon footprint")) {
+                    Text(String(localized: "About \(passport.co2Kg.formatted()) kg CO₂"))
+                        .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                        .monospacedDigit()
+                    Text(String(localized: "Estimate for one economy seat, from the distance flown. Real emissions depend on the plane, the cabin and how full the flight was."))
+                        .font(FlyFont.sans(13, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                // Year in the air: the current year's card, as before.
+                if passport.year == today.year, let card = passport.yearInReviewCard(today: today) {
+                    shareSection(card)
+                }
             }
+            LogbookSection(legs: logbookLegs, remove: removeLeg)
         }
-        .navigationTitle(String(localized: "Passport"))
         .sheet(item: $shareItem) { item in
             ImageActivitySheet(image: item.image, text: item.text).ignoresSafeArea()
         }
         .alert(String(localized: "Couldn't share the card. Try again."), isPresented: $shareFailed) {
             Button(String(localized: "OK"), role: .cancel) {}
         }
-        .task {
-            if store == nil {
-                store = PassportStore(model: PassportModel(source: shell.passport, clock: shell.clock, tab: initialTab))
-            }
-            await store?.load()
-            await loadLogbook()
-        }
-    }
-
-    private func loadLogbook() async {
-        // Offline or not configured: keep what is on screen.
-        if case .ok(let book) = await shell.calendarImport.logbook.myLogbook() { logbookLegs = book.legs }
-    }
-
-    /// "Remove from Passport": deletes the leg, then reloads both the passport and the logbook.
-    private func removeLeg(_ leg: LogbookLeg, store: PassportStore) async {
-        if case .ok(true) = await shell.calendarImport.logbook.deleteLeg(id: leg.id) {
-            logbookMessage = String(localized: "Removed from your Passport")
-            logbookLegs.removeAll { $0.id == leg.id }
-            await store.refresh()
-            await loadLogbook()
-        } else {
-            logbookMessage = String(localized: "Couldn't remove it. Try again.")
-        }
     }
 
     @ViewBuilder
-    private func content(_ store: PassportStore) -> some View {
-        let state = store.state
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Picker(String(localized: "Passport view"), selection: Binding(
-                    get: { state.tab },
-                    set: { tab in Task { await store.select(tab) } }
-                )) {
-                    Text(overviewTabTitle(state)).tag(PassportTab.overview)
-                    Text(String(localized: "\(String(state.currentYear)) in review")).tag(PassportTab.year)
+    private var highlights: some View {
+        let showsBlock = shell.p3.crewMode && passport.blockMinutes > 0
+        let hasAny = showsBlock || passport.longest != nil || passport.topRoute != nil || passport.delay.onTimePct != nil
+            || passport.delay.worst != nil
+        if hasAny {
+            section(String(localized: "Highlights")) {
+                // P3 B12: crew count block hours (off-block to on-block).
+                if showsBlock {
+                    highlightRow(String(localized: "Gate-to-gate hours"), String(localized: "\(blockHours(minutes: passport.blockMinutes)) h"))
                 }
-                .pickerStyle(.segmented)
-
-                if let passport = state.passport {
-                    passportBody(passport, state: state)
-                } else if state.isLoading {
-                    ProgressView(String(localized: "Loading your passport…")).frame(maxWidth: .infinity)
-                } else if let problem = state.problem {
-                    problemView(problem, store: store)
+                if let longest = passport.longest {
+                    // A calendar flight without a number shows the route only (calendar import v2).
+                    highlightRow(String(localized: "Longest flight"), "\(longest.routeLabel) · \(longest.distanceKm.formatted()) km")
                 }
-                LogbookSection(legs: logbookLegs) { leg in Task { await removeLeg(leg, store: store) } }
-                if let logbookMessage {
-                    Text(logbookMessage)
-                        .font(FlyFont.sans(14, relativeTo: .subheadline))
-                        .foregroundStyle(FlyColor.muted)
+                if let route = passport.topRoute {
+                    highlightRow(String(localized: "Most flown route"), String(localized: "\(route.dep) → \(route.arr), \(route.count) times"))
                 }
-            }
-            .padding(20)
-        }
-        .refreshable {
-            await store.refresh()
-            await loadLogbook()
-        }
-    }
-
-    private func overviewTabTitle(_ state: PassportState) -> String {
-        if state.passport.map({ $0.scope == .all }) == true || shell.pro.state.isPro {
-            return String(localized: "All time")
-        }
-        return String(localized: "Last 12 months")
-    }
-
-    @ViewBuilder
-    private func passportBody(_ passport: Passport, state: PassportState) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(heading(passport))
-                .font(FlyFont.text(.largeTitle, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
-            if let first = passport.firstFlightDate {
-                Text(String(localized: "First flight \(FlightTimeFormat.fullDate(first))"))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-                    .foregroundStyle(FlyColor.muted)
-            }
-        }
-        if let problem = state.problem {
-            Text(problemText(problem)).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
-        }
-        if passport.isEmpty {
-            Text(passport.scope == .year
-                 ? String(localized: "Nothing flown in \(String(passport.year)) yet. Flights you track show up here once they take off.")
-                 : String(localized: "Flights you track show up here once they take off."))
-                .font(FlyFont.sans(16, relativeTo: .body))
-            // One clear next step on the empty Passport (docs/UI_FRIENDLY_PASS.md 6.2).
-            Button(String(localized: "Add flight")) { shell.path.append(Route.add(AddFlightPrefill())) }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .foregroundStyle(FlyColor.paper)
-                .hitTarget()
-        } else {
-            statsGrid(passport)
-            if let laps = passport.earthLaps {
-                Text(String(localized: "That's \(laps.formatted(.number.precision(.fractionLength(1)))) times around the Earth"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                    .foregroundStyle(FlyColor.accent)
-            }
-            MonthChart(bars: state.bars)
-            highlights(passport)
-            countedList(String(localized: "Airports"), passport.airports.prefix(passportListLimit).map { ($0.iata, $0.count) })
-            countedList(String(localized: "Airlines"), passport.airlines.prefix(passportListLimit).map { ($0.name ?? $0.carrier, $0.count) })
-            countedList(String(localized: "Planes"), passport.aircraft.prefix(passportListLimit).map { ($0.model, $0.count) })
-            if !passport.countries.isEmpty {
-                section(String(localized: "Countries")) {
-                    Text(passport.countries.map(countryName).joined(separator: " · "))
-                        .font(FlyFont.sans(15, relativeTo: .body))
+                if let onTime = passport.delay.onTimePct {
+                    highlightRow(String(localized: "Departed on time"), "\(onTime)%")
                 }
-            }
-            section(String(localized: "Carbon footprint")) {
-                Text(String(localized: "About \(passport.co2Kg.formatted()) kg CO₂"))
-                    .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                    .monospacedDigit()
-                Text(String(localized: "Estimate for one economy seat, from the distance flown. Real emissions depend on the plane, the cabin and how full the flight was."))
-                    .font(FlyFont.sans(13, relativeTo: .footnote))
-                    .foregroundStyle(FlyColor.muted)
-            }
-            if let card = state.shareCard {
-                shareSection(card)
-            }
-        }
-        // P3 B12: crew mode hides the Pro upsell.
-        if passport.proLimited && !shell.p3.crewMode {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(String(localized: "Your full history is in Pro"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                Text(String(localized: "Free shows your last 12 months and this year's review. Airbourne Pro counts every flight you have ever tracked."))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-                Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
-                    .hitTarget()
-            }
-            .flyCard()
-        }
-    }
-
-    private func heading(_ passport: Passport) -> String {
-        switch passport.scope {
-        case .all: String(localized: "Your passport")
-        case .last12: String(localized: "Your last 12 months")
-        case .year: String(localized: "\(String(passport.year)) in the air")
-        }
-    }
-
-    private func statsGrid(_ passport: Passport) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 14) {
-            ForEach(passport.statTiles, id: \.kind) { tile in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tile.value.formatted())
-                        .numeralFont(32)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(statLabel(tile.kind))
-                        .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                        .foregroundStyle(FlyColor.muted)
+                // No departure-based "Time lost to delays" row here (docs/AIR_TIME_SPEC.md 4.4): the Air Time delay card
+                // shows the arrival-based figure under that label, and two numbers with one name would not agree.
+                if let worst = passport.delay.worst {
+                    highlightRow(String(localized: "Longest delay"), "\(worst.carrier) \(worst.number) · \(durationText(minutes: worst.depDelayMin))")
                 }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func highlights(_ passport: Passport) -> some View {
-        section(String(localized: "Highlights")) {
-            // P3 B12: crew count block hours (off-block to on-block).
-            if shell.p3.crewMode && passport.blockMinutes > 0 {
-                highlightRow(String(localized: "Gate-to-gate hours"), String(localized: "\(blockHours(minutes: passport.blockMinutes)) h"))
-            }
-            if let longest = passport.longest {
-                // A calendar leg without a number shows the route only (calendar import v2).
-                highlightRow(String(localized: "Longest flight"), "\(longest.routeLabel) · \(longest.distanceKm.formatted()) km")
-            }
-            if let route = passport.topRoute {
-                highlightRow(String(localized: "Most flown route"), String(localized: "\(route.dep) → \(route.arr), \(route.count) times"))
-            }
-            if let onTime = passport.delay.onTimePct {
-                highlightRow(String(localized: "Departed on time"), "\(onTime)%")
-            }
-            if passport.delay.totalMin > 0 {
-                highlightRow(String(localized: "Time lost to delays"), durationText(minutes: passport.delay.totalMin))
-            }
-            if let worst = passport.delay.worst {
-                highlightRow(String(localized: "Longest delay"), "\(worst.carrier) \(worst.number) · \(durationText(minutes: worst.depDelayMin))")
             }
         }
     }
@@ -229,12 +91,23 @@ struct PassportScreen: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// One row of a counted list; airlines carry their monogram tile.
+    private struct CountedRow {
+        var title: String
+        var count: Int
+        var carrier: String? = nil
+        var showsTile = false
+    }
+
     @ViewBuilder
-    private func countedList(_ title: String, _ items: [(String, Int)]) -> some View {
+    private func countedList(_ title: String, _ items: [CountedRow]) -> some View {
         if !items.isEmpty {
             section(title) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    highlightRow(item.0, String(localized: "\(item.1)×"))
+                    HStack(spacing: 10) {
+                        if item.showsTile { AirlineMonogramTile(carrier: item.carrier, size: 28) }
+                        highlightRow(item.title, String(localized: "\(item.count)×"))
+                    }
                 }
             }
         }
@@ -242,16 +115,15 @@ struct PassportScreen: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .accessibilityAddTraits(.isHeader)
+            FlyCaption(text: title)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .flyCard()
     }
 
     private func shareSection(_ card: YearInReviewCardModel) -> some View {
-        section(card.scope == .year ? String(localized: "Year in review") : String(localized: "Share your passport")) {
+        section(String(localized: "Year in the air")) {
             ScaledShareCard(model: card, palette: palette)
                 .frame(maxWidth: shareCardSize.width)
                 .clipShape(.rect(cornerRadius: 14))
@@ -265,8 +137,7 @@ struct PassportScreen: View {
             Button {
                 share(card)
             } label: {
-                Label(card.scope == .year ? String(localized: "Share my year") : String(localized: "Share my passport"),
-                      systemImage: "square.and.arrow.up")
+                Label(String(localized: "Share my year"), systemImage: "square.and.arrow.up")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
@@ -281,24 +152,6 @@ struct PassportScreen: View {
             return
         }
         shareItem = ShareImageItem(image: image, text: shareText(card))
-    }
-
-    private func problemView(_ problem: PassportProblem, store: PassportStore) -> some View {
-        FlyStateView(
-            title: String(localized: "Couldn't load your passport"),
-            message: problemText(problem),
-            systemImage: problem == .offline ? "wifi.slash" : "exclamationmark.triangle",
-            actionTitle: String(localized: "Try again"),
-            action: { Task { await store.refresh() } }
-        )
-    }
-
-    private func problemText(_ problem: PassportProblem) -> String {
-        switch problem {
-        case .offline: FlyStateText.offline
-        case .notConfigured: String(localized: "Backend not configured.")
-        case .failed: FlyStateText.error
-        }
     }
 }
 
@@ -438,7 +291,7 @@ struct ShareCardView: View {
     private var caption: String {
         switch model.scope {
         case .year: String(localized: "Year in review")
-        case .all: String(localized: "Passport")
+        case .all: String(localized: "Air Time")
         case .last12: String(localized: "Last 12 months")
         }
     }
@@ -446,7 +299,7 @@ struct ShareCardView: View {
     private var titleHead: String {
         switch model.scope {
         case .year: String(model.year)
-        case .all: String(localized: "My passport")
+        case .all: String(localized: "My Air Time")
         case .last12: String(localized: "My year")
         }
     }
@@ -525,24 +378,18 @@ func renderShareCard(_ model: YearInReviewCardModel, palette: CardPalette) -> UI
     return renderer.uiImage
 }
 
+/// "My Air Time on Airbourne: 53 flights, 196,901 km." (docs/AIR_TIME_SPEC.md 2.9), for every Air Time share image.
+func airTimeShareText(flights: Int, distanceKm: Int) -> String {
+    String(localized: "My Air Time on Airbourne: \(flights.formatted()) flights, \(distanceKm.formatted()) km.")
+}
+
 private func shareText(_ model: YearInReviewCardModel) -> String {
     let flights = model.flights.formatted()
     let km = model.distanceKm.formatted()
     switch model.scope {
     case .year: return String(localized: "My \(String(model.year)) in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
-    case .all: return String(localized: "My Airbourne passport: \(flights) flights, \(km) km.")
+    case .all: return airTimeShareText(flights: model.flights, distanceKm: model.distanceKm)
     case .last12: return String(localized: "My last 12 months in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
-    }
-}
-
-private func statLabel(_ kind: StatKind) -> String {
-    switch kind {
-    case .flights: String(localized: "Flights")
-    case .distanceKm: String(localized: "Km flown")
-    case .hours: String(localized: "Hours in the sky")
-    case .airports: String(localized: "Airports")
-    case .countries: String(localized: "Countries")
-    case .airlines: String(localized: "Airlines")
     }
 }
 
@@ -570,18 +417,18 @@ private func monthName(_ month: YearMonth) -> String {
     calendarDate(month).formatted(.dateTime.month(.wide).year())
 }
 
-private func countryName(_ code: String) -> String {
+func countryName(_ code: String) -> String {
     Locale.current.localizedString(forRegionCode: code) ?? code
 }
 
-private struct ShareImageItem: Identifiable {
+struct ShareImageItem: Identifiable {
     let id = UUID()
     let image: UIImage
     let text: String
 }
 
 /// The system share sheet with the card image and a line of text.
-private struct ImageActivitySheet: UIViewControllerRepresentable {
+struct ImageActivitySheet: UIViewControllerRepresentable {
     let image: UIImage
     let text: String
 
@@ -590,19 +437,4 @@ private struct ImageActivitySheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-@MainActor
-@Observable
-final class PassportStore {
-    var state: PassportState
-    let model: PassportModel
-    init(model: PassportModel) {
-        self.model = model
-        state = model.state
-        model.onChange = { [weak self] in self?.state = $0 }
-    }
-    func load() async { await model.load(); state = model.state }
-    func refresh() async { await model.refresh(); state = model.state }
-    func select(_ tab: PassportTab) async { await model.select(tab); state = model.state }
 }

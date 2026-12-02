@@ -124,6 +124,10 @@ final class AppShell: ObservableObject {
     let checkinRules: LiveCheckinRules
     let airportHealth: LiveAirportHealth
     let passport: LivePassport
+    // Air Time (docs/AIR_TIME_SPEC.md): one store for the tab, the Flight log, the Route map and the Delay report.
+    let pastFlights: LivePastFlights
+    let airTimeStore: AirTimeStore
+    let displayNames: LiveDisplayName
     let alertPrefs: LiveAlertPrefs
     let receipts: PushReceipts
     // P2 wave 2 (docs/P2_WAVE2_CONTRACTS.md).
@@ -148,7 +152,41 @@ final class AppShell: ObservableObject {
     private var crewModeChanges: AnyCancellable?
 
     @Published var session: SessionState = .loading
-    @Published var path = NavigationPath()
+    /// The selected tab (docs/AIR_TIME_SPEC.md 1.2). Each tab has its own navigation stack.
+    @Published var tab: AppTab = .flights
+    @Published var flightsPath = NavigationPath()
+    @Published var friendsPath = NavigationPath()
+    @Published var airTimePath = NavigationPath()
+    /// The stack of the Search button's Add flight screen.
+    @Published var searchPath = NavigationPath()
+    /// Bumped when the Search tab is left after a flight was opened, so the next Search starts with a fresh Add flight.
+    @Published var searchSession = 0
+    /// The profile's display name, for the avatar on every tab. Nil when none is set.
+    @Published var displayName: String?
+
+    /// False: the Search button selects its own tab, whose root is Add flight (the fallback of section 1.2).
+    /// True: the Search button is never selected and pushes Add flight on the current tab's stack instead.
+    static let searchPushesAddFlight = false
+
+    /// The navigation stack of the tab on screen: every `shell.path.append(...)` pushes where the user is looking.
+    var path: NavigationPath {
+        get {
+            switch tab {
+            case .flights: return flightsPath
+            case .friends: return friendsPath
+            case .airTime: return airTimePath
+            case .search: return searchPath
+            }
+        }
+        set {
+            switch tab {
+            case .flights: flightsPath = newValue
+            case .friends: friendsPath = newValue
+            case .airTime: airTimePath = newValue
+            case .search: searchPath = newValue
+            }
+        }
+    }
     /// Bumped when Gmail suggestions change outside the Gmail screen (background check, Not now, wipe), so the
     /// Found in Gmail card reloads.
     @Published var gmailRevision = 0
@@ -179,9 +217,14 @@ final class AppShell: ObservableObject {
         sharing = LiveFlightSharing(stack: stack, auth: auth)
         checkinRules = LiveCheckinRules(stack: stack)
         airportHealth = LiveAirportHealth(stack: stack)
-        passport = LivePassport(stack: stack)
+        let passport = LivePassport(stack: stack)
+        self.passport = passport
+        let pastFlights = LivePastFlights(stack: stack)
+        self.pastFlights = pastFlights
+        airTimeStore = AirTimeStore(model: AirTimeModel(source: passport, pastFlights: pastFlights, clock: clock))
         alertPrefs = LiveAlertPrefs(stack: stack)
         let wave2 = Wave2Backend(stack: stack, auth: auth)
+        displayNames = LiveDisplayName(backend: wave2, profiles: profiles)
         friends = LiveFriends(backend: wave2)
         forwarding = LiveForwarding(backend: wave2)
         calendarFeed = LiveCalendarFeed(backend: wave2)
@@ -205,7 +248,7 @@ final class AppShell: ObservableObject {
             let push = push
             let pro = pro
             let p3 = p3
-            Task {
+            Task { [weak self] in
                 var lastUser = client.auth.currentSession?.user.id
                 for await (_, session) in client.auth.authStateChanges {
                     guard let user = session?.user.id else { lastUser = nil; continue }
@@ -218,6 +261,8 @@ final class AppShell: ObservableObject {
                     await p3.refresh()
                     // RevenueCat follows the Supabase user (contract: logIn(userId) after every sign-in).
                     await pro.identifyAndReload()
+                    // Air Time and the avatar's name belong to the new user.
+                    await self?.userChanged()
                 }
             }
         }
@@ -249,6 +294,9 @@ final class AppShell: ObservableObject {
             self?.p3.clear()
             // Calendar import v2 section 6.1: the auto-pickup store belongs to the previous user.
             self?.calendarImport.clear()
+            // Air Time numbers and the avatar belong to the previous user too.
+            self?.airTimeStore.reset()
+            self?.displayName = nil
         }
         // Screens observe the shell; crew mode and the family's Pro live in `p3`.
         p3Changes = p3.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
@@ -304,6 +352,8 @@ final class AppShell: ObservableObject {
         }
         _ = await auth.ensureSignedIn()
         session = await auth.session()
+        // The avatar shows the cached name at once; the refresh below corrects it.
+        await reloadDisplayName()
         push.start()
         if let token = await push.currentToken() {
             await DeviceRegistrar.register(token: token, client: stack.client)
@@ -311,6 +361,7 @@ final class AppShell: ObservableObject {
         if session != .notConfigured {
             _ = await flights.refresh()
             _ = await profiles.refresh()
+            await reloadDisplayName()
             await p3.refresh()
         }
         await pro.identifyAndReload()
@@ -319,12 +370,81 @@ final class AppShell: ObservableObject {
             // A launch from the share sheet, like a link: the first-run tour waits for the next plain launch.
             openedFromLink = true
             self.shared.offer(shared)
+            showFlights()
             path.append(Route.importTicket)
         }
     }
 
+    // MARK: tabs
+
+    /// The tab bar asked for `next`. Tapping the tab on screen pops its stack to the root.
+    func selectTab(_ next: AppTab) {
+        if next == .search && Self.searchPushesAddFlight {
+            if tab == .search { tab = .flights }
+            path.append(Route.add(AddFlightPrefill()))
+            return
+        }
+        if next == tab {
+            if !path.isEmpty { path = NavigationPath() }
+            return
+        }
+        tab = next
+    }
+
+    /// "Back to my flights": the My flights tab at its root.
+    func showFlights() {
+        leaveSearchTab()
+        if tab != .flights { tab = .flights }
+        if !flightsPath.isEmpty { flightsPath = NavigationPath() }
+    }
+
+    /// "See my Air Time": the Air Time tab at its root.
+    func openAirTime() {
+        // Flights were probably just added (calendar import): the kept numbers are out of date.
+        airTimeStore.invalidate()
+        leaveSearchTab()
+        if tab != .airTime { tab = .airTime }
+        if !airTimePath.isEmpty { airTimePath = NavigationPath() }
+    }
+
+    /// "Manage friends": the Friends tab at its root (invites, codes, the friends list, Compare Air Time).
+    func showFriends() {
+        leaveSearchTab()
+        if tab != .friends { tab = .friends }
+        if !friendsPath.isEmpty { friendsPath = NavigationPath() }
+    }
+
+    /// Leaving the Search tab clears its stack and starts a fresh Add flight for next time.
+    private func leaveSearchTab() {
+        guard tab == .search else { return }
+        searchPath = NavigationPath()
+        searchSession += 1
+        tab = .flights
+    }
+
+    /// Another account signed in: drop what belonged to the previous one and read the new profile.
+    func userChanged() async {
+        airTimeStore.reset()
+        _ = await profiles.refresh()
+        await reloadDisplayName()
+    }
+
+    /// Reads the display name from the cached profile (after a profile refresh or a save).
+    func reloadDisplayName() async {
+        let name = await profiles.profile()?.displayName.map { cleanDisplayName($0) }
+        displayName = name?.isEmpty == false ? name : nil
+    }
+
     func open(_ url: URL) {
         openedFromLink = true
+        // A TripIt answer for the Imports page that is on screen (on whichever tab) is read there: stay on it.
+        if parseTripItCallback(url) != nil && p4.settingsVisible {
+            p4.pendingTripItCallback = url
+            return
+        }
+        // Every other link opens on the My flights tab, on top of whatever is there.
+        leaveSearchTab()
+        tab = .flights
         // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))
@@ -341,10 +461,8 @@ final class AppShell: ObservableObject {
         if parseTripItCallback(url) != nil {
             p4.pendingTripItCallback = url
             // The TripIt rows live in Settings → Imports & calendar.
-            if !p4.settingsVisible {
-                path.append(Route.settings)
-                path.append(SettingsPage.imports)
-            }
+            path.append(Route.settings)
+            path.append(SettingsPage.imports)
             return
         }
         // airbourne://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).
@@ -364,6 +482,9 @@ final class AppShell: ObservableObject {
 
     /// Opens a flight's detail. `zoomFrom` names the card it zooms out of (`flightZoomSource`); nil is a plain push.
     func openFlight(_ id: String, zoomFrom sourceID: String? = nil) {
+        // From the Search tab (a flight was just tracked or opened from Add flight) the detail opens on My flights.
+        // From any other tab it pushes where it was opened: a friend's flight stays on Friends, a log row on Air Time.
+        leaveSearchTab()
         path.append(sourceID.map { Route.detailFromCard(id, sourceID: $0) } ?? Route.detail(id))
         Task { _ = await flights.applyServerSync(flightId: id, compactFlightJSON: nil) }
     }
@@ -382,6 +503,8 @@ final class AppShell: ObservableObject {
                 return
             }
             guard let prefill = GmailNotice.trackPrefill(await gmailStore.get(id)) else { return }
+            leaveSearchTab()
+            tab = .flights
             path.append(Route.add(prefill))
         }
     }
@@ -453,6 +576,11 @@ enum Route: Hashable {
     case myGifts
     /// P4 section 3: the paywall on its Gift Pro tab.
     case giftPro
+    // Air Time (docs/AIR_TIME_SPEC.md): pushed from the Air Time tab and the profile menu.
+    case flightLog
+    case routeMap
+    case delayReport
+    case editProfile
 }
 
 struct RootView: View {
@@ -461,58 +589,39 @@ struct RootView: View {
     /// Shared by the flight cards and the detail screen for the zoom push.
     @Namespace private var flightZoom
 
+    /// The tab bar's selection goes through the shell, so a tap on the tab on screen pops its stack to the root.
+    private var selection: Binding<AppTab> {
+        Binding(get: { shell.tab }, set: { shell.selectTab($0) })
+    }
+
     var body: some View {
-        NavigationStack(path: $shell.path) {
-            FlightsScreen(shell: shell)
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .add(let prefill):
-                        AddFlightScreen(shell: shell, prefill: prefill)
-                    case .detail(let id):
-                        DetailScreen(shell: shell, flightId: id)
-                    case .detailFromCard(let id, let sourceID):
-                        DetailScreen(shell: shell, flightId: id)
-                            .flightZoomDestination(sourceID: sourceID, in: flightZoom)
-                    case .settings:
-                        SettingsScreen(shell: shell)
-                    case .importTicket:
-                        ImportScreen(shell: shell)
-                    case .scanBoardingPass:
-                        ScanScreen(shell: shell)
-                    case .gmailImport:
-                        GmailImportScreen(shell: shell)
-                    case .paywall:
-                        PaywallScreen(shell: shell)
-                    case .passport:
-                        PassportScreen(shell: shell)
-                    case .friends:
-                        FriendsScreen(shell: shell)
-                    case .acceptInvite(let code):
-                        AcceptInviteScreen(shell: shell, prefill: code)
-                    case .forwarding:
-                        ForwardingScreen(shell: shell)
-                    case .connections:
-                        ConnectionsScreen(shell: shell)
-                    case .airportTrends(let iata):
-                        AirportTrendsScreen(shell: shell, iata: iata)
-                    case .calendarImport:
-                        CalendarImportScreen(shell: shell)
-                    case .friendCompare(let id, let name):
-                        FriendCompareScreen(shell: shell, friendId: id, friendName: name)
-                    case .family(let code):
-                        FamilyScreen(shell: shell, prefillCode: code)
-                    case .radar(let target):
-                        RadarScreen(shell: shell, target: target)
-                    case .terminalMap(let request):
-                        TerminalMapScreen(shell: shell, request: request)
-                    case .redeemGift(let code):
-                        RedeemGiftScreen(shell: shell, prefill: code)
-                    case .myGifts:
-                        MyGiftsScreen(shell: shell)
-                    case .giftPro:
-                        PaywallScreen(shell: shell, initialTab: .gift)
-                    }
+        // The system draws the floating bar and the separate round search button (docs/AIR_TIME_SPEC.md 1.2).
+        TabView(selection: selection) {
+            Tab(String(localized: "My flights"), systemImage: "airplane.departure", value: AppTab.flights) {
+                NavigationStack(path: $shell.flightsPath) {
+                    FlightsScreen(shell: shell)
+                        .appDestinations(shell: shell, flightZoom: flightZoom)
                 }
+            }
+            Tab(String(localized: "Friends"), systemImage: "person.2", value: AppTab.friends) {
+                NavigationStack(path: $shell.friendsPath) {
+                    FriendsScreen(shell: shell, isTabRoot: true)
+                        .appDestinations(shell: shell, flightZoom: flightZoom)
+                }
+            }
+            Tab(String(localized: "Air Time"), systemImage: "globe", value: AppTab.airTime) {
+                NavigationStack(path: $shell.airTimePath) {
+                    AirTimeScreen(shell: shell)
+                        .appDestinations(shell: shell, flightZoom: flightZoom)
+                }
+            }
+            Tab(value: AppTab.search, role: .search) {
+                NavigationStack(path: $shell.searchPath) {
+                    AddFlightScreen(shell: shell, prefill: AddFlightPrefill())
+                        .id(shell.searchSession)
+                        .appDestinations(shell: shell, flightZoom: flightZoom)
+                }
+            }
         }
         .environment(\.flightZoomNamespace, flightZoom)
         .tint(FlyColor.primary)

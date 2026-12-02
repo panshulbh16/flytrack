@@ -21,6 +21,13 @@ class FakeTravelApi : TravelApi {
     /** Thrown only by the update call. */
     var updateFailure: BackendException? = null
 
+    /** Answer of `my_past_flights`; the arguments are what the app sent. */
+    var pastFlightsAnswer: (year: Int?, sort: String, query: String?, limit: Int, offset: Int) -> JsonObject =
+        { _, _, _, _, _ -> JsonObject(emptyMap()) }
+
+    /** Thrown only by `my_past_flights`. */
+    var pastFlightsFailure: BackendException? = null
+
     val calls = mutableListOf<String>()
     val patches = mutableListOf<JsonObject>()
 
@@ -56,6 +63,13 @@ class FakeTravelApi : TravelApi {
             quietTz = str("quiet_tz") ?: row.quietTz,
         )
         return prefsRow
+    }
+
+    override suspend fun myPastFlights(year: Int?, sort: String, query: String?, limit: Int, offset: Int): JsonObject {
+        calls += "myPastFlights($year, $sort, $query, $limit, $offset)"
+        failure?.let { throw it }
+        pastFlightsFailure?.let { throw it }
+        return pastFlightsAnswer(year, sort, query, limit, offset)
     }
 
     override suspend fun trackingQuota(): JsonObject {

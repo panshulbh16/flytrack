@@ -33,10 +33,18 @@ data class FriendFlightUiModel(
     val card: FlightCardUiModel,
 )
 
-/** The section is hidden while [flights] is empty: errors stay silent, it is an extra on the flights screen. */
-data class FriendsFlightsUiState(val flights: List<FriendFlightUiModel> = emptyList())
+/** How far the first load of the Friends tab got. A later failed refresh keeps the list and stays [LOADED]. */
+enum class FriendsFlightsLoad { LOADING, LOADED, OFFLINE, NOT_CONFIGURED, FAILED }
 
-/** Friends' flights for the flights screen. Refreshed when the screen resumes and on pull-to-refresh. */
+/** The Friends tab's list: friends' flights, earliest departure first. */
+data class FriendsFlightsUiState(
+    val flights: List<FriendFlightUiModel> = emptyList(),
+    val load: FriendsFlightsLoad = FriendsFlightsLoad.LOADED,
+    /** True while a pull-to-refresh is running. */
+    val refreshing: Boolean = false,
+)
+
+/** Friends' flights for the Friends tab. Refreshed when the tab resumes and on pull-to-refresh. */
 @HiltViewModel
 class FriendsFlightsViewModel @Inject constructor(
     private val repository: FriendsRepository,
@@ -44,18 +52,37 @@ class FriendsFlightsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val loaded = MutableStateFlow<List<FriendFlight>>(emptyList())
+    private val load = MutableStateFlow(FriendsFlightsLoad.LOADING)
+    private val pulling = MutableStateFlow(false)
     private var refreshing = false
 
-    val uiState: StateFlow<FriendsFlightsUiState> = combine(loaded, ticks()) { flights, now ->
-        FriendsFlightsUiState(friendFlightCards(flights, now))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendsFlightsUiState())
+    val uiState: StateFlow<FriendsFlightsUiState> = combine(loaded, load, pulling, ticks()) { flights, load, pulling, now ->
+        FriendsFlightsUiState(friendFlightCards(flights, now), load, pulling)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FriendsFlightsUiState(load = FriendsFlightsLoad.LOADING))
 
-    fun refresh() {
+    /** @param pull true for a pull-to-refresh or "Try again": the indicator shows while it runs */
+    fun refresh(pull: Boolean = false) {
         if (refreshing) return
         refreshing = true
+        // "Try again" after a failed first load shows the loading state again.
+        if (pull && load.value != FriendsFlightsLoad.LOADED) load.value = FriendsFlightsLoad.LOADING
+        pulling.value = pull && load.value == FriendsFlightsLoad.LOADED
         viewModelScope.launch {
-            // Offline or failing: keep what is on screen.
-            repository.friendsFlights().valueOrNull()?.let { loaded.value = it }
+            when (val result = repository.friendsFlights()) {
+                is RemoteResult.Ok -> {
+                    loaded.value = result.value
+                    load.value = FriendsFlightsLoad.LOADED
+                }
+                // Offline or failing after a first answer: keep what is on screen.
+                else -> if (load.value != FriendsFlightsLoad.LOADED) {
+                    load.value = when (result) {
+                        RemoteResult.Offline -> FriendsFlightsLoad.OFFLINE
+                        RemoteResult.NotConfigured -> FriendsFlightsLoad.NOT_CONFIGURED
+                        else -> FriendsFlightsLoad.FAILED
+                    }
+                }
+            }
+            pulling.value = false
             refreshing = false
         }
     }

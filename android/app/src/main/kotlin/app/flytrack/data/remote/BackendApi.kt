@@ -50,6 +50,12 @@ interface BackendApi {
     /** The `profiles` row of [userId] (RLS only ever returns the caller's own). */
     suspend fun profile(userId: String): ProfileDto?
 
+    /**
+     * Sets the caller's own `profiles.display_name` ([name] null clears it; the column is updatable by its
+     * owner). Returns the row after the update, null when no row matched.
+     */
+    suspend fun updateDisplayName(userId: String, name: String?): ProfileDto?
+
     /** `register_device` RPC. Returns the device row's id. */
     suspend fun registerDevice(params: RegisterDeviceParams): String
 

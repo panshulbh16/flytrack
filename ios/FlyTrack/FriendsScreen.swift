@@ -18,6 +18,9 @@ func inviteMessage(code: String) -> String {
 
 struct FriendsScreen: View {
     @ObservedObject var shell: AppShell
+    /// True as the root of the Friends tab (docs/AIR_TIME_SPEC.md 1.5): it carries the profile button. False when
+    /// pushed (`Route.friends`).
+    var isTabRoot = false
     @State private var store: FriendsStore?
     @State private var flights: FriendsFlightsStore?
     @State private var shareText: ShareText?
@@ -34,6 +37,13 @@ struct FriendsScreen: View {
             }
         }
         .navigationTitle(String(localized: "Friends"))
+        .toolbar {
+            if isTabRoot {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ProfileMenuButton(shell: shell)
+                }
+            }
+        }
         .sheet(item: $shareText) { item in TextShareSheet(text: item.text).ignoresSafeArea() }
         .confirmationDialog(
             String(localized: "Remove \(friendDisplayName(removing?.displayName))?"),
@@ -81,21 +91,83 @@ struct FriendsScreen: View {
                 }
                 .listRowBackground(FlyColor.paperRaised)
             }
+            // Friends' flights come first: the tab is about where friends are flying.
+            flightsSection(store, flights)
             inviteSection(store)
-            if !flights.state.rows.isEmpty {
-                Section(String(localized: "Friends' flights")) {
-                    ForEach(flights.state.rows, id: \.self) { row in
-                        FriendFlightRowView(row: row) { shell.openFlight(row.card.flightId) }
-                    }
-                }
-                .listRowBackground(FlyColor.paperRaised)
-            }
             friendsSection(store)
         }
         .scrollContentBackground(.hidden)
         .refreshable {
             await store.load()
             await flights.load()
+        }
+    }
+
+    /// Friends' flights, or what to do when there are none (docs/AIR_TIME_SPEC.md 1.5).
+    @ViewBuilder
+    private func flightsSection(_ store: FriendsStore, _ flights: FriendsFlightsStore) -> some View {
+        if !flights.state.rows.isEmpty {
+            Section(String(localized: "Friends' flights")) {
+                ForEach(flights.state.rows, id: \.self) { row in
+                    FriendFlightRowView(row: row) { shell.openFlight(row.card.flightId) }
+                }
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        } else if flights.state.load == .loading {
+            Section {
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text(String(localized: "Loading your friends…"))
+                        .font(FlyFont.text(.subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        } else if flights.state.load == .offline || flights.state.load == .failed {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(localized: "Couldn't load your friends"))
+                        .font(FlyFont.text(.headline, weight: .semibold))
+                    Text(flights.state.load == .offline ? FlyStateText.offline : FlyStateText.error)
+                        .font(FlyFont.text(.subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                Button(String(localized: "Try again")) {
+                    Task {
+                        await store.load()
+                        await flights.load()
+                    }
+                }
+                .hitTarget()
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        } else if flights.state.load == .loaded {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(String(localized: "See where your friends are flying"))
+                        .font(FlyFont.text(.title3, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(String(localized: "Add a friend on Airbourne to see their flights here."))
+                        .font(FlyFont.text(.subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                .padding(.vertical, 4)
+                Button {
+                    Task { await store.invite(.shareSheet) }
+                } label: {
+                    Label(String(localized: "Add friend"), systemImage: "plus")
+                        .font(FlyFont.text(.headline, weight: .semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(FlyColor.primary)
+                .foregroundStyle(FlyColor.paper)
+                Button(String(localized: "Enter a friend's code")) { shell.path.append(Route.acceptInvite(nil)) }
+                    .hitTarget()
+            }
+            .listRowBackground(FlyColor.paperRaised)
         }
     }
 
@@ -221,7 +293,7 @@ private struct FriendRowView: View {
                 .disabled(busy)
                 .hitTarget()
             Button(action: compare) {
-                Label(String(localized: "Compare Passports"), systemImage: "globe.asia.australia").hitTarget()
+                Label(String(localized: "Compare Air Time"), systemImage: "globe.asia.australia").hitTarget()
             }
             .buttonStyle(.borderless)
         }

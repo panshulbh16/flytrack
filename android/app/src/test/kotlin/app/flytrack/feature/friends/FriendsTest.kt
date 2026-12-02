@@ -274,6 +274,28 @@ class FriendsTest {
         api.answers["friends_flights"] = BackendException.Network(java.io.IOException())
         vm.refresh()
         assertEquals(1, vm.uiState.value.flights.size)
+        assertEquals("a later failure keeps the list", FriendsFlightsLoad.LOADED, vm.uiState.first { !it.refreshing }.load)
+    }
+
+    // The friends' flights section moved from the My flights list to the Friends tab: its states are the tab's.
+    @Test fun friendsTabSaysWhyTheFirstLoadFailedAndRecovers() = runTest {
+        val api = FakeWave2Api().apply { answers["friends_flights"] = BackendException.Network(java.io.IOException()) }
+        val vm = FriendsFlightsViewModel(SupabaseFriendsRepository(caller(api)), app.flytrack.testing.FakeClock(Instant.parse("2026-11-25T13:30:00Z")))
+        assertEquals("nothing loaded yet", FriendsFlightsLoad.LOADING, vm.uiState.value.load)
+        vm.refresh()
+        assertEquals(FriendsFlightsLoad.OFFLINE, vm.uiState.first { it.load != FriendsFlightsLoad.LOADING }.load)
+        api.answers["friends_flights"] = Json.parseToJsonElement(FRIENDS_FLIGHTS)
+        vm.refresh(pull = true)
+        val loaded = vm.uiState.first { it.load == FriendsFlightsLoad.LOADED }
+        assertEquals(1, loaded.flights.size)
+    }
+
+    @Test fun friendsTabWithNoFlightsIsLoadedAndEmpty() = runTest {
+        val api = FakeWave2Api().apply { answers["friends_flights"] = Json.parseToJsonElement("[]") }
+        val vm = FriendsFlightsViewModel(SupabaseFriendsRepository(caller(api)), app.flytrack.testing.FakeClock(Instant.parse("2026-11-25T13:30:00Z")))
+        vm.refresh()
+        val state = vm.uiState.first { it.load == FriendsFlightsLoad.LOADED }
+        assertTrue(state.flights.isEmpty())
     }
 
     @Test fun shareSwitchRevertsOnFailure() = runTest {

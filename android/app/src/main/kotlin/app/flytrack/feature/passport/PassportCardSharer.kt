@@ -24,10 +24,13 @@ fun cardFileAuthority(context: Context): String = "${context.packageName}.filepr
  * Writes [bitmap] as a PNG in the cache and returns a content Uri other apps can read once granted.
  * Null when the file could not be written. The previous card is overwritten (one file per year).
  */
-suspend fun writeCardPng(context: Context, bitmap: Bitmap, year: Int): Uri? = withContext(Dispatchers.IO) {
+suspend fun writeCardPng(context: Context, bitmap: Bitmap, year: Int): Uri? = writeSharePng(context, bitmap, "airbourne-$year-in-review.png")
+
+/** Writes [bitmap] as [fileName] in the shared-cards cache folder; a file of that name is overwritten. */
+suspend fun writeSharePng(context: Context, bitmap: Bitmap, fileName: String): Uri? = withContext(Dispatchers.IO) {
     try {
         val dir = File(context.cacheDir, CARD_DIR).apply { mkdirs() }
-        val file = File(dir, "airbourne-$year-in-review.png")
+        val file = File(dir, fileName)
         // A hardware bitmap (from a GraphicsLayer) has no CPU pixels to compress.
         val software = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
         file.outputStream().use { out ->
