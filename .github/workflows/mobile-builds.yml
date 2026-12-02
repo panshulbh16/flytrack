@@ -1,0 +1,35 @@
+name: Mobile builds
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and build Android
+        working-directory: android
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Swift core
+        working-directory: ios/FlyTrackCore
+        run: swift test
+      - name: Generate and build the app for simulator
+        working-directory: ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project FlyTrack.xcodeproj -scheme FlyTrack -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
