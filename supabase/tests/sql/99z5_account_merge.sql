@@ -22,7 +22,7 @@ update public.profiles set trial_used = false, plan = 'free', pro_until = null
 update public.profiles set plan = 'pro', pro_until = null, trial_used = true, display_name = 'Guest Example',
        inbox_token = 'guestbxz46', calendar_token = 'Gg46Gg46Gg46Gg46Gg46Gg46Gg46Gg46'
  where id = '00000000-0000-0000-0000-0000000046a1';
-update public.profiles set inbox_token = 'targetbx46' where id = '00000000-0000-0000-0000-0000000046b1';
+update public.profiles set inbox_token = 'targetbx46', trial_used = true where id = '00000000-0000-0000-0000-0000000046b1'; -- no trial flight
 
 insert into public.flights (id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, status, sched_dep, sched_arr)
 values ('46464646-0000-0000-0000-000000000001', '6E', '4601', current_date + 2, 'DEL', 'BOM', 'scheduled',
@@ -128,7 +128,7 @@ begin
   -- a guest row whose JWT says not anonymous (minted after a link) is refused as well
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000046a3","is_anonymous":false}', false);
   assert public.test_z5_err('select public.begin_guest_merge()') like '%not_a_guest%', 'JWT claim counts';
-  perform set_config('request.jwt.claims', '', false);
+  perform set_config('request.jwt.claims', '{}', false);
   assert public.test_z5_err('select public.begin_guest_merge()') like '%not_authenticated%';
   -- the service functions and the tables are closed to the apps
   assert public.test_z5_err($q$select public.merge_guest_into_account('x', '00000000-0000-0000-0000-0000000046b1')$q$) = 'denied';
@@ -139,7 +139,7 @@ begin
   assert public.test_z5_err('select count(*) from public.account_merges') = 'denied';
 end $$;
 reset role;
-select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claims', '{}', false);
 set role anon;
 do $$
 begin
@@ -335,7 +335,7 @@ select set_config('z5.g5', public.begin_guest_merge() ->> 'ticket', false);
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000046a6","is_anonymous":true}', false);
 select set_config('z5.g6', public.begin_guest_merge()::text, false);
 reset role;
-select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claims', '{}', false);
 do $$
 declare b jsonb := current_setting('z5.g6')::jsonb;
 begin
@@ -373,6 +373,19 @@ do $$
 begin
   assert public.test_z5_err(format('select public.merge_guest_into_account(%L, %L)', current_setting('z5.g3'),
     '00000000-0000-0000-0000-0000000046e1')) like '%guest_not_anonymous%', 'identity linked';
+end $$;
+rollback;
+-- and a target flagged anonymous but with a linked identity is a saved account (whether GoTrue flips the flag
+-- on a link must not matter)
+begin;
+create table auth.identities (user_id uuid, provider text);
+insert into auth.identities values ('00000000-0000-0000-0000-0000000046a4', 'google');
+set local role service_role;
+do $$
+declare r jsonb;
+begin
+  r := public.merge_guest_into_account(current_setting('z5.g3'), '00000000-0000-0000-0000-0000000046a4');
+  assert r ->> 'status' = 'data_moved' and r ->> 'guest_id' = '00000000-0000-0000-0000-0000000046a3', format('linked target: %s', r);
 end $$;
 rollback;
 
@@ -442,7 +455,7 @@ end $$;
 -- ---------- cleanup ----------
 drop function public.test_z5_plan(int, text, interval, text, interval);
 drop function public.test_z5_err(text);
-select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claims', '{}', false);
 delete from public.account_merges;
 delete from public.guest_merge_tickets;
 delete from public.account_deletions;

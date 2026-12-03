@@ -1,9 +1,13 @@
 package app.flytrack.feature.settings
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import app.flytrack.feature.account.SaveAccountHost
+import app.flytrack.feature.account.SaveAccountViewModel
+import app.flytrack.feature.account.pendingMergeVisible
+import app.flytrack.feature.account.rememberContinueWithGoogle
+import app.flytrack.feature.account.signOutAllowed
 import app.flytrack.feature.billing.ui.LocalCrewMode
 import app.flytrack.feature.billing.ui.LocalProState
 import app.flytrack.feature.calendarimport.CalendarImportStore
@@ -43,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +87,6 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.launch
 
 /**
  * Entry point of Settings. [page] null = the short top level (profile, six subcategories, version); otherwise one
@@ -96,9 +98,13 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val entryPoint = remember(context) { EntryPointAccessors.fromApplication(context.applicationContext, SettingsEntryPoint::class.java) }
-    val requester = remember(entryPoint) { entryPoint.googleSignIn() }
-    val activity = context as? Activity
-    val scope = rememberCoroutineScope()
+    // Save your account (accounts spec A.8): the same shared machine as the card on My flights.
+    val save: SaveAccountViewModel = hiltViewModel()
+    val saveState by save.state.collectAsStateWithLifecycle()
+    val pendingMerge by save.pendingMerge.collectAsStateWithLifecycle()
+    val continueWithGoogle = rememberContinueWithGoogle(save)
+    val snackbars = remember { SnackbarHostState() }
+    SaveAccountHost(save, sheetRequested = false, onSheetClosed = {}, snackbars = snackbars)
     val navigator = LocalAppNavigator.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshHealth() }
 
@@ -119,12 +125,12 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
     SettingsScreen(
         state = state,
         onBack = onBack,
-        onLinkGoogle = {
-            if (viewModel.beginGoogleLink() && activity != null) {
-                scope.launch { viewModel.onGoogleAttempt(requester.request(activity)) }
-            }
-        },
-        onSignInWithGoogle = viewModel::signInWithPendingGoogle,
+        onContinueWithGoogle = continueWithGoogle,
+        saveBusy = saveState.isBusy,
+        // Re-checked on every recomposition; a ticket expires after 7 days, so minute precision is plenty.
+        pendingMergeVisible = pendingMergeVisible(pendingMerge, System.currentTimeMillis()),
+        onResumeMerge = save::resumePendingMerge,
+        snackbars = snackbars,
         onSignOut = viewModel::signOut,
         onDeleteAccount = navigator::openDeleteAccount,
         onAlertGroup = viewModel::setAlertGroup,
@@ -173,7 +179,6 @@ private val QUIET_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface SettingsEntryPoint {
-    fun googleSignIn(): GoogleIdTokenRequester
     fun alertPrefs(): AlertPrefsRepository
     fun calendarImportStore(): CalendarImportStore
 }
@@ -182,8 +187,6 @@ interface SettingsEntryPoint {
 fun SettingsScreen(
     state: SettingsUiState,
     onBack: () -> Unit,
-    onLinkGoogle: () -> Unit,
-    onSignInWithGoogle: () -> Unit,
     onSignOut: () -> Unit,
     onAlertGroup: (AlertGroup, Boolean) -> Unit,
     /** Opens the Delete account screen (launch core B.5). */
@@ -215,8 +218,16 @@ fun SettingsScreen(
     privacySection: @Composable () -> Unit = {},
     /** Crew mode, planes near me. */
     travelSection: @Composable () -> Unit = {},
+    /** "Continue with Google" for a guest (Save your account, accounts spec A.8). */
+    onContinueWithGoogle: () -> Unit = {},
+    /** The save or merge flow is running: its buttons are disabled. */
+    saveBusy: Boolean = false,
+    /** A guest merge ticket is waiting: "Bring over flights from this phone". */
+    pendingMergeVisible: Boolean = false,
+    onResumeMerge: () -> Unit = {},
+    /** Shared with the save flow, so its messages show here too. */
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val snackbars = remember { SnackbarHostState() }
     val message = state.message?.let { settingsMessage(it) }
     LaunchedEffect(state.message) {
         val text = message ?: return@LaunchedEffect
@@ -246,7 +257,15 @@ fun SettingsScreen(
                 null -> SettingsTopLevel(state, summary, appearance, onOpenPage)
                 SettingsPageKind.ACCOUNT -> {
                     SettingsGroup(stringResource(R.string.settings_section_account)) {
-                        AccountSection(state, onLinkGoogle, onSignInWithGoogle, onSignOut, onDeleteAccount)
+                        AccountSection(
+                            state = state,
+                            onContinueWithGoogle = onContinueWithGoogle,
+                            saveBusy = saveBusy,
+                            pendingMergeVisible = pendingMergeVisible,
+                            onResumeMerge = onResumeMerge,
+                            onSignOut = onSignOut,
+                            onDeleteAccount = onDeleteAccount,
+                        )
                     }
                     SettingsGroup(null) { proSection() }
                     SettingsGroup(null) { giftSection() }
@@ -326,8 +345,10 @@ private fun AppearancePicker(selected: Appearance, onSelect: (Appearance) -> Uni
 @Composable
 private fun AccountSection(
     state: SettingsUiState,
-    onLinkGoogle: () -> Unit,
-    onSignInWithGoogle: () -> Unit,
+    onContinueWithGoogle: () -> Unit,
+    saveBusy: Boolean,
+    pendingMergeVisible: Boolean,
+    onResumeMerge: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
 ) {
@@ -337,55 +358,60 @@ private fun AccountSection(
         color = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.padding(vertical = 8.dp),
     )
-    val anonymous = state.account is AccountUi.Anonymous || state.account is AccountUi.SignedOut
-    if (anonymous) {
+    val busy = state.linking || saveBusy
+    if (state.account is AccountUi.Anonymous) {
+        Text(
+            text = stringResource(R.string.settings_account_guest_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
         PrimaryButton(
-            text = stringResource(R.string.settings_action_link_google),
-            onClick = onLinkGoogle,
-            enabled = state.googleConfigured && !state.linking,
-            loading = state.linking,
+            text = stringResource(R.string.save_continue_google),
+            onClick = onContinueWithGoogle,
+            enabled = state.googleConfigured && !busy,
+            loading = saveBusy,
             modifier = Modifier.fillMaxWidth(),
         )
         if (!state.googleConfigured) {
             Text(
-                text = stringResource(R.string.settings_google_not_configured),
+                text = stringResource(R.string.save_not_configured),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
-    if (state.message == SettingsMessage.GoogleInUse && state.pendingGoogleToken != null) {
-        Text(
-            text = stringResource(R.string.settings_google_in_use),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+    if (pendingMergeVisible && (state.account is AccountUi.Anonymous || signOutAllowed(state.account))) {
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
-            text = stringResource(R.string.settings_action_sign_in_google),
-            onClick = onSignInWithGoogle,
-            enabled = !state.linking,
+            text = stringResource(R.string.merge_pending_row),
+            onClick = onResumeMerge,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.account is AccountUi.Google || state.account is AccountUi.Anonymous) {
-        // A guest who signs out loses their flights, so this always asks first.
+    if (state.account is AccountUi.Anonymous) {
+        Text(
+            text = stringResource(R.string.settings_guest_no_sign_out),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+    }
+    if (signOutAllowed(state.account)) {
         var confirmSignOut by rememberSaveable { mutableStateOf(false) }
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
             text = stringResource(R.string.settings_action_sign_out),
             onClick = { confirmSignOut = true },
-            enabled = !state.linking,
+            enabled = !busy,
             modifier = Modifier.fillMaxWidth(),
         )
         if (confirmSignOut) {
             DestructiveConfirmDialog(
                 title = stringResource(R.string.settings_sign_out_confirm_title),
-                message = stringResource(
-                    if (state.account is AccountUi.Google) R.string.settings_sign_out_confirm_google else R.string.settings_sign_out_confirm_guest,
-                ),
+                message = stringResource(R.string.settings_sign_out_confirm_linked),
                 confirmLabel = stringResource(R.string.settings_action_sign_out),
                 onConfirm = {
                     confirmSignOut = false
@@ -394,33 +420,33 @@ private fun AccountSection(
                 onDismiss = { confirmSignOut = false },
             )
         }
-        // The last row of the section. Guests and signed-in accounts alike; never without a backend
-        // (the account is then NotConfigured and this block is not drawn).
-        if (showsDeleteAccount(state.account)) {
-            accountIdOf(state.account)?.let { id ->
-                Spacer(Modifier.height(8.dp))
-                SelectionContainer {
-                    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-                        Text(
-                            text = stringResource(R.string.settings_account_id),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        Text(
-                            text = id,
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+    }
+    // The last row of the section. Guests and signed-in accounts alike; never without a backend
+    // (the account is then NotConfigured and this block is not drawn).
+    if (showsDeleteAccount(state.account)) {
+        accountIdOf(state.account)?.let { id ->
+            Spacer(Modifier.height(8.dp))
+            SelectionContainer {
+                Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                    Text(
+                        text = stringResource(R.string.settings_account_id),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = id,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            TextButton(
-                onClick = onDeleteAccount,
-                enabled = !state.linking,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
-            ) { Text(stringResource(R.string.settings_delete_account)) }
         }
+        TextButton(
+            onClick = onDeleteAccount,
+            enabled = !busy,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+        ) { Text(stringResource(R.string.settings_delete_account)) }
     }
 }
 
@@ -603,7 +629,8 @@ internal fun accountText(account: AccountUi): String = when (account) {
     AccountUi.Loading -> stringResource(R.string.settings_account_loading)
     AccountUi.NotConfigured -> stringResource(R.string.settings_account_not_configured)
     AccountUi.SignedOut -> stringResource(R.string.settings_account_signed_out)
-    is AccountUi.Anonymous -> stringResource(R.string.settings_account_anonymous)
+    is AccountUi.Anonymous -> stringResource(R.string.settings_account_guest)
+    is AccountUi.SignedInOther -> stringResource(R.string.settings_account_linked_other)
     is AccountUi.Google -> account.email?.let { stringResource(R.string.settings_account_google_email, it) }
         ?: stringResource(R.string.settings_account_google)
 }
@@ -644,10 +671,6 @@ private fun channelText(health: ChannelHealth): String = stringResource(
 
 @Composable
 private fun settingsMessage(message: SettingsMessage): String? = when (message) {
-    SettingsMessage.NoGoogleCredential -> stringResource(R.string.settings_google_no_credential)
-    SettingsMessage.GoogleNotConfigured -> stringResource(R.string.settings_google_not_configured)
-    SettingsMessage.GoogleInUse -> null
-    SettingsMessage.Linked -> stringResource(R.string.settings_google_linked)
     SettingsMessage.Offline -> stringResource(R.string.settings_offline)
     SettingsMessage.Failed -> stringResource(R.string.settings_failed)
     SettingsMessage.SignedOut -> stringResource(R.string.settings_signed_out)

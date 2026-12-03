@@ -8,6 +8,7 @@ import app.flytrack.testing.TestData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
@@ -111,7 +112,7 @@ class AuthRepositoryImplTest {
             assertEquals(SessionState.SignedIn("anon-1", isAnonymous = true, email = null), awaitItem())
 
             repo.linkGoogle("id-token")
-            assertEquals(SessionState.SignedIn("anon-1", isAnonymous = false, email = "user@example.com"), awaitItem())
+            assertEquals(SessionState.SignedIn("anon-1", isAnonymous = false, email = "user@example.com", providers = setOf("google")), awaitItem())
         }
     }
 
@@ -155,6 +156,22 @@ class AuthRepositoryImplTest {
 
         gateway.googleAccountInUse = true
         assertEquals(AuthResult.IdentityInUse, repo.linkGoogle("id-token"))
+    }
+
+    @Test
+    fun `the session carries the identity providers and a server without manual linking is not configured`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        val repo = repo(gateway)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.session.collect {} }
+        runCurrent()
+        assertEquals(emptySet<String>(), (repo.session.value as SessionState.SignedIn).providers)
+
+        assertEquals(AuthResult.Success, repo.linkGoogle("id-token"))
+        runCurrent()
+        assertEquals(setOf("google"), (repo.session.value as SessionState.SignedIn).providers)
+
+        val off = FakeAuthGateway().signedIn().apply { manualLinkingDisabled = true }
+        assertEquals(AuthResult.NotConfigured, repo(off).linkGoogle("id-token"))
     }
 
     @Test

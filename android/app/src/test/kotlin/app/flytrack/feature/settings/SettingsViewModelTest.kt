@@ -67,37 +67,58 @@ class SettingsViewModelTest {
     )
 
     @Test
-    fun `link is refused when google is not configured and a cancel is quiet`() = runTest {
-        val vm = viewModel(google = false)
-        assertFalse(vm.beginGoogleLink())
-        vm.uiState.value.let { assertEquals(SettingsMessage.GoogleNotConfigured, it.message) }
+    fun `a guest cannot sign out and a saved account can`() = runTest {
+        val pending = app.flytrack.feature.account.InMemoryPendingMergeStore(
+            app.flytrack.feature.account.PendingMerge("t".repeat(43), Long.MAX_VALUE, flights = 1, hasData = true),
+        )
+        val vm = SettingsViewModel(
+            auth = auth,
+            profiles = FakeProfileRepository(),
+            settings = settings,
+            defaultAlerts = MemoryAlerts(),
+            healthSource = health,
+            push = push,
+            config = BackendConfig("https://example.supabase.co", "anon", "web"),
+            clock = FakeClock(),
+            gmailConnection = gmailConnection,
+            gmailWork = gmailWork,
+            version = version,
+            pendingMerges = pending,
+        )
+        assertTrue(vm.uiState.value.account is AccountUi.Anonymous)
+        vm.signOut()
+        assertEquals("a guest would lose every flight", 0, auth.signOutCalls)
+        assertEquals("nothing happened, so the ticket is untouched", 0, pending.clears)
 
-        val ready = viewModel()
-        assertTrue(ready.beginGoogleLink())
-        ready.onGoogleAttempt(GoogleSignInAttempt.Cancelled)
-        assertFalse(ready.uiState.value.linking)
-        assertNull(ready.uiState.value.message)
-
-        ready.beginGoogleLink()
-        ready.onGoogleAttempt(GoogleSignInAttempt.NoCredential)
-        assertEquals(SettingsMessage.NoGoogleCredential, ready.uiState.value.message)
+        auth.setSession(app.flytrack.data.repo.SessionState.SignedIn(TestData.USER_ID, isAnonymous = false, email = "a@b.c", providers = setOf("google")))
+        assertEquals(AccountUi.Google("a@b.c", TestData.USER_ID), vm.uiState.value.account)
+        vm.signOut()
+        assertEquals(1, auth.signOutCalls)
+        assertEquals("a pending merge ticket goes with the sign-out", 1, pending.clears)
+        assertEquals(SettingsMessage.SignedOut, vm.uiState.value.message)
     }
 
     @Test
-    fun `a google token is linked and an account already in use is held`() = runTest {
-        val vm = viewModel()
-        vm.onGoogleAttempt(GoogleSignInAttempt.Token("id-token"))
-        assertEquals(listOf("id-token"), auth.linkedIdTokens)
-        assertEquals(SettingsMessage.Linked, vm.uiState.value.message)
-
-        auth.nextResult = AuthResult.IdentityInUse
-        vm.onGoogleAttempt(GoogleSignInAttempt.Token("other-token"))
-        assertEquals(SettingsMessage.GoogleInUse, vm.uiState.value.message)
-        assertEquals("other-token", vm.uiState.value.pendingGoogleToken)
+    fun `an anonymous session with a Google identity counts as saved and an Apple-only one says Signed in`() {
+        assertEquals(
+            AccountUi.Google(null, "u"),
+            accountUiOf(app.flytrack.data.repo.SessionState.SignedIn("u", isAnonymous = true, email = null, providers = setOf("google"))),
+        )
+        assertEquals(
+            AccountUi.SignedInOther("u"),
+            accountUiOf(app.flytrack.data.repo.SessionState.SignedIn("u", isAnonymous = false, email = null, providers = setOf("apple"))),
+        )
+        assertEquals(
+            AccountUi.Anonymous("u"),
+            accountUiOf(app.flytrack.data.repo.SessionState.SignedIn("u", isAnonymous = true, email = null, providers = emptySet())),
+        )
+        assertTrue(showsDeleteAccount(AccountUi.SignedInOther("u")))
+        assertEquals("u", accountIdOf(AccountUi.SignedInOther("u")))
     }
 
     @Test
     fun `sign out unregisters the device before the session changes`() = runTest {
+        auth.setSession(app.flytrack.data.repo.SessionState.SignedIn(TestData.USER_ID, isAnonymous = false, email = null, providers = setOf("google")))
         settings.setLastDeviceRegistration(DeviceRegistration("token-a", TestData.USER_ID))
         val order = mutableListOf<String>()
         val orderingDevices = object : app.flytrack.data.repo.DeviceRepository by devices {
@@ -128,19 +149,6 @@ class SettingsViewModelTest {
         vm.signOut()
         assertEquals(listOf("unregister", "signOut"), order)
         assertEquals(SettingsMessage.SignedOut, vm.uiState.value.message)
-    }
-
-    @Test
-    fun `switching to a google account in use keeps the device on this account`() = runTest {
-        settings.setLastDeviceRegistration(DeviceRegistration("token-a", TestData.USER_ID))
-        val vm = viewModel()
-        auth.nextResult = AuthResult.IdentityInUse
-        vm.onGoogleAttempt(GoogleSignInAttempt.Token("other-token"))
-
-        auth.nextResult = AuthResult.Failed("network")
-        vm.signInWithPendingGoogle()
-        assertEquals(SettingsMessage.Failed, vm.uiState.value.message)
-        assertEquals(emptyList<String>(), devices.unregisteredTokens)
     }
 
     @Test

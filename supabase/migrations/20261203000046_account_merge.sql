@@ -413,7 +413,6 @@ declare
   v_hash   text := public.merge_ticket_hash(p_guest_token);
   v_merge  public.account_merges;
   v_ticket public.guest_merge_tickets;
-  v_anon   boolean;
   v_result jsonb;
 begin
   if p_guest_token is null or p_guest_token !~ '^[A-Za-z0-9_-]{43}$' then
@@ -435,8 +434,10 @@ begin
   end if;
 
   if v_ticket.guest_id = p_target then raise exception 'same_account' using errcode = 'P0001'; end if;
-  select u.is_anonymous into v_anon from auth.users u where u.id = p_target;
-  if not found or coalesce(v_anon, false) then raise exception 'target_is_guest' using errcode = 'P0001'; end if;
+  -- the target must be a saved account: not anonymous, or anonymous with a linked identity (spec A.2)
+  if not exists (select 1 from auth.users u where u.id = p_target) or public.merge_user_is_guest(p_target) then
+    raise exception 'target_is_guest' using errcode = 'P0001';
+  end if;
   if not public.merge_user_is_guest(v_ticket.guest_id) then
     raise exception 'guest_not_anonymous' using errcode = 'P0001';
   end if;
