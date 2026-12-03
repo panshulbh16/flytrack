@@ -13,6 +13,7 @@ class NoopBilling @Inject constructor() : BillingGateway {
     override suspend fun loadOffer(): OfferResult = OfferResult.NotAvailable
     override suspend fun purchase(host: PurchaseHost, plan: PlanKind): PurchaseOutcome = PurchaseOutcome.NotAvailable
     override suspend fun restore(): RestoreOutcome = RestoreOutcome.NotAvailable
+    override suspend fun syncPurchases() = Unit
 }
 
 /** The RevenueCat public SDK key baked into the build (`BuildConfig.REVENUECAT_ANDROID_KEY`). */

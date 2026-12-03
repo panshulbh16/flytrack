@@ -18,8 +18,16 @@ import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** The signed-in user, reduced to what the app needs. */
-data class RemoteSession(val userId: String, val isAnonymous: Boolean, val email: String?)
+/**
+ * The signed-in user, reduced to what the app needs.
+ * @property providers the user's identity providers as GoTrue names them (`google`, `apple`, ...); empty for a guest.
+ */
+data class RemoteSession(
+    val userId: String,
+    val isAnonymous: Boolean,
+    val email: String?,
+    val providers: Set<String> = emptySet(),
+)
 
 sealed interface RemoteAuthState {
     /** The stored session is still being loaded. */
@@ -79,6 +87,9 @@ interface AuthGateway {
     companion object {
         /** [BackendException.Http.code] when the Google account is already linked to another user. */
         const val CODE_IDENTITY_ALREADY_EXISTS = "identity_already_exists"
+
+        /** [BackendException.Http.code] when the server has manual identity linking switched off. */
+        const val CODE_MANUAL_LINKING_DISABLED = "manual_linking_disabled"
     }
 }
 
@@ -174,7 +185,12 @@ class SupabaseAuthGateway(
     }
 
     private fun UserInfo?.toRemoteSession(): RemoteSession? = this?.let {
-        RemoteSession(userId = it.id, isAnonymous = it.isAnonymous == true, email = it.email?.takeIf(String::isNotBlank))
+        RemoteSession(
+            userId = it.id,
+            isAnonymous = it.isAnonymous == true,
+            email = it.email?.takeIf(String::isNotBlank),
+            providers = it.identities?.map { identity -> identity.provider }.orEmpty().toSet(),
+        )
     }
 
     private fun auth(): Auth = provider.client?.auth ?: throw BackendException.NotConfigured()

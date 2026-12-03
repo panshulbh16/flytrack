@@ -154,7 +154,7 @@ class AuthRepositoryImplTest {
         assertEquals(0, localDataWipes)
 
         gateway.googleAccountInUse = true
-        assertEquals(AuthResult.GoogleAccountInUse, repo.linkGoogle("id-token"))
+        assertEquals(AuthResult.IdentityInUse, repo.linkGoogle("id-token"))
     }
 
     @Test

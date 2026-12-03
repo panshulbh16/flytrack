@@ -90,7 +90,7 @@ class SettingsViewModelTest {
         assertEquals(listOf("id-token"), auth.linkedIdTokens)
         assertEquals(SettingsMessage.Linked, vm.uiState.value.message)
 
-        auth.nextResult = AuthResult.GoogleAccountInUse
+        auth.nextResult = AuthResult.IdentityInUse
         vm.onGoogleAttempt(GoogleSignInAttempt.Token("other-token"))
         assertEquals(SettingsMessage.GoogleInUse, vm.uiState.value.message)
         assertEquals("other-token", vm.uiState.value.pendingGoogleToken)
@@ -134,7 +134,7 @@ class SettingsViewModelTest {
     fun `switching to a google account in use keeps the device on this account`() = runTest {
         settings.setLastDeviceRegistration(DeviceRegistration("token-a", TestData.USER_ID))
         val vm = viewModel()
-        auth.nextResult = AuthResult.GoogleAccountInUse
+        auth.nextResult = AuthResult.IdentityInUse
         vm.onGoogleAttempt(GoogleSignInAttempt.Token("other-token"))
 
         auth.nextResult = AuthResult.Failed("network")

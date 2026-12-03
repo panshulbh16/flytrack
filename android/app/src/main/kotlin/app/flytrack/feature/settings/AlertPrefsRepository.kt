@@ -110,7 +110,7 @@ class SupabaseAlertPrefsRepository @Inject constructor(
 
     /** The signed-in user id, or the result to return instead. */
     private suspend fun signedIn(): Signed = when (val signedIn = auth.ensureSignedIn()) {
-        AuthResult.Success, AuthResult.GoogleAccountInUse ->
+        AuthResult.Success, AuthResult.IdentityInUse ->
             auth.currentUserId?.let { Signed.User(it) } ?: Signed.Not(AlertPrefsResult.Failed("no user id after sign-in"))
         AuthResult.NotConfigured -> Signed.Not(AlertPrefsResult.NotConfigured)
         AuthResult.Offline -> Signed.Not(AlertPrefsResult.Offline)
