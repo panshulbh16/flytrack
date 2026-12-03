@@ -450,13 +450,15 @@ class SaveAccountTest {
     @Test
     fun `Credential Manager cancelled by the UI going away does not leave the machine authorizing`() = runTest {
         assertTrue(machine.begin())
+        var reported: GoogleSignInAttempt? = null
         val job = launch(UnconfinedTestDispatcher(testScheduler)) {
-            requestGoogleAttempt({ kotlinx.coroutines.awaitCancellation() }) { attempt ->
-                launch { machine.onAttempt(attempt) }
-            }
+            requestGoogleAttempt({ kotlinx.coroutines.awaitCancellation() }) { reported = it }
         }
         job.cancel()
         runCurrent()
+        assertEquals(GoogleSignInAttempt.Cancelled, reported)
+        // The app reports into the application scope (SaveAccountController.onAttempt), which outlives the screen.
+        machine.onAttempt(reported!!)
         assertEquals(SaveAccountPhase.Idle, phase)
         assertTrue("the next tap works", machine.begin())
     }

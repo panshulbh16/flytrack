@@ -308,8 +308,10 @@ struct SettingsPageScreen: View {
                     .confirmationDialog(String(localized: "Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
                         Button(String(localized: "Sign out"), role: .destructive) {
                             Task {
-                                shell.saveAccount.forgetPendingMerge()
+                                // SettingsModel.signOut() forgets the merge ticket once the phone is off the account;
+                                // the shared save store re-reads it.
                                 await store.signOut()
+                                shell.saveAccount.reload()
                                 await shell.saveAccount.refreshAccount()
                                 await gmail?.refresh()
                             }
@@ -320,7 +322,12 @@ struct SettingsPageScreen: View {
                         case .guestLosesFlights:
                             Text(String(localized: "Guests can't sign out: your flights stay only on this account. Save it first."))
                         case .linkedKeepsFlights:
-                            Text(String(localized: "Your flights stay in your account. Sign in again to see them."))
+                            if pendingMergeVisible(store: shell.saveAccount.state.pendingMerge, now: shell.clock.now()) {
+                                // The guest's flights are reachable only through the waiting merge ticket.
+                                Text(String(localized: "Your flights stay in your account. Sign in again to see them. Flights from this phone that you haven't brought over yet will be lost."))
+                            } else {
+                                Text(String(localized: "Your flights stay in your account. Sign in again to see them."))
+                            }
                         }
                     }
             }

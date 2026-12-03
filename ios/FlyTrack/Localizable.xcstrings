@@ -7519,6 +7519,17 @@
         }
       }
     },
+    "Your flights stay in your account. Sign in again to see them. Flights from this phone that you haven't brought over yet will be lost." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your flights stay in your account. Sign in again to see them. Flights from this phone that you haven't brought over yet will be lost."
+          }
+        }
+      }
+    },
     "Signing out…" : {
       "extractionState" : "manual",
       "localizations" : {

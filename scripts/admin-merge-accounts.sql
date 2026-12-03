@@ -8,9 +8,13 @@
 --   psql "<connection string>" -v from=<OLD account id> -v into=<NEW account id> -f scripts/admin-merge-accounts.sql
 -- The account ids are the "Account ID" lines in the app (Settings → Account & plan).
 --
--- The script stops before COMMIT. Read what it printed; type COMMIT; to keep the merge or ROLLBACK; to undo it.
+-- The script runs everything inside one transaction, prints the accounts before and after, then ASKS: type
+-- yes (and Enter) to COMMIT, anything else rolls back. (psql -f ends the session at the end of the file, and an
+-- open transaction is then rolled back, so the question is asked by the script itself.)
 -- After COMMIT:
---   1. Supabase Dashboard → Authentication → Users → find the OLD account id → … → Delete user.
+--   1. Check once more that the OLD account now has 0 flights (the "after" table). Only then:
+--      Supabase Dashboard → Authentication → Users → find the OLD account id → … → Delete user.
+--      (Swapped ids would have moved everything INTO the old account: deleting it would then lose it all.)
 --   2. Back in psql or the SQL editor:  select public.user_rows_remaining('<OLD account id>');  must print {}.
 --   3. Reopen the app on the phone that uses the NEW account: flights and Pro are back.
 \set ON_ERROR_STOP on
@@ -47,7 +51,23 @@ select u.id, u.is_anonymous, p.plan, p.pro_until,
  where u.id in (:'from'::uuid, :'into'::uuid)
  order by (u.id = :'into'::uuid), u.id::text collate "C";
 
+-- the usual team switch moves an OLDER account into the NEWER install: say so loudly when it is the other way
+select coalesce((select created_at from auth.users where id = :'into'::uuid)
+     < (select created_at from auth.users where id = :'from'::uuid), false) as into_is_older \gset
+\if :into_is_older
+  \echo ''
+  \echo '!! WARNING: the account that KEEPS everything (into) is OLDER than the one that is emptied (from).'
+  \echo '!! For a signing-team switch that means the ids are probably SWAPPED. Answer no unless you are sure.'
+\endif
+
 \echo ''
-\echo 'Type COMMIT; to keep this merge, or ROLLBACK; to undo it.'
-\echo 'After COMMIT: delete the OLD user in Dashboard → Authentication → Users, then run'
-\echo '  select public.user_rows_remaining(''<OLD account id>'');   -- must print {}'
+\prompt 'Keep this merge? Type yes to COMMIT, anything else rolls back: ' answer
+select lower(trim(:'answer')) = 'yes' as do_commit \gset
+\if :do_commit
+  commit;
+  \echo 'Committed. Now delete the OLD user (the one with 0 flights above) in Dashboard → Authentication → Users,'
+  \echo 'then run:  select public.user_rows_remaining(''<OLD account id>'');   -- must print {}'
+\else
+  rollback;
+  \echo 'Rolled back: nothing changed.'
+\endif

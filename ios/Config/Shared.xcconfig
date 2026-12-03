@@ -16,7 +16,7 @@ GMAIL_IMPORT_ENABLED = NO
 GMAIL_IMPORT_ENABLED[config=Debug] = YES
 // Version and build for the app and every extension (docs/ACCOUNTS_RELEASE_SPEC.md B.3). ios/scripts/testflight.sh
 // overrides both on the xcodebuild command line: MARKETING_VERSION from its env or this file, CURRENT_PROJECT_VERSION
-// from BUILD_NUMBER (default: the UTC time as yymmddHHMM, always increasing).
+// from BUILD_NUMBER (default: the UTC time as yymmdd.HHMM, always increasing).
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 // Push: the sandbox APNs environment for Debug builds, production for Release (TestFlight and the App Store).

@@ -470,11 +470,16 @@ final class AppShell: ObservableObject {
     /// A guest was merged into this account (A.3.6): the moved flights, the plan and Air Time are new. When the guest
     /// had store purchases, RevenueCat is asked to sync them to this user (no prompt).
     func refreshAfterMerge(_ summary: MergeSummary) async {
-        if summary.restorePurchases { await billing.syncPurchases() }
+        if summary.restorePurchases {
+            // The auth listener logs RevenueCat in to the new user on its own task; a silent merge can get here first,
+            // and a sync before that would only send the purchases back to the guest. identify is a no-op when done.
+            await pro.identifyAndReload()
+            await billing.syncPurchases()
+        }
         airTimeStore.invalidate()
         await refreshAfterAccountChange()
         await p3.refresh()
-        await pro.reload()
+        await pro.identifyAndReload()
     }
 
     /// Reads the display name from the cached profile (after a profile refresh or a save).

@@ -87,7 +87,7 @@ jobs:
         env:
           DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
           MARKETING_VERSION: ${{ inputs.marketing_version }}
-          # No BUILD_NUMBER: the script uses the UTC time (yymmddHHMM), the same rule as a build from the owner's Mac,
+          # No BUILD_NUMBER: the script uses the UTC time (yymmdd.HHMM), the same rule as a build from the owner's Mac,
           # so CI and local uploads never go backwards.
         run: |
           export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"

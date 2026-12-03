@@ -59,9 +59,10 @@ private final class MergeHooks {
 
 @MainActor
 final class SaveAccountModelTests: XCTestCase {
-    private var auth = FakeAuth()
-    private var merges = FakeMerges()
-    private var store = MemoryPendingMerges()
+    // Set in setUp: a main-actor default value would run in XCTestCase's nonisolated initializer (Swift 6 error).
+    private var auth: FakeAuth!
+    private var merges: FakeMerges!
+    private var store: MemoryPendingMerges!
 
     override func setUp() async throws {
         auth = FakeAuth()

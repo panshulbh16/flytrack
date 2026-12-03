@@ -384,8 +384,14 @@ The free team cannot use Sign in with Apple, but it can use Google sign-in.
    before step 6.
 2. In `ios/Config/Secrets.xcconfig` fill `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`,
    `REVERSED_GOOGLE_CLIENT_ID`, and **keep `DEVELOPMENT_TEAM` = your free personal team**.
-3. Build and run on the phone from Xcode (same team, so the Keychain and your guest session are kept; your flights
-   are still there after the install).
+3. Build and run on the phone from Xcode **from the same code your phone runs today** (the commit before the
+   accounts work, with the same local tweaks you used last time), same free team, so the Keychain and your guest
+   session are kept and your flights are still there after the install. Do **not** build the new accounts code
+   with the free team: it carries the Sign in with Apple entitlement, which a personal team cannot sign, and Xcode
+   stops with a signing error. To get the old code next to the new one:
+   `git log --oneline -- ios/FlyTrack/FlyTrack.entitlements` → take the commit **before** the one that added
+   Sign in with Apple → `git worktree add ../airbourne-free <that commit>` → copy your `ios/Config/Secrets.xcconfig`
+   into `../airbourne-free/ios/Config/` → `cd ../airbourne-free/ios && xcodegen` → open and run.
 4. In the app: **Settings → Account & plan → "Continue with Google"** (on older builds "Link Google account") →
    pick your Google account. The account line should now show your Google email, and the Account ID is
    **unchanged**. If it says the Google account is already used, stop and use Path 2.
@@ -410,21 +416,26 @@ The free team cannot use Sign in with Apple, but it can use Google sign-in.
      psql "<connection string>" -v from=<OLD account id> -v into=<NEW account id> -f scripts/admin-merge-accounts.sql
      ```
 
-     It prints both accounts before and after, then waits: type `COMMIT;` if the "after" shows your flights on
-     the new account, otherwise `ROLLBACK;`.
-   - Or in the Dashboard **SQL editor** (one run; replace both ids):
+     It prints both accounts before and after, then asks "Keep this merge?": type `yes` and Enter if the
+     "after" table shows your flights on the **new** id and 0 on the old one; anything else undoes everything.
+     If it prints "WARNING ... probably SWAPPED", answer `no` and check the two ids.
+   - Or in the Dashboard **SQL editor** (one run, no undo, so double-check the order: OLD first, NEW second):
 
      ```sql
      select public.admin_merge_accounts('<OLD account id>', '<NEW account id>');
      select public.delete_user_data('<OLD account id>', 'support', true);
+     select user_id, count(*) from public.user_flights
+      where user_id in ('<OLD account id>', '<NEW account id>') group by 1;   -- only the NEW id may appear
      ```
 
-5. Dashboard → **Authentication → Users** → search the **old** id → **⋯ → Delete user**.
+5. Only when the check of step 4 shows **0 flights on the old id**: Dashboard → **Authentication → Users** →
+   search the **old** id → **⋯ → Delete user**. (If the ids were swapped, everything now sits on the old id and
+   deleting it would lose it all. In that case stop and run the merge again the right way round first.)
 6. SQL editor: `select public.user_rows_remaining('<OLD account id>');` must print `{}`.
 7. On the phone, pull to refresh My flights (or reopen the app): flights and lifetime Pro are back.
 8. Then save the account right away: **Settings → Account & plan → "Continue with Apple"**.
 
-If anything looks wrong at step 4, `ROLLBACK;` (psql) changes nothing. The merge refuses to move a saved
+If anything looks wrong at step 4, answering anything but `yes` (psql) changes nothing. The merge refuses to move a saved
 (non-guest) account and never lowers a plan.
 
 ---

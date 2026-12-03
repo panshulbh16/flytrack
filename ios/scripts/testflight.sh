@@ -8,7 +8,7 @@
 #   ASC_ISSUER_ID      App Store Connect API issuer id
 #   ASC_KEY_PATH       path to the AuthKey_XXXX.p8 file (never committed)
 # Optional:
-#   BUILD_NUMBER       CFBundleVersion for the app and every extension (default: UTC time as yymmddHHMM)
+#   BUILD_NUMBER       CFBundleVersion for the app and every extension (default: UTC time as yymmdd.HHMM)
 #   MARKETING_VERSION  CFBundleShortVersionString (default: the value in Config/Shared.xcconfig)
 #   UPLOAD=0           archive and export an .ipa into ios/build/export without uploading
 #
@@ -37,7 +37,12 @@ if [ ! -f Config/Secrets.xcconfig ]; then
   exit 2
 fi
 
-BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%y%m%d%H%M)}"
+if [ -z "${BUILD_NUMBER:-}" ]; then
+  # yymmdd.HHMM in UTC (e.g. 261203.2130; 00:05 gives 261204.5): always increasing, and each part stays far below
+  # 2^31 (a single yymmddHHMM number would not). One date call, so the two parts never straddle a minute.
+  stamp="$(date -u +%y%m%d%H%M)"
+  BUILD_NUMBER="${stamp:0:6}.$((10#${stamp:6:4}))"
+fi
 if [ -z "${MARKETING_VERSION:-}" ]; then
   MARKETING_VERSION="$(sed -n 's/^MARKETING_VERSION *= *\([^ ]*\).*$/\1/p' Config/Shared.xcconfig | head -n 1)"
 fi

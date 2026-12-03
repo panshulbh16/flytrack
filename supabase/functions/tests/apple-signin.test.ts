@@ -7,10 +7,12 @@ import {
   appleConfig,
   AppleError,
   appleRevoker,
+  appleSubjectsOf,
   type AppleTokenDeps,
   clientSecret,
   exchangeCode,
   handleAppleToken,
+  idTokenSubject,
   pemToDer,
   providersOf,
   revokeToken,
@@ -308,4 +310,56 @@ Deno.test("appleRevoker: non-Apple user → nothing; not configured → notice; 
   assert(logs.some((l) => l.startsWith("delete-account: Apple identity without a stored token")));
   assertEquals(f.sent.length, 0);
   assertClean(logs);
+});
+
+// ---------- the code must belong to the account's Apple ID ----------
+
+function idToken(sub: string): string {
+  const enc = (v: unknown) => btoa(JSON.stringify(v)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `${enc({ alg: "RS256" })}.${enc({ sub, aud: "com.voylark.airbourne" })}.sig`;
+}
+
+Deno.test("apple: idTokenSubject and appleSubjectsOf", () => {
+  assertEquals(idTokenSubject(idToken("001234.abc.0901")), "001234.abc.0901");
+  for (const bad of [undefined, 5, "", "x", "a.!!!.c", `a.${btoa("{}")}.c`]) assertEquals(idTokenSubject(bad), null);
+  assertEquals(
+    appleSubjectsOf({
+      identities: [
+        { provider: "apple", id: "001234.abc.0901", identity_data: { sub: "001234.abc.0901" } },
+        { provider: "google", id: "1099", identity_data: { sub: "1099" } },
+      ],
+    }),
+    ["001234.abc.0901"],
+  );
+  assertEquals(appleSubjectsOf({ identities: null }), []);
+});
+
+Deno.test("apple-token: a code of another Apple ID → 400 apple_mismatch, its token revoked, nothing stored", async () => {
+  const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken("999999.other.0001") });
+  const t = await tokenDeps({
+    fetch: f.fn,
+    getUser: (jwt) =>
+      Promise.resolve(jwt === JWT ? { id: USER_ID, providers: ["apple"], appleSubjects: ["001234.abc.0901"] } : null),
+  });
+  const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+  assertEquals([res.status, await res.json()], [400, { error: "apple_mismatch" }]);
+  assertEquals(t.stored.length, 0);
+  assertEquals(f.sent.map((s) => s.url), [APPLE_TOKEN_URL, APPLE_REVOKE_URL]);
+  assertEquals(f.sent[1].form.get("token"), REFRESH);
+  assertClean(t.logs);
+});
+
+Deno.test("apple-token: the account's own Apple ID, or an unknown one, is stored", async () => {
+  for (const known of [["001234.abc.0901"], [], undefined]) {
+    const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken("001234.abc.0901") });
+    const t = await tokenDeps({
+      fetch: f.fn,
+      getUser: () => Promise.resolve({ id: USER_ID, providers: ["apple"], appleSubjects: known }),
+    });
+    const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+    assertEquals(res.status, 200, JSON.stringify(known));
+    assertEquals(t.stored.length, 1);
+    assertEquals(f.sent.length, 1);
+    assertClean(t.logs);
+  }
 });

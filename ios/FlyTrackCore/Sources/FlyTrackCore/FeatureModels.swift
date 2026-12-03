@@ -532,7 +532,7 @@ public final class SettingsModel {
     private let push: PushControlling
     private let clock: FlyClock
     private let googleConfigured: Bool
-    /// The merge ticket store (docs/ACCOUNTS_RELEASE_SPEC.md A.3.4): cleared before signing out.
+    /// The merge ticket store (docs/ACCOUNTS_RELEASE_SPEC.md A.3.4): cleared once a sign-out took the phone off the account.
     private let pendingMerges: PendingMergeStore?
 
     public init(
@@ -575,8 +575,13 @@ public final class SettingsModel {
         state.linking = true
         publish()
         await push.beforeSignOut()
-        pendingMerges?.clear()
+        let before = await auth.session()
         let result = await auth.signOut()
+        // A merge ticket belongs to this phone's old guest and means nothing to the next user, so it goes once the
+        // phone is off this account. A sign-out that failed with the phone still on the account keeps it: the guest's
+        // flights can still be brought over from Settings.
+        let after = await auth.session()
+        if result.isSuccess || after != before { pendingMerges?.clear() }
         state.linking = false
         state.message = message(for: result, success: .signedOut)
         await render()

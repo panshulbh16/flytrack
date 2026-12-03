@@ -86,15 +86,20 @@ final class LiveAuthRepository: AuthRepository {
 
     func signOut() async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
+        var failure: AuthResult?
         do {
             try await client.auth.signOut()
-            await wipeUserData()
-            return await ensureSignedIn()
         } catch is URLError {
-            return .offline
+            failure = .offline
         } catch {
-            return .failed(error.localizedDescription)
+            failure = .failed(error.localizedDescription)
         }
+        // supabase-swift 2.55.7 removes the local session BEFORE it calls the server, so an offline or failed server
+        // call still takes the phone off the account. Then the old account's cached flights must go too, or the next
+        // guest would show (and sync) them.
+        if let failure, client.auth.currentSession != nil { return failure }
+        await wipeUserData()
+        return await ensureSignedIn()
     }
 
     /// Account deletion (docs/LAUNCH_CORE_SPEC.md B.5): asks the server whether the stored session can still be

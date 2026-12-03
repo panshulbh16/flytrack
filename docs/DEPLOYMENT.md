@@ -186,7 +186,7 @@ supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-
 | Migration 46 `account_merge` | Tables `guest_merge_tickets`, `account_merges` (service role only). `begin_guest_merge()` (authenticated: the GUEST mints a single-use ticket with its own session, 7 days), `merge_guest_into_account(ticket, target)`, `finish_guest_merge(ticket, target)`, `admin_merge_accounts(from, into)` (service role only), `merge_user_data` (internal). |
 | Migration 47 `apple_tokens` | Table `apple_credentials` (service role only, cascades with the user). |
 | Function `merge-guest` | `verify_jwt = true`. Called by the app as the signed-in account with the ticket; moves the guest's data, deletes the guest, never logs ids. |
-| Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Apple secrets are missing. |
+| Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Apple secrets are missing, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
 | Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account; logs a notice and carries on when the secrets are missing. |
 | `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.voylark.airbourne`; `[functions.merge-guest]`, `[functions.apple-token]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
 
@@ -195,7 +195,7 @@ contents), `APPLE_BUNDLE_ID` (optional, default `com.voylark.airbourne`), `APPLE
 `APPLE_TOKEN_KEY` (`openssl rand -hex 32`, set once, never changed).
 
 Support: to merge two accounts by hand (for example the owner's signing-team switch), run
-`scripts/admin-merge-accounts.sql` with psql (`-v from=<guest id> -v into=<account id>`); it stops before `COMMIT`.
+`scripts/admin-merge-accounts.sql` with psql (`-v from=<guest id> -v into=<account id>`); it asks before it commits (type `yes`; anything else rolls back).
 
 Check after deploy: `select count(*) from public.guest_merge_tickets;` and `select count(*) from public.apple_credentials;`
 both answer 0; then the final checks at the end of the runbook.
