@@ -480,15 +480,19 @@ public enum AccountKind: Equatable, Sendable {
     case notConfigured
     case signedOut
     case anonymous(userId: String)
+    /// Saved with Sign in with Apple. `email` may be an Apple private relay address (see `appleDisplayEmail`).
+    case apple(email: String?)
     case google(email: String?)
 }
 
+/// Messages of Settings → Account & plan that are not part of the save flow (`SaveAccountMessage`).
 public enum SettingsMessage: String, Sendable, Equatable {
-    case noGoogleCredential, googleNotConfigured, googleInUse, linked, offline, failed, signedOut
+    case notConfigured, offline, failed, signedOut
 }
 
 public struct SettingsState: Equatable, Sendable {
     public var account: AccountKind
+    /// Sign-out is running.
     public var linking: Bool
     public var googleConfigured: Bool
     public var alerts: [AlertToggle]
@@ -497,13 +501,11 @@ public struct SettingsState: Equatable, Sendable {
     public var push: PushAvailability
     public var versionName: String
     public var message: SettingsMessage?
-    public var pendingGoogleToken: String?
 
     public init(
         account: AccountKind = .loading, linking: Bool = false, googleConfigured: Bool = false,
         alerts: [AlertToggle] = [], cloudConsent: Bool = false, health: NotificationHealth = .unknown,
-        push: PushAvailability = .checking, versionName: String = "", message: SettingsMessage? = nil,
-        pendingGoogleToken: String? = nil
+        push: PushAvailability = .checking, versionName: String = "", message: SettingsMessage? = nil
     ) {
         self.account = account
         self.linking = linking
@@ -514,7 +516,6 @@ public struct SettingsState: Equatable, Sendable {
         self.push = push
         self.versionName = versionName
         self.message = message
-        self.pendingGoogleToken = pendingGoogleToken
     }
 }
 
@@ -531,11 +532,13 @@ public final class SettingsModel {
     private let push: PushControlling
     private let clock: FlyClock
     private let googleConfigured: Bool
+    /// The merge ticket store (docs/ACCOUNTS_RELEASE_SPEC.md A.3.4): cleared before signing out.
+    private let pendingMerges: PendingMergeStore?
 
     public init(
         auth: AuthRepository, profiles: ProfileRepository, settings: SettingsStore,
         alerts: DefaultAlertPreferences, health: NotificationHealthSource, push: PushControlling,
-        clock: FlyClock, googleConfigured: Bool, versionName: String
+        clock: FlyClock, googleConfigured: Bool, versionName: String, pendingMerges: PendingMergeStore? = nil
     ) {
         self.auth = auth
         self.profiles = profiles
@@ -545,11 +548,17 @@ public final class SettingsModel {
         self.push = push
         self.clock = clock
         self.googleConfigured = googleConfigured
+        self.pendingMerges = pendingMerges
         state = SettingsState(googleConfigured: googleConfigured, versionName: versionName)
     }
 
     public func load() async {
         _ = await profiles.refresh()
+        await render()
+    }
+
+    /// After the save flow changed the account (linked, switched, merged): redraw the account line and the rest.
+    public func reloadAccount() async {
         await render()
     }
 
@@ -559,60 +568,17 @@ public final class SettingsModel {
         publish()
     }
 
-    /// False when Google sign-in is not configured: the caller must not open the Google sheet.
-    public func beginGoogleLink() -> Bool {
-        if !googleConfigured {
-            state.message = .googleNotConfigured
-            publish()
-            return false
-        }
-        if state.linking { return false }
-        state.linking = true
-        state.message = nil
-        publish()
-        return true
-    }
-
-    public func cancelGoogleLink() {
-        state.linking = false
-        publish()
-    }
-
-    public func googleLinkFailed(missingCredential: Bool) {
-        state.linking = false
-        state.message = missingCredential ? .noGoogleCredential : .failed
-        publish()
-    }
-
-    public func linkGoogle(idToken: String) async {
-        let result = await auth.linkGoogle(idToken: idToken, nonce: nil)
-        state.linking = false
-        state.pendingGoogleToken = result == .googleAccountInUse ? idToken : nil
-        state.message = message(for: result, success: .linked)
-        await render()
-    }
-
-    public func signInWithPendingGoogle() async {
-        guard let token = state.pendingGoogleToken else { return }
-        state.linking = true
-        publish()
-        // No push.beforeSignOut() here: if the switch fails, the phone must stay on this account. If it
-        // succeeds, AppShell sees the new user id and register_device moves the device row.
-        let result = await auth.signInWithGoogle(idToken: token, nonce: nil)
-        state.linking = false
-        state.pendingGoogleToken = nil
-        state.message = message(for: result, success: .linked)
-        await render()
-    }
-
+    /// Only for saved (Apple / Google) accounts: a guest's flights stay only on its account (A.8).
     public func signOut() async {
         if state.linking { return }
+        guard signOutAllowed(state.account) else { return }
         state.linking = true
         publish()
         await push.beforeSignOut()
+        pendingMerges?.clear()
         let result = await auth.signOut()
         state.linking = false
-        state.message = result.isSuccess ? .signedOut : message(for: result, success: .signedOut)
+        state.message = message(for: result, success: .signedOut)
         await render()
     }
 
@@ -634,10 +600,11 @@ public final class SettingsModel {
 
     private func render() async {
         let session = await auth.session()
+        let providers = await auth.linkedProviders()
         let profile = await profiles.profile()
         let consent = await settings.cloudTicketParsingConsent()
         let muted = await alerts.muted()
-        state.account = account(session)
+        state.account = accountKind(session, providers: providers)
         state.googleConfigured = googleConfigured
         state.alerts = alertToggles(muted: muted, isPro: profile?.isPro(now: clock.now()) == true)
         state.cloudConsent = consent
@@ -646,23 +613,12 @@ public final class SettingsModel {
         publish()
     }
 
-    private func account(_ session: SessionState) -> AccountKind {
-        switch session {
-        case .loading: return .loading
-        case .notConfigured: return .notConfigured
-        case .signedOut: return .signedOut
-        case .signedIn(let userId, true, _): return .anonymous(userId: userId)
-        case .signedIn(_, false, let email): return .google(email: email)
-        }
-    }
-
     private func message(for result: AuthResult, success: SettingsMessage) -> SettingsMessage {
         switch result {
         case .success: return success
         case .offline: return .offline
-        case .notConfigured: return .googleNotConfigured
-        case .googleAccountInUse: return .googleInUse
-        case .failed: return .failed
+        case .notConfigured: return .notConfigured
+        case .identityInUse, .failed: return .failed
         }
     }
 

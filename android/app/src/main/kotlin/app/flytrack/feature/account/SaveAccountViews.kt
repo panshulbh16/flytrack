@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -165,14 +167,21 @@ fun SaveAccountHost(
     }
 
     if (!visible) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // While saving or merging the sheet stays put: the answer decides what comes next.
+    val busy by rememberUpdatedState(state.isBusy)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !busy },
+    )
     ModalBottomSheet(
         onDismissRequest = {
-            // Closing the offer is "Not now": the ticket stays for the Settings row.
-            if (phase is SaveAccountPhase.OfferMerge) viewModel.notNow()
-            if (!state.isBusy) {
-                viewModel.messageShown()
-                onSheetClosed()
+            when {
+                // Closing the offer is "Not now": the ticket stays for the Settings row (its message closes the sheet).
+                phase is SaveAccountPhase.OfferMerge -> viewModel.notNow()
+                !state.isBusy -> {
+                    viewModel.messageShown()
+                    onSheetClosed()
+                }
             }
         },
         sheetState = sheetState,

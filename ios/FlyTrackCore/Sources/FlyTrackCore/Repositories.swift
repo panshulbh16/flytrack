@@ -27,8 +27,14 @@ extension FlightRepository {
 public protocol AuthRepository: AnyObject {
     func session() async -> SessionState
     func ensureSignedIn() async -> AuthResult
-    func linkGoogle(idToken: String, nonce: String?) async -> AuthResult
-    func signInWithGoogle(idToken: String, nonce: String?) async -> AuthResult
+    /// Links an Apple or Google identity to the CURRENT user (docs/ACCOUNTS_RELEASE_SPEC.md A.3.3): same user id, so
+    /// flights, Pro and Air Time stay. `.identityInUse` when the identity already belongs to another account. Never
+    /// wipes local data.
+    func link(_ credential: ProviderCredential) async -> AuthResult
+    /// Signs in as the owner of the identity. On success the local user data is wiped (another user's data follows).
+    func signIn(_ credential: ProviderCredential) async -> AuthResult
+    /// The providers of the current session's identities (`apple`, `google`); unknown providers are ignored.
+    func linkedProviders() async -> Set<LinkProvider>
     func signOut() async -> AuthResult
 }
 

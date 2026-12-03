@@ -67,14 +67,21 @@ final class LiveAuthRepository: AuthRepository {
         }
     }
 
-    func linkGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        await google(idToken: idToken, nonce: nonce, link: true)
+    /// docs/ACCOUNTS_RELEASE_SPEC.md A.3.1: links the identity to the current user (same user id). Never wipes.
+    func link(_ credential: ProviderCredential) async -> AuthResult {
+        await idToken(credential, link: true)
     }
 
-    func signInWithGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        let result = await google(idToken: idToken, nonce: nonce, link: false)
+    /// Signs in as the owner of the identity: another user's data follows, so the local user data is wiped.
+    func signIn(_ credential: ProviderCredential) async -> AuthResult {
+        let result = await idToken(credential, link: false)
         if result.isSuccess { await wipeUserData() }
         return result
+    }
+
+    func linkedProviders() async -> Set<LinkProvider> {
+        guard let client = stack.client else { return [] }
+        return linkProviders(client.auth.currentSession?.user.identities?.map(\.provider) ?? [])
     }
 
     func signOut() async -> AuthResult {
@@ -130,9 +137,10 @@ final class LiveAuthRepository: AuthRepository {
         return await ensureSignedIn()
     }
 
-    private func google(idToken: String, nonce: String?, link: Bool) async -> AuthResult {
+    private func idToken(_ credential: ProviderCredential, link: Bool) async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
-        let credentials = OpenIDConnectCredentials(provider: .google, idToken: idToken, nonce: nonce)
+        let provider: OpenIDConnectCredentials.Provider = credential.provider == .apple ? .apple : .google
+        let credentials = OpenIDConnectCredentials(provider: provider, idToken: credential.idToken, nonce: credential.nonce)
         do {
             if link {
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)
@@ -141,8 +149,10 @@ final class LiveAuthRepository: AuthRepository {
             }
             return .success
         } catch let error as AuthError {
-            if case .api(_, let code, _, _) = error, code == .identityAlreadyExists {
-                return .googleAccountInUse
+            if case .api(_, let code, _, _) = error {
+                if code == .identityAlreadyExists { return .identityInUse }
+                // Manual linking is switched off in the Supabase dashboard: saving is not set up on the server.
+                if code == .manualLinkingDisabled { return .notConfigured }
             }
             return .failed(error.localizedDescription)
         } catch is URLError {
@@ -483,7 +493,7 @@ final class LiveFlightSharing: FlightSharing {
         case .success: break
         case .offline: return .offline
         case .notConfigured: return .notConfigured
-        case .googleAccountInUse, .failed: return .failed("sign-in")
+        case .identityInUse, .failed: return .failed("sign-in")
         }
         guard let client = stack.client else { return .notConfigured }
         do {
