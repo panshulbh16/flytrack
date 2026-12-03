@@ -344,6 +344,8 @@ class SaveAccountTest {
         assertEquals(MergeAnswer.TicketGone, mergeFailure(BackendException.Http(409, "guest_not_anonymous", null)))
         assertEquals(MergeAnswer.Failed, mergeFailure(BackendException.Http(500, "merge_failed", null)))
         assertEquals(MergeAnswer.Failed, mergeFailure(BackendException.Http(403, "target_is_guest", null)))
+        assertEquals(MergeAnswer.TicketGone, mergeFailure(BackendException.Http(400, "bad_input", null)))
+        assertEquals("gateway 404 (function not deployed) keeps the ticket", MergeAnswer.Failed, mergeFailure(BackendException.Http(404, null, "Requested function was not found")))
         assertEquals(MergeAnswer.Offline, mergeFailure(BackendException.Network(IOException("x"))))
     }
 

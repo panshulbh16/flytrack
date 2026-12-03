@@ -257,7 +257,7 @@ public struct PendingMerge: Codable, Sendable, Equatable {
 }
 public enum MergeAnswer: Sendable, Equatable {
     case merged(MergeSummary)          // 200 (also a replay)
-    case ticketGone                    // 404 ticket_not_found / expired, 409 same_account, 409 guest_not_anonymous
+    case ticketGone                    // only by error code: 404 ticket_not_found, 409 same_account / guest_not_anonymous, 400 bad_input (a bare gateway 404 = function not deployed -> failed)
     case offline, failed               // network; 5xx / anything else (retry allowed)
 }
 public struct MergeSummary: Sendable, Equatable {

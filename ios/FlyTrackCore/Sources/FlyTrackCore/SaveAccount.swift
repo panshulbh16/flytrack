@@ -216,7 +216,9 @@ public func mergeAnswer(status: Int?, data: Data?) -> MergeAnswer {
     }
     let code = JSON.string(object?["error"])
     switch (status, code) {
-    case (404, _), (409, _): return .ticketGone
+    // Only the function's own codes: a bare 404 from the gateway (function not deployed yet) must keep the ticket.
+    case (404, .some("ticket_not_found")), (409, .some("same_account")), (409, .some("guest_not_anonymous")):
+        return .ticketGone
     // A ticket the server cannot even read will never work: forget it instead of retrying forever.
     case (400, .some("bad_input")): return .ticketGone
     default: return .failed

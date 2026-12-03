@@ -110,7 +110,7 @@ ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_YYYYYYYYYY.p8 \
   bash scripts/testflight.sh
 ```
 
-or GitHub → **Actions → iOS TestFlight → Run workflow** once the secrets of (f) are in. Build numbers are set
+or GitHub → **Actions → iOS to TestFlight → Run workflow** once the secrets of (f) are in. Build numbers are set
 automatically (date and time, always increasing); the version comes from `ios/Config/Shared.xcconfig`.
 
 1. App Store Connect → your app → **TestFlight**. The build appears after 5 to 30 minutes of processing.
@@ -275,7 +275,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
 3. **e3. Play App Signing:** on by default for new apps. **Test and release → App integrity → App signing**:
    confirm "Releases signed by Google Play". After the first upload, copy the app signing SHA-1 into (d) d4 and
    Firebase (c) c2.
-4. **e4. First upload (by hand, once):** GitHub → **Actions → Android Play → Run workflow** with `track =
+4. **e4. First upload (by hand, once):** GitHub → **Actions → Android to Google Play → Run workflow** with `track =
    internal`, `release_status = draft`. If the Play upload step fails because the app has never been published
    (expected the first time), download the **app-release.aab** artifact from that run. Play Console → **Test and
    release → Testing → Internal testing → Create new release** → upload the `.aab` → release name auto → Save →

@@ -482,6 +482,9 @@ final class SaveAccountRulesTests: XCTestCase {
         XCTAssertEqual(mergeAnswer(status: 409, data: Data(#"{"error":"guest_not_anonymous"}"#.utf8)), .ticketGone)
         XCTAssertEqual(mergeAnswer(status: 400, data: Data(#"{"error":"bad_input"}"#.utf8)), .ticketGone)
         XCTAssertEqual(mergeAnswer(status: 403, data: Data(#"{"error":"target_is_guest"}"#.utf8)), .failed)
+        // The gateway's own 404 (function not deployed yet) must keep the ticket.
+        XCTAssertEqual(mergeAnswer(status: 404, data: Data(#"{"code":"NOT_FOUND","message":"Requested function was not found"}"#.utf8)), .failed)
+        XCTAssertEqual(mergeAnswer(status: 404, data: nil), .failed)
         XCTAssertEqual(mergeAnswer(status: 500, data: Data(#"{"error":"merge_failed","stage":"auth"}"#.utf8)), .failed)
         XCTAssertEqual(mergeAnswer(status: 503, data: nil), .failed)
         XCTAssertTrue(MergeSummary(calendarLinkChanged: true).addressChanged)

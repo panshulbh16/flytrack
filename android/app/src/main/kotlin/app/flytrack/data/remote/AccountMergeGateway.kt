@@ -126,8 +126,11 @@ fun parseMerge(json: Json, text: String): MergeAnswer {
 fun mergeFailure(e: BackendException): MergeAnswer = when (e) {
     is BackendException.Network -> MergeAnswer.Offline
     is BackendException.Http -> when {
-        e.status == 404 -> MergeAnswer.TicketGone
+        // Only the function's own codes: a bare 404 from the gateway (function not deployed yet) keeps the ticket.
+        e.status == 404 && e.code == "ticket_not_found" -> MergeAnswer.TicketGone
         e.status == 409 && (e.code == "same_account" || e.code == "guest_not_anonymous") -> MergeAnswer.TicketGone
+        // Same as iOS: a ticket the server cannot read will never work, so forget it instead of retrying for 7 days.
+        e.status == 400 && e.code == "bad_input" -> MergeAnswer.TicketGone
         else -> MergeAnswer.Failed
     }
     is BackendException.NotConfigured, is BackendException.Malformed -> MergeAnswer.Failed
