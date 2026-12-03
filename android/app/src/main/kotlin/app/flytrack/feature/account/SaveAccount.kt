@@ -13,6 +13,7 @@ import app.flytrack.feature.settings.AccountUi
 import app.flytrack.feature.settings.GoogleSignInAttempt
 import app.flytrack.feature.settings.accountUiOf
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,6 +173,32 @@ fun showsSaveCard(account: AccountUi, trackedCount: Int, dismissedAtMillis: Long
 /** The "Bring over flights from this phone" row: a stored ticket that has not expired. */
 fun pendingMergeVisible(merge: PendingMerge?, nowMillis: Long): Boolean = merge != null && merge.expiresAtMillis > nowMillis
 
+/**
+ * The row in Settings → Account & plan: only for a saved account. A guest can hold a ticket only after a crash
+ * between minting it and switching (the ticket is then its own), and `merge-guest` refuses a guest caller (403),
+ * so the row would fail on every tap until the ticket expired.
+ */
+fun showsPendingMergeRow(account: AccountUi, merge: PendingMerge?, nowMillis: Long): Boolean =
+    signOutAllowed(account) && pendingMergeVisible(merge, nowMillis)
+
+/**
+ * Runs the Credential Manager [request] and always reports an outcome to [report], so the machine never stays in
+ * `Authorizing`: when the UI scope is cancelled (the activity is recreated, say on rotation, while Credential
+ * Manager shows) it reports [GoogleSignInAttempt.Cancelled] before rethrowing; an unexpected exception (a token
+ * that cannot be parsed, say) becomes [GoogleSignInAttempt.Failed].
+ */
+suspend fun requestGoogleAttempt(request: suspend () -> GoogleSignInAttempt, report: (GoogleSignInAttempt) -> Unit) {
+    val attempt = try {
+        request()
+    } catch (e: CancellationException) {
+        report(GoogleSignInAttempt.Cancelled)
+        throw e
+    } catch (e: Exception) {
+        GoogleSignInAttempt.Failed(e.message)
+    }
+    report(attempt)
+}
+
 // ---- the machine ----------------------------------------------------------------------------------------------
 
 /**
@@ -213,7 +240,7 @@ class SaveAccountMachine(
             GoogleSignInAttempt.NoCredential -> move(SaveAccountPhase.Authorizing, SaveAccountPhase.Idle, SaveAccountMessage.NoCredential)
             GoogleSignInAttempt.NotConfigured -> move(SaveAccountPhase.Authorizing, SaveAccountPhase.Idle, SaveAccountMessage.NotConfigured)
             is GoogleSignInAttempt.Failed -> move(SaveAccountPhase.Authorizing, SaveAccountPhase.Idle, SaveAccountMessage.Failed)
-            is GoogleSignInAttempt.Token -> if (move(SaveAccountPhase.Authorizing, SaveAccountPhase.Linking)) link(attempt.idToken)
+            is GoogleSignInAttempt.Token -> if (move(SaveAccountPhase.Authorizing, SaveAccountPhase.Linking)) guarded { link(attempt.idToken) }
         }
     }
 
@@ -266,7 +293,7 @@ class SaveAccountMachine(
     suspend fun acceptMerge() {
         val offer = _state.value.phase as? SaveAccountPhase.OfferMerge ?: return
         if (!move(offer, SaveAccountPhase.Merging(silent = false))) return
-        runMerge(offer.merge.ticket, silent = false)
+        guarded { runMerge(offer.merge.ticket, silent = false) }
     }
 
     /** "Not now" on the merge offer: the ticket stays for the Settings row. */
@@ -278,12 +305,31 @@ class SaveAccountMachine(
     /** "Bring over flights from this phone" in Settings → Account & plan. */
     suspend fun resumePendingMerge() {
         if (!move(SaveAccountPhase.Idle, SaveAccountPhase.Merging(silent = false), message = null)) return
-        val merge = store.load()
-        if (merge == null || merge.expiresAtMillis <= nowMillis()) {
-            store.clear()
-            return finish(SaveAccountMessage.MergeGone)
+        guarded {
+            val merge = store.load()
+            if (merge == null || merge.expiresAtMillis <= nowMillis()) {
+                store.clear()
+                finish(SaveAccountMessage.MergeGone)
+            } else {
+                runMerge(merge.ticket, silent = false)
+            }
         }
-        runMerge(merge.ticket, silent = false)
+    }
+
+    /**
+     * The gateways promise not to throw, but a busy phase that an unexpected exception skips past would leave the
+     * one machine of the app busy for good (every later tap ignored). Back to idle with "failed"; a stored ticket
+     * stays for the Settings row.
+     */
+    private suspend fun guarded(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            finish(null)
+            throw e
+        } catch (_: Exception) {
+            finish(SaveAccountMessage.Failed)
+        }
     }
 
     private suspend fun runMerge(ticket: String, silent: Boolean) {

@@ -1,4 +1,5 @@
-# Archive only. This lane does not upload to App Store Connect or TestFlight.
+# `archive` only archives. `beta` archives and uploads to TestFlight through ios/scripts/testflight.sh (same env:
+# DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH; see docs/RELEASE_RUNBOOK.md).
 default_platform(:ios)
 
 platform :ios do
@@ -11,5 +12,11 @@ platform :ios do
       export_method: "app-store",
       skip_profile_detection: false
     )
+  end
+
+  desc "Archive and upload to TestFlight (runs ios/scripts/testflight.sh)."
+  lane :beta do
+    # fastlane runs `sh` from the ios/fastlane folder.
+    sh("bash", "../scripts/testflight.sh")
   end
 end

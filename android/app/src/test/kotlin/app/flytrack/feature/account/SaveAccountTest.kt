@@ -434,6 +434,64 @@ class SaveAccountTest {
         clock.advance(1.hours)
     }
 
+    // ---- review fixes --------------------------------------------------------------------------------------
+
+    @Test
+    fun `the pending merge row is for saved accounts only`() {
+        val guest = AccountUi.Anonymous("g")
+        val saved = AccountUi.Google("a@b.c", "u")
+        assertFalse("a guest's own ticket (crash mid-switch) cannot be merged", showsPendingMergeRow(guest, withData, now))
+        assertTrue(showsPendingMergeRow(saved, withData, now))
+        assertTrue(showsPendingMergeRow(AccountUi.SignedInOther("u"), withData, now))
+        assertFalse(showsPendingMergeRow(saved, null, now))
+        assertFalse(showsPendingMergeRow(saved, withData.copy(expiresAtMillis = now), now))
+    }
+
+    @Test
+    fun `Credential Manager cancelled by the UI going away does not leave the machine authorizing`() = runTest {
+        assertTrue(machine.begin())
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) {
+            requestGoogleAttempt({ kotlinx.coroutines.awaitCancellation() }) { attempt ->
+                launch { machine.onAttempt(attempt) }
+            }
+        }
+        job.cancel()
+        runCurrent()
+        assertEquals(SaveAccountPhase.Idle, phase)
+        assertTrue("the next tap works", machine.begin())
+    }
+
+    @Test
+    fun `an exception from Credential Manager becomes a failed attempt`() = runTest {
+        assertTrue(machine.begin())
+        var reported: GoogleSignInAttempt? = null
+        requestGoogleAttempt({ throw IllegalStateException("bad token data") }) { reported = it }
+        assertTrue(reported is GoogleSignInAttempt.Failed)
+        machine.onAttempt(reported!!)
+        assertEquals(SaveAccountPhase.Idle, phase)
+        assertEquals(SaveAccountMessage.Failed, message)
+    }
+
+    @Test
+    fun `an unexpected exception while linking or merging returns to idle and keeps the ticket`() = runTest {
+        val throwing = object : AccountMergeGateway {
+            override suspend fun beginGuestMerge(): BeginMergeAnswer = throw IllegalStateException("boom")
+            override suspend fun merge(ticket: String): MergeAnswer = throw IllegalStateException("boom")
+        }
+        val m = SaveAccountMachine(auth, throwing, store, effects, { true }, { now })
+        auth.linkResult = AuthResult.IdentityInUse
+        assertTrue(m.begin())
+        m.onAttempt(GoogleSignInAttempt.Token("t"))
+        assertEquals(SaveAccountPhase.Idle, m.state.value.phase)
+        assertEquals(SaveAccountMessage.Failed, m.state.value.message)
+
+        store.save(withData)
+        m.resumePendingMerge()
+        assertEquals(SaveAccountPhase.Idle, m.state.value.phase)
+        assertEquals(SaveAccountMessage.Failed, m.state.value.message)
+        assertEquals("a retry stays possible", withData, store.load())
+    }
+
     // ---- fakes ---------------------------------------------------------------------------------------------
 
     private class FakeMerges : AccountMergeGateway {

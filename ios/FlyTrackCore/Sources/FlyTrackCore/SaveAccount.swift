@@ -170,10 +170,23 @@ public func appleDisplayEmail(_ email: String?) -> String? {
 public func parseBeginMerge(_ data: Data) -> PendingMerge? {
     guard let object = JSON.object(from: data) else { return nil }
     guard let ticket = JSON.string(object["ticket"]), isMergeTicket(ticket) else { return nil }
-    guard let expiresAt = parseInstant(JSON.string(object["expires_at"])) else { return nil }
+    guard let expiresAt = parseMergeInstant(JSON.string(object["expires_at"])) else { return nil }
     let flights = JSON.int(object["flights"]) ?? 0
     let hasData = JSON.bool(object["has_data"]) ?? (flights > 0)
     return PendingMerge(ticket: ticket, expiresAt: expiresAt, flights: max(0, flights), hasData: hasData)
+}
+
+/// Postgres writes `timestamptz` in jsonb with microseconds ("2026-12-10T21:08:48.123456+00:00"). Not every
+/// ISO-8601 parser takes more than three fraction digits, so the fraction is cut to milliseconds when needed.
+func parseMergeInstant(_ text: String?) -> Date? {
+    if let date = parseInstant(text) { return date }
+    guard let text else { return nil }
+    let shortened = text.replacingOccurrences(
+        of: #"(\.[0-9]{3})[0-9]+"#, with: "$1", options: .regularExpression
+    )
+    if let date = parseInstant(shortened) { return date }
+    let whole = text.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)
+    return parseInstant(whole)
 }
 
 /// 43 base64url characters (A.6).
@@ -205,7 +218,7 @@ public func mergeAnswer(status: Int?, data: Data?) -> MergeAnswer {
     switch (status, code) {
     case (404, _), (409, _): return .ticketGone
     // A ticket the server cannot even read will never work: forget it instead of retrying forever.
-    case (400, "bad_input"): return .ticketGone
+    case (400, .some("bad_input")): return .ticketGone
     default: return .failed
     }
 }

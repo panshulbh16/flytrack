@@ -139,8 +139,11 @@ final class LiveAuthRepository: AuthRepository {
 
     private func idToken(_ credential: ProviderCredential, link: Bool) async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
-        let provider: OpenIDConnectCredentials.Provider = credential.provider == .apple ? .apple : .google
-        let credentials = OpenIDConnectCredentials(provider: provider, idToken: credential.idToken, nonce: credential.nonce)
+        let credentials: OpenIDConnectCredentials
+        switch credential.provider {
+        case .apple: credentials = OpenIDConnectCredentials(provider: .apple, idToken: credential.idToken, nonce: credential.nonce)
+        case .google: credentials = OpenIDConnectCredentials(provider: .google, idToken: credential.idToken, nonce: credential.nonce)
+        }
         do {
             if link {
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)

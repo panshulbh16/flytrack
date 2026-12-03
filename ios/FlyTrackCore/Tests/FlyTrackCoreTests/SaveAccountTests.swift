@@ -50,6 +50,13 @@ final class FakeMerges: AccountMergeGateway {
     }
 }
 
+/// What the model's after-switch and after-merge hooks saw (a reference, so the hooks need not capture a `var`).
+@MainActor
+private final class MergeHooks {
+    var switched = 0
+    var merged: [MergeSummary] = []
+}
+
 @MainActor
 final class SaveAccountModelTests: XCTestCase {
     private var auth = FakeAuth()
@@ -241,18 +248,17 @@ final class SaveAccountModelTests: XCTestCase {
         auth.linkResult = .identityInUse
         merges.beginAnswer = .ticket(samplePending(hasData: false, flights: 0))
         let model = makeModel()
-        var switched = 0
-        var merged: [MergeSummary] = []
-        model.afterSwitch = { switched += 1 }
-        model.afterMerge = { merged.append($0) }
+        let hooks = MergeHooks()
+        model.afterSwitch = { hooks.switched += 1 }
+        model.afterMerge = { hooks.merged.append($0) }
         model.begin(.google)
         await model.credential(googleCredential)
         XCTAssertEqual(merges.events, ["begin", "merge:43"])
         XCTAssertEqual(model.state.phase, .idle)
         XCTAssertNil(model.state.message, "a silent merge shows nothing")
         XCTAssertNil(store.saved)
-        XCTAssertEqual(switched, 1)
-        XCTAssertEqual(merged.count, 1)
+        XCTAssertEqual(hooks.switched, 1)
+        XCTAssertEqual(hooks.merged.count, 1)
     }
 
     func testSilentMergeFailureShowsNothingAndKeepsTheTicket() async {
@@ -283,15 +289,15 @@ final class SaveAccountModelTests: XCTestCase {
         let summary = MergeSummary(flightsMoved: 3, planUpgraded: true, restorePurchases: true)
         merges.mergeAnswer = .merged(summary)
         let model = makeModel()
-        var merged: [MergeSummary] = []
-        model.afterMerge = { merged.append($0) }
+        let hooks = MergeHooks()
+        model.afterMerge = { hooks.merged.append($0) }
         model.begin(.google)
         await model.credential(googleCredential)
         await model.acceptMerge()
         XCTAssertEqual(model.state.phase, .idle)
         XCTAssertEqual(model.state.message, .merged(summary))
         XCTAssertNil(store.saved)
-        XCTAssertEqual(merged, [summary])
+        XCTAssertEqual(hooks.merged, [summary])
     }
 
     func testMergeGoneClearsTheStore() async {
@@ -479,5 +485,55 @@ final class SaveAccountRulesTests: XCTestCase {
         XCTAssertEqual(mergeAnswer(status: 503, data: nil), .failed)
         XCTAssertTrue(MergeSummary(calendarLinkChanged: true).addressChanged)
         XCTAssertFalse(MergeSummary().addressChanged)
+    }
+}
+
+// MARK: - wording (A.9)
+
+private let saveAccountIosRoot: URL = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent() // FlyTrackCoreTests
+    .deletingLastPathComponent() // Tests
+    .deletingLastPathComponent() // FlyTrackCore
+    .deletingLastPathComponent() // ios
+
+final class SaveAccountWordingTests: XCTestCase {
+    private func catalog() throws -> [String: Any] {
+        let url = saveAccountIosRoot.appendingPathComponent("FlyTrack/Localizable.xcstrings")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: url.path), "App sources are not next to the package")
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        return try XCTUnwrap(root["strings"] as? [String: Any])
+    }
+
+    func testTheSaveAccountWordsAreInTheCatalog() throws {
+        let strings = try catalog()
+        for key in [
+            "Save your account",
+            "You're a guest. Save your account so your flights stay with you if you reinstall or change phones.",
+            "Save account", "Not now",
+            "Sign in to keep your flights, Air Time and Pro safe. Already saved it on another phone? Sign in with the same account and we'll bring this phone's flights along.",
+            "Continue with Google",
+            "We only use this to keep your account. We never post anything or read your mail.",
+            "Saving your account…", "Account saved. Your flights stay with you.", "No account was found on this phone.",
+            "Signing in isn't set up in this build.", "You're offline. Connect and try again.",
+            "Couldn't save your account. Please try again.",
+            "That account is already saved on Airbourne. Sign out first to switch to it.",
+            "Bring your flights over?",
+            "You signed in to your saved account. This phone also has flights from when you were a guest. Add them to your account?",
+            "Flights from this phone: %lld", "Bring them over", "Bringing your flights over…",
+            "Done. Your flights are in your account.", "You can bring them over later in Settings → Account & plan.",
+            "Couldn't bring your flights over. Try again in Settings → Account & plan.",
+            "Those guest flights can't be brought over any more.",
+            "Your forwarding address or calendar link changed. Check Settings → Imports.",
+            "Bring over flights from this phone",
+            "You're a guest. Your flights stay only on this account. Save it so you don't lose them.",
+            "Guests can't sign out: your flights stay only on this account. Save it first.",
+            "Signed in with Apple", "Your flights stay in your account. Sign in again to see them.",
+        ] {
+            XCTAssertNotNil(strings[key], key)
+        }
+        // The old Google-only linking words are gone (replaced by the save flow).
+        for key in ["Link Google account", "Sign in to that Google account", "That Google account already belongs to another Airbourne user."] {
+            XCTAssertNil(strings[key], key)
+        }
     }
 }

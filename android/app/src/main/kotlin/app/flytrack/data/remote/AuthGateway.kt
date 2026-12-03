@@ -187,7 +187,9 @@ class SupabaseAuthGateway(
     private fun UserInfo?.toRemoteSession(): RemoteSession? = this?.let {
         RemoteSession(
             userId = it.id,
-            isAnonymous = it.isAnonymous == true,
+            // A missing flag (an old stored session) counts as a guest when there is no identity either: a guest
+            // misread as saved would be offered Sign out and lose everything.
+            isAnonymous = it.isAnonymous ?: it.identities.isNullOrEmpty(),
             email = it.email?.takeIf(String::isNotBlank),
             providers = it.identities?.map { identity -> identity.provider }.orEmpty().toSet(),
         )

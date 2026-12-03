@@ -69,7 +69,7 @@ fun rememberContinueWithGoogle(viewModel: SaveAccountViewModel): () -> Unit {
         {
             val activity = context.findActivity()
             if (activity != null && viewModel.begin()) {
-                scope.launch { viewModel.onAttempt(requester.request(activity)) }
+                scope.launch { requestGoogleAttempt({ requester.request(activity) }, viewModel::onAttempt) }
             }
         }
     }

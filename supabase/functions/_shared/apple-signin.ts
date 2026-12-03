@@ -114,6 +114,30 @@ export async function exchangeCode(
   code: string,
   fetchFn: FetchFn,
 ): Promise<string> {
+  return (await exchangeCodeForTokens(cfg, clientId, code, fetchFn)).refreshToken;
+}
+
+/** The `sub` claim of an id_token Apple returned over TLS from /auth/token (no signature check needed). */
+export function idTokenSubject(idToken: unknown): string | null {
+  if (typeof idToken !== "string") return null;
+  const part = idToken.split(".")[1];
+  if (!part) return null;
+  try {
+    const bin = atob(part.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (part.length % 4)) % 4));
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    return typeof claims?.sub === "string" && claims.sub ? claims.sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/** exchangeCode plus the Apple user id (`sub` of the returned id_token, null when Apple sent none). */
+export async function exchangeCodeForTokens(
+  cfg: AppleConfig,
+  clientId: string,
+  code: string,
+  fetchFn: FetchFn,
+): Promise<{ refreshToken: string; subject: string | null }> {
   const res = await postForm(APPLE_TOKEN_URL, {
     client_id: clientId,
     client_secret: await clientSecret(cfg, clientId, nowSec()),
@@ -132,7 +156,7 @@ export async function exchangeCode(
   }
   const token = (body as { refresh_token?: unknown } | null)?.refresh_token;
   if (typeof token !== "string" || !token) throw new AppleError("exchange", res.status);
-  return token;
+  return { refreshToken: token, subject: idTokenSubject((body as { id_token?: unknown }).id_token) };
 }
 
 /** Revokes a refresh token at Apple. 200 = done; anything else throws. */
@@ -157,6 +181,22 @@ export function hasApple(providers: readonly string[] | undefined | null): boole
   return (providers ?? []).includes("apple");
 }
 
+/**
+ * The Apple user ids ("sub") of a supabase-js user's apple identities: identity_data.sub, and the identity's
+ * provider id (`id` / `provider_id`). Empty when none is known.
+ */
+export function appleSubjectsOf(user: {
+  identities?: { provider?: string | null; id?: unknown; provider_id?: unknown; identity_data?: unknown }[] | null;
+}): string[] {
+  const out = new Set<string>();
+  for (const i of user.identities ?? []) {
+    if (i?.provider !== "apple") continue;
+    const data = (i.identity_data ?? {}) as Record<string, unknown>;
+    for (const v of [data.sub, data.provider_id, i.provider_id, i.id]) if (typeof v === "string" && v) out.add(v);
+  }
+  return [...out].sort();
+}
+
 /** Providers of a supabase-js user: identities[].provider plus app_metadata.providers / provider. */
 export function providersOf(user: {
   identities?: { provider?: string | null }[] | null;
@@ -177,6 +217,12 @@ const errName = (e: unknown) => (e instanceof Error ? e.name : "error");
 export interface AppleTokenUser {
   id: string;
   providers: string[];
+  /**
+   * The Apple user ids of the account's apple identities (appleSubjectsOf). When known, the code must belong
+   * to one of them: a code of another Apple ID is refused (its token is revoked at once), so an account can
+   * never hold, and on deletion revoke, someone else's Apple authorization.
+   */
+  appleSubjects?: string[];
 }
 
 export interface AppleTokenDeps {
@@ -234,8 +280,9 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
 
   const clientId = deps.apple.clientIds[0];
   let refreshToken: string;
+  let subject: string | null;
   try {
-    refreshToken = await exchangeCode(deps.apple, clientId, code.trim(), deps.fetch);
+    ({ refreshToken, subject } = await exchangeCodeForTokens(deps.apple, clientId, code.trim(), deps.fetch));
   } catch (e) {
     deps.log("apple-token: exchange failed", {
       user_ref: ref,
@@ -243,6 +290,17 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
       status: e instanceof AppleError ? e.status : null,
     });
     return json({ error: "apple_exchange_failed" }, 502);
+  }
+
+  const known = user.appleSubjects ?? [];
+  if (known.length && subject !== null && !known.includes(subject)) {
+    // a code of another Apple ID: do not keep its token, and give it back to Apple
+    await revokeToken(deps.apple, clientId, refreshToken, deps.fetch).catch(() => {});
+    deps.log("apple-token: refused, the code belongs to another Apple ID", { user_ref: ref });
+    return json({ error: "apple_mismatch" }, 400);
+  }
+  if (subject === null || !known.length) {
+    deps.log("apple-token: Apple ID not compared", { user_ref: ref, id_token: subject !== null, known: known.length });
   }
 
   if (!deps.cipher.encrypted && !plainNoticeLogged) {

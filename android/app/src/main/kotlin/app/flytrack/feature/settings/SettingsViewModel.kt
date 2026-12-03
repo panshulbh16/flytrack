@@ -187,9 +187,11 @@ class SettingsViewModel @Inject constructor(
         if (linking.value || !signOutAllowed(uiState.value.account)) return
         viewModelScope.launch {
             linking.value = true
-            pendingMerges.clear()
             push.beforeSignOut()
             val result = auth.signOut()
+            // Only once signed out: a sign-out that fails (offline) keeps the user here, and with them the
+            // ticket that is the only way left to bring the guest's flights over.
+            if (result.isSuccess) pendingMerges.clear()
             linking.value = false
             message.value = if (result.isSuccess) SettingsMessage.SignedOut else result.toMessage(SettingsMessage.SignedOut)
         }

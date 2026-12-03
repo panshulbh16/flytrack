@@ -99,6 +99,33 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `a sign-out that fails keeps the pending merge ticket`() = runTest {
+        val pending = app.flytrack.feature.account.InMemoryPendingMergeStore(
+            app.flytrack.feature.account.PendingMerge("t".repeat(43), Long.MAX_VALUE, flights = 1, hasData = true),
+        )
+        auth.setSession(app.flytrack.data.repo.SessionState.SignedIn(TestData.USER_ID, isAnonymous = false, email = "a@b.c", providers = setOf("google")))
+        val vm = SettingsViewModel(
+            auth = auth,
+            profiles = FakeProfileRepository(),
+            settings = settings,
+            defaultAlerts = MemoryAlerts(),
+            healthSource = health,
+            push = push,
+            config = BackendConfig("https://example.supabase.co", "anon", "web"),
+            clock = FakeClock(),
+            gmailConnection = gmailConnection,
+            gmailWork = gmailWork,
+            version = version,
+            pendingMerges = pending,
+        )
+        auth.nextResult = AuthResult.Offline
+        vm.signOut()
+        assertEquals(1, auth.signOutCalls)
+        assertEquals("still signed in: the ticket is the only way to bring the guest's flights over", 0, pending.clears)
+        assertEquals(SettingsMessage.Offline, vm.uiState.value.message)
+    }
+
+    @Test
     fun `an anonymous session with a Google identity counts as saved and an Apple-only one says Signed in`() {
         assertEquals(
             AccountUi.Google(null, "u"),

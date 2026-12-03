@@ -4,7 +4,13 @@
 // can revoke it (docs/ACCOUNTS_RELEASE_SPEC.md A.7.3). Without the Sign in with Apple key it answers
 // 200 { stored: false, reason: "not_configured" } and logs a notice. Logic and tests: ../_shared/apple-signin.ts.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { appleConfig, type AppleTokenDeps, handleAppleToken, providersOf } from "../_shared/apple-signin.ts";
+import {
+  appleConfig,
+  appleSubjectsOf,
+  type AppleTokenDeps,
+  handleAppleToken,
+  providersOf,
+} from "../_shared/apple-signin.ts";
 import { log } from "../_shared/http.ts";
 import { publishableKey, secretKey } from "../_shared/supabase-keys.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
@@ -25,7 +31,7 @@ function depsFromEnv(): AppleTokenDeps {
       const client = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data: { user }, error } = await client.auth.getUser(jwt);
       if (error || !user) return null;
-      return { id: user.id, providers: providersOf(user) };
+      return { id: user.id, providers: providersOf(user), appleSubjects: appleSubjectsOf(user) };
     },
 
     async store(userId, clientId, sealedToken) {

@@ -83,10 +83,14 @@ final class LiveAccountMerge: AccountMergeGateway {
         guard let client = stack.client else { return }
         // The answer does not matter to the app (A.7.3): without the server's Sign in with Apple key it says
         // `stored: false`, and deletion then logs that the token could not be revoked.
-        _ = try? await client.functions.invoke(
-            "apple-token",
-            options: FunctionInvokeOptions(body: AppleTokenRequest(authorization_code: code))
-        )
+        do {
+            try await client.functions.invoke(
+                "apple-token",
+                options: FunctionInvokeOptions(body: AppleTokenRequest(authorization_code: code))
+            )
+        } catch {
+            // Offline, not deployed yet, or Apple refused the code: nothing for the user to do.
+        }
     }
 }
 
@@ -207,7 +211,7 @@ final class SaveAccountStore {
         Task { await self.refreshAccount() }
         guard let message = next.message else {
             // A silent merge after switching to the saved account (the guest had nothing): the account is saved.
-            if previous == .merging(silent: true), sheetShown {
+            if previous == .merging(silent: true) {
                 sheetShown = false
                 toast = saveAccountText(.saved)
             }

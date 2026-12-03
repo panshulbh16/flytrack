@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import app.flytrack.feature.account.SaveAccountHost
 import app.flytrack.feature.account.SaveAccountViewModel
-import app.flytrack.feature.account.pendingMergeVisible
+import app.flytrack.feature.account.showsPendingMergeRow
 import app.flytrack.feature.account.rememberContinueWithGoogle
 import app.flytrack.feature.account.signOutAllowed
 import app.flytrack.feature.billing.ui.LocalCrewMode
@@ -128,7 +128,7 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
         onContinueWithGoogle = continueWithGoogle,
         saveBusy = saveState.isBusy,
         // Re-checked on every recomposition; a ticket expires after 7 days, so minute precision is plenty.
-        pendingMergeVisible = pendingMergeVisible(pendingMerge, System.currentTimeMillis()),
+        pendingMergeVisible = showsPendingMergeRow(state.account, pendingMerge, System.currentTimeMillis()),
         onResumeMerge = save::resumePendingMerge,
         snackbars = snackbars,
         onSignOut = viewModel::signOut,
@@ -382,7 +382,7 @@ private fun AccountSection(
             )
         }
     }
-    if (pendingMergeVisible && (state.account is AccountUi.Anonymous || signOutAllowed(state.account))) {
+    if (pendingMergeVisible) {
         Spacer(Modifier.height(8.dp))
         SecondaryButton(
             text = stringResource(R.string.merge_pending_row),
