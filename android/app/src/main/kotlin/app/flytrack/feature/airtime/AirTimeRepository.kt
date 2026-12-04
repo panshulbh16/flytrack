@@ -86,7 +86,7 @@ class SupabaseAirTimeRepository @Inject constructor(
     }
 
     private suspend fun signInProblem(): Problem? = when (val signedIn = auth.ensureSignedIn()) {
-        AuthResult.Success, AuthResult.GoogleAccountInUse -> null
+        AuthResult.Success, AuthResult.IdentityInUse -> null
         AuthResult.NotConfigured -> Problem.NotConfigured
         AuthResult.Offline -> Problem.Offline
         is AuthResult.Failed -> Problem.Failed(signedIn.message)

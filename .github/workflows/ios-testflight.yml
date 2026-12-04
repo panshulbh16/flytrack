@@ -1,0 +1,99 @@
+# Archive the iPhone app and upload it to TestFlight (docs/ACCOUNTS_RELEASE_SPEC.md B.5, docs/RELEASE_RUNBOOK.md (a),
+# (f)). Manual only. Without the secrets it stops at the first step with a list of what is missing.
+name: iOS to TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: Version shown in TestFlight (blank = MARKETING_VERSION in ios/Config/Shared.xcconfig)
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+jobs:
+  testflight:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      GOOGLE_IOS_CLIENT_ID: ${{ secrets.GOOGLE_IOS_CLIENT_ID }}
+      GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+      REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
+      IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+    steps:
+      - name: Check secrets
+        run: |
+          missing=""
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 SUPABASE_URL SUPABASE_ANON_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::TestFlight upload is not set up. Missing secrets:$missing. See docs/RELEASE_RUNBOOK.md (f)."
+            exit 1
+          fi
+          for name in GOOGLE_IOS_CLIENT_ID GOOGLE_WEB_CLIENT_ID REVENUECAT_IOS_KEY IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64; do
+            if [ -z "${!name}" ]; then echo "::notice::Optional secret $name is not set; the build goes without it."; fi
+          done
+
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Write Secrets.xcconfig and GoogleService-Info.plist
+        working-directory: ios
+        run: |
+          # "//" starts an xcconfig comment, so URLs get $() between the slashes.
+          url() { printf '%s' "$1" | sed 's#//#/$()/#'; }
+          reversed="com.googleusercontent.apps.PLACEHOLDER"
+          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
+            reversed="com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}"
+          fi
+          umask 077
+          {
+            printf 'DEVELOPMENT_TEAM = %s\n' "$APPLE_TEAM_ID"
+            printf 'FLYTRACK_BUNDLE_ID = com.voylark.airbourne\n'
+            printf 'SUPABASE_URL = %s\n' "$(url "$SUPABASE_URL")"
+            printf 'SUPABASE_ANON_KEY = %s\n' "$SUPABASE_ANON_KEY"
+            printf 'GOOGLE_IOS_CLIENT_ID = %s\n' "$GOOGLE_IOS_CLIENT_ID"
+            printf 'GOOGLE_WEB_CLIENT_ID = %s\n' "$GOOGLE_WEB_CLIENT_ID"
+            printf 'REVERSED_GOOGLE_CLIENT_ID = %s\n' "$reversed"
+            printf 'REVENUECAT_IOS_KEY = %s\n' "$REVENUECAT_IOS_KEY"
+          } > Config/Secrets.xcconfig
+          if [ -n "$IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" ]; then
+            printf '%s' "$IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > FlyTrack/GoogleService-Info.plist
+          fi
+
+      - name: Write the App Store Connect key
+        run: |
+          umask 077
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          chmod 600 "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Test Swift core
+        working-directory: ios/FlyTrackCore
+        run: swift test
+
+      - name: Archive and upload
+        env:
+          DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          MARKETING_VERSION: ${{ inputs.marketing_version }}
+          # No BUILD_NUMBER: the script uses the UTC time (yymmdd.HHMM), the same rule as a build from the owner's Mac,
+          # so CI and local uploads never go backwards.
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          ios/scripts/testflight.sh
+
+      - name: Remove keys and secrets
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" ios/Config/Secrets.xcconfig ios/FlyTrack/GoogleService-Info.plist

@@ -150,6 +150,10 @@ final class AppShell: ObservableObject {
     let p4: P4Center
     // Calendar import v2 (docs/CALENDAR_IMPORT_V2_CONTRACTS.md): logbook, auto-pickup, banner.
     let calendarImport: CalendarImportCenter
+    // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.3): one store for the card, the sheet and Settings, and the
+    // merge ticket that survives the user-data wipe.
+    let pendingMergeStore: UserDefaultsPendingMergeStore
+    let saveAccount: SaveAccountStore
     private var p3Changes: AnyCancellable?
     private var calendarChanges: AnyCancellable?
     private var p4Changes: AnyCancellable?
@@ -243,6 +247,12 @@ final class AppShell: ObservableObject {
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
         calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
+        let pendingMergeStore = UserDefaultsPendingMergeStore()
+        self.pendingMergeStore = pendingMergeStore
+        saveAccount = SaveAccountStore(
+            model: SaveAccountModel(auth: auth, merges: LiveAccountMerge(stack: stack), store: pendingMergeStore, clock: clock),
+            auth: auth
+        )
         travelTimes = DeviceTravelTimes()
         leaveReminders = LocalLeaveReminders()
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
@@ -308,6 +318,9 @@ final class AppShell: ObservableObject {
             self?.airTimeStore.reset()
             self?.displayName = nil
         }
+        // The save flow switched this phone to a saved account, or brought a guest's flights into it.
+        saveAccount.model.afterSwitch = { [weak self] in await self?.refreshAfterAccountChange() }
+        saveAccount.model.afterMerge = { [weak self] summary in await self?.refreshAfterMerge(summary) }
         // Account deletion: after the wipe above, the rest of the local reset and back to My flights.
         deletionGateway.onLocalReset = { [weak self] in await self?.finishAccountDeletion() }
         // Screens observe the shell; crew mode and the family's Pro live in `p3`.
@@ -364,6 +377,7 @@ final class AppShell: ObservableObject {
         }
         _ = await auth.ensureSignedIn()
         session = await auth.session()
+        await saveAccount.refreshAccount()
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -439,6 +453,33 @@ final class AppShell: ObservableObject {
         airTimeStore.reset()
         _ = await profiles.refresh()
         await reloadDisplayName()
+        await saveAccount.refreshAccount()
+    }
+
+    /// The save flow signed this phone in to a saved account (its local data was wiped): read the new user's flights
+    /// and profile. Device registration, RevenueCat and Air Time follow from the auth listener above.
+    func refreshAfterAccountChange() async {
+        session = await auth.session()
+        _ = await flights.refresh()
+        _ = await profiles.refresh()
+        await reloadDisplayName()
+        await publishWidgets()
+        await saveAccount.refreshAccount()
+    }
+
+    /// A guest was merged into this account (A.3.6): the moved flights, the plan and Air Time are new. When the guest
+    /// had store purchases, RevenueCat is asked to sync them to this user (no prompt).
+    func refreshAfterMerge(_ summary: MergeSummary) async {
+        if summary.restorePurchases {
+            // The auth listener logs RevenueCat in to the new user on its own task; a silent merge can get here first,
+            // and a sync before that would only send the purchases back to the guest. identify is a no-op when done.
+            await pro.identifyAndReload()
+            await billing.syncPurchases()
+        }
+        airTimeStore.invalidate()
+        await refreshAfterAccountChange()
+        await p3.refresh()
+        await pro.identifyAndReload()
     }
 
     /// Reads the display name from the cached profile (after a profile refresh or a save).
@@ -603,6 +644,10 @@ struct RootView: View {
     /// Shared by the flight cards and the detail screen for the zoom push.
     @Namespace private var flightZoom
 
+    private var saveSheetShown: Binding<Bool> {
+        Binding(get: { shell.saveAccount.sheetShown }, set: { shell.saveAccount.sheetShown = $0 })
+    }
+
     /// The tab bar's selection goes through the shell, so a tap on the tab on screen pops its stack to the root.
     private var selection: Binding<AppTab> {
         Binding(get: { shell.tab }, set: { shell.selectTab($0) })
@@ -642,7 +687,14 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if shell.accountDeletedNotice {
                 AccountDeletedToast { shell.accountDeletedNotice = false }
+            } else if let toast = shell.saveAccount.toast {
+                SaveAccountToast(text: toast) { shell.saveAccount.toast = nil }
             }
+        }
+        // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.3.7): opened by the card on My flights, and by the merge
+        // offer when the flow started in Settings.
+        .sheet(isPresented: saveSheetShown) {
+            SaveAccountSheet(store: shell.saveAccount)
         }
         .tint(FlyColor.primary)
         .preferredColorScheme(appearance.colorScheme)

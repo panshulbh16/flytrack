@@ -33,4 +33,7 @@ ios/fastlane/test_output/
 *.p12
 *.cer
 *.certSigningRequest
-
+# release plumbing (docs/ACCOUNTS_RELEASE_SPEC.md): archives and App Store Connect / Sign in with Apple keys
+ios/build/
+*.p8
+AuthKey_*.p8

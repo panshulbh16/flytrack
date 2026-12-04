@@ -51,7 +51,7 @@ open class CloudTicketParser @Inject constructor(
             AuthResult.Success -> Unit
             AuthResult.NotConfigured -> return CloudParseResult.NotConfigured
             AuthResult.Offline -> return CloudParseResult.Offline
-            AuthResult.GoogleAccountInUse, is AuthResult.Failed -> return CloudParseResult.Failed
+            AuthResult.IdentityInUse, is AuthResult.Failed -> return CloudParseResult.Failed
         }
         return try {
             val body = api.invokeFunction("parse-ticket", json.encodeToString(ParseTicketRequest(clipped)))

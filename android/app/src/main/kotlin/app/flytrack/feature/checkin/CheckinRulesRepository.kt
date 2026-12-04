@@ -60,7 +60,7 @@ class SupabaseCheckinRulesRepository @Inject constructor(
 
     private suspend fun fetch(): Map<String, CheckinRule>? = withContext(io) {
         val signedIn = auth.ensureSignedIn()
-        if (signedIn != AuthResult.Success && signedIn != AuthResult.GoogleAccountInUse) return@withContext null
+        if (signedIn != AuthResult.Success && signedIn != AuthResult.IdentityInUse) return@withContext null
         try {
             api.checkinRules().map { it.toRule() }.associateBy { it.carrierIata }
         } catch (_: BackendException) {

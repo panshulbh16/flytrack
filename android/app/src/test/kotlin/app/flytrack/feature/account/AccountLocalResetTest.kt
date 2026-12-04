@@ -48,7 +48,9 @@ class AccountLocalResetTest {
         }
     }
 
-    private fun reset() = AndroidAccountLocalReset(context, auth, settings, LiveDismissals(context), live)
+    private val pendingMerges = InMemoryPendingMergeStore(PendingMerge("t".repeat(43), Long.MAX_VALUE, 2, hasData = true))
+
+    private fun reset() = AndroidAccountLocalReset(context, auth, settings, LiveDismissals(context), live, pendingMerges)
 
     @Test
     fun `preferences go before the new guest session, then the live surfaces are redrawn`() = runTest {
@@ -63,6 +65,7 @@ class AccountLocalResetTest {
         assertEquals(1, fakeSettings.clearUserPreferencesCalls)
         assertTrue("swiped-away flights are forgotten", LiveDismissals(context).dismissed.value.isEmpty())
         assertFalse("shared card images are deleted", cards.exists())
+        assertEquals("a pending guest merge goes with the account", null, pendingMerges.load())
     }
 
     @Test
