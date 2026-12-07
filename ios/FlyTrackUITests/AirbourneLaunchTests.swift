@@ -39,9 +39,12 @@ final class AirbourneLaunchTests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: findFlights)
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, "Cannot reach Find my flights. \(app.debugDescription)", file: file, line: line)
         findFlights.tap()
-        let back = app.navigationBars.buttons.element(boundBy: 0)
+        let finder = app.navigationBars["From your calendar"]
+        XCTAssertTrue(finder.waitForExistence(timeout: 10), "The flight finder did not open", file: file, line: line)
+        let toolbarBack = app.buttons["BackButton"].firstMatch
+        let back = toolbarBack.exists ? toolbarBack : finder.buttons.element(boundBy: 0)
         XCTAssertTrue(back.waitForExistence(timeout: 10), "The flight finder did not open. \(app.debugDescription)", file: file, line: line)
         back.tap()
-        XCTAssertTrue(findFlights.waitForExistence(timeout: 10), "Could not return to flights", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["My flights"].waitForExistence(timeout: 10), "Could not return to flights", file: file, line: line)
     }
 }
