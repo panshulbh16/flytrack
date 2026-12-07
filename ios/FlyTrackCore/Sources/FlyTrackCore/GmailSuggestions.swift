@@ -63,7 +63,12 @@ public enum GmailSuggestions {
 
     /// What the card and the Gmail screen show: pending, today or later, not tracked, soonest first.
     public static func visible(_ all: [GmailSuggestion], today: LocalDate, tracked: Set<TrackedKey>) -> [GmailSuggestion] {
-        all.filter { $0.status == .pending && $0.date >= today && !tracked.contains(key($0)) }
+        all.filter { suggestion in
+            guard suggestion.status == .pending, suggestion.date >= today, !tracked.contains(key(suggestion)) else { return false }
+            // Older imports could save the flight duration as a designator.
+            let flight = suggestion.flight
+            return flight.range(of: ticketDurationPattern, options: .regularExpression) != flight.startIndex..<flight.endIndex
+        }
             .sorted { ($0.date, $0.flight) < ($1.date, $1.flight) }
     }
 

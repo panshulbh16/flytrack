@@ -194,41 +194,50 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     /// Alerts the app saw arrive or open: (`event_id`, when). Feeds the delivery receipts.
     var onDelivered: (([(eventId: String?, receivedAt: Date)]) -> Void)?
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
         let content = notification.request.content
-        // While the app is open the Found in Gmail card shows these finds instead.
-        if content.categoryIdentifier == GmailNotice.category { return [] }
+        let isGmail = content.categoryIdentifier == GmailNotice.category
+        let isPassive = content.interruptionLevel == .passive
         let eventId = content.userInfo[PushContract.keyEventId] as? String
         let receivedAt = notification.date
-        await MainActor.run { PushBridge.shared.onDelivered?([(eventId: eventId, receivedAt: receivedAt)]) }
-        // Quiet hours (P2 contract section 3): a passive alert goes to Notification Center without a banner or sound.
-        if content.interruptionLevel == .passive { return [.list] }
-        return [.banner, .list, .sound]
+        Task { @MainActor in
+            if isGmail {
+                completionHandler([])
+                return
+            }
+            onDelivered?([(eventId: eventId, receivedAt: receivedAt)])
+            completionHandler(isPassive ? [.list] : [.banner, .list, .sound])
+        }
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let content = response.notification.request.content
-        if content.categoryIdentifier == GmailNotice.category {
-            guard let id = content.userInfo[GmailNotice.keySuggestionId] as? String, GmailNotice.isValidSuggestionId(id) else { return }
-            let dismiss = response.actionIdentifier == GmailNotice.actionNotNow
-            await MainActor.run { PushBridge.shared.onGmailSuggestion?(id, dismiss) }
-            return
-        }
-        var strings: [String: String] = [:]
-        for (key, value) in content.userInfo {
-            if let key = key as? String, let value = value as? String { strings[key] = value }
-        }
-        // Opened before the app saw it arrive: the open is the receipt. Delivery time is the better stamp.
-        let eventId = strings[PushContract.keyEventId]
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        let request = response.notification.request
+        let category = request.content.categoryIdentifier
+        let action = response.actionIdentifier
         let deliveredAt = response.notification.date
-        await MainActor.run { PushBridge.shared.onDelivered?([(eventId: eventId, receivedAt: deliveredAt)]) }
-        switch notificationTap(userInfo: strings) {
-        case .checkin(let url, let flightId):
-            await MainActor.run { PushBridge.shared.onCheckin?(url, flightId) }
-        case .openFlight(let id):
-            await MainActor.run { PushBridge.shared.onFlight?(id) }
-        case .ignore:
-            break
+        let data = request.content.userInfo.reduce(into: [String: String]()) { result, item in
+            if let key = item.key as? String, let value = item.value as? String { result[key] = value }
+        }
+        // UIKit may snapshot the scene immediately when it receives this completion.
+        Task { @MainActor in
+            defer { completionHandler() }
+            if category == GmailNotice.category {
+                guard let id = data[GmailNotice.keySuggestionId], GmailNotice.isValidSuggestionId(id) else { return }
+                onGmailSuggestion?(id, action == GmailNotice.actionNotNow)
+                return
+            }
+            onDelivered?([(eventId: data[PushContract.keyEventId], receivedAt: deliveredAt)])
+            switch notificationTap(userInfo: data) {
+            case .checkin(let url, let flightId): onCheckin?(url, flightId)
+            case .openFlight(let id): onFlight?(id)
+            case .ignore: break
+            }
         }
     }
 }
