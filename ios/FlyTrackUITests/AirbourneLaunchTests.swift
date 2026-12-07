@@ -18,13 +18,17 @@ final class AirbourneLaunchTests: XCTestCase {
         if allow.waitForExistence(timeout: 10), allow.isHittable { allow.tap() }
         openFlightFinderAndGoBack(in: app)
 
-        XCUIDevice.shared.press(.home)
+        // Opening a second app guarantees the system switches foreground apps.
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.launch()
+        XCTAssertTrue(settings.wait(for: .runningForeground, timeout: 20))
         let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             let state = app.state
             return state == .runningBackground || state == .runningBackgroundSuspended
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 15), .completed, "App did not enter background")
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
         openFlightFinderAndGoBack(in: app)
 
         app.terminate()
