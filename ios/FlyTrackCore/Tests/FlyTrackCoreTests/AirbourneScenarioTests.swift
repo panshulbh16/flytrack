@@ -179,8 +179,9 @@ final class AirbourneScenarioTests: XCTestCase {
         XCTAssertNil(GmailNotice.trackPrefill(suggestion(status: .dismissed)))
     }
 
-    func testDeletedBookingNotificationIsSafeToTap() {
+    func testStaleGmailAlertsCannotOpenMissingOrInvalidBookings() {
         XCTAssertNil(GmailNotice.trackPrefill(nil))
+        XCTAssertNil(GmailNotice.trackPrefill(suggestion("2H 50M")))
     }
 
     func testPendingNoticeCarriesBothSourceAndSuggestionID() throws {
@@ -391,8 +392,23 @@ final class AirbourneScenarioTests: XCTestCase {
 
     // MARK: - Notification routing and receipts
 
-    func testGenericTestAlertOpensWithoutNavigatingToAFlight() {
-        XCTAssertEqual(notificationTap(userInfo: ["kind": "test"]), .ignore)
+    func testBackgroundNotificationFinishesOnTheUIThreadAfterSuspension() async {
+        let completed = await Task.detached {
+            await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+                finishNotificationOnMain({
+                    await Task.yield()
+                    return notificationTap(userInfo: ["kind": "test"])
+                }, completion: { route in
+                    MainActor.preconditionIsolated()
+                    #if canImport(Darwin)
+                    done.resume(returning: route == .ignore && Thread.isMainThread)
+                    #else
+                    done.resume(returning: route == .ignore)
+                    #endif
+                })
+            }
+        }.value
+        XCTAssertTrue(completed)
     }
 
     func testGateAlertOpensTheReferencedFlight() {

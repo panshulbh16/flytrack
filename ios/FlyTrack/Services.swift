@@ -203,14 +203,11 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         let isPassive = content.interruptionLevel == .passive
         let eventId = content.userInfo[PushContract.keyEventId] as? String
         let receivedAt = notification.date
-        Task { @MainActor in
-            if isGmail {
-                completionHandler([])
-                return
-            }
+        finishNotificationOnMain({ [self] in
+            if isGmail { return [] }
             onDelivered?([(eventId: eventId, receivedAt: receivedAt)])
-            completionHandler(isPassive ? [.list] : [.banner, .list, .sound])
-        }
+            return isPassive ? [.list] : [.banner, .list, .sound]
+        }, completion: completionHandler)
     }
 
     nonisolated func userNotificationCenter(
@@ -224,9 +221,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         let data = request.content.userInfo.reduce(into: [String: String]()) { result, item in
             if let key = item.key as? String, let value = item.value as? String { result[key] = value }
         }
-        // UIKit may snapshot the scene immediately when it receives this completion.
-        Task { @MainActor in
-            defer { completionHandler() }
+        finishNotificationOnMain({ [self] in
             if category == GmailNotice.category {
                 guard let id = data[GmailNotice.keySuggestionId], GmailNotice.isValidSuggestionId(id) else { return }
                 onGmailSuggestion?(id, action == GmailNotice.actionNotNow)
@@ -238,7 +233,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
             case .openFlight(let id): onFlight?(id)
             case .ignore: break
             }
-        }
+        }, completion: { _ in completionHandler() })
     }
 }
 

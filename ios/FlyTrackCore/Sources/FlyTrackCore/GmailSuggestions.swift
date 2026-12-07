@@ -65,9 +65,7 @@ public enum GmailSuggestions {
     public static func visible(_ all: [GmailSuggestion], today: LocalDate, tracked: Set<TrackedKey>) -> [GmailSuggestion] {
         all.filter { suggestion in
             guard suggestion.status == .pending, suggestion.date >= today, !tracked.contains(key(suggestion)) else { return false }
-            // Older imports could save the flight duration as a designator.
-            let flight = suggestion.flight
-            return flight.range(of: ticketDurationPattern, options: .regularExpression) != flight.startIndex..<flight.endIndex
+            return !suggestion.containsTicketDurationInsteadOfFlight
         }
             .sorted { ($0.date, $0.flight) < ($1.date, $1.flight) }
     }
@@ -82,5 +80,12 @@ public enum GmailSuggestions {
 
     private static func key(_ suggestion: GmailSuggestion) -> TrackedKey {
         TrackedKey(flightCompact: compact(suggestion.flight), date: suggestion.date)
+    }
+}
+
+extension GmailSuggestion {
+    /// Older imports sometimes stored the journey duration as the flight number.
+    var containsTicketDurationInsteadOfFlight: Bool {
+        flight.range(of: ticketDurationPattern, options: .regularExpression) == flight.startIndex..<flight.endIndex
     }
 }
