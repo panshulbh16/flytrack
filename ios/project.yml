@@ -38,6 +38,18 @@ packages:
     url: https://github.com/RevenueCat/purchases-ios-spm.git
     exactVersion: 5.102.3
 targets:
+  FlyTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FlyTrackUITests
+    dependencies:
+      - target: FlyTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voylark.airbourne.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: FlyTrack
   FlyTrack:
     type: application
     platform: iOS
@@ -339,6 +351,7 @@ schemes:
       config: Debug
       targets:
         - package: FlyTrackCore/FlyTrackCoreTests
+        - FlyTrackUITests
     archive:
       config: Release
   # P3 B9: run the watch app on a paired watch simulator.

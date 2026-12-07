@@ -33,3 +33,18 @@ jobs:
           command -v xcodegen || brew install xcodegen
           xcodegen generate
           xcodebuild -project FlyTrack.xcodeproj -scheme FlyTrack -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Test cold launch and background return on iPhone simulator
+        working-directory: ios
+        run: |
+          device_id=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          for runtime, devices in reversed(list(json.load(sys.stdin)["devices"].items())):
+              for device in devices:
+                  if ".iOS-" in runtime and device["name"].startswith("iPhone"):
+                      print(device["udid"])
+                      sys.exit(0)
+          sys.exit("No iPhone simulator is available")
+          ')
+          xcodebuild test -project FlyTrack.xcodeproj -scheme FlyTrack \
+            -destination "platform=iOS Simulator,id=$device_id" \
+            -parallel-testing-enabled NO -only-testing:FlyTrackUITests CODE_SIGNING_ALLOWED=NO
