@@ -3,28 +3,45 @@ import XCTest
 @MainActor
 final class AirbourneLaunchTests: XCTestCase {
     func testColdLaunchBackgroundReturnAndSecondColdLaunch() {
+        continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
-        assertFlightsTabIsReachable(in: app)
+
+        // On a clean install the tour covers the tab bar, then iOS requests notification access.
+        let skip = app.buttons["Skip the introduction"]
+        if skip.waitForExistence(timeout: 15), skip.isHittable {
+            skip.tap()
+        }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.alerts.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 10), allow.isHittable { allow.tap() }
+        openFlightFinderAndGoBack(in: app)
 
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        let background = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let state = app.state
+            return state == .runningBackground || state == .runningBackgroundSuspended
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 15), .completed, "App did not enter background")
         app.activate()
-        assertFlightsTabIsReachable(in: app)
+        openFlightFinderAndGoBack(in: app)
 
         app.terminate()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
         app.launch()
-        assertFlightsTabIsReachable(in: app)
+        openFlightFinderAndGoBack(in: app)
     }
 
-    private func assertFlightsTabIsReachable(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    private func openFlightFinderAndGoBack(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), file: file, line: line)
-        let skip = app.buttons["Skip"]
-        if skip.exists && skip.isHittable { skip.tap() }
-        let flights = app.buttons["My flights"].firstMatch
-        XCTAssertTrue(flights.waitForExistence(timeout: 20), "The flights tab never appeared", file: file, line: line)
-        XCTAssertTrue(flights.isHittable, "The flight screen is visible but cannot be used", file: file, line: line)
+        let findFlights = app.buttons["Find my flights"].firstMatch
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"), object: findFlights)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 20), .completed, "Cannot reach Find my flights. \(app.debugDescription)", file: file, line: line)
+        findFlights.tap()
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "The flight finder did not open. \(app.debugDescription)", file: file, line: line)
+        back.tap()
+        XCTAssertTrue(findFlights.waitForExistence(timeout: 10), "Could not return to flights", file: file, line: line)
     }
 }
