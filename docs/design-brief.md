@@ -1,4 +1,4 @@
-# UI design brief — match HeyTurbulence (by Roamly)
+# UI design brief — match HeyTurbulence
 
 Source: built CSS/JS of github.com/panshulbh16/heyturbulence-site (heyturbulence.com). Read from code, not screenshots.
 Airbourne and HeyTurbulence should look like one family: same paper, forest-green ink, terracotta accent and fonts.
