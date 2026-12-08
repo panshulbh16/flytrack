@@ -11,7 +11,7 @@ public struct GmailMessageContent: Equatable, Sendable {
 }
 
 extension GmailMessage {
-    /// Picks the readable body and the first PDF attachment out of a `format=full` message.
+    /// Picks the readable body and the ticket PDF attachment out of a `format=full` message.
     public func content() -> GmailMessageContent {
         guard let payload else { return GmailMessageContent(subject: "", text: "", pdfAttachmentId: nil, pdfSize: 0) }
         let parts = payload.flattened()
@@ -20,7 +20,11 @@ extension GmailMessage {
         // ponytail: no dedupe. A leg in both can parse twice; fromTicket keeps the first.
         let text = [parts.firstBody("text/plain"), parts.firstBody("text/html").map(htmlToText)]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
-        let pdf = parts.first { $0.isPDF && $0.body?.attachmentId != nil }
+        let pdfs = parts.filter { $0.isPDF && $0.body?.attachmentId != nil && ($0.body?.size ?? 0) <= GmailScanner.maxPdfBytes }
+        let pdf = pdfs.first { part in
+            let name = part.filename?.lowercased() ?? ""
+            return !name.contains("invoice") && (name.contains("ticket") || name.contains("itinerary") || name.contains("boarding"))
+        } ?? pdfs.first { !($0.filename?.lowercased().contains("invoice") ?? false) } ?? pdfs.first
         return GmailMessageContent(subject: subject, text: text, pdfAttachmentId: pdf?.body?.attachmentId, pdfSize: pdf?.body?.size ?? 0)
     }
 }

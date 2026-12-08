@@ -58,7 +58,8 @@ class SupabaseFriendsRepository @Inject constructor(
 ) : FriendsRepository {
 
     override suspend fun createInvite(): RemoteResult<String> = caller.call { api, _ ->
-        textAnswer(api.rpc(RPC_CREATE_INVITE)) ?: throw IllegalArgumentException("empty invite code")
+        textAnswer(api.rpc(RPC_CREATE_INVITE))?.let(::normalizeInviteCode)
+            ?: throw IllegalArgumentException("invalid invite code")
     }
 
     override suspend fun acceptInvite(code: String): AcceptInviteResult {

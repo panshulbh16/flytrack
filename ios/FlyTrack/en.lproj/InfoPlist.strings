@@ -3,4 +3,4 @@
 "CFBundleDisplayName" = "Airbourne";
 "NSCameraUsageDescription" = "Airbourne reads the barcode on your boarding pass to add the flight.";
 "NSCalendarsFullAccessUsageDescription" = "Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.";
-"NSLocationWhenInUseUsageDescription" = "Airbourne uses your approximate location only while the radar screen is open, to show the planes near you. It is never stored.";
+"NSLocationWhenInUseUsageDescription" = "Airbourne uses your location to show nearby planes and estimate your drive when you set an airport cab reminder.";

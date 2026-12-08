@@ -14,7 +14,53 @@ private enum ActivityColor {
 
 @main
 struct FlightActivityBundle: WidgetBundle {
-    var body: some Widget { FlightLiveActivity() }
+    var body: some Widget {
+        FlightLiveActivity()
+        CabReminderActivity()
+    }
+}
+
+private struct CabReminderActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: CabReminderAttributes.self) { context in
+            HStack {
+                Label(title(context), systemImage: "car.fill")
+                Spacer()
+                uberAction(context)
+            }
+                .padding()
+                .widgetURL(link(context))
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.center) {
+                    Label(title(context), systemImage: "car.fill")
+                }
+                DynamicIslandExpandedRegion(.bottom) { uberAction(context) }
+            } compactLeading: {
+                Image(systemName: "car.fill")
+            } compactTrailing: {
+                Text(context.state.airport)
+            } minimal: {
+                Image(systemName: "car.fill")
+            }
+            .widgetURL(link(context))
+        }
+    }
+
+    private func title(_ context: ActivityViewContext<CabReminderAttributes>) -> String {
+        let target = [context.state.airport, context.state.terminal.map { "Terminal \($0)" }].compactMap { $0 }.joined(separator: " · ")
+        return context.isStale ? "Check flight · \(target)" : "Airport cab · \(target)"
+    }
+
+    private func link(_ context: ActivityViewContext<CabReminderAttributes>) -> URL? {
+        URL(string: "airbourne://flight")?.appendingPathComponent(context.attributes.flightId)
+    }
+
+    @ViewBuilder private func uberAction(_ context: ActivityViewContext<CabReminderAttributes>) -> some View {
+        if !context.isStale, let url = link(context) {
+            Link("Open Uber", destination: url.appending(queryItems: [URLQueryItem(name: "action", value: "open-uber")]))
+        }
+    }
 }
 
 struct FlightLiveActivity: Widget {

@@ -5,15 +5,15 @@ import UIKit
 // Friends ("Mom's flight has landed"), P2 wave 2 contract section 1: invite, accept a code, the friends list with
 // alert switches, and the flights friends share.
 
-/// The friend's display name, or "Your friend" when they set none (contract: falls back to "Your friend").
+/// The friend's display name, or "Your connection" when they set none (contract: falls back to "Your connection").
 func friendDisplayName(_ name: String?) -> String {
-    name ?? String(localized: "Your friend")
+    name ?? String(localized: "Your connection")
 }
 
 /// The text sent with an invite: the code in its readable form and a link that opens the accept screen.
 func inviteMessage(code: String) -> String {
     let readable = formatInviteCode(code)
-    return String(localized: "Let's follow each other's flights on Airbourne. In the app, open Friends and enter my code \(readable)") + "\n" + inviteLink(code: code)
+    return String(localized: "Follow my flights on Airbourne. Open Family flights, tap Enter invite code, and use \(readable)") + "\n" + inviteLink(code: code)
 }
 
 struct FriendsScreen: View {
@@ -25,18 +25,18 @@ struct FriendsScreen: View {
     @State private var flights: FriendsFlightsStore?
     @State private var shareText: ShareText?
     @State private var removing: Friend?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var copied = false
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         PaperScreen {
             if let store, let flights {
                 content(store, flights)
             } else {
-                ProgressView(String(localized: "Loading your friends…"))
+                ProgressView(String(localized: "Loading family flights…"))
             }
         }
-        .navigationTitle(String(localized: "Friends"))
+        .navigationTitle(String(localized: "Family flights"))
         .toolbar {
             if isTabRoot {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -50,8 +50,13 @@ struct FriendsScreen: View {
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible
         ) {
-            Button(String(localized: "Remove friend"), role: .destructive) {
-                if let friend = removing { Task { await store?.remove(friend.id) } }
+            Button(String(localized: "Remove connection"), role: .destructive) {
+                if let friend = removing {
+                    Task {
+                        await store?.remove(friend.id)
+                        await flights?.load()
+                    }
+                }
                 removing = nil
             }
             Button(String(localized: "Cancel"), role: .cancel) { removing = nil }
@@ -63,7 +68,8 @@ struct FriendsScreen: View {
             store?.inviteHandled(request)
             handle(request)
         }
-        .task {
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
             if store == nil { store = FriendsStore(model: FriendsModel(repository: shell.friends)) }
             if flights == nil { flights = FriendsFlightsStore(model: FriendsFlightsModel(repository: shell.friends, clock: shell.clock)) }
             await store?.load()
@@ -71,7 +77,7 @@ struct FriendsScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if Task.isCancelled { break }
-                flights?.tick()
+                await flights?.load()
             }
         }
     }
@@ -94,7 +100,7 @@ struct FriendsScreen: View {
             // Friends' flights come first: the tab is about where friends are flying.
             flightsSection(store, flights)
             inviteSection(store)
-            friendsSection(store)
+            if !store.state.friends.isEmpty || store.state.load != .loaded { friendsSection(store) }
         }
         .scrollContentBackground(.hidden)
         .refreshable {
@@ -107,7 +113,7 @@ struct FriendsScreen: View {
     @ViewBuilder
     private func flightsSection(_ store: FriendsStore, _ flights: FriendsFlightsStore) -> some View {
         if !flights.state.rows.isEmpty {
-            Section(String(localized: "Friends' flights")) {
+            Section(String(localized: "Shared flights")) {
                 ForEach(flights.state.rows, id: \.self) { row in
                     FriendFlightRowView(row: row) { shell.openFlight(row.card.flightId) }
                 }
@@ -117,7 +123,7 @@ struct FriendsScreen: View {
             Section {
                 HStack(spacing: 12) {
                     ProgressView()
-                    Text(String(localized: "Loading your friends…"))
+                    Text(String(localized: "Loading family flights…"))
                         .font(FlyFont.text(.subheadline))
                         .foregroundStyle(FlyColor.muted)
                 }
@@ -127,7 +133,7 @@ struct FriendsScreen: View {
         } else if flights.state.load == .offline || flights.state.load == .failed {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "Couldn't load your friends"))
+                    Text(String(localized: "Couldn’t load family flights"))
                         .font(FlyFont.text(.headline, weight: .semibold))
                     Text(flights.state.load == .offline ? FlyStateText.offline : FlyStateText.error)
                         .font(FlyFont.text(.subheadline))
@@ -145,27 +151,16 @@ struct FriendsScreen: View {
         } else if flights.state.load == .loaded {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(String(localized: "See where your friends are flying"))
+                    Text(store.state.friends.isEmpty ? "Follow your family’s flights" : "No shared flights right now")
                         .font(FlyFont.text(.title3, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Text(String(localized: "Add a friend on Airbourne to see their flights here."))
+                    Text(store.state.friends.isEmpty
+                         ? "Connect with the person flying to see when they take off and land."
+                         : "The next flight a connection tracks will appear here if sharing is on.")
                         .font(FlyFont.text(.subheadline))
                         .foregroundStyle(FlyColor.muted)
                 }
                 .padding(.vertical, 4)
-                Button {
-                    Task { await store.invite(.shareSheet) }
-                } label: {
-                    Label(String(localized: "Add friend"), systemImage: "plus")
-                        .font(FlyFont.text(.headline, weight: .semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .tint(FlyColor.primary)
-                .foregroundStyle(FlyColor.paper)
-                Button(String(localized: "Enter a friend's code")) { shell.path.append(Route.acceptInvite(nil)) }
-                    .hitTarget()
             }
             .listRowBackground(FlyColor.paperRaised)
         }
@@ -174,11 +169,11 @@ struct FriendsScreen: View {
     @ViewBuilder
     private func inviteSection(_ store: FriendsStore) -> some View {
         Section {
-            Text(String(localized: "Friends see the flights you share and get an alert when you take off and land. You see theirs."))
-                .font(FlyFont.sans(14, relativeTo: .subheadline))
+            Text("When someone accepts, you both see each other’s tracked flights by default. Turn off Share with family on any flight to hide it from all connections.")
+                .font(FlyFont.text(.subheadline))
             if let code = store.state.inviteCode {
                 HStack {
-                    Text(String(localized: "Your code"))
+                    Text(String(localized: "Last invite code"))
                         .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
                     Spacer()
                     Text(verbatim: formatInviteCode(code))
@@ -187,21 +182,30 @@ struct FriendsScreen: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            if WhatsApp.isInstalled {
-                Button(String(localized: "Invite on WhatsApp")) { Task { await store.invite(.whatsApp) } }
-                    .hitTarget()
+            Button {
+                Task { await store.invite(.shareSheet) }
+            } label: {
+                Label("Invite someone", systemImage: "person.badge.plus")
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            Button(String(localized: "Share invite…")) { Task { await store.invite(.shareSheet) } }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(FlyColor.primary)
+            .foregroundStyle(FlyColor.paper)
+            .disabled(store.state.isCreatingInvite)
+            Button("Enter invite code") { shell.path.append(Route.acceptInvite(nil)) }
                 .hitTarget()
-            Button(copied ? String(localized: "Code copied") : String(localized: "Copy my code")) { Task { await store.invite(.copy) } }
-                .hitTarget()
-            Button(String(localized: "Enter a friend's code")) { shell.path.append(Route.acceptInvite(nil)) }
-                .hitTarget()
+            Button(copied ? "Code copied" : "Copy my code") {
+                copied = false
+                Task { await store.invite(.copy) }
+            }
+            .disabled(store.state.isCreatingInvite)
+            .hitTarget()
             if store.state.isCreatingInvite { ProgressView() }
         } header: {
-            Text(String(localized: "Invite"))
+            Text("Connect with someone")
         } footer: {
-            Text(String(localized: "A code works for 7 days. Your PNR and seat are never shared."))
+            Text(String(localized: "Each code connects one person and expires after 7 days. Your PNR and seat stay private."))
                 .font(FlyFont.sans(12, relativeTo: .caption))
                 .foregroundStyle(FlyColor.muted)
         }
@@ -210,12 +214,12 @@ struct FriendsScreen: View {
 
     @ViewBuilder
     private func friendsSection(_ store: FriendsStore) -> some View {
-        Section(String(localized: "Your friends")) {
+        Section(String(localized: "People you’re connected to")) {
             switch store.state.load {
             case .loading:
                 ProgressView()
             case .offline:
-                Text(String(localized: "You're offline. Friends will show when you're back online."))
+                Text(String(localized: "Your connections will appear when you’re back online."))
                 Button(String(localized: "Try again")) { Task { await store.load() } }
                     .hitTarget()
             case .notConfigured:
@@ -223,7 +227,7 @@ struct FriendsScreen: View {
             case .failed:
                 // What happened, then one button (docs/UI_FRIENDLY_PASS.md 6.2).
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "Couldn't load your friends"))
+                    Text(String(localized: "Couldn’t load family flights"))
                         .font(FlyFont.text(.headline, weight: .semibold))
                     Text(FlyStateText.error)
                         .font(FlyFont.text(.subheadline))
@@ -232,10 +236,6 @@ struct FriendsScreen: View {
                 Button(String(localized: "Try again")) { Task { await store.load() } }
                     .hitTarget()
             case .loaded:
-                if store.state.friends.isEmpty {
-                    Text(String(localized: "No friends yet. Invite someone you fly with, or whose flights you watch."))
-                        .foregroundStyle(FlyColor.muted)
-                }
                 ForEach(store.state.friends) { friend in
                     FriendRowView(
                         friend: friend,
@@ -253,9 +253,7 @@ struct FriendsScreen: View {
     private func handle(_ request: InviteShareRequest) {
         let text = inviteMessage(code: request.code)
         switch request.target {
-        case .whatsApp:
-            if let url = whatsAppSendURL(text: text) { openURL(url) } else { shareText = ShareText(text: text) }
-        case .shareSheet:
+        case .whatsApp, .shareSheet:
             shareText = ShareText(text: text)
         case .copy:
             UIPasteboard.general.string = formatInviteCode(request.code)
@@ -285,7 +283,7 @@ private struct FriendRowView: View {
                     .accessibilityLabel(String(localized: "Remove \(friendDisplayName(friend.displayName))"))
             }
             if let since = friend.since {
-                Text(String(localized: "Friends since \(since.formatted(date: .abbreviated, time: .omitted))"))
+                Text(String(localized: "Connected since \(since.formatted(date: .abbreviated, time: .omitted))"))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
             }
@@ -347,23 +345,22 @@ struct AcceptInviteScreen: View {
     var prefill: String?
     @State private var store: AcceptInviteStore?
     @FocusState private var focused: Bool
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         PaperScreen {
             if let store {
                 VStack(alignment: .leading, spacing: 16) {
                     if let friend = store.state.accepted {
-                        Text(String(localized: "You and \(friendDisplayName(friend.displayName)) are now friends."))
+                        Text(String(localized: "You and \(friendDisplayName(friend.displayName)) are now connected."))
                             .font(FlyFont.text(.title, weight: .bold))
-                        Text(String(localized: "You'll see the flights they share, and they'll see yours."))
+                        Text(String(localized: "Open Family flights to see their shared trips and manage alerts."))
                             .font(FlyFont.sans(16, relativeTo: .body))
-                        Button(String(localized: "Done")) { dismiss() }
+                        Button("View family flights") { shell.showFriends() }
                             .buttonStyle(.borderedProminent)
                             .foregroundStyle(FlyColor.paper)
                             .hitTarget()
                     } else {
-                        Text(String(localized: "Type or paste the code your friend sent you."))
+                        Text("Enter the invite code to connect. You’ll both see each other’s tracked flights by default. Use Share with family on a flight to hide it.")
                             .font(FlyFont.sans(16, relativeTo: .body))
                         TextField(String(localized: "ABCD-EFGH"), text: Binding(get: { store.state.input }, set: { store.setInput($0) }))
                             .numeralFont(28)
@@ -375,7 +372,7 @@ struct AcceptInviteScreen: View {
                             .padding(12)
                             .background(FlyColor.paperRaised, in: .rect(cornerRadius: 6))
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(FlyColor.outline, lineWidth: 1))
-                            .accessibilityLabel(String(localized: "Friend code"))
+                            .accessibilityLabel(String(localized: "Invite code"))
                         if let error = store.state.error {
                             Text(acceptErrorText(error))
                                 .font(FlyFont.sans(14, relativeTo: .footnote))
@@ -386,7 +383,7 @@ struct AcceptInviteScreen: View {
                         } label: {
                             HStack {
                                 if store.state.isSubmitting { ProgressView() }
-                                Text(String(localized: "Add friend"))
+                                Text("Accept invite")
                             }
                         }
                         .buttonStyle(.borderedProminent)
@@ -399,7 +396,7 @@ struct AcceptInviteScreen: View {
                 .padding(20)
             }
         }
-        .navigationTitle(String(localized: "Add a friend"))
+        .navigationTitle(String(localized: "Accept flight invite"))
         .task {
             if store == nil {
                 let model = AcceptInviteModel(repository: shell.friends)
@@ -415,16 +412,16 @@ func friendsMessageText(_ message: FriendsMessage) -> String {
     switch message {
     case .offline: String(localized: "You're offline. Try again when you're connected.")
     case .failed: FlyStateText.error
-    case .removed: String(localized: "Friend removed.")
+    case .removed: String(localized: "Connection removed.")
     }
 }
 
 func acceptErrorText(_ error: AcceptError) -> String {
     switch error {
     case .invalidCode: String(localized: "That code doesn't work. Check it, or ask for a new one: codes last 7 days.")
-    case .ownCode: String(localized: "That's your own code. Send it to a friend instead.")
-    case .alreadyFriends: String(localized: "You're already friends.")
-    case .friendLimit: String(localized: "One of you already has 50 friends, the most Airbourne allows.")
+    case .ownCode: String(localized: "That’s your own code. Send it to the person you want to invite.")
+    case .alreadyFriends: String(localized: "You’re already connected.")
+    case .friendLimit: String(localized: "One of you has reached the limit of 50 connections.")
     case .offline: String(localized: "You're offline. Try again when you're connected.")
     case .failed: FlyStateText.error
     }
@@ -476,7 +473,6 @@ final class FriendsFlightsStore {
         model.onChange = { [weak self] in self?.state = $0 }
     }
     func load() async { await model.load() }
-    func tick() { model.tick() }
 }
 
 @MainActor

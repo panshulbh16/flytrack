@@ -2,60 +2,43 @@ import FlyTrackCore
 import SwiftUI
 import UIKit
 
-/// "Midnight & Pearl" (docs/UI_LIVELY_SPEC.md 2.1): warm ivory paper and midnight ink in light, deep midnight and
-/// ivory ink in dark, a pearl-silver accent for marks, rules and progress only. No green, no gold. Every token resolves
-/// per appearance (light, dark). Text tokens meet WCAG AA (4.5:1) on paper, paperRaised and paperSunken.
+/// Cool mint surfaces and pine green actions, adapted for light and dark appearances.
 enum FlyColor {
-    /// Screen background. Also the text colour on `primary` fills.
-    static let paper = adaptive(0xF7F4EE, 0x0E1117)
-    /// Cards and list rows.
-    static let paperRaised = adaptive(0xFFFFFF, 0x171B23)
-    /// Insets, sunken rows, skeleton bars.
-    static let paperSunken = adaptive(0xFBF9F5, 0x1F2430)
-    /// Pearl highlight: selected rows, chips, progress tracks, settings icon tiles.
-    static let highlight = adaptive(0xD9DCE1, 0x3A404C)
-    /// Midnight ink in light, ivory in dark (14.2:1 / 16.3:1).
-    static let ink = adaptive(0x1C2433, 0xF2EEE6)
-    /// Secondary text, slate (5.5:1 / 8.4:1).
-    static let muted = adaptive(0x5B6472, 0xA7ADB8)
-    /// Icons and disabled glyphs only. Not text (2.9:1).
-    static let faint = adaptive(0x8A909A, 0x6E7583)
-    /// App tint and primary button fill: midnight in light, pearl in dark. Text on it is `paper`.
-    static let primary = adaptive(0x1C2433, 0xE6E8EC)
-    /// Small section captions: slate (they were terracotta).
-    static let accent = adaptive(0x5B6472, 0xB4BAC4)
-    /// Pearl silver for brand marks, rules, the route arc and progress fills. Not for small text in light (2.7:1).
-    static let accentLine = adaptive(0x8E96A3, 0xB4BAC4)
-    /// `accentLine` while pressed.
-    static let accentPressed = adaptive(0x737B88, 0xC9CED6)
-    /// Status text (each AA on paper and on its pill): sage, amber, muted rose.
-    static let onTime = adaptive(0x46725E, 0x7FB39A)
-    static let delayed = adaptive(0x855B22, 0xD9A65E)
-    static let cancelled = adaptive(0xA0464C, 0xD9848A)
-    /// Check-in open, boarding, in the air: dusk blue text.
-    static let active = adaptive(0x40639A, 0x8AA8D6)
-    /// 1 pt borders that must be seen (3:1 on every surface): the "Estimated" chip, hollow timeline dots.
-    static let outline = adaptive(0x7F8794, 0x666E7C)
-    /// Decorative hairlines only.
-    static let outlineVariant = adaptive(0xE4E6EA, 0x2A303C)
+    static let paper = adaptive(0xF2F7F5, 0x101B18)
+    static let paperRaised = adaptive(0xFFFFFF, 0x192B25)
+    static let paperSunken = adaptive(0xE5F0EA, 0x253830)
+    static let highlight = adaptive(0xD5E9DF, 0x30493E)
+    static let ink = adaptive(0x182E26, 0xF1F9F4)
+    static let muted = adaptive(0x50685C, 0xB9CCC1)
+    static let faint = adaptive(0x777C85, 0x81868F)
+    static let primary = adaptive(0x154D43, 0xA1DBBE)
+    static let accent = adaptive(0x154D43, 0xA1DBBE)
+    static let accentLine = adaptive(0x427C68, 0x84BC9F)
+    static let accentPressed = adaptive(0x103B33, 0xC2E9D3)
+    static let onTime = adaptive(0x365F4D, 0xA2C7AD)
+    static let delayed = adaptive(0x79541D, 0xEDBF7C)
+    static let cancelled = adaptive(0xBC2737, 0xFF96A0)
+    static let active = adaptive(0x214F89, 0xA6CAFA)
+    static let outline = adaptive(0x797E87, 0x747983)
+    static let outlineVariant = adaptive(0xD4E3DA, 0x324B3D)
 
     // Status hues for dots, rules and icons (not small text).
     static let onTimeLine = adaptive(0x5E8C76, 0x5E8C76)
     static let delayedLine = adaptive(0xC08A3E, 0xC08A3E)
     static let cancelledLine = adaptive(0xB4545A, 0xB4545A)
-    static let activeLine = adaptive(0x4A6FA5, 0x4A6FA5)
-    static let landedLine = adaptive(0x1C2433, 0xE6E8EC)
+    static let activeLine = adaptive(0x427C68, 0x84BC9F)
+    static let landedLine = adaptive(0x154D43, 0xA1DBBE)
 
-    // Map (same values as Android's FlightMapStyle).
-    static let mapOcean = adaptive(0xE9EBEF, 0x141821)
-    static let mapLand = adaptive(0xC9CED6, 0x2A303C)
-    static let mapGraticule = adaptive(0xDDE0E5, 0x1F2430)
+    // Map surfaces and route markers.
+    static let mapOcean = adaptive(0xEDEFF2, 0x141518)
+    static let mapLand = adaptive(0xCFD2D7, 0x34373D)
+    static let mapGraticule = adaptive(0xDCDFE3, 0x23252A)
     /// Great-circle route: solid where flown, dashed for the rest.
-    static let mapRoute = adaptive(0x1C2433, 0xE6E8EC)
-    /// Airport dots: a paper fill with a pearl (`mapAirportRing`) ring.
-    static let mapAirport = adaptive(0xFFFFFF, 0x0E1117)
-    static let mapAirportRing = adaptive(0x8E96A3, 0xB4BAC4)
-    static let mapPlane = adaptive(0x1C2433, 0xF2EEE6)
+    static let mapRoute = adaptive(0x154D43, 0xA1DBBE)
+    /// Airport dots: a paper fill with a blue (`mapAirportRing`) ring.
+    static let mapAirport = adaptive(0xFFFFFF, 0x081426)
+    static let mapAirportRing = adaptive(0x427C68, 0x84BC9F)
+    static let mapPlane = adaptive(0x102342, 0xF2F7FF)
 
     /// Status text in its tone.
     static func tone(_ tone: FlightStatusTone) -> Color {
@@ -109,8 +92,8 @@ enum FlyColor {
     private static let pillOnTime = adaptive(0xE8EFEC, 0x222D30)
     private static let pillDelayed = adaptive(0xF6EFE4, 0x322D27)
     private static let pillCancelled = adaptive(0xF4E7E8, 0x30242C)
-    private static let pillActive = adaptive(0xE6EBF2, 0x1F2838)
-    private static let pillLandedText = adaptive(0x1C2433, 0xE6E8EC)
+    private static let pillActive = adaptive(0xE2EDFD, 0x213C5F)
+    private static let pillLandedText = adaptive(0x183A64, 0xBEDAFF)
 
     private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         func rgb(_ hex: UInt32) -> UIColor {
@@ -135,25 +118,32 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-/// docs/UI_FRIENDLY_PASS.md 1: one font, the phone's own (SF Pro), through text styles so Dynamic Type works.
-/// Hierarchy comes only from size and weight. No slanted type and no bundled typeface anywhere.
+/// Inter scales relative to the user's preferred text size.
 enum FlyFont {
-    /// The system font at a text style: scales with Dynamic Type. The only way to set type in the app.
+    static let name = "Inter-Regular"
     static func text(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
-        .system(style, weight: weight)
+        let size: CGFloat
+        switch style {
+        case .largeTitle: size = 34
+        case .title: size = 28
+        case .title2: size = 22
+        case .title3: size = 20
+        case .headline, .body: size = 17
+        case .callout: size = 16
+        case .subheadline: size = 15
+        case .footnote: size = 13
+        case .caption: size = 12
+        case .caption2: size = 11
+        default: size = 17
+        }
+        return sans(size, weight: weight, relativeTo: style)
     }
+    static let statusWord = text(.title3, weight: .semibold)
+    static let statusWordSmall = text(.headline, weight: .semibold)
+    static let caption = text(.footnote, weight: .semibold)
 
-    /// "Delayed", "On time" on a card.
-    static let statusWord = Font.title3.weight(.semibold)
-    /// The status word in list rows and widgets.
-    static let statusWordSmall = Font.headline
-    /// Section captions: sentence case, no letter-spacing.
-    static let caption = Font.footnote.weight(.semibold)
-
-    /// Migration shim: keeps the existing `sans(_:weight:relativeTo:)` call sites compiling. The size is
-    /// ignored; the text style decides it, so Dynamic Type works (open issue U2). New code calls `text(_:weight:)`.
     static func sans(_ size: CGFloat, weight: Font.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
-        .system(style, weight: weight)
+        .custom(name, size: size, relativeTo: style).weight(weight)
     }
 }
 
@@ -169,7 +159,7 @@ struct FlyNumeral: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        content.font(.system(size: size, weight: weight).monospacedDigit())
+        content.font(.custom(FlyFont.name, fixedSize: size).weight(weight).monospacedDigit())
     }
 }
 

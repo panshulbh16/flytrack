@@ -75,7 +75,7 @@ struct EditProfileScreen: View {
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.cancelled)
                 } else {
-                    Text(String(localized: "Friends you add see this name."))
+                    Text(String(localized: "People you connect with see this name."))
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.muted)
                 }

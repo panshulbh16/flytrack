@@ -67,7 +67,7 @@
     <string name="settings_group_account">Account &amp; plan</string>
     <string name="settings_group_alerts">Alerts &amp; notifications</string>
     <string name="settings_group_imports">Imports &amp; calendar</string>
-    <string name="settings_group_privacy">Friends &amp; privacy</string>
+    <string name="settings_group_privacy">Sharing &amp; privacy</string>
     <string name="settings_group_travel">Travel tools</string>
     <string name="settings_group_appearance">Appearance</string>
     <string name="settings_sum_account">%1$s · %2$s</string>
@@ -83,7 +83,7 @@
     <string name="settings_source_gmail">Gmail</string>
     <string name="settings_source_tripit">TripIt</string>
     <string name="settings_source_email">Email</string>
-    <string name="settings_sum_privacy">Friends, family and Air Time sharing</string>
+    <string name="settings_sum_privacy">Flight sharing, Pro and Air Time</string>
     <string name="settings_sum_crew_on">Crew mode on</string>
     <string name="settings_sum_travel_default">Crew mode and planes near me</string>
     <string name="settings_journey_before">Before you fly</string>

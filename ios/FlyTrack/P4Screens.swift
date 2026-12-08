@@ -759,7 +759,7 @@ struct GiftCodeCard: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(String(localized: "Your gift code")).font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
             Text(gift.code)
-                .font(.system(size: 28, weight: .semibold, design: .monospaced))
+                .font(.system(size: 28, weight: .semibold))
                 .textSelection(.enabled)
                 .accessibilityLabel(gift.code.map(String.init).joined(separator: " "))
             Text(giftDaysText(gift.days)).font(FlyFont.sans(14, relativeTo: .subheadline)).foregroundStyle(FlyColor.muted)
@@ -856,7 +856,7 @@ struct RedeemGiftScreen: View {
                         TextField(String(localized: "XXXX-XXXX-XXXX"), text: Binding(
                             get: { store.state.input }, set: { store.model.setInput($0) }
                         ))
-                        .font(.system(size: 22, weight: .medium, design: .monospaced))
+                        .font(.system(size: 22, weight: .medium))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .focused($focused)
@@ -987,7 +987,7 @@ struct MyGiftsScreen: View {
                 Section(String(localized: "Used or refunded")) {
                     ForEach(state.used) { gift in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(gift.code).font(.system(size: 17, weight: .medium, design: .monospaced))
+                            Text(gift.code).font(.system(size: 17, weight: .medium))
                             Text(giftProductTitle(gift.product)).font(FlyFont.sans(14, relativeTo: .subheadline))
                             Text(statusText(gift)).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                         }
@@ -1001,7 +1001,7 @@ struct MyGiftsScreen: View {
 
     private func unusedRow(_ gift: Gift) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(gift.code).font(.system(size: 19, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+            Text(gift.code).font(.system(size: 19, weight: .semibold)).textSelection(.enabled)
             Text(giftProductTitle(gift.product)).font(FlyFont.sans(14, relativeTo: .subheadline))
             if let created = gift.createdAt {
                 Text(String(localized: "Bought \(created.formatted(date: .abbreviated, time: .omitted))"))

@@ -47,7 +47,7 @@ private struct HeroCardStyle: ViewModifier {
                 }
             }
             .clipShape(shape)
-            .overlay(shape.stroke(FlyColor.outlineVariant, lineWidth: 1))
+            .overlay(shape.strokeBorder(FlyColor.outlineVariant, lineWidth: 1))
             .shadow(color: shadowColor.opacity(colorScheme == .dark ? 0 : 0.08), radius: 18, y: 8)
     }
 

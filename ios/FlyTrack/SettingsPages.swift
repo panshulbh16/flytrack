@@ -141,7 +141,7 @@ struct SettingsScreen: View {
             if sources.isEmpty { return String(localized: "Calendar, Gmail, TripIt and email") }
             return String(localized: "Connected: \(sources.map(importSourceName).formatted(.list(type: .and)))")
         case .privacy:
-            return String(localized: "Friends, family and Air Time sharing")
+            return String(localized: "Flight sharing, Pro and Air Time")
         case .travel:
             return shell.p3.crewMode ? String(localized: "Crew mode on") : String(localized: "Crew mode and planes near me")
         case .appearance:
@@ -203,7 +203,7 @@ func settingsPageTitle(_ page: SettingsPage) -> String {
     case .account: String(localized: "Account & plan")
     case .alerts: String(localized: "Alerts & notifications")
     case .imports: String(localized: "Imports & calendar")
-    case .privacy: String(localized: "Friends & privacy")
+    case .privacy: String(localized: "Sharing & privacy")
     case .travel: String(localized: "Travel tools")
     case .appearance: String(localized: "Appearance")
     }
@@ -305,6 +305,7 @@ struct SettingsPageScreen: View {
                     Button(String(localized: "Sign out"), role: .destructive) {
                         Task {
                             await store.signOut()
+                            shell.session = await shell.auth.session()
                             await gmail?.refresh()
                         }
                     }
@@ -314,7 +315,7 @@ struct SettingsPageScreen: View {
                     case .guestLosesFlights:
                         Text(String(localized: "You're a guest, so your flights are only on this phone. If you sign out, they're gone. Link Google first to keep them."))
                     case .googleKeepsFlights:
-                        Text(String(localized: "Your flights stay in your Google account. Sign in again to see them."))
+                        Text(String(localized: "Your flights stay in your Airbourne account. Sign in again to see them."))
                     }
                 }
             // Launch core B.5: for guests and signed-in accounts alike; not without a backend.
@@ -323,7 +324,7 @@ struct SettingsPageScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Account ID"))
                     Text(verbatim: userId)
-                        .font(.footnote.monospaced())
+                        .font(.footnote)
                         .foregroundStyle(FlyColor.muted)
                         .textSelection(.enabled)
                 }

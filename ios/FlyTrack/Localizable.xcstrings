@@ -1,6 +1,84 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Family flights" : {
+
+    },
+    "Invite someone" : {
+
+    },
+    "Enter invite code" : {
+
+    },
+    "Connect with someone" : {
+
+    },
+    "Manage flight sharing" : {
+
+    },
+    "Share with family" : {
+
+    },
+    "Sharing & privacy" : {
+
+    },
+    "Flight sharing, Pro and Air Time" : {
+
+    },
+    "Pro family plan" : {
+
+    },
+    "Follow your family’s flights" : {
+
+    },
+    "No shared flights right now" : {
+
+    },
+    "Connect with the person flying to see when they take off and land." : {
+
+    },
+    "The next flight a connection tracks will appear here if sharing is on." : {
+
+    },
+    "People you connect with see this name." : {
+
+    },
+    "People you’re connected to" : {
+
+    },
+    "Accept invite" : {
+
+    },
+    "Accept flight invite" : {
+
+    },
+    "View family flights" : {
+
+    },
+    "Shared flights" : {
+
+    },
+    "Loading family flights…" : {
+
+    },
+    "Your connection" : {
+
+    },
+    "Remove connection" : {
+
+    },
+    "You’re already connected." : {
+
+    },
+    "Back to family flights" : {
+
+    },
+    "When someone accepts, you both see each other’s tracked flights by default. Turn off Share with family on any flight to hide it from all connections." : {
+
+    },
+    "Enter the invite code to connect. You’ll both see each other’s tracked flights by default. Use Share with family on a flight to hide it." : {
+
+    },
     "%@  %@ → %@" : {
 
     },

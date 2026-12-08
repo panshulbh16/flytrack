@@ -12,6 +12,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
+import java.net.URISyntaxException
+import java.net.URLDecoder
+import java.util.Locale
 import kotlin.time.Instant
 
 // ---- invite codes (P2 wave 2, section 1) -----------------------------------------------------------
@@ -44,6 +48,27 @@ fun extractInviteCode(text: String): String? {
 
 private val DASHED_CODE = Regex("(?<![A-Z0-9-])[$INVITE_ALPHABET]{4}-[$INVITE_ALPHABET]{4}(?![A-Z0-9-])")
 private val PLAIN_CODE = Regex("(?<![A-Z0-9-])[$INVITE_ALPHABET]{8}(?![A-Z0-9-])")
+
+/** An invite link only fills in the code. Accepting is a separate action. */
+fun inviteCodeFromLink(link: String): String? {
+    val uri = try {
+        URI(link)
+    } catch (_: URISyntaxException) {
+        return null
+    }
+    if (!uri.scheme.equals("airbourne", ignoreCase = true) || !uri.rawAuthority.equals("friend", ignoreCase = true)) {
+        return null
+    }
+    val queryCode = uri.rawQuery?.split('&')?.firstOrNull { it.startsWith("code=") }
+        ?.substringAfter('=')?.let { URLDecoder.decode(it.replace("+", "%2B"), Charsets.UTF_8.name()) }
+    return normalizeInviteCode(queryCode ?: uri.path.orEmpty().trim('/'))
+}
+
+/** Share both a readable code and the app link so the recipient can choose how to open it. */
+fun inviteMessage(template: String, code: String): String {
+    val instructions = String.format(Locale.ROOT, template, formatInviteCode(code)).trim()
+    return "$instructions\nairbourne://friend?code=$code"
+}
 
 /** "ABCD-EFGH": easier to read aloud and to type. The server ignores the dash. */
 fun formatInviteCode(code: String): String =

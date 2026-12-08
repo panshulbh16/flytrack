@@ -2,6 +2,7 @@ package app.flytrack.ui.nav
 
 import app.flytrack.core.push.PushContract
 import app.flytrack.core.share.SharedContent
+import app.flytrack.feature.friends.inviteCodeFromLink
 
 /** The parts of an Android Intent the app reacts to, as plain values so the routing is JVM-testable. */
 data class IncomingIntent(
@@ -15,6 +16,7 @@ data class IncomingIntent(
     val streamUris: List<String> = emptyList(),
     /** String extra [EXTRA_GMAIL_SUGGESTION_ID] of a Gmail suggestion notification (Track, or a tap on its body). */
     val gmailSuggestionId: String? = null,
+    val data: String? = null,
 )
 
 /** What an incoming intent asks the app to show. */
@@ -22,11 +24,13 @@ sealed interface LaunchRequest {
     data class OpenFlight(val flightId: String) : LaunchRequest
     data class ImportShared(val content: SharedContent) : LaunchRequest
     data class OpenGmailSuggestion(val suggestionId: String) : LaunchRequest
+    data class OpenFamilyFlightInvite(val code: String) : LaunchRequest
 }
 
 /** Intent extra naming a stored Gmail suggestion, e.g. "6E2341_2026-12-03". */
 const val EXTRA_GMAIL_SUGGESTION_ID = "suggestion_id"
 
+internal const val ACTION_VIEW = "android.intent.action.VIEW"
 internal const val ACTION_SEND = "android.intent.action.SEND"
 internal const val ACTION_SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE"
 
@@ -45,6 +49,7 @@ private fun isImportableType(mimeType: String?): Boolean =
  * - action [PushContract.ACTION_OPEN_FLIGHT], or any intent carrying a valid `flight_id` extra
  *   (a tapped FCM notification delivers its data keys as extras) -> open that flight;
  * - a valid [EXTRA_GMAIL_SUGGESTION_ID] extra (Track on a Gmail suggestion notification) -> open that suggestion;
+ * - ACTION_VIEW with a family flight invite -> prefill its confirmation form;
  * - ACTION_SEND / ACTION_SEND_MULTIPLE with a PDF, image(s) or text -> import a ticket;
  * - anything else (plain launcher start) -> null.
  */
@@ -56,6 +61,11 @@ fun resolveLaunchRequest(intent: IncomingIntent): LaunchRequest? {
         return LaunchRequest.OpenGmailSuggestion(suggestionId)
     }
     if (intent.action == PushContract.ACTION_OPEN_FLIGHT) return null // malformed or missing id: just open the app
+
+    if (intent.action == ACTION_VIEW) {
+        val code = intent.data?.let(::inviteCodeFromLink) ?: return null
+        return LaunchRequest.OpenFamilyFlightInvite(code)
+    }
 
     if (intent.action == ACTION_SEND || intent.action == ACTION_SEND_MULTIPLE) {
         if (!isImportableType(intent.mimeType)) return null
