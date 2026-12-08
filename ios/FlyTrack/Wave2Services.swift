@@ -358,7 +358,11 @@ enum AirportCab {
         var live: Activity<CabReminderAttributes>?
         if ActivityAuthorizationInfo().areActivitiesEnabled {
             let attributes = CabReminderAttributes(flightId: flight.id)
-            let state = CabReminderAttributes.ContentState(airport: flight.depIata, terminal: cabTerminalCode(flight.depTerminal))
+            let state = CabReminderAttributes.ContentState(
+                airport: flight.depIata, terminal: cabTerminalCode(flight.depTerminal),
+                flightNumber: flight.designator, arrival: flight.arrIata, departure: departure,
+                departureZone: flight.depTz, gate: flight.depGate
+            )
             let activityContent = ActivityContent(state: state, staleDate: departure)
             if date.timeIntervalSinceNow > 5 {
                 live = try? Activity.request(attributes: attributes, content: activityContent, style: .standard,

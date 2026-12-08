@@ -23,11 +23,12 @@ struct FlightActivityBundle: WidgetBundle {
 private struct CabReminderActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CabReminderAttributes.self) { context in
-            HStack {
-                Label(title(context), systemImage: "car.fill")
-                Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                Label(title(context), systemImage: "car.fill").font(.headline)
+                flightDetails(context.state)
                 uberAction(context)
             }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
                 .widgetURL(link(context))
         } dynamicIsland: { context in
@@ -35,7 +36,12 @@ private struct CabReminderActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     Label(title(context), systemImage: "car.fill")
                 }
-                DynamicIslandExpandedRegion(.bottom) { uberAction(context) }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 4) {
+                        flightDetails(context.state)
+                        uberAction(context)
+                    }
+                }
             } compactLeading: {
                 Image(systemName: "car.fill")
             } compactTrailing: {
@@ -44,6 +50,21 @@ private struct CabReminderActivity: Widget {
                 Image(systemName: "car.fill")
             }
             .widgetURL(link(context))
+        }
+    }
+
+    private func flightDetails(_ state: CabReminderAttributes.ContentState) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let number = state.flightNumber, let arrival = state.arrival {
+                Text("\(number) · \(state.airport) → \(arrival)").font(.subheadline.weight(.semibold))
+            }
+            HStack {
+                if let date = state.departure, let zone = state.departureZone.flatMap(TimeZone.init(identifier:)) {
+                    Text("Departs \(date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))")
+                }
+                if let gate = state.gate, !gate.isEmpty { Text("Gate \(gate)") }
+            }
+            .font(.caption)
         }
     }
 

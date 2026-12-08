@@ -870,7 +870,11 @@ struct AirportCabRow: View {
         .task(id: id) {
             let request = await AirportCab.pending(id)
             scheduled = request != nil
-            if let time = (request?.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() {
+            message = nil
+            if let info = request?.content.userInfo,
+               let departure = info["departure"] as? Double,
+               let drive = info["drive"] as? Double {
+                let time = airportCabReminderTime(departure: Date(timeIntervalSince1970: departure), driveSeconds: drive)
                 message = "Reminder set for \(time.formatted(date: .abbreviated, time: .shortened))."
             }
         }

@@ -7,6 +7,11 @@ struct CabReminderAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var airport: String
         var terminal: String?
+        var flightNumber: String?
+        var arrival: String?
+        var departure: Date?
+        var departureZone: String?
+        var gate: String?
     }
     var flightId: String
 }
