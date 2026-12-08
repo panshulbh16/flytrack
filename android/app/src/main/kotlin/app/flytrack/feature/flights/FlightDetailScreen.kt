@@ -30,6 +30,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -310,7 +315,19 @@ private fun DetailContent(
                 }
                 DetailSection.CHECKIN -> checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
                 DetailSection.TIMELINE -> FlightTimelineBlock(card.flightId)
-                DetailSection.MAP -> Section { FlightMapButton(card.flightId) } // map: opens the offline map sheet
+                DetailSection.MAP -> Section {
+                    FlightMapButton(card.flightId)
+                    if (card.phase in setOf(FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR)) {
+                        val context = LocalContext.current
+                        TextButton(onClick = {
+                            try {
+                                CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("https://heyturbulence.com/#turbulence"))
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.turbulence_browser_unavailable, Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text(stringResource(R.string.turbulence_forecast)) }
+                    }
+                }
                 DetailSection.LEGS -> {
                     Section { EndpointBlock(stringResource(R.string.flights_departure), detail.departure) }
                     Section { EndpointBlock(stringResource(R.string.flights_arrival), detail.arrival) }

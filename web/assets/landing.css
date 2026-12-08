@@ -1,0 +1,23 @@
+body { --btn-bg: #164b3f; --btn-fg: #fff; }
+.route-hero { background: #f5f3e9; color: #123e34; border-bottom: 1px solid #cbd3c8; }
+.route-layout { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(24px,5vw,84px); padding-block: clamp(52px,8vw,108px); }
+.route-copy h1 { font: 500 clamp(52px,6.7vw,96px)/.98 Georgia,serif; letter-spacing: -.06em; margin: 0; }
+.route-copy em { font-weight: 400; color: #326e56; }
+.route-copy p { max-width: 35ch; font-size: clamp(17px,1.7vw,22px); margin: 24px 0 30px; line-height: 1.5; }
+.route-text { display: inline-block; margin: 14px; color: inherit; text-underline-offset: 4px; }
+.route-board { margin: 0; min-width: 0; background: #173e39; color: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 16px 40px #173e391c; }
+.route-board figcaption, .route-pair { display: flex; align-items: center; justify-content: space-between; padding: 20px 26px; gap: 12px; }
+.route-board figcaption { border-bottom: 1px solid #45665d; }
+.route-board small { font-size: 12px; color: #c9dbcf; }
+.route-board img { width: 100%; height: auto; display: block; }
+.route-pair { border-top: 1px solid #45665d; }
+.route-pair small, .route-pair strong { display: block; }
+.route-pair strong { font: 500 clamp(21px,2.5vw,34px)/1.3 Georgia,serif; }
+.flight-guide { padding-block: 48px; scroll-margin-top: 72px; }
+.flight-guide h2 { font: 500 clamp(32px,4vw,48px)/1.15 Georgia,serif; margin: 0 0 26px; }
+.guide-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 30px; }
+.guide-grid details { border-top: 2px solid #54816e; padding-block: 14px; }
+.guide-grid summary { font-weight: 600; cursor: pointer; padding-block: 6px; }
+.guide-grid p { margin: 10px 0; color: var(--muted); }
+.guide-grid a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
+@media(max-width:720px) { .route-layout,.guide-grid { grid-template-columns: 1fr; } .route-layout { gap: 32px; } .guide-grid { gap: 8px; } }

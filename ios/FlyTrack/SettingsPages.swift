@@ -37,7 +37,7 @@ struct SettingsScreen: View {
                     }
                     .listRowBackground(FlyColor.paperRaised)
                     Section {
-                        Text(String(localized: "Airbourne \(store.state.versionName)"))
+                        Text(String(localized: "Airbourne · \(store.state.versionName)"))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .foregroundStyle(FlyColor.muted)
                             .frame(maxWidth: .infinity)

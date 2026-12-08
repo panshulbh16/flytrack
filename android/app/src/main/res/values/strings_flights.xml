@@ -269,4 +269,6 @@
         <item quantity="one">The free plan tracks %1$d flight at a time. Hide one from your list or go Pro.</item>
         <item quantity="other">The free plan tracks %1$d flights at a time. Hide one from your list or go Pro.</item>
     </plurals>
+    <string name="turbulence_forecast">Check turbulence with HeyTurbulence</string>
+    <string name="turbulence_browser_unavailable">Install a browser to open the turbulence forecast.</string>
 </resources>

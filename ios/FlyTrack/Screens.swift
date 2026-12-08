@@ -1,4 +1,5 @@
 import FlyTrackCore
+import SafariServices
 import SwiftUI
 import PDFKit
 import PassKit
@@ -852,6 +853,7 @@ struct DetailScreen: View {
     @State private var shareChoice = false
     @State private var activity: ActivityText?
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
+    @State private var showTurbulence = false
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -1104,6 +1106,16 @@ struct DetailScreen: View {
                 revision: detail.card.asOf, checkinURL: store.state.checkin?.url
             )
         case .map:
+            if [.upcoming, .checkIn, .boarding, .inAir].contains(detail.card.phase) {
+                Button {
+                    showTurbulence = true
+                } label: {
+                    Label("Check turbulence with HeyTurbulence", systemImage: "wind")
+                }
+                .buttonStyle(.borderless)
+                .hitTarget()
+                .sheet(isPresented: $showTurbulence) { TurbulenceForecastBrowser() }
+            }
             if let map = store.state.map {
                 FlightMapCard(model: map).flyCard(padding: 12)
             }
@@ -2103,4 +2115,12 @@ private struct BoardingWallet: UIViewControllerRepresentable {
         PKAddPassesViewController(pass: pass) ?? UIViewController()
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}
+
+private struct TurbulenceForecastBrowser: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: URL(string: "https://heyturbulence.com/#turbulence")!)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
