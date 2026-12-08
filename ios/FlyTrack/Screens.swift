@@ -980,6 +980,14 @@ struct DetailScreen: View {
                 revision: detail.card.asOf, checkinURL: store.state.checkin?.url
             )
         case .map:
+            if [.upcoming, .checkIn, .boarding, .inAir].contains(detail.card.phase),
+               let url = URL(string: "https://heyturbulence.com/#turbulence")?.appending(queryItems: [
+                   URLQueryItem(name: "from", value: detail.departure.code),
+                   URLQueryItem(name: "to", value: detail.arrival.code),
+                   URLQueryItem(name: "date", value: detail.flightDate.iso)
+               ]) {
+                Link("Check turbulence with HeyTurbulence", destination: url)
+            }
             if let map = store.state.map {
                 FlightMapCard(model: map).flyCard(padding: 12)
             }
