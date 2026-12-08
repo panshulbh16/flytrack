@@ -30,6 +30,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.net.Uri
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -310,7 +312,20 @@ private fun DetailContent(
                 }
                 DetailSection.CHECKIN -> checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
                 DetailSection.TIMELINE -> FlightTimelineBlock(card.flightId)
-                DetailSection.MAP -> Section { FlightMapButton(card.flightId) } // map: opens the offline map sheet
+                DetailSection.MAP -> Section {
+                    FlightMapButton(card.flightId)
+                    if (card.phase in setOf(FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR)) {
+                        val browser = LocalUriHandler.current
+                        TextButton(onClick = {
+                            val url = Uri.parse("https://heyturbulence.com/").buildUpon()
+                                .appendQueryParameter("from", detail.departure.code)
+                                .appendQueryParameter("to", detail.arrival.code)
+                                .appendQueryParameter("date", detail.flightDate.toString())
+                                .fragment("turbulence").build()
+                            browser.openUri(url.toString())
+                        }) { Text("Check turbulence with HeyTurbulence") }
+                    }
+                }
                 DetailSection.LEGS -> {
                     Section { EndpointBlock(stringResource(R.string.flights_departure), detail.departure) }
                     Section { EndpointBlock(stringResource(R.string.flights_arrival), detail.arrival) }
