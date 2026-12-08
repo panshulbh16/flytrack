@@ -48,6 +48,8 @@ struct AppDestinations: ViewModifier {
             AirTimeScreen(shell: shell, isTabRoot: false)
         case .friends:
             FriendsScreen(shell: shell)
+        case .familyPickup(let key):
+            FamilyPickupScreen(shell: shell, reminders: shell.pickupReminders, key: key)
         case .acceptInvite(let code):
             AcceptInviteScreen(shell: shell, prefill: code)
         case .forwarding:

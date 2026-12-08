@@ -120,7 +120,7 @@ targets:
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
         NSCalendarsFullAccessUsageDescription: Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: Airbourne uses your location to show nearby planes and estimate your drive when you set an airport cab reminder.
+        NSLocationWhenInUseUsageDescription: Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification

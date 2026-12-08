@@ -60,6 +60,7 @@ struct FlyTrackApp: App {
             Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
             // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
             Task { await CalendarAutoPickup.appOpened(shell: shell) }
+            Task { await shell.refreshFamilyPickupsIfNeeded() }
         }
     }
 }
@@ -139,6 +140,7 @@ final class AppShell: ObservableObject {
     let alertPrefs: LiveAlertPrefs
     let receipts: PushReceipts
     // P2 wave 2 (docs/P2_WAVE2_CONTRACTS.md).
+    let pickupReminders = FamilyPickupReminders()
     let friends: LiveFriends
     let forwarding: LiveForwarding
     // Launch core (docs/LAUNCH_CORE_SPEC.md): the "live updates are slower / paused" notice and account deletion.
@@ -282,6 +284,7 @@ final class AppShell: ObservableObject {
             Task { [weak self] in
                 var lastUser = client.auth.currentSession?.user.id
                 for await (_, session) in client.auth.authStateChanges {
+                    self?.pickupReminders.retain(owner: self?.pickupOwner)
                     guard let user = session?.user.id else {
                         lastUser = nil
                         if client.auth.currentSession == nil { self?.session = .signedOut }
@@ -300,6 +303,16 @@ final class AppShell: ObservableObject {
                     await self?.userChanged()
                 }
             }
+        }
+        friends.onSharedFlights = { [weak self] owner, shared in
+            guard let self, self.pickupOwner == owner else { return }
+            self.pickupReminders.reconcile(owner: owner, flights: shared)
+        }
+        PushBridge.shared.onPickup = { [weak self] key in
+            guard let self, self.pickupOwner == key.owner else { return }
+            self.openedFromLink = true
+            self.showFriends()
+            self.friendsPath.append(Route.familyPickup(key))
         }
         PushBridge.shared.onData = { data in
             Task { @MainActor in await self.handlePush(data) }
@@ -329,6 +342,7 @@ final class AppShell: ObservableObject {
             self?.openGmailSuggestion(id, dismiss: dismiss)
         }
         auth.onUserDataWiped = { [weak self] in
+            self?.pickupReminders.retain(owner: nil)
             await AirportCab.clear()
             await self?.clearGmail()
             try? FileManager.default.removeItem(at: OfflinePassStorage.root)
@@ -394,6 +408,16 @@ final class AppShell: ObservableObject {
         gmailRevision += 1
     }
 
+    var pickupOwner: String? {
+        guard let user = stack.client?.auth.currentSession?.user, !user.isAnonymous else { return nil }
+        return user.id.uuidString.lowercased()
+    }
+
+    func refreshFamilyPickupsIfNeeded() async {
+        guard let owner = pickupOwner, pickupReminders.plans.keys.contains(where: { $0.owner == owner }) else { return }
+        _ = await friends.friendsFlights()
+    }
+
     var hasAccount: Bool {
         if case .signedIn(_, false, _) = session { return true }
         return false
@@ -407,6 +431,7 @@ final class AppShell: ObservableObject {
         _ = await auth.ensureSignedIn()
         session = await auth.session()
         guard hasAccount else { return }
+        Task { await refreshFamilyPickupsIfNeeded() }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -583,6 +608,7 @@ final class AppShell: ObservableObject {
         await FlightLiveActivities.endFinished(flights: flights)
         session = await auth.session()
         await resyncLeaveReminders()
+        await refreshFamilyPickupsIfNeeded()
     }
 
     /// Rewrites the widget snapshot from the cached, tracked flights (P3 A4).
@@ -623,6 +649,7 @@ enum Route: Hashable {
     case paywall
     case passport
     case friends
+    case familyPickup(FamilyPickupKey)
     /// The accept screen, with the code from an invite link when there is one.
     case acceptInvite(String?)
     case forwarding

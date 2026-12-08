@@ -186,6 +186,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushBridge()
     var onData: (([String: String]) -> Void)?
     var onFlight: ((String) -> Void)?
+    var onPickup: ((FamilyPickupKey) -> Void)?
     /// A check-in reminder tap: the airline's page, and the flight when known (P1 contract section 3).
     var onCab: (@MainActor @Sendable (String) async -> Void)?
     var onCheckin: ((URL, String?) -> Void)?
@@ -225,6 +226,13 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         }
         // UIKit may snapshot the scene immediately when it receives this completion.
         finishNotificationOnMain({ [self] in
+            if category == FamilyPickupReminders.category {
+                guard !isRemote, action == UNNotificationDefaultActionIdentifier,
+                      let owner = data["owner"], let friend = data["friend"], let flight = data["flight"] else { return }
+                let key = FamilyPickupKey(owner: owner, friend: friend, flight: flight)
+                if identifier == key.identifier { onPickup?(key) }
+                return
+            }
             if category == AirportCab.category {
                 guard !isRemote, let id = data["flight"], identifier == AirportCab.prefix + id else { return }
                 if action == AirportCab.action { Task { @MainActor in await self.onCab?(id) } }

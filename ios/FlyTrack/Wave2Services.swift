@@ -55,6 +55,9 @@ private struct SharePatch: Encodable { var share_with_friends: Bool }
 /// Friends RPCs (contract section 1) and `user_flights.share_with_friends`.
 @MainActor
 final class LiveFriends: FriendsRepository {
+    var onSharedFlights: ((String, [FriendFlight]) -> Void)?
+    private var nextFetch = 0
+    private var lastAppliedFetch = 0
     private let backend: Wave2Backend
     init(backend: Wave2Backend) { self.backend = backend }
 
@@ -98,8 +101,14 @@ final class LiveFriends: FriendsRepository {
     }
 
     func friendsFlights() async -> RemoteResult<[FriendFlight]> {
-        await backend.call { client, _ in
+        nextFetch += 1
+        let fetch = nextFetch
+        return await backend.call { client, owner in
             guard let list = parseFriendsFlights(try await client.rpc("friends_flights").execute().data) else { throw UnexpectedAnswer() }
+            if fetch > lastAppliedFetch, client.auth.currentSession?.user.id.uuidString.lowercased() == owner {
+                lastAppliedFetch = fetch
+                onSharedFlights?(owner, list)
+            }
             return list
         }
     }

@@ -66,7 +66,7 @@
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Airbourne uses your location to show nearby planes and estimate your drive when you set an airport cab reminder.</string>
+	<string>Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>RevenueCatAPIKey</key>

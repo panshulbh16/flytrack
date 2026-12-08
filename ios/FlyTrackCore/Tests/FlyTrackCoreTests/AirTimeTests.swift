@@ -1058,8 +1058,8 @@ final class AirTimeWordingTests: XCTestCase {
         let strings = try catalogStrings(airTimeCatalogs[0])
         for key in [
             "Air Time", "Flight log", "Route map", "Delay report", "Year in the air",
-            "Profile and settings", "Add your name", "Edit profile", "Manage flight sharing", "Share my Air Time", "Where to next?",
-            "Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you.",
+            "Profile and settings", "Add your name", "Edit profile", "Manage flight sharing", "Share my Air Time", "No tracked flights yet",
+            "Re-fetch your bookings above or use Search to add a flight.",
             "Your name", "People you connect with see this name.", "Use 40 characters or fewer", "Save", "Saved",
             "Couldn't save your name. Try again.", "Follow your family’s flights",
             "Connect with the person flying to see when they take off and land.", "Time in the air", "Route map and all stats",

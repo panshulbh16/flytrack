@@ -1,6 +1,78 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "" : {
+
+    },
+    "A pickup reminder is unavailable for this flight." : {
+
+    },
+    "Airport pickup" : {
+
+    },
+    "Arrival terminal" : {
+
+    },
+    "Cancel pickup reminder" : {
+
+    },
+    "Confirm the arrival terminal with your traveller and choose the pickup point in Maps." : {
+
+    },
+    "Estimating your drive…" : {
+
+    },
+    "Family flight" : {
+
+    },
+    "Family flight unavailable" : {
+
+    },
+    "Finding arrivals pickup…" : {
+
+    },
+    "Flight details" : {
+
+    },
+    "If Maps can’t identify a single pickup point, choose the arrivals entrance for this terminal." : {
+
+    },
+    "Includes an estimated %lld min drive and 30 min for bags." : {
+
+    },
+    "I’ll pick them up" : {
+
+    },
+    "Leave at" : {
+
+    },
+    "Loading family flight…" : {
+
+    },
+    "Meet at arrivals" : {
+
+    },
+    "Meet flight %@ at %@ Arrivals. Tap for pickup details." : {
+
+    },
+    "Navigate to arrivals" : {
+
+    },
+    "No tracked flights yet" : {
+
+    },
+    "Re-fetch your bookings above or use Search to add a flight." : {
+
+    },
+    "The reminder couldn’t be saved. Check notification access and try again." : {
+
+    },
+    "Time to leave for airport pickup" : {
+
+    },
+    "Times are local to this device. The leave time updates when Airbourne receives a new arrival time." : {
+
+    },
     "Family flights" : {
 
     },

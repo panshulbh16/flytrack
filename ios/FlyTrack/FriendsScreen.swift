@@ -115,7 +115,10 @@ struct FriendsScreen: View {
         if !flights.state.rows.isEmpty {
             Section(String(localized: "Shared flights")) {
                 ForEach(flights.state.rows, id: \.self) { row in
-                    FriendFlightRowView(row: row) { shell.openFlight(row.card.flightId) }
+                    FriendFlightRowView(row: row) {
+                        guard let owner = shell.pickupOwner else { return }
+                        shell.path.append(Route.familyPickup(FamilyPickupKey(owner: owner, friend: row.friendId, flight: row.card.flightId)))
+                    }
                 }
             }
             .listRowBackground(FlyColor.paperRaised)

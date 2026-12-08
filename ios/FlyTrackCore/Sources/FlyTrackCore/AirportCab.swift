@@ -18,6 +18,17 @@ public func cabTerminalCode(_ raw: String?) -> String? {
 
 /// Accept only departure/drop-off place names for this terminal near this airport.
 public func matchesCabDropoff(name: String, point: GeoPoint, airport: Airport, terminal: String) -> Bool {
+    matchesTerminalPlace(name: name, point: point, airport: airport, terminal: terminal,
+                         purpose: "(?:DEPARTURES?|DROP ?OFF|PASSENGER DROP ?OFF)")
+}
+
+/// A terminal label alone could mean either the arrivals or departures level.
+public func matchesFamilyPickup(name: String, point: GeoPoint, airport: Airport, terminal: String) -> Bool {
+    matchesTerminalPlace(name: name, point: point, airport: airport, terminal: terminal,
+                         purpose: "(?:ARRIVALS?(?: (?:PASSENGER )?PICK ?UP)?|(?:PASSENGER )?PICK ?UP)")
+}
+
+private func matchesTerminalPlace(name: String, point: GeoPoint, airport: Airport, terminal: String, purpose: String) -> Bool {
     guard let code = cabTerminalCode(terminal), airportUberURL(airport) != nil,
           (-90...90).contains(point.lat), (-180...180).contains(point.lon),
           GreatCircle.distanceKm(point, GeoPoint(lat: airport.lat, lon: airport.lon)) < 8 else { return false }
@@ -28,8 +39,7 @@ public func matchesCabDropoff(name: String, point: GeoPoint, airport: Airport, t
     }
     let normalized = label.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: " ")
     let term = "(?:TERMINAL *|T *)\(code)"
-    let depart = "(?:DEPARTURES?|DROP ?OFF|PASSENGER DROP ?OFF)"
-    return normalized.range(of: "^(?:\(term) \(depart)|\(depart) \(term))$", options: .regularExpression) != nil
+    return normalized.range(of: "^(?:\(term) \(purpose)|\(purpose) \(term))$", options: .regularExpression) != nil
 }
 
 public func terminalUberURL(airport: Airport, terminal: String, point: GeoPoint) -> URL? {
