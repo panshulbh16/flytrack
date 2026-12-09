@@ -3,7 +3,10 @@ name: Deploy backend
 on:
   push:
     branches: [main]
-    paths: ['supabase/**']
+    paths:
+      - 'supabase/**'
+      # This test imports the public website. Changes to its copy do not deploy a database or function.
+      - '!supabase/functions/tests/public-web.test.ts'
   workflow_dispatch:
 
 permissions:

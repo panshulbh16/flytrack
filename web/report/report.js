@@ -1,4 +1,4 @@
-// Airbourne yearly report (docs/P3_CONTRACTS.md B11): a public, shareable "year in flights" page in the
+// FlightNudge yearly report (docs/P3_CONTRACTS.md B11): a public, shareable "year in flights" page in the
 // HeyTurbulence style. Static, no build step.
 //   index.html?year=2026  (or #2026; default: the current year in India)
 // Data: GET {SUPABASE_URL}/functions/v1/global-report?year=2026 (public, anonymous aggregates, cached 1 h).
@@ -50,7 +50,7 @@ export function rankRows(rows, kind, tone) {
 /** The text a "Share" tap sends. */
 export function shareText(report) {
   const t = report?.totals ?? {};
-  const bits = [`${report?.year ?? ""} in flights on Airbourne`];
+  const bits = [`${report?.year ?? ""} in flights on FlightNudge`];
   if (Number.isFinite(t.flights_tracked) && t.flights_tracked > 0) bits.push(`${formatBig(t.flights_tracked)} flights tracked`);
   const punctual = report?.airlines?.most_punctual?.[0];
   if (punctual) bits.push(`most punctual: ${punctual.name || punctual.carrier}`);
@@ -62,7 +62,7 @@ export function shareText(report) {
 // ---------- network ----------
 
 async function fetchReport(year) {
-  const cfg = globalThis.HEYGATE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   if (!base || base.includes("YOUR-PROJECT-REF")) throw new Error("not_configured");
   const res = await fetch(`${base}/functions/v1/global-report?year=${year}`, {
@@ -204,7 +204,7 @@ function show(which) {
 }
 
 function render(rep) {
-  document.title = `${rep.year} in flights · Airbourne`;
+  document.title = `${rep.year} in flights · FlightNudge`;
   el("year").textContent = String(rep.year);
   const t = rep.totals;
   const tiles = el("totals");
@@ -240,7 +240,7 @@ function boot() {
   const year = yearFromLocation(location.search, location.hash);
   el("share").addEventListener("click", async () => {
     if (!rep) return;
-    const data = { title: `${rep.year} in flights · Airbourne`, text: shareText(rep), url: location.href };
+    const data = { title: `${rep.year} in flights · FlightNudge`, text: shareText(rep), url: location.href };
     try {
       if (navigator.share) await navigator.share(data);
       else {
