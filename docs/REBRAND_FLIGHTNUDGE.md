@@ -106,7 +106,7 @@ Classes:
 
 Migrations 01 to 38 are live and **must not be edited** (they contain `heygate_*` ids, `in.heygate.app`, and
 "HeyGate"/"FlyTrack" in comments; leave them). New file:
-**`supabase/migrations/20261202000039_rebrand_flightnudge.sql`**, registered in `scripts/test-sql.sh` right after
+**`supabase/migrations/20261202000039_rebrand_airbourne.sql`**, registered in `scripts/test-sql.sh` right after
 `20261202000038_calendar_logbook.sql` (before `supabase/seed.sql`). It must:
 
 1. `app_config`: `update ... set value = 'in.flightnudge.com' where key = 'inbound_email_domain' and value = 'in.heygate.app'`
