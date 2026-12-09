@@ -32,14 +32,32 @@ private struct CabReminderActivity: Widget {
                 .padding()
                 .widgetURL(link(context))
         } dynamicIsland: { context in
+            // Two short rows, like other apps' expanded Islands: place and time up top, flight and action below.
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) {
-                    Label(title(context), systemImage: "car.fill")
+                DynamicIslandExpandedRegion(.leading) {
+                    Label(islandPlace(context.state), systemImage: "car.fill")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Group {
+                        if context.isStale {
+                            Text("Check flight")
+                        } else if let time = departureTime(context.state) {
+                            Label(time, systemImage: "airplane.departure")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(ActivityColor.pearl).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 4) {
-                        flightDetails(context.state)
+                    HStack {
+                        if let line = flightLine(context.state) {
+                            Text(line).font(.footnote).foregroundStyle(ActivityColor.pearl).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
                         uberAction(context)
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(.white.opacity(0.18), in: Capsule())
                     }
                 }
             } compactLeading: {
@@ -66,6 +84,24 @@ private struct CabReminderActivity: Widget {
             }
             .font(.caption)
         }
+    }
+
+    /// "BLR · T1": short enough for the Island's leading region.
+    private func islandPlace(_ state: CabReminderAttributes.ContentState) -> String {
+        [state.airport, state.terminal.map { "T\($0)" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "2:18 AM" in the departure airport's zone; the plane icon says "departs".
+    private func departureTime(_ state: CabReminderAttributes.ContentState) -> String? {
+        guard let date = state.departure, let zone = state.departureZone.flatMap(TimeZone.init(identifier:)) else { return nil }
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone))
+    }
+
+    /// "ZZ 9001 · BLR → DEL · Gate 4"
+    private func flightLine(_ state: CabReminderAttributes.ContentState) -> String? {
+        guard let number = state.flightNumber, let arrival = state.arrival else { return nil }
+        let gate = state.gate.flatMap { $0.isEmpty ? nil : "Gate \($0)" }
+        return ["\(number) · \(state.airport) → \(arrival)", gate].compactMap { $0 }.joined(separator: " · ")
     }
 
     private func title(_ context: ActivityViewContext<CabReminderAttributes>) -> String {
