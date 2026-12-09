@@ -5,11 +5,13 @@ import WidgetKit
 // System fonts only: the app's fonts are not bundled in this extension. Colours are the "Midnight & Pearl" tokens
 // (docs/UI_LIVELY_SPEC.md 2.1): a midnight tint with ivory and pearl text in both appearances.
 
-/// Midnight #0E1117, ivory #F2EEE6, pearl #A7ADB8.
+/// Midnight #0E1117, ivory #F2EEE6, pearl #A7ADB8, mint #A1DBBE (the app's dark primary, for the Open Uber pill).
 private enum ActivityColor {
     static let midnight = Color(red: 0x0E / 255, green: 0x11 / 255, blue: 0x17 / 255)
     static let ivory = Color(red: 0xF2 / 255, green: 0xEE / 255, blue: 0xE6 / 255)
     static let pearl = Color(red: 0xA7 / 255, green: 0xAD / 255, blue: 0xB8 / 255)
+    /// The app's primary accent in dark mode (FlyTrack Theme.swift FlyColor.primary, #A1DBBE).
+    static let mint = Color(red: 0xA1 / 255, green: 0xDB / 255, blue: 0xBE / 255)
 }
 
 @main
@@ -36,7 +38,10 @@ private struct CabReminderActivity: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label(islandPlace(context.state), systemImage: "car.fill")
-                        .font(.subheadline.weight(.semibold)).lineLimit(1)
+                        .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                        // The leading and trailing regions run into the Island's rounded corners: keep text clear of them.
+                        .padding(.leading, 6)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Group {
@@ -46,19 +51,19 @@ private struct CabReminderActivity: Widget {
                             Label(time, systemImage: "airplane.departure")
                         }
                     }
-                    .font(.subheadline).foregroundStyle(ActivityColor.pearl).lineLimit(1)
+                    .font(.subheadline).foregroundStyle(ActivityColor.pearl).lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.trailing, 6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
                         if let line = flightLine(context.state) {
-                            Text(line).font(.footnote).foregroundStyle(ActivityColor.pearl).lineLimit(1)
+                            Text(line).font(.footnote).foregroundStyle(ActivityColor.pearl).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         Spacer(minLength: 8)
                         uberAction(context)
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(.white.opacity(0.18), in: Capsule())
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             } compactLeading: {
                 Image(systemName: "car.fill")
@@ -115,7 +120,15 @@ private struct CabReminderActivity: Widget {
 
     @ViewBuilder private func uberAction(_ context: ActivityViewContext<CabReminderAttributes>) -> some View {
         if !context.isStale, let url = link(context) {
-            Link("Open Uber", destination: url.appending(queryItems: [URLQueryItem(name: "action", value: "open-uber")]))
+            // Airbourne's mint pill (FlyColor.primary, dark) with the ↗ "opens another app" icon the flight screen uses.
+            Link(destination: url.appending(queryItems: [URLQueryItem(name: "action", value: "open-uber")])) {
+                Label("Open Uber", systemImage: "arrow.up.right")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(ActivityColor.midnight)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(ActivityColor.mint, in: Capsule())
+            }
         }
     }
 }
