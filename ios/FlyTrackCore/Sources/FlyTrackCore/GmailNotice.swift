@@ -46,7 +46,7 @@ public enum GmailNotice {
     /// What Track opens: Add flight pre-filled, only while the suggestion is still pending. Nil when it was dismissed,
     /// added or deleted (Disconnect, past-date cleanup) since the notification was posted.
     public static func trackPrefill(_ suggestion: GmailSuggestion?) -> AddFlightPrefill? {
-        guard let suggestion, suggestion.status == .pending else { return nil }
+        guard let suggestion, suggestion.status == .pending, !suggestion.containsTicketDurationInsteadOfFlight else { return nil }
         return suggestion.addFlightPrefill
     }
 }

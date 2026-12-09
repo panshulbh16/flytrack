@@ -106,26 +106,77 @@ struct FoundInGmailCard: View {
     let shell: AppShell
     let store: GmailImportStore
 
+    let reloadFlights: () async -> Void
+    @State private var tracking: String?
+    @State private var reviewID: String?
+    @State private var feedback: String?
+
+    private func track(_ suggestion: GmailSuggestion) async {
+        guard tracking == nil else { return }
+        tracking = suggestion.id
+        feedback = nil
+        defer { tracking = nil }
+        var prefill = suggestion.addFlightPrefill
+        prefill.pnr = nil
+        let model = AddFlightModel(prefill: prefill, flights: shell.flights, clock: shell.clock,
+            homeTimeZone: TimeZone.current.identifier, backendConfigured: shell.session != .notConfigured,
+            googleConfigured: AppConfig.isGoogleConfigured, isAnonymous: false, defaultAlerts: shell.settings,
+            gmailStore: shell.gmailStore, gmailSystem: LiveGmailSystem(auth: shell.gmailAuth))
+        model.noteProfile(await shell.profiles.profile())
+        await model.start()
+        if case .results(_, let legs) = model.state.search {
+            let matches = legs.filter {
+                $0.flightDate == suggestion.date &&
+                GmailSuggestions.compact($0.carrierIata + $0.flightNumber) == GmailSuggestions.compact(suggestion.flight) &&
+                (suggestion.fromIata == nil || $0.depIata == suggestion.fromIata) &&
+                (suggestion.toIata == nil || $0.arrIata == suggestion.toIata)
+            }
+            if matches.count == 1 {
+                await model.track(flightId: matches[0].id)
+                if model.state.finishedFlightId != nil {
+                    await store.refresh()
+                    await reloadFlights()
+                    return
+                }
+            }
+        }
+        reviewID = suggestion.id
+        feedback = String(localized: "Couldn’t track this flight directly. Open details to check the booking.")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "Found in Gmail"))
-                .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
+                .font(FlyFont.text(.footnote, weight: .semibold))
                 .foregroundStyle(FlyColor.accent)
                 .accessibilityAddTraits(.isHeader)
             ForEach(store.state.suggestions, id: \.id) { suggestion in
                 VStack(alignment: .leading, spacing: 8) {
                     GmailSuggestionLabel(suggestion: suggestion)
                     HStack(spacing: 16) {
-                        // Borderless, or a tap anywhere in the List row fires every button in it.
-                        Button { shell.path.append(Route.add(suggestion.addFlightPrefill)) } label: {
-                            Text(String(localized: "Add")).hitTarget()
+                        Button {
+                            if reviewID == suggestion.id { shell.path.append(Route.add(suggestion.addFlightPrefill)) }
+                            else { Task { await track(suggestion) } }
+                        } label: {
+                            Text(tracking == suggestion.id ? String(localized: "Tracking…") :
+                                reviewID == suggestion.id ? String(localized: "Review details") : String(localized: "Track flight")).hitTarget()
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .font(FlyFont.text(.subheadline, weight: .semibold))
+                        .tint(FlyColor.primary)
+                        .foregroundStyle(FlyColor.paperRaised)
+                        .disabled(tracking != nil)
                         Button { Task { await store.dismiss(suggestion.id) } } label: {
-                            Text(String(localized: "Dismiss")).hitTarget()
+                            Label(String(localized: "Dismiss \(suggestion.flight) suggestion"), systemImage: "xmark")
+                                .labelStyle(.iconOnly)
+                                .font(FlyFont.text(.subheadline))
+                                .foregroundStyle(FlyColor.muted)
+                                .hitTarget()
                         }
                         .buttonStyle(.borderless)
                     }
+                    if reviewID == suggestion.id, let feedback { Text(feedback).font(.footnote) }
                 }
             }
         }

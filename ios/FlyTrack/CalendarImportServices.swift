@@ -125,15 +125,17 @@ final class CalendarImportCenter: ObservableObject {
     }
 
     /// App start and every foreground (section 6.2): the quiet scan when due, then the banner.
-    func appOpened() async {
+    @discardableResult
+    func appOpened(manual: Bool = false) async -> CalendarAutoScanOutcome {
         reload()
-        guard !autoRunning else { return }
+        guard !autoRunning else { return .skipped }
         autoRunning = true
         defer { autoRunning = false }
         // Never throws and logs nothing: an unreadable calendar is simply tried again after 12 hours.
-        _ = await auto.runIfDue()
+        let outcome = await auto.runIfDue(manual: manual)
         reload()
         await refreshBanner()
+        return outcome
     }
 
     func refreshBanner() async {

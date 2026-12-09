@@ -30,8 +30,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import android.content.ActivityNotFoundException
 import android.net.Uri
-import androidx.compose.ui.platform.LocalUriHandler
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -315,15 +318,20 @@ private fun DetailContent(
                 DetailSection.MAP -> Section {
                     FlightMapButton(card.flightId)
                     if (card.phase in setOf(FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR)) {
-                        val browser = LocalUriHandler.current
+                        // Merge of #33: keep the Custom Tab, opened on this flight's route and date.
+                        val context = LocalContext.current
                         TextButton(onClick = {
                             val url = Uri.parse("https://heyturbulence.com/").buildUpon()
                                 .appendQueryParameter("from", detail.departure.code)
                                 .appendQueryParameter("to", detail.arrival.code)
                                 .appendQueryParameter("date", detail.flightDate.toString())
                                 .fragment("turbulence").build()
-                            browser.openUri(url.toString())
-                        }) { Text("Check turbulence with HeyTurbulence") }
+                            try {
+                                CustomTabsIntent.Builder().build().launchUrl(context, url)
+                            } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, R.string.turbulence_browser_unavailable, Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text(stringResource(R.string.turbulence_forecast)) }
                     }
                 }
                 DetailSection.LEGS -> {

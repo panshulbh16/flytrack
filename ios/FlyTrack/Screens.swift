@@ -1,5 +1,8 @@
 import FlyTrackCore
+import SafariServices
 import SwiftUI
+import PDFKit
+import PassKit
 import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -7,6 +10,10 @@ import UserNotifications
 struct FlightsScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightsStore?
+    @SceneStorage("airbourne.today.expanded") private var todayExpanded = true
+    @SceneStorage("airbourne.upcoming.expanded") private var upcomingExpanded = true
+    @SceneStorage("airbourne.past.expanded") private var pastExpanded = false
+    @State private var reviewingBookings = false
     @State private var gmail: GmailImportStore?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.flightZoomNamespace) private var zoomNamespace
@@ -22,23 +29,36 @@ struct FlightsScreen: View {
 
     var body: some View {
         PaperScreen {
-            Group {
-                if let store {
-                    flights(store)
-                } else {
-                    ScrollView {
-                        FlightListSkeleton()
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                    }
-                    .scrollDisabled(true)
-                }
+            if let store {
+                flights(store)
+            } else {
+                FlightListSkeleton().padding(.horizontal, horizontalGutter)
             }
         }
-        .navigationTitle(String(localized: "My flights"))
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if let refreshSummary, !refetching {
+                HStack(spacing: 8) {
+                    Text(refreshSummary)
+                        .font(FlyFont.text(.footnote))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        self.refreshSummary = nil
+                    } label: {
+                        Label("Dismiss refresh result", systemImage: "xmark")
+                            .labelStyle(.iconOnly)
+                            .hitTarget()
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, horizontalGutter)
+            }
+        }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // docs/AIR_TIME_SPEC.md 1.2: the profile button at the top right of each tab root. Friends and Air Time are
             // tabs now, Add flight is the round Search button, Settings and Planes near me are in the profile menu.
+            ToolbarItem(placement: .topBarLeading) { refetchButton }
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileMenuButton(shell: shell)
             }
@@ -106,22 +126,16 @@ struct FlightsScreen: View {
                             .padding(.horizontal, 24)
                             .padding(.top, 16)
                     }
-                    if let gmail, !gmail.state.suggestions.isEmpty {
-                        FoundInGmailCard(shell: shell, store: gmail)
-                            .flyCard(padding: 12)
-                            .padding(.horizontal, 24)
+                    if hasBookingSuggestions {
+                        bookingSuggestions(store)
+                            .padding(.horizontal, horizontalGutter)
                             .padding(.top, 16)
+                    } else {
+                        empty
                     }
-                    // Calendar import v2: new flights found by the quiet re-scan, under the Gmail card.
-                    if !shell.calendarImport.bannerEntries.isEmpty {
-                        calendarBanner(store)
-                            .flyCard(padding: 12)
-                            .padding(.horizontal, 24)
-                            .padding(.top, 16)
-                    }
-                    empty
                 }
             }
+            .refreshable { await refreshFlights(store) }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
@@ -132,51 +146,24 @@ struct FlightsScreen: View {
                     if shell.providerStatus.state != .ok {
                         ProviderStatusNotice(state: shell.providerStatus.state)
                     }
-                    if let gmail, !gmail.state.suggestions.isEmpty {
-                        FoundInGmailCard(shell: shell, store: gmail)
-                            .flyCard(padding: 12)
-                    }
-                    // Calendar import v2: the banner of new calendar flights, then the one-time card (the empty
-                    // state has its own button, so the card shows only with flights in the list).
-                    if !shell.calendarImport.bannerEntries.isEmpty {
-                        calendarBanner(store)
-                            .flyCard(padding: 12)
-                    }
-                    if showsCalendarPromo {
-                        CalendarPromoCard(
-                            find: {
-                                shell.calendarImport.setPromoDone()
-                                shell.path.append(Route.calendarImport)
-                            },
-                            notNow: { shell.calendarImport.setPromoDone() }
-                        )
-                        .flyCard(padding: 12)
-                        .transition(.opacity)
-                    }
                     if showsSkeleton(store.state) {
                         // First load: placeholder cards with a light sweep instead of a spinner.
                         FlightListSkeleton()
                             .transition(.opacity)
                     }
-                    // One hero for the next flight; the list never repeats it (docs/UI_LIVELY_SPEC.md 5.1).
-                    if let next = store.state.next {
-                        let source = "card:\(next.card.flightId)"
-                        NextFlightCard(next: next) { open(next.card.flightId, from: source) }
-                            .flightZoomSource(id: source, cornerRadius: 20)
-                            .heroScrollEffect()
-                            .id(next.card.flightId)
-                            .transition(.opacity)
-                    }
-                    if !store.state.upcoming.isEmpty {
-                        FlyCaption(text: store.state.next == nil ? String(localized: "Upcoming") : String(localized: "Later"))
-                            .padding(.top, 8)
-                        rowGroup(store.state.upcoming, isPast: false)
-                    }
-                    if !store.state.past.isEmpty {
-                        FlyCaption(text: String(localized: "Past"))
-                            .padding(.top, 8)
-                        rowGroup(store.state.past, isPast: true)
-                    }
+                    let next = store.state.next
+                    let cards = store.state.upcoming + store.state.past
+                    flightSection(String(localized: "Today"), expanded: $todayExpanded,
+                                  next: next.flatMap { flightGroup($0.card) == .today ? $0 : nil },
+                                  cards: cards.filter { flightGroup($0) == .today })
+                    flightSection(String(localized: "Upcoming flights"), expanded: $upcomingExpanded,
+                                  next: next.flatMap { flightGroup($0.card) == .upcoming ? $0 : nil },
+                                  cards: cards.filter { flightGroup($0) == .upcoming })
+                    flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
+                                  next: next.flatMap { flightGroup($0.card) == .past ? $0 : nil },
+                                  cards: cards.filter { flightGroup($0) == .past }
+                                      .sorted { $0.departureDate > $1.departureDate }, isPast: true)
+                    if hasBookingSuggestions { bookingSuggestions(store) }
                 }
                 .padding(.horizontal, horizontalGutter)
                 .padding(.top, 8)
@@ -186,21 +173,140 @@ struct FlightsScreen: View {
                 // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
                 .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
                 .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
-                .motionAnimation(FlyMotion.standard, value: showsCalendarPromo)
             }
-            .refreshable {
-                await store.refresh(session: shell.session)
-                await shell.providerStatus.checkIfDue()
-                await gmail?.refresh()
-                await shell.calendarImport.refreshBanner()
+            .refreshable { await refreshFlights(store) }
+        }
+    }
+
+    private var hasBookingSuggestions: Bool {
+        !(gmail?.state.suggestions.isEmpty ?? true) || !shell.calendarImport.bannerEntries.isEmpty
+    }
+
+    private func bookingSuggestions(_ store: FlightsStore) -> some View {
+        DisclosureGroup(isExpanded: $reviewingBookings) {
+            VStack(alignment: .leading, spacing: 12) {
+                if let gmail, !gmail.state.suggestions.isEmpty {
+                    FoundInGmailCard(shell: shell, store: gmail) { await store.reload(session: shell.session) }
+                    if !shell.calendarImport.bannerEntries.isEmpty { Divider() }
+                }
+                if !shell.calendarImport.bannerEntries.isEmpty { calendarBanner(store) }
+            }
+            .padding(.top, 4)
+        } label: {
+            HStack(spacing: 8) {
+                Label("Review bookings", systemImage: "tray")
+                    .font(FlyFont.text(.subheadline, weight: .semibold))
+                Spacer()
+                Text((gmail?.state.suggestions.count ?? 0) + shell.calendarImport.bannerEntries.count, format: .number)
+                    .font(FlyFont.text(.subheadline).monospacedDigit())
+                    .foregroundStyle(FlyColor.muted)
+            }
+            .frame(minHeight: 44)
+        }
+        .tint(FlyColor.primary)
+        .flyCard(padding: 12)
+    }
+
+    private enum FlightGroup { case today, upcoming, past }
+
+    private func flightGroup(_ card: FlightCard) -> FlightGroup {
+        if card.departureDay == .today || card.phase == .inAir || card.arrivalMoment.isActive { return .today }
+        switch card.departureDay {
+        case .yesterday, .daysAgo: return .past
+        default: return .upcoming
+        }
+    }
+
+    @ViewBuilder
+    private func flightSection(_ title: String, expanded: Binding<Bool>, next: NextFlight?,
+                               cards: [FlightCard], isPast: Bool = false) -> some View {
+        if next != nil || !cards.isEmpty {
+            Button {
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                    expanded.wrappedValue.toggle()
+                }
+            } label: {
+                HStack {
+                    Text(title).font(FlyFont.text(.title2, weight: .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 14, weight: .semibold))
+                        .rotationEffect(.degrees(expanded.wrappedValue ? 0 : -90))
+                        .foregroundStyle(FlyColor.accent)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(expanded.wrappedValue ? String(localized: "Expanded") : String(localized: "Collapsed"))
+            if expanded.wrappedValue {
+                if let next {
+                    let source = "card:\(next.card.flightId)"
+                    NextFlightCard(next: next) { open(next.card.flightId, from: source) }
+                        .flightZoomSource(id: source, cornerRadius: 20)
+                        .heroScrollEffect()
+                        .id(next.card.flightId)
+                    if flightGroup(next.card) == .today { passButton(next.card) }
+                }
+                if !cards.isEmpty { rowGroup(cards, isPast: isPast) }
             }
         }
     }
 
-    /// Calendar import v2 section 7.1: once, while the calendar is not shared and the list has flights.
-    private var showsCalendarPromo: Bool {
-        let center = shell.calendarImport
-        return !center.pickup.promoDone && !center.hasAccess
+    private func refreshFlights(_ store: FlightsStore) async {
+        guard !refetching else { return }
+        refetching = true
+        defer { refetching = false }
+        await store.refresh(session: shell.session)
+        shell.calendarImport.reload()
+        if gmail?.state.email == nil && !shell.calendarImport.hasAccess {
+            refreshSummary = "Connect a source to find flights."
+            shell.path.append(AppConfig.isGmailImportEnabled ? Route.gmailImport : Route.calendarImport)
+            return
+        }
+        var results: [String] = []
+        if let gmail, gmail.state.email != nil {
+            if gmail.state.scan != .needsReconnect { await gmail.scan() }
+            switch gmail.state.scan {
+            case .needsReconnect: results.append("Reconnect Gmail")
+            case .offline: results.append("Gmail unavailable")
+            case .moreToRead: results.append("Gmail has more to scan")
+            case .results: results.append("Gmail: \(gmail.state.suggestions.count) to review")
+            case .noSuggestions: results.append("Gmail: no new flights")
+            default: results.append("Gmail scan pending")
+            }
+        }
+        switch await shell.calendarImport.appOpened(manual: true) {
+        case .scanned(let added):
+            results.append(added == 0 ? "Calendar: no new flights" : "Calendar: \(added) new to review")
+        case .unreadable: results.append("Calendar unavailable")
+        case .skipped: results.append(shell.calendarImport.hasAccess ? "Calendar scan pending" : "Calendar access off")
+        }
+        refreshSummary = results.joined(separator: " · ")
+        if gmail?.state.scan == .needsReconnect && !shell.calendarImport.hasAccess {
+            shell.path.append(Route.gmailImport)
+        }
+        await shell.providerStatus.checkIfDue()
+    }
+
+    @State private var refreshSummary: String?
+    @State private var refetching = false
+
+    private var refetchButton: some View {
+        Button {
+            if let store { Task { await refreshFlights(store) } }
+        } label: {
+            HStack(spacing: 8) {
+                if refetching { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                Text(refetching ? String(localized: "Checking…") : String(localized: "Re-fetch"))
+            }
+            .font(FlyFont.text(.subheadline, weight: .semibold))
+            .frame(minHeight: 44)
+        }
+        .accessibilityLabel(refetching ? String(localized: "Re-fetching flights…") : String(localized: "Re-fetch flights"))
+        .disabled(refetching || store == nil)
     }
 
     /// Calendar import v2 section 6.4: Track one, Review many, or Dismiss.
@@ -221,6 +327,7 @@ struct FlightsScreen: View {
                 let source = "card:\(card.flightId)"
                 FlightRowView(card: card, isPast: isPast) { open(card.flightId, from: source) }
                     .flightZoomSource(id: source)
+                if flightGroup(card) == .today { passButton(card) }
                 if index < cards.count - 1 {
                     Hairline().padding(.leading, 72)
                 }
@@ -228,6 +335,10 @@ struct FlightsScreen: View {
         }
         .flyCard(padding: 0)
         .cardScrollEffect()
+    }
+
+    private func passButton(_ card: FlightCard) -> some View {
+        OfflinePassButton(session: shell.session, flightId: card.flightId, allowImport: false)
     }
 
     /// 16 pt, or 20 pt on wide phones (400 pt and up).
@@ -258,50 +369,12 @@ struct FlightsScreen: View {
             RouteArc(progress: 0.55, depCode: "", arrCode: "", height: 120, showsCodes: false)
                 .frame(maxWidth: 260)
                 .padding(.bottom, 8)
-            // docs/AIR_TIME_SPEC.md 1.8: the text points at the Search button.
-            Text(String(localized: "Where to next?"))
-                .font(FlyFont.text(.title2, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you."))
-                .font(FlyFont.sans(16, relativeTo: .body))
-                .foregroundStyle(FlyColor.ink)
-                .multilineTextAlignment(.center)
-            // Calendar import v2 section 7.1: "Find my flights" (free; asks for calendar access only on the next tap).
-            Text(String(localized: "Already booked? We can find it in your calendar."))
-                .font(FlyFont.sans(15, relativeTo: .subheadline))
+            Text(String(localized: "No tracked flights yet"))
+                .font(FlyFont.text(.title3, weight: .semibold))
+            Text(String(localized: "Re-fetch your bookings above or use Search to add a flight."))
+                .font(FlyFont.text(.subheadline))
                 .foregroundStyle(FlyColor.muted)
                 .multilineTextAlignment(.center)
-            Button {
-                shell.path.append(Route.calendarImport)
-            } label: {
-                Label(String(localized: "Find my flights"), systemImage: "calendar")
-                    .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(FlyColor.primary)
-            .foregroundStyle(FlyColor.paper)
-            .controlSize(.large)
-            .padding(.top, 8)
-            // Two equal buttons side by side; stacked at accessibility text sizes so neither label is squeezed.
-            let secondaryLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
-            secondaryLayout {
-                ImportTicketButton(shell: shell, expands: true)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                Button {
-                    shell.path.append(Route.scanBoardingPass)
-                } label: {
-                    Text(String(localized: "Scan boarding pass"))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-            }
-            .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
-            .tint(FlyColor.primary)
         }
         .padding(24)
     }
@@ -768,6 +841,8 @@ private func flightErrorText(_ error: FlightInputError) -> String {
 struct DetailScreen: View {
     @ObservedObject var shell: AppShell
     let flightId: String
+    @State private var journey: [Flight] = []
+    @State private var journeyExpanded = false
     @State private var store: DetailStore?
     /// P3 intel (timeline tree and insights) and wave 2 extras (prepare, Add to calendar, friends): owned here so the
     /// sections they feed can sit anywhere in the phase's order and still share one load.
@@ -778,6 +853,7 @@ struct DetailScreen: View {
     @State private var shareChoice = false
     @State private var activity: ActivityText?
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
+    @State private var showTurbulence = false
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -810,6 +886,15 @@ struct DetailScreen: View {
                             .flyCard(padding: 12)
                         }
                         header(detail, trial: store.state.proAccess == .trial)
+                        if journey.count > 1 { journeyCard }
+                        if detail.trackingState == .tracked, [.upcoming, .checkIn, .boarding].contains(detail.card.phase),
+                           (detail.card.departureAt ?? .distantPast) > Date(),
+                           journey.isEmpty || journey.first?.id == flightId {
+                            AirportCabRow(shell: shell, id: flightId)
+                        }
+                        if detail.trackingState == .tracked {
+                            OfflinePassButton(session: shell.session, flightId: flightId, allowImport: true)
+                        }
                         // docs/UI_LIVELY_SPEC.md 7.1: the order follows the phase; the belt hero leads after landing.
                         let card = detail.card
                         let order = detailSectionOrder(
@@ -936,12 +1021,53 @@ struct DetailScreen: View {
         // P3 intel and wave 2 extras follow every re-render of the flight (refresh, push, the minute tick).
         .task(id: ExtrasKey(revision: store?.state.detail?.card.asOf, access: proAccess)) {
             guard store?.state.detail != nil else { return }
+            journey = flightJourney(containing: flightId, tracked: await shell.flights.trackedFlights())
             if intel == nil { intel = FlightIntelStore(shell: shell, flightId: flightId) }
             if extras == nil { extras = FlightExtrasStore(shell: shell, flightId: flightId) }
             await intel?.update(access: proAccess)
             await extras?.update(access: proAccess)
         }
         .onChange(of: store?.state.isClosed) { _, closed in if closed == true { dismiss() } }
+    }
+
+    private var journeyCard: some View {
+        DisclosureGroup(isExpanded: $journeyExpanded) {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(journey.enumerated()), id: \.element.id) { index, leg in
+                    if index > 0, let arrival = journey[index - 1].bestArrival, let departure = leg.bestDeparture {
+                        let minutes = Int(departure.timeIntervalSince(arrival) / 60)
+                        Text(minutes < 0 ? "Departure before arrival at \(leg.depIata)" : "\(minutes) min layover at \(leg.depIata)")
+                            .font(FlyFont.text(.footnote)).foregroundStyle(FlyColor.muted)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(leg.designator) · \(leg.depIata) → \(leg.arrIata)")
+                            .font(FlyFont.text(.headline))
+                        if let dep = leg.bestDeparture, let arr = leg.bestArrival {
+                            Text("\(journeyTime(dep, zone: leg.depTz)) → \(journeyTime(arr, zone: leg.arrTz))")
+                                .font(FlyFont.text(.subheadline))
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 12)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Trip view").font(FlyFont.text(.headline))
+                Text(([journey.first?.depIata].compactMap { $0 } + journey.map(\.arrIata)).joined(separator: " → "))
+                    .font(FlyFont.text(.subheadline)).foregroundStyle(FlyColor.muted)
+            }
+            .frame(minHeight: 44)
+        }
+        .flyCard(padding: 16)
+    }
+
+    private func journeyTime(_ instant: Date, zone: String?) -> String {
+        let tz = zone.flatMap(TimeZone.init(identifier:)) ?? .gmt
+        var style = Date.FormatStyle().day().month(.abbreviated).hour().minute()
+        style.timeZone = tz
+        let stamp = instant.formatted(style)
+        return zone == nil ? stamp + " UTC" : stamp
     }
 
     /// Pro on this flight; nil while the detail screen has not worked it out.
@@ -980,13 +1106,21 @@ struct DetailScreen: View {
                 revision: detail.card.asOf, checkinURL: store.state.checkin?.url
             )
         case .map:
+            // Merge of #33: keep the in-app HeyTurbulence sheet, opened on this flight's route and date.
             if [.upcoming, .checkIn, .boarding, .inAir].contains(detail.card.phase),
                let url = URL(string: "https://heyturbulence.com/#turbulence")?.appending(queryItems: [
                    URLQueryItem(name: "from", value: detail.departure.code),
                    URLQueryItem(name: "to", value: detail.arrival.code),
                    URLQueryItem(name: "date", value: detail.flightDate.iso)
                ]) {
-                Link("Check turbulence with HeyTurbulence", destination: url)
+                Button {
+                    showTurbulence = true
+                } label: {
+                    Label("Check turbulence with HeyTurbulence", systemImage: "wind")
+                }
+                .buttonStyle(.borderless)
+                .hitTarget()
+                .sheet(isPresented: $showTurbulence) { TurbulenceForecastBrowser(url: url) }
             }
             if let map = store.state.map {
                 FlightMapCard(model: map).flyCard(padding: 12)
@@ -1801,7 +1935,7 @@ func accountText(_ account: AccountKind) -> String {
     case .notConfigured: String(localized: "Backend not configured.")
     case .signedOut: String(localized: "Signed out")
     case .anonymous: String(localized: "Guest on this phone")
-    case .google(let email): email ?? String(localized: "Google account")
+    case .google(let email): email ?? String(localized: "Airbourne account")
     }
 }
 
@@ -1831,6 +1965,9 @@ func healthText(_ health: NotificationHealth) -> String {
     case .denied: return String(localized: "Notifications are off.")
     case .provisional: return String(localized: "Alerts arrive quietly. Turn on full alerts in Settings so you hear gate changes.")
     case .authorized:
+        if !health.alertsAllowed {
+            return String(localized: "Notifications are allowed, but visible alerts are off. Open notification settings to enable them.")
+        }
         if health.timeSensitiveAllowed {
             return String(localized: "Alerts are allowed, including time-sensitive gate and delay alerts.")
         }
@@ -1847,4 +1984,151 @@ private func importNotice(_ notice: ImportNotice) -> String {
     case .notConfigured: String(localized: "Reading tickets online isn't available yet. Type the flight number instead.")
     case .nothingFound: String(localized: "No flight number was found.")
     }
+}
+
+enum OfflinePassStorage {
+    static var root: URL {
+        URL.applicationSupportDirectory.appending(path: "BoardingPasses", directoryHint: .isDirectory)
+    }
+
+    static func location(session: SessionState, flightId: String) -> URL? {
+        guard case .signedIn(let user, _, _) = session,
+              let owner = UUID(uuidString: user), let flight = UUID(uuidString: flightId) else { return nil }
+        return root.appending(path: owner.uuidString).appending(path: flight.uuidString)
+    }
+}
+
+private enum PassPreview: Identifiable {
+    case pdf(PDFDocument)
+    case wallet(PKPass)
+
+    var id: String {
+        switch self {
+        case .pdf: "pdf"
+        case .wallet: "wallet"
+        }
+    }
+}
+
+private struct OfflinePassButton: View {
+    let session: SessionState
+    let flightId: String
+    let allowImport: Bool
+    @State private var choosing = false
+    @State private var preview: PassPreview?
+    @State private var problem: String?
+    @State private var saved = false
+    @Environment(\.openURL) private var openURL
+
+    private var location: URL? { OfflinePassStorage.location(session: session, flightId: flightId) }
+
+    var body: some View {
+        Group {
+            if let location, saved || allowImport {
+                HStack {
+                    Button(saved ? "Boarding pass" : "Save boarding pass", systemImage: "ticket") {
+                        if saved { open(location) } else { choosing = true }
+                    }
+                    .frame(minHeight: 44)
+                    if saved && allowImport {
+                        Spacer()
+                        Menu {
+                            Button("Replace pass") { choosing = true }
+                            Button("Remove pass", role: .destructive) {
+                                do { try FileManager.default.removeItem(at: location); saved = false }
+                                catch { problem = "Couldn’t remove this pass." }
+                            }
+                        } label: { Image(systemName: "ellipsis.circle").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Boarding pass options")
+                    }
+                }
+                .font(FlyFont.text(.subheadline, weight: .semibold))
+                .buttonStyle(.borderless)
+            }
+        }
+        .onAppear { saved = location.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [.pdf, UTType(filenameExtension: "pkpass") ?? .data]) { result in
+            guard let destination = location else { return }
+            do {
+                let url = try result.get()
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url, options: .mappedIfSafe)
+                _ = try decode(data)
+                let directory = destination.deletingLastPathComponent()
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                var folder = directory
+                var values = URLResourceValues()
+                values.isExcludedFromBackup = true
+                try folder.setResourceValues(values)
+                try data.write(to: destination, options: [.atomic, .completeFileProtection])
+                saved = true
+            } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSUserCancelledError {
+                return
+            } catch { problem = "Choose a readable PDF or an airline-issued .pkpass file." }
+        }
+        .sheet(item: $preview) { item in
+            switch item {
+            case .pdf(let document):
+                NavigationStack {
+                    BoardingPDF(document: document)
+                        .navigationTitle("Boarding pass")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button("Done") { preview = nil } }
+                }
+            case .wallet(let pass): BoardingWallet(pass: pass)
+            }
+        }
+        .alert("Boarding pass", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") { problem = nil }
+        } message: { Text(problem ?? "") }
+    }
+
+    private func decode(_ data: Data) throws -> PassPreview {
+        if data.starts(with: "%PDF-".utf8), let pdf = PDFDocument(data: data), !pdf.isLocked, pdf.pageCount > 0 {
+            return .pdf(pdf)
+        }
+        let pass = try PKPass(data: data)
+        return .wallet(pass)
+    }
+
+    private func open(_ location: URL) {
+        do {
+            let item = try decode(Data(contentsOf: location))
+            if case .wallet(let pass) = item {
+                if PKPassLibrary().containsPass(pass), let url = pass.passURL { openURL(url); return }
+                guard PKAddPassesViewController.canAddPasses() else { problem = "Wallet is unavailable on this device."; return }
+            }
+            preview = item
+        } catch { problem = "Couldn’t open this pass. Replace it from flight details." }
+    }
+}
+
+private struct BoardingPDF: UIViewRepresentable {
+    let document: PDFDocument
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.document = document
+        view.autoScales = true
+        return view
+    }
+    func updateUIView(_ uiView: PDFView, context: Context) {}
+}
+
+private struct BoardingWallet: UIViewControllerRepresentable {
+    let pass: PKPass
+    func makeUIViewController(context: Context) -> UIViewController {
+        PKAddPassesViewController(pass: pass) ?? UIViewController()
+    }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}
+
+private struct TurbulenceForecastBrowser: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        SFSafariViewController(url: url)
+    }
+
+    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }

@@ -18,6 +18,27 @@ enum FlightLiveActivities {
         return activity(flightId) != nil
     }
 
+    // Remember successful starts so a dismissal on the Lock Screen is respected on the next sync.
+    private static let startedKey = "flightLiveActivityStarts"
+
+    static func startNext(_ flights: [TrackedFlightDetails], access: ProState, client: SupabaseClient?, push: LivePush) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled,
+              !FlightActivity.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
+        let now = Date()
+        let started = UserDefaults.standard.dictionary(forKey: startedKey) as? [String: Date] ?? [:]
+        let candidates = flights.filter { row in
+            let f = row.flight
+            guard row.tracking.archivedAt == nil, access.access(for: f.id).unlocked,
+                  started[f.id, default: .distantPast] < now, let departure = f.bestDeparture,
+                  departure <= now.addingTimeInterval(4 * 3600) else { return false }
+            if f.phase == .inAir { return (f.bestArrival ?? departure.addingTimeInterval(18 * 3600)) > now }
+            return departure >= now && [.upcoming, .checkIn, .boarding].contains(f.phase)
+        }
+        if let first = candidates.min(by: { ($0.flight.bestDeparture ?? .distantFuture) < ($1.flight.bestDeparture ?? .distantFuture) }) {
+            _ = start(first.flight, client: client, push: push)
+        }
+    }
+
     /// Returns whether an activity is now running for the flight.
     static func start(_ flight: Flight, client: SupabaseClient?, push: LivePush) -> Bool {
         if activity(flight.id) != nil { return true }
@@ -26,9 +47,14 @@ enum FlightLiveActivities {
             dep: flight.depIata, arr: flight.arrIata, depTz: flight.depAirport?.tz, arrTz: flight.arrAirport?.tz
         )
         let content = ActivityContent(state: FlightActivityAttributes.ContentState(flight), staleDate: nil)
-        guard let activity = try? FlightActivity.request(attributes: attributes, content: content, pushType: .token) else {
+        let remote = try? FlightActivity.request(attributes: attributes, content: content, pushType: .token)
+        guard let activity = remote ?? (try? FlightActivity.request(attributes: attributes, content: content, pushType: nil)) else {
             return false
         }
+        var started = UserDefaults.standard.dictionary(forKey: startedKey) as? [String: Date] ?? [:]
+        started = started.filter { $0.value > Date() }
+        started[flight.id] = max(flight.bestArrival ?? .now, .now).addingTimeInterval(86400)
+        UserDefaults.standard.set(started, forKey: startedKey)
         follow(activity, client: client, push: push, fresh: true)
         return true
     }
@@ -52,11 +78,17 @@ enum FlightLiveActivities {
     /// Ends activities whose flight is done (landed with a belt, or cancelled), in case the backend's "end" did not
     /// arrive. Uses the cached flight, so it is only as fresh as the last sync.
     static func endFinished(flights: FlightRepository) async {
-        for activity in FlightActivity.activities where activity.activityState == .active {
+        for activity in FlightActivity.activities where activity.activityState == .active || activity.activityState == .stale {
             guard let flight = await flights.flight(id: activity.attributes.flightId) else { continue }
             let state = FlightActivityAttributes.ContentState(flight)
-            guard state.isDone else { continue }
-            await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(.now + 3600))
+            if let stamp = flight.updatedAt, stamp < activity.content.state.updatedAt { continue }
+            if flight.updatedAt == nil && !state.isDone { continue }
+            let content = ActivityContent(state: state, staleDate: nil)
+            if state.isDone {
+                await activity.end(content, dismissalPolicy: .after(.now + 3600))
+            } else if state != activity.content.state {
+                await activity.update(content)
+            }
         }
     }
 

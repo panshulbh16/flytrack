@@ -360,6 +360,8 @@ function boot() {
   let token = tokenFromHash(location.hash);
   let last = null;
   let timer = null;
+  let latestRequest = 0;
+  const defaultTitle = document.title;
 
   if (!base || base.includes("YOUR-PROJECT-REF")) {
     showError("Not set up yet", "This page needs SUPABASE_URL in config.js.", false);
@@ -368,6 +370,7 @@ function boot() {
   loadLand().then(() => last && drawGlobe(el("globe"), last)).catch(() => {});
 
   async function refresh() {
+    const request = ++latestRequest;
     clearTimeout(timer);
     if (!token) {
       showError("No flight in this link", "Ask for the link again: it ends with # and a long code.", false);
@@ -378,16 +381,20 @@ function boot() {
       const res = await fetch(`${base}/functions/v1/shared-flight?t=${encodeURIComponent(token)}`, {
         headers, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
       });
+      if (request !== latestRequest) return;
       if (res.status === 404) {
         last = null;
+        document.title = defaultTitle;
         showError("This link isn't working", "It may have expired or been turned off by the person who shared it.", false);
         return; // nothing will change for this token
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json();
+      if (request !== latestRequest) return;
       last = body.flight;
       render(last);
     } catch {
+      if (request !== latestRequest) return;
       if (!last) showError("Can't reach Airbourne right now", "Check your connection. We'll keep trying.", true);
       else setText("meta", "Couldn't refresh. Showing the last update; trying again soon.");
     }
@@ -398,6 +405,7 @@ function boot() {
   addEventListener("hashchange", () => {
     token = tokenFromHash(location.hash);
     last = null;
+    document.title = defaultTitle;
     show("loading");
     refresh();
   });

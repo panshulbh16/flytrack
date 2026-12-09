@@ -26,6 +26,7 @@ import javax.inject.Inject
 sealed interface ShellDestination {
     data class Flight(val flightId: String) : ShellDestination
     data object ImportTicket : ShellDestination
+    data class FamilyFlightInvite(val code: String) : ShellDestination
 
     /** Track on a Gmail suggestion notification: Add flight prefilled from the stored suggestion. */
     data class AddFromGmail(val suggestion: GmailSuggestion) : ShellDestination
@@ -65,6 +66,7 @@ class MainViewModel @Inject constructor(
                 // The tap usually follows a push: make sure the detail screen shows the change it announced.
                 viewModelScope.launch { flights.applyServerSync(request.flightId) }
             }
+            is LaunchRequest.OpenFamilyFlightInvite -> _destinations.trySend(ShellDestination.FamilyFlightInvite(request.code))
             is LaunchRequest.ImportShared -> {
                 sharedContent.offer(request.content)
                 _destinations.trySend(ShellDestination.ImportTicket)

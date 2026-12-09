@@ -1,3 +1,6 @@
+import AuthenticationServices
+import CryptoKit
+import GoogleSignIn
 import Combine
 import FlyTrackCore
 import SwiftData
@@ -34,24 +37,30 @@ struct FlyTrackApp: App {
     private static func styleNavigationBars() {
         let ink = UIColor(FlyColor.ink)
         let appearance = UINavigationBar.appearance()
-        appearance.largeTitleTextAttributes = [.foregroundColor: ink]
-        appearance.titleTextAttributes = [.foregroundColor: ink]
+        appearance.largeTitleTextAttributes = [.foregroundColor: ink, .font: UIFont(name: "Inter-Bold", size: 34) ?? UIFont.preferredFont(forTextStyle: .largeTitle)]
+        appearance.titleTextAttributes = [.foregroundColor: ink, .font: UIFont(name: "Inter-SemiBold", size: 17) ?? UIFont.preferredFont(forTextStyle: .headline)]
     }
 
     var body: some Scene {
         WindowGroup {
             RootView(shell: shell)
-                .onOpenURL { url in shell.open(url) }
+                .font(FlyFont.text(.body))
+                .onOpenURL { url in
+                    if !GIDSignIn.sharedInstance.handle(url) { shell.open(url) }
+                }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             guard phase == .active else { return }
+            shell.widgets.refreshBrandingIfNeeded()
+            guard shell.hasAccount else { return }
             Task { await GmailBackground.appOpened(shell: shell) }
             // Delivery receipts for alerts that arrived while the app was in the background (P2 contract section 3).
             Task { await shell.receipts.sweepDelivered() }
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
-            Task { await shell.resyncLeaveReminders() }
+            Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
             // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
             Task { await CalendarAutoPickup.appOpened(shell: shell) }
+            Task { await shell.refreshFamilyPickupsIfNeeded() }
         }
     }
 }
@@ -131,6 +140,7 @@ final class AppShell: ObservableObject {
     let alertPrefs: LiveAlertPrefs
     let receipts: PushReceipts
     // P2 wave 2 (docs/P2_WAVE2_CONTRACTS.md).
+    let pickupReminders = FamilyPickupReminders()
     let friends: LiveFriends
     let forwarding: LiveForwarding
     // Launch core (docs/LAUNCH_CORE_SPEC.md): the "live updates are slower / paused" notice and account deletion.
@@ -198,7 +208,20 @@ final class AppShell: ObservableObject {
     @Published var gmailRevision = 0
     /// This launch came from a link or a notification tap: the first-run tour waits for a plain launch
     /// (docs/UI_FRIENDLY_PASS.md 7.3). Set before the Flights screen decides, never cleared while the app runs.
+    @Published var manualCabMessage: String?
     var openedFromLink = false
+
+    func openCab(for flight: Flight) async {
+        if let airport = flight.depAirport, let terminal = cabTerminalCode(flight.depTerminal),
+           let point = await AirportCab.terminalDropoff(flight),
+           let url = terminalUberURL(airport: airport, terminal: terminal, point: point) {
+            await UIApplication.shared.open(url)
+        } else if let terminal = cabTerminalCode(flight.depTerminal) {
+            manualCabMessage = "Choose \(flight.depIata) Terminal \(terminal) Departures in Uber. Airbourne couldn’t verify the drop-off pin."
+        } else {
+            manualCabMessage = "Check your boarding pass for the departure terminal at \(flight.depIata), then select it in Uber."
+        }
+    }
 
     init(context: ModelContext) {
         let stack = SupabaseStack(context: context)
@@ -261,7 +284,12 @@ final class AppShell: ObservableObject {
             Task { [weak self] in
                 var lastUser = client.auth.currentSession?.user.id
                 for await (_, session) in client.auth.authStateChanges {
-                    guard let user = session?.user.id else { lastUser = nil; continue }
+                    self?.pickupReminders.retain(owner: self?.pickupOwner)
+                    guard let user = session?.user.id else {
+                        lastUser = nil
+                        if client.auth.currentSession == nil { self?.session = .signedOut }
+                        continue
+                    }
                     guard user != lastUser else { continue }
                     lastUser = user
                     if let token = await push.currentToken() {
@@ -276,8 +304,23 @@ final class AppShell: ObservableObject {
                 }
             }
         }
+        friends.onSharedFlights = { [weak self] owner, shared in
+            guard let self, self.pickupOwner == owner else { return }
+            self.pickupReminders.reconcile(owner: owner, flights: shared)
+        }
+        PushBridge.shared.onPickup = { [weak self] key in
+            guard let self, self.pickupOwner == key.owner else { return }
+            self.openedFromLink = true
+            self.showFriends()
+            self.friendsPath.append(Route.familyPickup(key))
+        }
         PushBridge.shared.onData = { data in
             Task { @MainActor in await self.handlePush(data) }
+        }
+        PushBridge.shared.onCab = { [weak self] id in
+            guard let self, case .signedIn(_, false, _) = await auth.session(),
+                  let flight = await flights.trackedFlight(flightId: id)?.flight, AirportCab.eligible(flight) else { return }
+            await self.openCab(for: flight)
         }
         PushBridge.shared.onFlight = { [weak self] id in
             self?.openedFromLink = true
@@ -299,7 +342,10 @@ final class AppShell: ObservableObject {
             self?.openGmailSuggestion(id, dismiss: dismiss)
         }
         auth.onUserDataWiped = { [weak self] in
+            self?.pickupReminders.retain(owner: nil)
+            await AirportCab.clear()
             await self?.clearGmail()
+            try? FileManager.default.removeItem(at: OfflinePassStorage.root)
             self?.widgets.clear()
             self?.p3.clear()
             // Calendar import v2 section 6.1: the auto-pickup store belongs to the previous user.
@@ -319,7 +365,12 @@ final class AppShell: ObservableObject {
             Task { @MainActor in await self?.resyncLeaveReminders() }
         }
         // The widget reads the App Group snapshot the app rewrites after every sync (P3 A4).
-        flights.onCacheChanged = { [weak self] in await self?.publishWidgets() }
+        flights.onCacheChanged = { [weak self] in
+            guard let self else { return }
+            await publishWidgets()
+            await AirportCab.reconcile(flights)
+            await refreshFlightActivities()
+        }
     }
 
     /// One scanner per run (Gmail screen, app-open check, BGTask). It keeps no state between scans.
@@ -357,6 +408,21 @@ final class AppShell: ObservableObject {
         gmailRevision += 1
     }
 
+    var pickupOwner: String? {
+        guard let user = stack.client?.auth.currentSession?.user, !user.isAnonymous else { return nil }
+        return user.id.uuidString.lowercased()
+    }
+
+    func refreshFamilyPickupsIfNeeded() async {
+        guard let owner = pickupOwner, pickupReminders.plans.keys.contains(where: { $0.owner == owner }) else { return }
+        _ = await friends.friendsFlights()
+    }
+
+    var hasAccount: Bool {
+        if case .signedIn(_, false, _) = session { return true }
+        return false
+    }
+
     func bootstrap() async {
         // A build with Gmail import switched off forgets what a build with it on left (e.g. TestFlight over Debug).
         if GmailNotice.leftoversNeedWipe(importEnabled: AppConfig.isGmailImportEnabled, accountEmail: await settings.gmailAccountEmail()) {
@@ -364,6 +430,8 @@ final class AppShell: ObservableObject {
         }
         _ = await auth.ensureSignedIn()
         session = await auth.session()
+        guard hasAccount else { return }
+        Task { await refreshFamilyPickupsIfNeeded() }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -378,6 +446,7 @@ final class AppShell: ObservableObject {
         }
         await pro.identifyAndReload()
         await FlightLiveActivities.resume(client: stack.client, push: push, flights: flights)
+        await refreshFlightActivities()
         if let shared = ShareInbox.consume() {
             // A launch from the share sheet, like a link: the first-run tour waits for the next plain launch.
             openedFromLink = true
@@ -385,6 +454,14 @@ final class AppShell: ObservableObject {
             showFlights()
             path.append(Route.importTicket)
         }
+    }
+
+    func refreshFlightActivities() async {
+        guard hasAccount else { return }
+        await FlightLiveActivities.endFinished(flights: flights)
+        let tracked = await flights.trackedFlights()
+        guard case .signedIn(let userID, false, _) = session, UIApplication.shared.applicationState == .active else { return }
+        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, access: pro.state, client: stack.client, push: push)
     }
 
     // MARK: tabs
@@ -419,7 +496,7 @@ final class AppShell: ObservableObject {
         if !airTimePath.isEmpty { airTimePath = NavigationPath() }
     }
 
-    /// "Manage friends": the Friends tab at its root (invites, codes, the friends list, Compare Air Time).
+    /// "Manage flight sharing": the Friends tab at its root (invites, codes, the friends list, Compare Air Time).
     func showFriends() {
         leaveSearchTab()
         if tab != .friends { tab = .friends }
@@ -459,6 +536,7 @@ final class AppShell: ObservableObject {
         tab = .flights
         // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
+            showFriends()
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))
             return
         }
@@ -489,6 +567,10 @@ final class AppShell: ObservableObject {
         }
         if let request = resolveLaunch(url: url, flightId: nil, shared: nil), case .openFlight(let id) = request {
             openFlight(id)
+            if url.host?.lowercased() == "flight",
+               URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "action", value: "open-uber")) == true {
+                Task { await PushBridge.shared.onCab?(id) }
+            }
         }
     }
 
@@ -526,6 +608,7 @@ final class AppShell: ObservableObject {
         await FlightLiveActivities.endFinished(flights: flights)
         session = await auth.session()
         await resyncLeaveReminders()
+        await refreshFamilyPickupsIfNeeded()
     }
 
     /// Rewrites the widget snapshot from the cached, tracked flights (P3 A4).
@@ -566,6 +649,7 @@ enum Route: Hashable {
     case paywall
     case passport
     case friends
+    case familyPickup(FamilyPickupKey)
     /// The accept screen, with the code from an invite link when there is one.
     case acceptInvite(String?)
     case forwarding
@@ -609,6 +693,30 @@ struct RootView: View {
     }
 
     var body: some View {
+        Group {
+            if shell.hasAccount {
+                tabs
+            } else if shell.session == .loading {
+                ProgressView()
+            } else {
+                AccountLogin(shell: shell)
+            }
+        }
+        .alert("Select departure terminal", isPresented: Binding(
+            get: { shell.manualCabMessage != nil }, set: { if !$0 { shell.manualCabMessage = nil } }
+        )) {
+            Button("Open Uber") {
+                if let url = URL(string: "https://m.uber.com/ul/?action=setPickup&pickup=my_location") {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text(shell.manualCabMessage ?? "") }
+        .preferredColorScheme(appearance.colorScheme)
+        .task { await shell.bootstrap() }
+    }
+
+    private var tabs: some View {
         // The system draws the floating bar and the separate round search button (docs/AIR_TIME_SPEC.md 1.2).
         TabView(selection: selection) {
             Tab(String(localized: "My flights"), systemImage: "airplane.departure", value: AppTab.flights) {
@@ -617,7 +725,7 @@ struct RootView: View {
                         .appDestinations(shell: shell, flightZoom: flightZoom)
                 }
             }
-            Tab(String(localized: "Friends"), systemImage: "person.2", value: AppTab.friends) {
+            Tab(String(localized: "Family flights"), systemImage: "person.2", value: AppTab.friends) {
                 NavigationStack(path: $shell.friendsPath) {
                     FriendsScreen(shell: shell, isTabRoot: true)
                         .appDestinations(shell: shell, flightZoom: flightZoom)
@@ -645,7 +753,408 @@ struct RootView: View {
             }
         }
         .tint(FlyColor.primary)
-        .preferredColorScheme(appearance.colorScheme)
-        .task { await shell.bootstrap() }
+    }
+}
+
+private struct AccountLogin: View {
+    @Environment(\.authorizationController) private var authorizationController
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ScaledMetric(relativeTo: .headline) private var buttonHeight: CGFloat = 52
+    @ObservedObject var shell: AppShell
+    @State private var showPhone = false
+    @State private var busy = false
+    @State private var notice: String?
+    @State private var pending: Credential?
+    @State private var confirmSwitch = false
+
+    private struct Credential {
+        let apple: Bool
+        let token: String
+        let nonce: String
+        var accessToken: String? = nil
+    }
+
+    var body: some View {
+        GeometryReader { viewport in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if verticalSizeClass != .compact {
+                        Spacer(minLength: 12)
+                        routeIllustration
+                            .frame(height: min(255, viewport.size.height * 0.32))
+                        Spacer(minLength: 24)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Airbourne")
+                            .font(FlyFont.sans(42, weight: .bold, relativeTo: .largeTitle))
+                            .foregroundStyle(FlyColor.ink)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("Sign in to see your flights and airport reminders.")
+                            .font(FlyFont.text(.body))
+                            .foregroundStyle(FlyColor.muted)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 28)
+
+                    if shell.session == .notConfigured {
+                        message("Account sign-in is unavailable in this build.")
+                    } else if let notice {
+                        message(notice)
+                    } else if busy {
+                        ProgressView("Signing in…")
+                            .font(FlyFont.text(.footnote))
+                            .tint(FlyColor.primary)
+                            .padding(.bottom, 12)
+                    }
+                    signInButtons
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
+                .frame(maxWidth: 460, minHeight: viewport.size.height, alignment: .bottomLeading)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(FlyColor.paper.ignoresSafeArea())
+        .sheet(isPresented: $showPhone) {
+            PhoneLogin(shell: shell)
+        }
+        .confirmationDialog("Open your existing account?", isPresented: $confirmSwitch) {
+            Button("Sign in to existing account") {
+                if let pending { Task { await submit(pending, switching: true) } }
+            }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: {
+            Text("This login belongs to another Airbourne account. Its flights will replace the guest flights on this phone.")
+        }
+    }
+
+    private func message(_ text: String) -> some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.circle")
+        }
+        .font(FlyFont.text(.subheadline))
+        .foregroundStyle(FlyColor.ink)
+        .padding(.bottom, 12)
+    }
+
+    private var routeIllustration: some View {
+        GeometryReader { bounds in
+            let size = min(bounds.size.width, bounds.size.height)
+            ZStack {
+                Circle().strokeBorder(FlyColor.outlineVariant, lineWidth: 1)
+                Circle().fill(FlyColor.highlight)
+                    .padding(size * 0.065)
+                Image(systemName: "globe.asia.australia.fill")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(FlyColor.accentLine.opacity(0.62))
+                    .padding(size * 0.09)
+                Path { path in
+                    path.move(to: CGPoint(x: size * 0.18, y: size * 0.72))
+                    path.addQuadCurve(to: CGPoint(x: size * 0.78, y: size * 0.29),
+                                      control: CGPoint(x: size * 0.40, y: size * 0.22))
+                }
+                .stroke(FlyColor.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 5]))
+                Circle().fill(FlyColor.paper)
+                    .overlay { Circle().strokeBorder(FlyColor.primary, lineWidth: 2) }
+                    .frame(width: 10, height: 10)
+                    .position(x: size * 0.18, y: size * 0.72)
+                Image(systemName: "airplane")
+                    .font(.system(size: size * 0.14, weight: .semibold))
+                    .foregroundStyle(FlyColor.primary)
+                    .rotationEffect(.degrees(10))
+                    .position(x: size * 0.80, y: size * 0.29)
+            }
+            .frame(width: size, height: size)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var signInButtons: some View {
+        VStack(spacing: 10) {
+            providerButton("Continue with Apple", mark: .apple) {
+                Task { await signInWithApple() }
+            }
+            providerButton("Continue with Google", mark: .google) {
+                Task { await signInWithGoogle() }
+            }
+            providerButton("Continue with phone number", mark: .phone) {
+                notice = nil
+                showPhone = true
+            }
+        }
+        .disabled(busy || shell.session == .notConfigured)
+    }
+
+    private enum ProviderMark { case apple, google, phone }
+
+    private func providerButton(_ title: LocalizedStringKey, mark: ProviderMark,
+                                action: @escaping () -> Void) -> some View {
+        let markSize = buttonHeight * 19 / 44
+        return Button(action: action) {
+            HStack(spacing: 14) {
+                Group {
+                    switch mark {
+                    case .apple:
+                        Image("AppleSignInMark").resizable().scaledToFit()
+                            .frame(height: buttonHeight)
+                    case .google:
+                        Image("GoogleMark").renderingMode(.original).resizable().scaledToFit()
+                            .frame(width: markSize, height: markSize)
+                    case .phone:
+                        Image(systemName: "phone.fill").resizable().scaledToFit()
+                            .frame(width: markSize, height: markSize)
+                    }
+                }
+                .frame(width: markSize + 3)
+                .accessibilityHidden(true)
+                Text(title)
+                    .font(FlyFont.sans(20, weight: .medium, relativeTo: .headline))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 6)
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, minHeight: buttonHeight, alignment: .leading)
+            .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(AccountProviderStyle())
+    }
+
+    private func signInWithApple() async {
+        guard !busy else { return }
+        let challenge = start()
+        defer { busy = false }
+        let request = ASAuthorizationAppleIDProvider().createRequest()
+        request.requestedScopes = [.email]
+        request.nonce = digest(challenge)
+        do {
+            let result = try await authorizationController.performRequest(request)
+            guard case .appleID(let credential) = result, let bytes = credential.identityToken,
+                  let token = String(data: bytes, encoding: .utf8) else {
+                notice = "Apple could not verify this sign-in."
+                return
+            }
+            await submit(Credential(apple: true, token: token, nonce: challenge))
+        } catch {
+            if (error as? ASAuthorizationError)?.code != .canceled {
+                notice = "Apple sign-in is unavailable. Try again."
+            }
+        }
+    }
+
+    private func signInWithGoogle() async {
+        guard !busy else { return }
+        let challenge = start()
+        defer { busy = false }
+        switch await GoogleLinker.token(nonce: digest(challenge)) {
+        case .success(let token):
+            await submit(Credential(apple: false, token: token.idToken, nonce: challenge, accessToken: token.accessToken))
+        case .failure(let error):
+            if error != .cancelled { notice = "Google sign-in is unavailable. Check your connection and try again." }
+        }
+    }
+
+    private func start() -> String {
+        let value = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64EncodedString() }
+        busy = true
+        notice = nil
+        pending = nil
+        return value
+    }
+
+    private func digest(_ raw: String) -> String {
+        SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func submit(_ credential: Credential, switching: Bool = false) async {
+        busy = true
+        pending = nil
+        let result = await shell.auth.authenticate(apple: credential.apple, token: credential.token,
+                                                  nonce: credential.nonce, accessToken: credential.accessToken,
+                                                  switchAccount: switching)
+        switch result {
+        case .success: await shell.bootstrap()
+        case .googleAccountInUse where !switching:
+            pending = credential
+            confirmSwitch = true
+        case .offline: notice = "Connect to the internet and try again."
+        case .notConfigured: notice = "Account sign-in is unavailable in this build."
+        default: notice = "Airbourne could not complete sign-in. Please try again."
+        }
+        busy = false
+    }
+}
+
+private struct AccountProviderStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = Capsule(style: .continuous)
+        configuration.label
+            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+            .background(configuration.isPressed ? FlyColor.highlight : FlyColor.paperRaised, in: shape)
+            .overlay { shape.strokeBorder(FlyColor.accentLine.opacity(0.48), lineWidth: 1) }
+    }
+}
+
+private struct PhoneLogin: View {
+    @ObservedObject var shell: AppShell
+    @Environment(\.dismiss) private var dismiss
+    @State private var number = Locale.current.region?.identifier == "IN" ? "+91 " : "+"
+    @State private var code = ""
+    @State private var challenge: LiveAuthRepository.PhoneChallenge?
+    @State private var resendAfter = Date.distantPast
+    @State private var providerEnabled: Bool?
+    @State private var working = false
+    @State private var checking = true
+    @State private var notice: String?
+    @State private var confirmSwitch = false
+    @State private var useExistingAccount = false
+    @FocusState private var focus: Field?
+    private enum Field { case number, code }
+
+    private var internationalNumber: String? {
+        let compact = number.filter { !$0.isWhitespace && !"-()".contains($0) }
+        let digits = compact.dropFirst()
+        guard compact.first == "+", (7...15).contains(digits.count),
+              digits.first != "0", digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return compact
+    }
+
+    private var validCode: Bool {
+        (6...10).contains(code.count) && code.allSatisfy { $0.isASCII && $0.isNumber }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(challenge == nil ? "Your phone number" : "Enter your code")
+                        .font(FlyFont.text(.title, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+                    if let challenge {
+                        Text("Enter the SMS code sent to \(challenge.number).")
+                            .foregroundStyle(FlyColor.muted)
+                        TextField("Verification code", text: $code)
+                            .keyboardType(.numberPad)
+                            .textContentType(.oneTimeCode)
+                            .focused($focus, equals: .code)
+                            .textFieldStyle(.roundedBorder)
+                    } else {
+                        Text("Include your country code. We’ll text you a verification code.")
+                            .foregroundStyle(FlyColor.muted)
+                        TextField("Phone number", text: $number)
+                            .keyboardType(.phonePad)
+                            .textContentType(.telephoneNumber)
+                            .focused($focus, equals: .number)
+                            .textFieldStyle(.roundedBorder)
+                    }
+                    if providerEnabled == false {
+                        Text("SMS sign-in is currently unavailable. Use Apple or Google to continue.")
+                            .foregroundStyle(FlyColor.muted)
+                    } else if let notice {
+                        Text(notice).foregroundStyle(FlyColor.cancelled)
+                    }
+                    Button {
+                        if challenge == nil {
+                            Task { await send() }
+                        } else {
+                            Task { await verify() }
+                        }
+                    } label: {
+                        Group {
+                            if working { ProgressView() }
+                            else { Text(challenge == nil ? "Send code" : "Verify and continue") }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(working || checking || providerEnabled == false || (challenge == nil ? internationalNumber == nil : !validCode))
+
+                    if challenge != nil {
+                        Button("Change number") {
+                            challenge = nil
+                            useExistingAccount = false
+                            code = ""
+                            notice = nil
+                            focus = .number
+                        }
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let wait = max(0, Int(ceil(resendAfter.timeIntervalSince(context.date))))
+                            Button(wait == 0 ? "Resend code" : "Resend in \(wait)s") {
+                                Task { await send() }
+                            }
+                            .disabled(wait > 0 || working)
+                        }
+                    }
+                }
+                .disabled(working)
+                .padding(24)
+                .frame(maxWidth: 460, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .background(FlyColor.paper)
+            .foregroundStyle(FlyColor.ink)
+            .navigationTitle("Phone sign-in")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
+                        .disabled(working)
+                }
+            }
+        }
+        .tint(FlyColor.primary)
+        .interactiveDismissDisabled(working)
+        .task {
+            providerEnabled = await shell.auth.phoneProviderEnabled()
+            checking = false
+            if providerEnabled != false { focus = .number }
+        }
+        .confirmationDialog("Open your existing account?", isPresented: $confirmSwitch) {
+            Button("Use existing account") { Task { await send(existing: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("After verification, this account’s flights will replace the guest flights on this phone.")
+        }
+    }
+
+    private func send(existing: Bool = false) async {
+        guard !working, let phone = challenge?.number ?? internationalNumber else { return }
+        working = true
+        notice = nil
+        defer { working = false }
+        do {
+            let switchAccount = existing || useExistingAccount
+            challenge = try await shell.auth.sendPhoneCode(to: phone, useExistingAccount: switchAccount)
+            useExistingAccount = switchAccount
+            code = ""
+            resendAfter = Date().addingTimeInterval(60)
+            focus = .code
+        } catch LiveAuthRepository.PhoneError.numberInUse where !existing && !useExistingAccount {
+            confirmSwitch = true
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    private func verify() async {
+        guard !working, validCode, let challenge else { return }
+        working = true
+        notice = nil
+        defer { working = false }
+        do {
+            try await shell.auth.verifyPhoneCode(code, for: challenge)
+            focus = nil
+            await shell.bootstrap()
+        } catch {
+            notice = error.localizedDescription
+        }
     }
 }

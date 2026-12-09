@@ -48,6 +48,8 @@ struct AppDestinations: ViewModifier {
             AirTimeScreen(shell: shell, isTabRoot: false)
         case .friends:
             FriendsScreen(shell: shell)
+        case .familyPickup(let key):
+            FamilyPickupScreen(shell: shell, reminders: shell.pickupReminders, key: key)
         case .acceptInvite(let code):
             AcceptInviteScreen(shell: shell, prefill: code)
         case .forwarding:
@@ -133,7 +135,7 @@ struct ProfileMenuButton: View {
                 Text(verbatim: shell.displayName ?? String(localized: "Add your name"))
                 Text(String(localized: "Edit profile"))
             }
-            Button(String(localized: "Manage friends"), systemImage: "person.2") { shell.showFriends() }
+            Button(String(localized: "Manage flight sharing"), systemImage: "person.2") { shell.showFriends() }
             Button(String(localized: "Settings"), systemImage: "gearshape") { shell.path.append(Route.settings) }
             Button(String(localized: "Planes near me"), systemImage: "dot.radiowaves.left.and.right") {
                 shell.path.append(Route.radar(.nearMe))

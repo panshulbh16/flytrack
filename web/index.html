@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Airbourne: Live Flight Tracker · by Voylark</title>
+  <title>Airbourne: Live Flight Tracker</title>
   <meta name="description" content="Airbourne is a live flight tracker for iPhone and Android. Instant alerts for delays, gate changes, cancellations and your baggage belt. Coming soon to the App Store and Google Play.">
   <meta name="theme-color" content="#F7F4EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0E1117" media="(prefers-color-scheme: dark)">
@@ -22,6 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/landing.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -46,10 +47,10 @@
     <div class="wrap">
       <a class="brand" href="./" aria-label="Airbourne home">
         <img src="assets/icon.svg" alt="" width="28" height="28">
-        <span>Airbourne <span class="by">by Voylark</span></span>
+        <span>Airbourne</span>
       </a>
       <nav class="nav" aria-label="Main">
-        <a class="hide-sm" href="#alerts">Features</a>
+        <a class="hide-sm" href="#flight-guide">Flight guide</a>
         <a class="hide-sm" href="#pricing">Pricing</a>
         <a class="hide-sm" href="#faq">FAQ</a>
         <a class="btn btn-primary btn-sm" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Early access</a>
@@ -58,61 +59,27 @@
   </header>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap split">
-        <div class="stack">
-          <p class="eyebrow">Live flight tracker</p>
-          <h1 class="display" id="hero-title">Every gate, delay and belt. <em>The moment it changes.</em></h1>
-          <p class="lede">Airbourne follows your flight so you don't have to refresh the airline app. Instant alerts on iPhone and Android, wherever you fly.</p>
-          <div class="hero-ctas">
-            <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access</a>
-            <a class="btn btn-ghost" href="#belt">See it land</a>
-          </div>
-          <div class="badges" role="group" aria-label="Availability">
-            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
-            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>Google Play</strong></span></span>
-          </div>
-          <p class="hero-note">Launching early 2027. Your first flight gets Pro, free.</p>
+    <section class="route-hero" aria-labelledby="hero-title">
+      <div class="wrap route-layout">
+        <div class="route-copy">
+          <h1 id="hero-title">From your door<br>to <em>touchdown.</em></h1>
+          <p>Know when to leave, what to expect in the air, and when to tell family you’ve landed.</p>
+          <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access ↗</a>
+          <a class="route-text" href="#flight-guide">Explore the flight guide ↓</a>
         </div>
-
-        <div class="stage">
-          <div class="phone float" role="img" aria-label="Airbourne app showing flight 6E 2341 from Delhi to Mumbai, boarding at gate 42B, with a timeline of check-in, boarding, departure and landing.">
-            <div class="screen" aria-hidden="true">
-              <div class="island"></div>
-              <div class="statusbar"><span>05:42</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
-              <p class="app-title">My flights</p>
-              <div class="card">
-                <p class="kicker">Departs in 28 min</p>
-                <p class="route-title">Delhi to Mumbai</p>
-                <p class="sub">6E 2341 · IndiGo · Tue, 15 Dec</p>
-                <p class="mt-s"><span class="pill tone-dusk pulse">Boarding · Gate 42B</span></p>
-                <div class="times">
-                  <div><p class="code">DEL</p><p class="t">06:10</p></div>
-                  <div class="mid"><span>2h 10m</span></div>
-                  <div class="right"><p class="code">BOM</p><p class="t">08:20</p></div>
-                </div>
-                <div class="chips"><span class="chip">T1</span><span class="chip">Gate 42B</span><span class="chip">Seat 14C</span></div>
-                <ol class="timeline">
-                  <li class="done"><span>Check-in closed</span><span>05:10</span></li>
-                  <li class="now"><span>Boarding</span><span>05:40</span></li>
-                  <li><span>Departs</span><span>06:10</span></li>
-                  <li><span>Lands · belt shown here</span><span>08:20</span></li>
-                </ol>
-              </div>
-              <div class="card mini">
-                <div><p class="rt">BLR → LKO</p><p class="sub">6E 6182 · Sat, 19 Dec</p></div>
-                <span class="pill tone-amber">Fog watch</span>
-              </div>
-              <div class="card mini">
-                <div><p class="rt">BOM → DEL</p><p class="sub">AI 2652 · Sun, 20 Dec</p></div>
-                <span class="pill tone-sage">On time</span>
-              </div>
-              <div class="screen-foot"><span class="fab">+ Add flight</span></div>
-              <div class="home-ind"></div>
-            </div>
-          </div>
-        </div>
+        <figure class="route-board">
+          <figcaption><span>Airbourne / Flight guide</span><small>Sample flight</small></figcaption>
+          <img src="assets/blr-pnq.svg" width="580" height="330" alt="Flight path northwest from Bengaluru to Pune">
+          <div class="route-pair"><div><small>Departure</small><strong>Bengaluru</strong></div><span aria-hidden="true">→</span><div><small>Arrival</small><strong>Pune</strong></div></div>
+        </figure>
+      </div>
+    </section>
+    <section class="flight-guide wrap" id="flight-guide" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">Along the route</h2>
+      <div class="guide-grid">
+        <details open><summary>Airport cab</summary><p>Set a reminder using your drive time. Check the departure terminal before choosing your Uber.</p></details>
+        <details open><summary>Ride forecast</summary><p>Look up your flight or enter both airports to explore the turbulence outlook.</p><a href="https://heyturbulence.com/#turbulence">Open HeyTurbulence ↗</a></details>
+        <details open><summary>Family flights</summary><p>Share a flight with someone meeting you at arrivals so they can follow its progress.</p><a href="#friends">Explore family tracking ↓</a></details>
       </div>
     </section>
 
@@ -450,7 +417,7 @@
   <footer class="site-footer">
     <div class="wrap">
       <div class="row">
-        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>Airbourne <span class="by">by Voylark</span></span></a>
+        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>Airbourne</span></a>
         <nav aria-label="Footer">
           <a href="privacy/">Privacy</a>
           <a href="terms/">Terms</a>
@@ -461,7 +428,7 @@
         </nav>
       </div>
       <div class="row">
-        <small>© 2026 Voylark</small>
+        <small>© 2026 HeySapien</small>
         <small>Flight data © respective providers; maps © OpenStreetMap contributors.</small>
       </div>
     </div>

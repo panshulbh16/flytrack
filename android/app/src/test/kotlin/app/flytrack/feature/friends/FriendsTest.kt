@@ -53,8 +53,10 @@ class FriendsTest {
         assertEquals("ABC", formatInviteCode("ABC"))
     }
 
-    @Test fun inviteMessageCarriesTheCode() {
-        assertEquals("Enter ABCD-2345", inviteMessage(" Enter %1\$s ", "ABCD-2345"))
+    @Test fun inviteMessageCarriesAReadableCodeAndTheAppLink() {
+        val message = inviteMessage(" Enter %1\$s ", "ABCD2345")
+        assertEquals("Enter ABCD-2345\nairbourne://friend?code=ABCD2345", message)
+        assertEquals("ABCD2345", extractInviteCode(message))
     }
 
     // ---- parsing ---------------------------------------------------------------------------------
@@ -173,7 +175,7 @@ class FriendsTest {
 
     // ---- view models -----------------------------------------------------------------------------
 
-    @Test fun friendsScreenLoadsInvitesAndRemembersTheCode() = runTest {
+    @Test fun friendsScreenChecksTheCurrentCodeBeforeSharingAgain() = runTest {
         val api = FakeWave2Api().apply {
             answers["my_friends"] = Json.parseToJsonElement("""[{"friend_id":"f1","display_name":"Asha","alerts_enabled":true}]""")
             answers["create_friend_invite"] = JsonPrimitive("ABCD2345")
@@ -188,10 +190,11 @@ class FriendsTest {
         vm.inviteHandled(request)
         assertNull(vm.uiState.value.inviteShare)
 
-        // The code is reused: no second RPC.
+        // A family member accepted the first invite while this screen was open.
+        api.answers["create_friend_invite"] = JsonPrimitive("K7MNP2QR")
         vm.invite(null)
-        assertEquals(InviteShareRequest("ABCD2345", null), vm.uiState.value.inviteShare)
-        assertEquals(1, api.calls.count { it.first == "create_friend_invite" })
+        assertEquals(InviteShareRequest("K7MNP2QR", null), vm.uiState.value.inviteShare)
+        assertEquals(2, api.calls.count { it.first == "create_friend_invite" })
     }
 
     @Test fun alertSwitchGoesBackWhenTheServerRefuses() = runTest {

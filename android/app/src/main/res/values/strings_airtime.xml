@@ -11,20 +11,20 @@
     <string name="shell_profile_a11y">Profile and settings</string>
     <string name="shell_profile_add_name">Add your name</string>
     <string name="profile_edit_title">Edit profile</string>
-    <string name="shell_menu_manage_friends">Manage friends</string>
+    <string name="shell_menu_manage_friends">Manage flight sharing</string>
     <string name="shell_share_airtime_a11y">Share my Air Time</string>
     <string name="profile_name_label">Your name</string>
-    <string name="profile_name_helper">Friends you add see this name.</string>
+    <string name="profile_name_helper">People you connect with see this name.</string>
     <string name="profile_name_too_long">Use 40 characters or fewer</string>
     <string name="profile_save">Save</string>
     <string name="profile_saved">Saved</string>
     <string name="profile_save_failed">Couldn\'t save your name. Try again.</string>
 
     <!-- Friends tab -->
-    <string name="friendstab_add">Add friend</string>
-    <string name="friendstab_empty_title">See where your friends are flying</string>
-    <string name="friendstab_empty_body">Add a friend on Airbourne to see their flights here.</string>
-    <string name="friendstab_enter_code">Enter a friend\'s code</string>
+    <string name="friendstab_add">Invite someone</string>
+    <string name="friendstab_empty_title">No shared flights yet</string>
+    <string name="friendstab_empty_body">Connect with the person flying to see when they take off and land. Shared flights appear here.</string>
+    <string name="friendstab_enter_code">Enter invite code</string>
 
     <!-- Air Time tab -->
     <!-- %1$d is a year. -->

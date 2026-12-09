@@ -337,7 +337,12 @@ struct ConnectionCardView: View {
             }
             Text(verbatim: "\(connection.inFlight) → \(connection.outFlight)")
                 .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
-            Text(String(localized: "Layover \(connection.layoverMin) min, minimum connection time \(connection.mctMin) min"))
+            Text(connection.layoverMin < 0
+                 ? String(localized: "Departure is \(-connection.layoverMin) min before arrival")
+                 : String(localized: "\(connection.layoverMin) min between flights"))
+                .font(FlyFont.text(.title2, weight: .semibold))
+                .monospacedDigit()
+            Text(String(localized: "Airport minimum: \(connection.mctMin) min"))
                 .font(FlyFont.sans(14, relativeTo: .subheadline))
                 .monospacedDigit()
             Text(bufferText)
