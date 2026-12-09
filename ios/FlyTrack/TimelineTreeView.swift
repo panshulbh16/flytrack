@@ -51,7 +51,7 @@ struct TimelineTreeCard: View {
                     }
                     .buttonStyle(.plain)
                     .hitTarget()
-                    .accessibilityHint(String(localized: "Opens Airbourne Pro plans"))
+                    .accessibilityHint(String(localized: "Opens FlightNudge Pro plans"))
                     .padding(.top, isLocal ? 2 : 10)
                 } else {
                     footnote(String(localized: "Pro adds the gate and the delay at each step."))

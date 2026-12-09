@@ -35,7 +35,7 @@ enum class TripItMessage {
     CONNECTED, CONNECT_DENIED, CONNECT_EXPIRED, CONNECT_FAILED, TRIPIT_DOWN,
     SYNCED_NOTHING_NEW, OFFLINE, FAILED, DISCONNECTED, REVOKED, NOT_CONNECTED,
 
-    /** `not_your_link`: the TripIt link was started from another Airbourne account; nothing was connected. */
+    /** `not_your_link`: the TripIt link was started from another FlightNudge account; nothing was connected. */
     NOT_YOUR_LINK,
 
     /** `cooldown`: "Sync now" was used less than a minute ago; [TripItUiState.cooldownSeconds] says how long. */
@@ -184,7 +184,7 @@ class TripItViewModel internal constructor(
     }
 
     /**
-     * `airbourne://tripit/callback?code=...`: finish the connect as the signed-in user. The server exchanges the
+     * `flightnudge://tripit/callback?code=...`: finish the connect as the signed-in user. The server exchanges the
      * token only when this account started the link; the code is single use either way.
      */
     private fun complete(code: String) {

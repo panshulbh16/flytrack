@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class AirbourneLaunchTests: XCTestCase {
+final class FlightNudgeLaunchTests: XCTestCase {
     func testColdLaunchBackgroundReturnAndSecondColdLaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()

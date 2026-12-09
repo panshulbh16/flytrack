@@ -34,7 +34,7 @@ end $$;
 
 -- ===== app_config: service role only, default domain seeded =====
 do $$ begin
-  assert (select value from public.app_config where key = 'inbound_email_domain') = 'in.airbourne.voylark.com', 'default domain';
+  assert (select value from public.app_config where key = 'inbound_email_domain') = 'in.flightnudge.com', 'default domain';
 end $$;
 begin;
 set local role authenticated;
@@ -65,7 +65,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000098a1"}';
 do $$ declare a1 text; a2 text; begin
   a1 := public.my_forwarding_address();
-  assert a1 ~ '^trips\+[a-hjkmnp-z2-9]{10}@in\.airbourne\.voylark\.com$', a1;
+  assert a1 ~ '^trips\+[a-hjkmnp-z2-9]{10}@in\.flightnudge\.com$', a1;
   a2 := public.my_forwarding_address();
   assert a1 = a2, 'same address every time';
   assert (select inbox_token from public.profiles where id = auth.uid()) = substring(a1 from 7 for 10), 'token stored';
@@ -95,7 +95,7 @@ do $$ begin
   assert public.my_forwarding_address() ~ '@mail\.example\.test$', 'configured domain';
 end $$;
 rollback;
-update public.app_config set value = 'in.airbourne.voylark.com' where key = 'inbound_email_domain';
+update public.app_config set value = 'in.flightnudge.com' where key = 'inbound_email_domain';
 begin;
 set local role anon;
 do $$ begin

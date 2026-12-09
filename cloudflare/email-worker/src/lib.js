@@ -1,4 +1,4 @@
-// Pure helpers of the Airbourne email worker (docs/LAUNCH_CORE_SPEC.md C.3 and C.4).
+// Pure helpers of the FlightNudge email worker (docs/LAUNCH_CORE_SPEC.md C.3 and C.4).
 //
 // Everything here runs the same in Cloudflare Workers and in Node 22 (tests): only Web APIs are used
 // (TextEncoder, crypto.subtle, btoa, AbortSignal, fetch passed in). Nothing here logs addresses, subjects
@@ -33,7 +33,7 @@ const enc = new TextEncoder();
  * The inbox token of an envelope recipient, or null. The address must be exactly
  * `trips+<token>@<domain>` (compared lower-cased); anything else is unknown.
  * @param {unknown} to the envelope recipient (`message.to`)
- * @param {string} domain the inbound domain, e.g. "in.airbourne.voylark.com"
+ * @param {string} domain the inbound domain, e.g. "in.flightnudge.com"
  * @returns {string | null}
  */
 export function parseRecipient(to, domain) {

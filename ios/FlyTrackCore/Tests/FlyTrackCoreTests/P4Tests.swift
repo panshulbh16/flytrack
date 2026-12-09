@@ -78,7 +78,7 @@ private final class P4FakeTripIt: TripItRepository {
 
 @MainActor
 private final class P4FakeAuthorizer: TripItAuthorizing {
-    var result: TripItAuthorizationResult = .callback(URL(string: "airbourne://tripit/connected")!)
+    var result: TripItAuthorizationResult = .callback(URL(string: "flightnudge://tripit/connected")!)
     var opened: [(URL, String)] = []
 
     func authorize(url: URL, callbackScheme: String) async -> TripItAuthorizationResult {
@@ -479,30 +479,30 @@ final class TripItParsingTests: XCTestCase {
     }
 
     func testCallbackURLs() {
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/connected")!), .connected)
-        XCTAssertEqual(parseTripItCallback(URL(string: "AIRBOURNE://TripIt/connected/")!), .connected)
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed?error=denied")!), .failed(.denied))
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed?error=expired")!), .failed(.expired))
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed?error=tripit_error")!), .failed(.tripitError))
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed?error=not_configured")!), .failed(.notConfigured))
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed?error=internal")!), .failed(.internalError))
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/failed")!), .failed(.internalError))
-        XCTAssertNil(parseTripItCallback(URL(string: "airbourne://friend?code=ABCD2345")!))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/connected")!), .connected)
+        XCTAssertEqual(parseTripItCallback(URL(string: "FLIGHTNUDGE://TripIt/connected/")!), .connected)
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed?error=denied")!), .failed(.denied))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed?error=expired")!), .failed(.expired))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed?error=tripit_error")!), .failed(.tripitError))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed?error=not_configured")!), .failed(.notConfigured))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed?error=internal")!), .failed(.internalError))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/failed")!), .failed(.internalError))
+        XCTAssertNil(parseTripItCallback(URL(string: "flightnudge://friend?code=ABCD2345")!))
         XCTAssertNil(parseTripItCallback(URL(string: "https://tripit/connected")!))
-        XCTAssertNil(parseTripItCallback(URL(string: "airbourne://tripit/other")!))
+        XCTAssertNil(parseTripItCallback(URL(string: "flightnudge://tripit/other")!))
     }
 
     func testCallbackCodeURL() {
         let code = tripItTestCode
         XCTAssertEqual(code.count, 43)
-        XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/callback?code=\(code)")!), .code(code))
-        XCTAssertEqual(parseTripItCallback(URL(string: "AIRBOURNE://TripIt/callback/?x=1&code=\(code)")!), .code(code))
+        XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/callback?code=\(code)")!), .code(code))
+        XCTAssertEqual(parseTripItCallback(URL(string: "FLIGHTNUDGE://TripIt/callback/?x=1&code=\(code)")!), .code(code))
         // missing, short, long or non-base64url codes are a failed connect, never sent to the server
         for bad in ["", "?code=", "?code=abc", "?code=\(code)x", "?code=\(code.dropLast())%2B", "?other=\(code)"] {
-            XCTAssertEqual(parseTripItCallback(URL(string: "airbourne://tripit/callback\(bad)")!), .failed(.internalError), bad)
+            XCTAssertEqual(parseTripItCallback(URL(string: "flightnudge://tripit/callback\(bad)")!), .failed(.internalError), bad)
         }
         XCTAssertNil(parseTripItCallback(URL(string: "https://evil.example/tripit/callback?code=\(code)")!))
-        XCTAssertNil(parseTripItCallback(URL(string: "airbourne://family/callback?code=\(code)")!))
+        XCTAssertNil(parseTripItCallback(URL(string: "flightnudge://family/callback?code=\(code)")!))
         XCTAssertFalse(String(describing: TripItCallback.code(code)).contains(code), "the one-time code is never printed")
         XCTAssertTrue(isTripItCallbackCode(code))
         XCTAssertFalse(isTripItCallbackCode(String(code.dropLast()) + "="))
@@ -557,7 +557,7 @@ final class TripItModelTests: XCTestCase {
         XCTAssertEqual(model.state.phase, .disconnected)
         await model.connect()
         XCTAssertEqual(authorizer.opened.first?.0.host, "www.tripit.com")
-        XCTAssertEqual(authorizer.opened.first?.1, "airbourne")
+        XCTAssertEqual(authorizer.opened.first?.1, "flightnudge")
         XCTAssertEqual(model.state.phase, .connected)
         XCTAssertEqual(model.state.message, .connected)
         XCTAssertEqual(model.state.status, synced, "the background first sync shows up without a manual refresh")
@@ -574,10 +574,10 @@ final class TripItModelTests: XCTestCase {
         await model.connect()
         XCTAssertNil(model.state.message)
         XCTAssertEqual(model.state.phase, .disconnected)
-        authorizer.result = .callback(URL(string: "airbourne://tripit/failed?error=denied")!)
+        authorizer.result = .callback(URL(string: "flightnudge://tripit/failed?error=denied")!)
         await model.connect()
         XCTAssertEqual(model.state.message, .denied)
-        authorizer.result = .callback(URL(string: "airbourne://tripit/failed?error=expired")!)
+        authorizer.result = .callback(URL(string: "flightnudge://tripit/failed?error=expired")!)
         await model.connect()
         XCTAssertEqual(model.state.message, .expired)
     }
@@ -587,10 +587,10 @@ final class TripItModelTests: XCTestCase {
         repo.statuses = [.success(.disconnected), .success(TripItStatus(connected: true, lastSyncAt: Date()))]
         let model = TripItModel(repository: repo, authorizer: P4FakeAuthorizer(), isPro: { true }, sleep: noSleep)
         await model.load()
-        let handled = await model.handle(URL(string: "airbourne://tripit/connected")!)
+        let handled = await model.handle(URL(string: "flightnudge://tripit/connected")!)
         XCTAssertTrue(handled)
         XCTAssertEqual(model.state.phase, .connected)
-        let other = await model.handle(URL(string: "airbourne://friend?code=X")!)
+        let other = await model.handle(URL(string: "flightnudge://friend?code=X")!)
         XCTAssertFalse(other)
     }
 
@@ -642,7 +642,7 @@ final class TripItModelTests: XCTestCase {
         let repo = P4FakeTripIt()
         repo.statuses = [.success(.disconnected), .success(TripItStatus(connected: true, lastSyncAt: Date()))]
         let authorizer = P4FakeAuthorizer()
-        authorizer.result = .callback(URL(string: "airbourne://tripit/callback?code=\(tripItTestCode)")!)
+        authorizer.result = .callback(URL(string: "flightnudge://tripit/callback?code=\(tripItTestCode)")!)
         let model = TripItModel(repository: repo, authorizer: authorizer, isPro: { true }, sleep: noSleep)
         await model.load()
         await model.connect()
@@ -656,7 +656,7 @@ final class TripItModelTests: XCTestCase {
         let repo = P4FakeTripIt()
         repo.completeResult = .failure(.notYourLink)
         let authorizer = P4FakeAuthorizer()
-        authorizer.result = .callback(URL(string: "airbourne://tripit/callback?code=\(tripItTestCode)")!)
+        authorizer.result = .callback(URL(string: "flightnudge://tripit/callback?code=\(tripItTestCode)")!)
         let model = TripItModel(repository: repo, authorizer: authorizer, isPro: { true }, sleep: noSleep)
         await model.load()
         await model.connect()
@@ -664,7 +664,7 @@ final class TripItModelTests: XCTestCase {
         XCTAssertEqual(model.state.phase, .disconnected)
         XCTAssertFalse(model.state.busy)
         repo.completeResult = .failure(.expired)
-        authorizer.result = .callback(URL(string: "airbourne://tripit/callback?code=\(tripItTestCode.lowercased())")!)
+        authorizer.result = .callback(URL(string: "flightnudge://tripit/callback?code=\(tripItTestCode.lowercased())")!)
         await model.connect()
         XCTAssertEqual(model.state.message, .expired)
     }
@@ -674,13 +674,13 @@ final class TripItModelTests: XCTestCase {
         repo.statuses = [.success(.disconnected), .success(TripItStatus(connected: true, lastSyncAt: Date()))]
         let model = TripItModel(repository: repo, authorizer: P4FakeAuthorizer(), isPro: { true }, sleep: noSleep)
         await model.load()
-        let handled = await model.handle(URL(string: "airbourne://tripit/callback?code=\(tripItTestCode)")!)
+        let handled = await model.handle(URL(string: "flightnudge://tripit/callback?code=\(tripItTestCode)")!)
         XCTAssertTrue(handled)
         XCTAssertEqual(repo.completedCodes, [tripItTestCode])
         XCTAssertEqual(model.state.phase, .connected)
         XCTAssertEqual(model.state.message, .connected)
         // a malformed code is a failed connect without a server call
-        let bad = await model.handle(URL(string: "airbourne://tripit/callback?code=nope")!)
+        let bad = await model.handle(URL(string: "flightnudge://tripit/callback?code=nope")!)
         XCTAssertTrue(bad)
         XCTAssertEqual(repo.completedCodes.count, 1)
         XCTAssertEqual(model.state.message, .failed)
@@ -689,7 +689,7 @@ final class TripItModelTests: XCTestCase {
     func testSameCodeIsSentOnlyOnce() async {
         let repo = P4FakeTripIt()
         repo.statuses = [.success(.disconnected), .success(TripItStatus(connected: true, lastSyncAt: Date()))]
-        let url = URL(string: "airbourne://tripit/callback?code=\(tripItTestCode)")!
+        let url = URL(string: "flightnudge://tripit/callback?code=\(tripItTestCode)")!
         let authorizer = P4FakeAuthorizer()
         authorizer.result = .callback(url)
         let model = TripItModel(repository: repo, authorizer: authorizer, isPro: { true }, sleep: noSleep)
@@ -729,9 +729,9 @@ final class TripItModelTests: XCTestCase {
 
 final class GiftParsingTests: XCTestCase {
     func testProducts() {
-        XCTAssertEqual(GiftProduct(productId: "airbourne_gift_year"), .year)
-        XCTAssertEqual(GiftProduct(productId: "airbourne_gift_trip:base"), .trip)
-        XCTAssertNil(GiftProduct(productId: "airbourne_trip_pass"))
+        XCTAssertEqual(GiftProduct(productId: "flightnudge_gift_year"), .year)
+        XCTAssertEqual(GiftProduct(productId: "flightnudge_gift_trip:base"), .trip)
+        XCTAssertNil(GiftProduct(productId: "flightnudge_trip_pass"))
         XCTAssertEqual(GiftProduct.year.days, 365)
         XCTAssertEqual(GiftProduct.trip.days, 7)
         // Gift purchases never count as a trip pass.
@@ -752,7 +752,7 @@ final class GiftParsingTests: XCTestCase {
     }
 
     func testExtractsTheCodeFromAMessage() {
-        XCTAssertEqual(extractGiftCode("I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKMN. Redeem in Settings."), "ABCD-EFGH-JKMN")
+        XCTAssertEqual(extractGiftCode("I've gifted you FlightNudge Pro! Code: ABCD-EFGH-JKMN. Redeem in Settings."), "ABCD-EFGH-JKMN")
         XCTAssertEqual(extractGiftCode("maine gift kiya code: abcd-efgh-jkmn"), "ABCD-EFGH-JKMN")
         XCTAssertEqual(extractGiftCode("ABCDEFGHJKMN"), "ABCD-EFGH-JKMN")
         XCTAssertNil(extractGiftCode("Nothing to see"))
@@ -760,10 +760,10 @@ final class GiftParsingTests: XCTestCase {
     }
 
     func testRedeemLinks() {
-        XCTAssertEqual(giftRedeemLink(code: "ABCD-EFGH-JKMN"), "airbourne://gift?code=ABCD-EFGH-JKMN")
-        XCTAssertEqual(giftCode(fromURL: URL(string: "airbourne://gift?code=abcd-efgh-jkmn")!), "ABCD-EFGH-JKMN")
-        XCTAssertNil(giftCode(fromURL: URL(string: "airbourne://gift?code=nope")!))
-        XCTAssertNil(giftCode(fromURL: URL(string: "airbourne://friend?code=ABCD-EFGH-JKMN")!))
+        XCTAssertEqual(giftRedeemLink(code: "ABCD-EFGH-JKMN"), "flightnudge://gift?code=ABCD-EFGH-JKMN")
+        XCTAssertEqual(giftCode(fromURL: URL(string: "flightnudge://gift?code=abcd-efgh-jkmn")!), "ABCD-EFGH-JKMN")
+        XCTAssertNil(giftCode(fromURL: URL(string: "flightnudge://gift?code=nope")!))
+        XCTAssertNil(giftCode(fromURL: URL(string: "flightnudge://friend?code=ABCD-EFGH-JKMN")!))
     }
 
     func testMyGifts() throws {

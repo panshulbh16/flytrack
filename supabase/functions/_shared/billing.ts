@@ -5,14 +5,14 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { safeEqual } from "./http.ts";
 
 export const ENTITLEMENT_ID = "pro";
-export const PRO_PRODUCTS: ReadonlySet<string> = new Set(["airbourne_pro_yearly", "airbourne_pro_monthly"]);
-export const TRIP_PASS_PRODUCT = "airbourne_trip_pass";
+export const PRO_PRODUCTS: ReadonlySet<string> = new Set(["flightnudge_pro_yearly", "flightnudge_pro_monthly"]);
+export const TRIP_PASS_PRODUCT = "flightnudge_trip_pass";
 export const TRIP_PASS_DAYS = 7;
 /**
  * Gift Pro (docs/P4_CONTRACTS.md section 3): consumables that create a code for someone else. They are not
  * attached to the `pro` entitlement and never give the purchaser Pro.
  */
-export const GIFT_PRODUCTS: Readonly<Record<string, number>> = { airbourne_gift_year: 365, airbourne_gift_trip: 7 };
+export const GIFT_PRODUCTS: Readonly<Record<string, number>> = { flightnudge_gift_year: 365, flightnudge_gift_trip: 7 };
 export const REVENUECAT_API_BASE = "https://api.revenuecat.com/v1";
 
 const DAY_MS = 86_400_000;

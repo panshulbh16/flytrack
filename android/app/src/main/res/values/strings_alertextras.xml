@@ -23,7 +23,7 @@
 
     <string name="settings_alert_prefs_offline">You\'re offline. Alert settings will load when you\'re back online.</string>
     <string name="settings_alert_prefs_failed">Couldn\'t save alert settings. Try again.</string>
-    <string name="settings_alert_prefs_unavailable">Alert settings need the Airbourne server, which this build is not connected to.</string>
+    <string name="settings_alert_prefs_unavailable">Alert settings need the FlightNudge server, which this build is not connected to.</string>
 
     <string name="settings_section_travel">Your travel</string>
 </resources>

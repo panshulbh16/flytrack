@@ -21,7 +21,7 @@ export const OVERPASS_URLS: readonly string[] = Object.freeze([
 export const DEFAULT_OVERPASS_URL = OVERPASS_URLS[0];
 // overpass-api.de answers 406 to clients that do not identify themselves properly, so the User-Agent names the
 // app and a contact URL (Overpass usage policy).
-export const USER_AGENT = "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)";
+export const USER_AGENT = "FlightNudge/1.0 (+https://flightnudge.com; flight tracker)";
 
 export type Position = [number, number]; // [lon, lat]
 

@@ -189,7 +189,7 @@ final class FriendlyCopyTests: XCTestCase {
             "Leaves the gate", "Reached the gate", "Where's my plane", "Tracking", "Stop tracking", "Update now",
             "Read tickets online", "Guest on this phone", "Appearance", "Try again", "Which flight do you want to track?",
             "Add a flight", "Skip", "Next", "Plane", "Planes",
-            "Type your flight number and date. Airbourne keeps an eye on it for you.",
+            "Type your flight number and date. FlightNudge keeps an eye on it for you.",
             "Get alerts — gate, delay, belt", "Find my flights from your calendar", "Card %lld of %lld",
             "Stop tracking this flight?", "Sign out?", "Disconnect Gmail?", "Back to my flights",
             "You're offline. Connect to the internet and try again.",

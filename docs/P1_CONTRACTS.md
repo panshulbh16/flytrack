@@ -1,6 +1,6 @@
 # P1 contracts (backend ⇄ Android ⇄ iOS)
 
-Renamed to Airbourne on 2026-12-01; old names below are historical.
+Renamed to FlightNudge on 2026-12-01; old names below are historical.
 
 These names are fixed for P1. Backend, Android and iOS code must match them exactly. If something has to change, change this file first.
 

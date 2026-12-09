@@ -488,7 +488,7 @@ Deno.test("email import: provider_budget from search stops the import with searc
     log: () => {},
   };
   const out = await importEmail(deps, { userId: "u", isPro: true, alertLanguage: null }, {
-    to: "trips+abcdefghjk@in.airbourne.voylark.com", from: "x@example.com", subject: "s",
+    to: "trips+abcdefghjk@in.flightnudge.com", from: "x@example.com", subject: "s",
     text: "Flight 6E 2341 on 12 Dec 2026 DEL to BOM", html: "", attachments: [],
   });
   assertEquals([out.status, out.error, out.flightsAdded], ["error", "search_provider_budget", 0]);
@@ -590,23 +590,23 @@ function alertsDb(rows: unknown[]) {
 Deno.test("alerts: texts", () => {
   assertEquals(
     opsAlertText("budget_month", ALERT.payload),
-    "Airbourne: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
+    "FlightNudge: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
   );
   assertEquals(
     opsAlertText("budget_month", { ...ALERT.payload, threshold: 100, used: 540, remaining: 0 }),
-    "Airbourne: flight-data budget used up (540 of 540 units, month from 1 Dec). Free polls and searches are paused until 1 Jan.",
+    "FlightNudge: flight-data budget used up (540 of 540 units, month from 1 Dec). Free polls and searches are paused until 1 Jan.",
   );
-  assertEquals(opsAlertText("budget_day", { day: "2026-12-08", used: 36, budget: 36 }), "Airbourne: today's flight-data budget is used up (36 units).");
+  assertEquals(opsAlertText("budget_day", { day: "2026-12-08", used: 36, budget: 36 }), "FlightNudge: today's flight-data budget is used up (36 units).");
   assertEquals(
     opsAlertText("breaker_open", { reason: "rate_limited", status: 429, open_until: "2026-12-08T14:05:00+00:00" }),
-    "Airbourne: flight-data provider is failing (rate_limited, HTTP 429). Calls paused until 14:05 on 8 Dec UTC.",
+    "FlightNudge: flight-data provider is failing (rate_limited, HTTP 429). Calls paused until 14:05 on 8 Dec UTC.",
   );
   assertEquals(
     opsAlertText("breaker_open", { reason: "errors", status: null, open_until: "2026-12-08T14:05:00Z" }),
-    "Airbourne: flight-data provider is failing (errors, no answer). Calls paused until 14:05 on 8 Dec UTC.",
+    "FlightNudge: flight-data provider is failing (errors, no answer). Calls paused until 14:05 on 8 Dec UTC.",
   );
   assertEquals(opsAlertBody(ALERT, "12345"), {
-    text: "Airbourne: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
+    text: "FlightNudge: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
     kind: "budget_month", threshold: 80, used: 432, budget: 540, remaining: 108,
     period_start: "2026-12-01", period_end: "2027-01-01", chat_id: "12345",
   });

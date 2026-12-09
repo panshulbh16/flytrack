@@ -1,6 +1,6 @@
 name: FlyTrack
 options:
-  bundleIdPrefix: com.voylark
+  bundleIdPrefix: com.flightnudge
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -47,7 +47,7 @@ targets:
       - target: FlyTrack
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.voylark.airbourne.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.flightnudge.app.UITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: FlyTrack
   FlyTrack:
@@ -99,7 +99,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Airbourne
+        INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrack/FlyTrack.entitlements
@@ -108,7 +108,7 @@ targets:
     info:
       path: FlyTrack/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         UIAppFonts: [Inter.ttf]
         # English only. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/en.lproj/InfoPlist.strings.
         CFBundleLocalizations:
@@ -116,22 +116,22 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Airbourne reads the barcode on your boarding pass to add the flight.
+        NSCameraUsageDescription: FlightNudge reads the barcode on your boarding pass to add the flight.
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
-        NSCalendarsFullAccessUsageDescription: Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
+        NSCalendarsFullAccessUsageDescription: FlightNudge looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
+        NSLocationWhenInUseUsageDescription: FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
-          - com.voylark.airbourne.gmail-check
+          - com.flightnudge.app.gmail-check
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
-          - CFBundleURLName: com.voylark.airbourne
+          - CFBundleURLName: com.flightnudge.app
             CFBundleURLSchemes:
-              - airbourne
+              - flightnudge
           - CFBundleURLName: google-sign-in
             CFBundleURLSchemes:
               - $(REVERSED_GOOGLE_CLIENT_ID)
@@ -154,7 +154,7 @@ targets:
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups:
           # One group for the share-extension inbox and the widget / watch snapshot (WidgetContract.appGroup).
-          - group.com.voylark.airbourne
+          - group.com.flightnudge.app
   ShareExtension:
     type: app-extension
     platform: iOS
@@ -176,7 +176,7 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -191,7 +191,7 @@ targets:
       path: ShareExtension/Share.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.voylark.airbourne
+          - group.com.flightnudge.app
   FlightActivity:
     type: app-extension
     platform: iOS
@@ -210,13 +210,13 @@ targets:
     info:
       path: FlightActivity/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
   # P3 A4: Home Screen (small, medium) and Lock Screen (rectangular, inline) widgets. Reads the snapshot the app
-  # writes into the App Group group.com.voylark.airbourne; no network. Theme.swift is shared with the app.
+  # writes into the App Group group.com.flightnudge.app; no network. Theme.swift is shared with the app.
   FlyTrackWidget:
     type: app-extension
     platform: iOS
@@ -242,7 +242,7 @@ targets:
     info:
       path: FlyTrackWidget/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         UIAppFonts: [Inter.ttf]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -254,7 +254,7 @@ targets:
       path: FlyTrackWidget/FlyTrackWidget.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.voylark.airbourne
+          - group.com.flightnudge.app
   # P3 B9: Apple Watch app (next flight over WatchConnectivity) and its WidgetKit complication.
   FlyTrackWatch:
     type: application
@@ -279,7 +279,7 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: Airbourne
+        INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatch/FlyTrackWatch.entitlements
@@ -287,7 +287,7 @@ targets:
     info:
       path: FlyTrackWatch/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -298,7 +298,7 @@ targets:
       path: FlyTrackWatch/FlyTrackWatch.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.voylark.airbourne
+          - group.com.flightnudge.app
   FlyTrackWatchComplication:
     type: app-extension
     platform: watchOS
@@ -326,7 +326,7 @@ targets:
     info:
       path: FlyTrackWatchComplication/Info.plist
       properties:
-        CFBundleDisplayName: Airbourne
+        CFBundleDisplayName: FlightNudge
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -337,7 +337,7 @@ targets:
       path: FlyTrackWatchComplication/FlyTrackWatchComplication.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.voylark.airbourne
+          - group.com.flightnudge.app
 schemes:
   FlyTrack:
     build:
@@ -349,7 +349,7 @@ schemes:
     run:
       config: Debug
       # Launch the app itself. Without this, Xcode can pick an extension (e.g. the Live Activity widget) and fail with
-      # "Failed to show Widget 'com.voylark.airbourne.activity'".
+      # "Failed to show Widget 'com.flightnudge.app.activity'".
       executable: FlyTrack
     test:
       config: Debug

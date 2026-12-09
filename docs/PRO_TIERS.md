@@ -1,6 +1,6 @@
-# Airbourne Pro tiers: free vs Pro (owner-approved split)
+# FlightNudge Pro tiers: free vs Pro (owner-approved split)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",
 `docs/P3_CONTRACTS.md`, migration 21). Nothing here is live yet.
@@ -69,7 +69,7 @@ Legend: **OK** = already gated as the split wants, no change. Line numbers are o
 | **Airport health detail / trends** | `get_airport_health` → `airport_health_core(…, 'pro'|'free')` with detail numbers only for Pro (`…027_trends_public.sql:102,133`). `airport_trends` and `taxi_stats` `pro_required` (`…027:193`, `…022:226`) | `AirportHealthBlock.kt`, `IntelRepository.kt:174` | `AirportHealthCard.swift`, `IntelScreens.swift:698` | **OK** (headline level stays free; detail is Pro) |
 | **Terminal maps** | `terminal-map/handler.ts:341` → 402 `pro_required` unless `is_pro`. `meta` is free. **Trial is not accepted.** | `AirportMapButtons.kt:49`, `TerminalMapRoute.kt:65` allow trial flights (`accessFor != LOCKED`). Prefetch only for Pro (`TerminalMapPrefetch.kt:62-63`) | `P4Screens.swift:232`, prefetch `FlyTrackApp.swift:376` | Gate is correct. **Already mismatched:** the apps offer the map on a trial flight, the server answers 402, and the app shows its pro-required state. Out of scope for this branch (section 8) |
 | **Aircraft swap alerts** | `AIRCRAFT_SWAP proOnly` (`diff.ts:158`). Aircraft age lookup only for Pro flights (`engine.ts:366`). `aircraft_age_years` masked (`…023:58`) | `AlertType.kt:47`. Alert toggles locked (`DefaultAlertPreferences.kt:67-69`) | Locked toggles `Screens.swift:973-979` | **OK** |
-| **Family plan** | `family_owner_eligible` (yearly or lifetime) (`…039_rebrand_airbourne.sql:43-58`). `is_pro` includes members (`…029_family.sql:57-70`) | `FamilyRoute.kt:260` | `PaywallScreen.swift:59-60` | **OK.** Members get the 300 cap and full cadence through `is_pro` |
+| **Family plan** | `family_owner_eligible` (yearly or lifetime) (`…039_rebrand_flightnudge.sql:43-58`). `is_pro` includes members (`…029_family.sql:57-70`) | `FamilyRoute.kt:260` | `PaywallScreen.swift:59-60` | **OK.** Members get the 300 cap and full cadence through `is_pro` |
 | **Radar** | `radar/handler.ts:279` `pro_required` | `RadarRoute.kt:94`, `RadarEntryPoints.kt:81` | `FlyTrackCore/Radar.swift` | **OK** |
 | Seat maps | — (future) | — | — | Listed on the paywall only once it ships |
 | **Paywall feature list** | — | `PaywallScreen.kt:181-187`: 3 benefits (inbound, late, live) | `PaywallScreen.swift:53-60`: 4 (inbound, late, Live Activity, family) | Add "Track every trip", "Faster updates", "Delay predictions" and "And more" (section 4.5). Android also gets family. Copy only, same `Benefit(...)` / `benefit(...)` rows |
@@ -167,7 +167,7 @@ it is the honest selling point for "Faster updates" on the paywall.
 
 ## 3. Free-limit enforcement: `supabase/migrations/20261202000040_pro_tiers.sql`
 
-Register it in `scripts/test-sql.sh` after `…039_rebrand_airbourne.sql` (the single `for f in …` line, before
+Register it in `scripts/test-sql.sh` after `…039_rebrand_flightnudge.sql` (the single `for f in …` line, before
 `supabase/seed.sql`). The draft below passed the **whole** SQL suite with the fixture edits listed in 6.2, plus a new
 test file (`99x1_pro_tiers.sql`, outlined in 6.2), on local Postgres 16.
 
@@ -434,7 +434,7 @@ trip pass are store configuration, not code).
 
 ### Backend (supabase/**, scripts/**, docs/**)
 1. `supabase/migrations/20261202000040_pro_tiers.sql`: section 3, verbatim.
-2. `scripts/test-sql.sh:9`: add the migration after `…039_rebrand_airbourne.sql`.
+2. `scripts/test-sql.sh:9`: add the migration after `…039_rebrand_flightnudge.sql`.
 3. `supabase/functions/_shared/schedule.ts:26-43,49-131`: `LITE` + `lite` branches (section 2.2). Update the header
    comment (`:7-9`) and `ScheduleContext.hasPro` doc (`:13`).
 4. `supabase/functions/_shared/engine.ts:464`: webhook subscribe only when `pro_tracker_count > 0`.

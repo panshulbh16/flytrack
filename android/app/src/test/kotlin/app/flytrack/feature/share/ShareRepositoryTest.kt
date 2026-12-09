@@ -19,11 +19,11 @@ class ShareRepositoryTest {
     private val auth = FakeAuthRepository()
 
     private fun kotlinx.coroutines.test.TestScope.repo() =
-        SupabaseShareRepository(api, auth, ShareConfig("https://airbourne.voylark.com/f/"), UnconfinedTestDispatcher(testScheduler))
+        SupabaseShareRepository(api, auth, ShareConfig("https://flightnudge.com/f/"), UnconfinedTestDispatcher(testScheduler))
 
     @Test
     fun `returns the public link of the token`() = runTest {
-        assertEquals(ShareResult.Shared("https://airbourne.voylark.com/f/#tok_abcdefghijklmnopqrstuv"), repo().createShare(TestData.FLIGHT_ID))
+        assertEquals(ShareResult.Shared("https://flightnudge.com/f/#tok_abcdefghijklmnopqrstuv"), repo().createShare(TestData.FLIGHT_ID))
         assertEquals(listOf("createFlightShare(${TestData.FLIGHT_ID})"), api.calls)
     }
 

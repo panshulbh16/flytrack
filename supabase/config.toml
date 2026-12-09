@@ -16,7 +16,7 @@ skip_nonce_check = false
 
 [auth.external.apple]
 enabled = true
-client_id = "app.heygate.flytrack"
+client_id = "com.flightnudge.app"
 secret = "env(APPLE_OAUTH_CLIENT_SECRET)"
 skip_nonce_check = false
 

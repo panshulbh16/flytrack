@@ -23,7 +23,7 @@ final class SupabaseStack {
 @MainActor
 final class LiveAuthRepository: AuthRepository {
     private let stack: SupabaseStack
-    /// Set by AppShell: Gmail revoke and state for the old Airbourne user. Runs before the cache wipe, so the
+    /// Set by AppShell: Gmail revoke and state for the old FlightNudge user. Runs before the cache wipe, so the
     /// Gmail account is forgotten before its rows go and a running scan writes nothing back.
     var onUserDataWiped: (@MainActor () async -> Void)?
     init(stack: SupabaseStack) { self.stack = stack }
@@ -85,7 +85,7 @@ final class LiveAuthRepository: AuthRepository {
         var errorDescription: String? {
             switch self {
             case .unavailable: "Phone sign-in is unavailable. Continue with Apple or Google."
-            case .numberInUse: "This number belongs to an existing Airbourne account."
+            case .numberInUse: "This number belongs to an existing FlightNudge account."
             case .invalidCode: "That code is incorrect or expired. Try again or request a new one."
             case .rateLimited: "Too many attempts. Wait a minute before trying again."
             case .offline: "Check your internet connection and try again."

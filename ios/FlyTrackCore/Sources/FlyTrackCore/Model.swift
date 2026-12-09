@@ -110,7 +110,7 @@ public enum Cabin: String, CaseIterable, Sendable, Equatable {
 
 public enum TrackSource: String, CaseIterable, Sendable, Equatable {
     /// `scan` is a boarding-pass barcode read with the camera or from a photo (P1 contract section 5).
-    /// `email` is a booking email forwarded to the user's Airbourne address (P2 wave 2 contract section 2).
+    /// `email` is a booking email forwarded to the user's FlightNudge address (P2 wave 2 contract section 2).
     /// `calendar` is a suggestion from the device calendar (P3 A3, migration 21).
     case manual, pdf, share, screenshot, gmail, scan, email, calendar
 

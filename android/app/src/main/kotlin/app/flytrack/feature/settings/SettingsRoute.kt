@@ -203,7 +203,7 @@ fun SettingsScreen(
     page: SettingsPageKind? = null,
     onOpenPage: (SettingsPageKind) -> Unit = {},
     summary: SettingsTopSummary = SettingsTopSummary(),
-    /** Airbourne Pro block (plan, Go Pro, restore); stateful, so previews leave it empty. */
+    /** FlightNudge Pro block (plan, Go Pro, restore); stateful, so previews leave it empty. */
     proSection: @Composable () -> Unit = {},
     /** Redeem a gift code, My gifts, Gift Pro (P4). */
     giftSection: @Composable () -> Unit = {},

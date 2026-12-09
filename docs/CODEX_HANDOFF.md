@@ -5,7 +5,7 @@ The second repo, `panshulbh16/panshulbh16.github.io` (the owner's portfolio), is
 
 ---
 
-You are taking over **Airbourne** (by Voylark), a live flight tracker for iPhone and Android, from another
+You are taking over **FlightNudge** (by Voylark), a live flight tracker for iPhone and Android, from another
 coding agent that had to stop. Read this whole brief before changing anything.
 
 ## How to work with the owner
@@ -19,10 +19,10 @@ coding agent that had to stop. Read this whole brief before changing anything.
 
 ## Product decisions already made (do not re-open)
 
-- Name **Airbourne** (with the "u"), by **Voylark**. Website: https://airbourne.voylark.com (live, GitHub
+- Name **FlightNudge** (with the "u"), by **Voylark**. Website: https://flightnudge.com (live, GitHub
   Pages from `web/` on `main`, DNS on Cloudflare).
-- Permanent ids: iOS bundle id and Android applicationId `com.voylark.airbourne`; App Group
-  `group.com.voylark.airbourne`; URL scheme `airbourne://`. Internal code names stay `FlyTrack` /
+- Permanent ids: iOS bundle id and Android applicationId `com.flightnudge.app`; App Group
+  `group.com.flightnudge.app`; URL scheme `flightnudge://`. Internal code names stay `FlyTrack` /
   `app.flytrack` (not user-visible; do not rename).
 - **Global, English only.** No Hindi, no Hinglish, no "India-first" wording, no country setting. Fog
   alerts and check-in reminders stay because they are driven by flight data.
@@ -69,7 +69,7 @@ coding agent that had to stop. Read this whole brief before changing anything.
 | `feat/global-country` | **Work in progress**, based on `feat/ui-lively`. Removes Hindi/Hinglish and India-first wording; adds migration `20261202000041_english_only.sql`. Backend part built and reviewed (Deno 364 pass, SQL pass). **Android and iOS parts are built but not reviewed and not test-verified.** |
 | `fix/site-global` | **Work in progress**, based on `main`. Website with global wording, no Hindi. Not reviewed, no screenshots checked. |
 | `feat/air-time` | Based on `feat/ui-lively` + `main`. Contains only `docs/AIR_TIME_SPEC.md` (draft spec, not reviewed, still lists Hindi strings: ignore those). No code yet. |
-| Portfolio repo: `feat/airbourne-global` | **Work in progress**: Airbourne card with global wording. Not reviewed. |
+| Portfolio repo: `feat/flightnudge-global` | **Work in progress**: FlightNudge card with global wording. Not reviewed. |
 
 Stale PRs #14 and #3 can be closed (superseded).
 
@@ -84,7 +84,7 @@ b. On `fix/site-global`: review the website (`web/index.html`, privacy, terms, s
    Title and hero must be worldwide ("Flight tracker" not "for India"); remove the "Hindi & Hinglish"
    card; pricing note "Rs 499 / month in India; local pricing in your App Store / Google Play
    elsewhere". Check at 390 px and 1440 px, light and dark.
-c. Portfolio `feat/airbourne-global`: review, run `npm run lint`, `npm run test:unit`, `npm run build`.
+c. Portfolio `feat/flightnudge-global`: review, run `npm run lint`, `npm run test:unit`, `npm run build`.
 d. Show the owner screenshots, then with the owner's OK: merge the website and portfolio, apply
    migration 41, deploy the Edge Functions, and merge the app branch.
 
@@ -92,7 +92,7 @@ d. Show the owner screenshots, then with the owner's OK: merge the website and p
 Build `feat/ui-lively` (or `feat/global-country`, which contains it) in Xcode, fix compile errors, run
 `swift test`, test on a device. Then merge into `main` with the owner's OK. To run the app the owner
 needs `ios/Config/Secrets.xcconfig` with `SUPABASE_URL`, `SUPABASE_ANON_KEY` (the project's publishable
-key from the Supabase dashboard) and `FLYTRACK_BUNDLE_ID = com.voylark.airbourne`.
+key from the Supabase dashboard) and `FLYTRACK_BUNDLE_ID = com.flightnudge.app`.
 
 ### 3. Build Air Time (Sprint 2)
 Follow `docs/AIR_TIME_PLAN.md` (what to build and exit checks) and `docs/AIR_TIME_SPEC.md` on

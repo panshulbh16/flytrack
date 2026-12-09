@@ -37,7 +37,7 @@ struct SettingsScreen: View {
                     }
                     .listRowBackground(FlyColor.paperRaised)
                     Section {
-                        Text(String(localized: "Airbourne · \(store.state.versionName)"))
+                        Text(String(localized: "FlightNudge · \(store.state.versionName)"))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .foregroundStyle(FlyColor.muted)
                             .frame(maxWidth: .infinity)
@@ -267,7 +267,7 @@ struct SettingsPageScreen: View {
         }
         .navigationTitle(settingsPageTitle(page))
         .navigationBarTitleDisplayMode(.inline)
-        // P4 section 2: an `airbourne://tripit/...` link while the TripIt rows are on screen refreshes them in place.
+        // P4 section 2: an `flightnudge://tripit/...` link while the TripIt rows are on screen refreshes them in place.
         .onAppear { if page == .imports { shell.p4.settingsVisible = true } }
         .onDisappear { if page == .imports { shell.p4.settingsVisible = false } }
     }
@@ -280,7 +280,7 @@ struct SettingsPageScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(accountText(store.state.account))
                 if case .anonymous = store.state.account {
-                    settingsFootnote(String(localized: "You're using Airbourne as a guest. Link Google to keep your flights if you change phones."))
+                    settingsFootnote(String(localized: "You're using FlightNudge as a guest. Link Google to keep your flights if you change phones."))
                 }
             }
             if case .anonymous = store.state.account, store.state.googleConfigured {
@@ -315,7 +315,7 @@ struct SettingsPageScreen: View {
                     case .guestLosesFlights:
                         Text(String(localized: "You're a guest, so your flights are only on this phone. If you sign out, they're gone. Link Google first to keep them."))
                     case .googleKeepsFlights:
-                        Text(String(localized: "Your flights stay in your Airbourne account. Sign in again to see them."))
+                        Text(String(localized: "Your flights stay in your FlightNudge account. Sign in again to see them."))
                     }
                 }
             // Launch core B.5: for guests and signed-in accounts alike; not without a backend.

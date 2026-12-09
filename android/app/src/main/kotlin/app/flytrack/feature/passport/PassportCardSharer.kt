@@ -24,7 +24,7 @@ fun cardFileAuthority(context: Context): String = "${context.packageName}.filepr
  * Writes [bitmap] as a PNG in the cache and returns a content Uri other apps can read once granted.
  * Null when the file could not be written. The previous card is overwritten (one file per year).
  */
-suspend fun writeCardPng(context: Context, bitmap: Bitmap, year: Int): Uri? = writeSharePng(context, bitmap, "airbourne-$year-in-review.png")
+suspend fun writeCardPng(context: Context, bitmap: Bitmap, year: Int): Uri? = writeSharePng(context, bitmap, "flightnudge-$year-in-review.png")
 
 /** Writes [bitmap] as [fileName] in the shared-cards cache folder; a file of that name is overwritten. */
 suspend fun writeSharePng(context: Context, bitmap: Bitmap, fileName: String): Uri? = withContext(Dispatchers.IO) {

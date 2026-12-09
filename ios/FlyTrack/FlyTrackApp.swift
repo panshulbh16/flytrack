@@ -217,7 +217,7 @@ final class AppShell: ObservableObject {
            let url = terminalUberURL(airport: airport, terminal: terminal, point: point) {
             await UIApplication.shared.open(url)
         } else if let terminal = cabTerminalCode(flight.depTerminal) {
-            manualCabMessage = "Choose \(flight.depIata) Terminal \(terminal) Departures in Uber. Airbourne couldn’t verify the drop-off pin."
+            manualCabMessage = "Choose \(flight.depIata) Terminal \(terminal) Departures in Uber. FlightNudge couldn’t verify the drop-off pin."
         } else {
             manualCabMessage = "Check your boarding pass for the departure terminal at \(flight.depIata), then select it in Uber."
         }
@@ -383,7 +383,7 @@ final class AppShell: ObservableObject {
         )
     }
 
-    /// Airbourne sign-out or a user switch ends here (Settings' "Disconnect Gmail" uses GmailImportModel.disconnect()).
+    /// FlightNudge sign-out or a user switch ends here (Settings' "Disconnect Gmail" uses GmailImportModel.disconnect()).
     /// Wipes everything Gmail-derived at once, then revokes in an unstructured Task so the cache wipe that follows
     /// this hook does not wait on Google. The revoke runs only while GoogleSignIn still holds the captured account.
     func clearGmail() async {
@@ -534,18 +534,18 @@ final class AppShell: ObservableObject {
         // Every other link opens on the My flights tab, on top of whatever is there.
         leaveSearchTab()
         tab = .flights
-        // airbourne://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
+        // flightnudge://friend?code=ABCDEFGH from an invite (P2 wave 2 section 1).
         if url.host?.lowercased() == "friend" {
             showFriends()
             path.append(Route.acceptInvite(inviteCode(fromURL: url)))
             return
         }
-        // airbourne://family?code=ABCDEFGH from a family invite (P3 B13).
+        // flightnudge://family?code=ABCDEFGH from a family invite (P3 B13).
         if url.host?.lowercased() == "family" {
             path.append(Route.family(familyInviteCode(fromURL: url)))
             return
         }
-        // airbourne://tripit/callback?code=... (or /connected, /failed?error=...) when a browser handed TripIt's
+        // flightnudge://tripit/callback?code=... (or /connected, /failed?error=...) when a browser handed TripIt's
         // redirect to the app (P4 section 2); ASWebAuthenticationSession normally catches it itself. Settings holds
         // the TripIt row, whose model finishes a code with tripit-complete as the signed-in user.
         if parseTripItCallback(url) != nil {
@@ -555,7 +555,7 @@ final class AppShell: ObservableObject {
             path.append(SettingsPage.imports)
             return
         }
-        // airbourne://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).
+        // flightnudge://gift?code=ABCD-EFGH-JKMN from a gift message (P4 section 3).
         if url.host?.lowercased() == "gift" {
             path.append(Route.redeemGift(giftCode(fromURL: url)))
             return
@@ -785,7 +785,7 @@ private struct AccountLogin: View {
                         Spacer(minLength: 24)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Airbourne")
+                        Text("FlightNudge")
                             .font(FlyFont.sans(42, weight: .bold, relativeTo: .largeTitle))
                             .foregroundStyle(FlyColor.ink)
                             .accessibilityAddTraits(.isHeader)
@@ -825,7 +825,7 @@ private struct AccountLogin: View {
             }
             Button("Cancel", role: .cancel) { pending = nil }
         } message: {
-            Text("This login belongs to another Airbourne account. Its flights will replace the guest flights on this phone.")
+            Text("This login belongs to another FlightNudge account. Its flights will replace the guest flights on this phone.")
         }
     }
 
@@ -984,7 +984,7 @@ private struct AccountLogin: View {
             confirmSwitch = true
         case .offline: notice = "Connect to the internet and try again."
         case .notConfigured: notice = "Account sign-in is unavailable in this build."
-        default: notice = "Airbourne could not complete sign-in. Please try again."
+        default: notice = "FlightNudge could not complete sign-in. Please try again."
         }
         busy = false
     }

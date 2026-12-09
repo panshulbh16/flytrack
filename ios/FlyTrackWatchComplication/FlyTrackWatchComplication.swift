@@ -103,7 +103,7 @@ struct WatchComplicationView: View {
             default:
                 VStack(alignment: .leading) {
                     Text(String(localized: "No upcoming flights")).font(.headline)
-                    Text(String(localized: "Track one in Airbourne")).font(.caption)
+                    Text(String(localized: "Track one in FlightNudge")).font(.caption)
                 }
             }
         }

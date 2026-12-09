@@ -62,7 +62,7 @@ Test data left on live: one anonymous test user tracking mock flight 6E 2345 (to
 
 ## To go live (in this order)
 
-First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain, product ids; see `docs/REBRAND_AIRBOURNE.md`). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
+First apply the migrations not yet on live, up to `20261202000039_rebrand_flightnudge` (the FlightNudge rename: forwarding domain, product ids; see `docs/REBRAND_FLIGHTNUDGE.md`). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
 
 1. **Flight data:** set `ADB_API_KEY` (RapidAPI, AeroDataBox) and change `FLIGHT_PROVIDER` to `aerodatabox`.
 2. **Push:**
@@ -70,12 +70,12 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
    * Put `google-services.json` in `android/app/` (gitignored).
    * Set the `FCM_SERVICE_ACCOUNT_JSON` secret, then **remove** `PUSH_DRY_RUN`.
 3. **Payments:**
-   * Create the products in Play Console and App Store Connect: `airbourne_pro_yearly` (₹4,999), `airbourne_pro_monthly` (₹499), `airbourne_trip_pass` (₹99, consumable).
+   * Create the products in Play Console and App Store Connect: `flightnudge_pro_yearly` (₹4,999), `flightnudge_pro_monthly` (₹499), `flightnudge_trip_pass` (₹99, consumable).
    * In RevenueCat, set up entitlement `pro` (without the trip pass) and offering `default`.
    * Set the secrets `REVENUECAT_WEBHOOK_AUTH` (`openssl rand -hex 32`) and `REVENUECAT_SECRET_API_KEY`.
    * Point the RevenueCat webhook at `/functions/v1/revenuecat-webhook`.
    * Put `REVENUECAT_ANDROID_KEY` in `local.properties` and `REVENUECAT_IOS_KEY` in the xcconfig.
-4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://airbourne.voylark.com/f/`). Set `SHARE_BASE_URL` in both apps.
+4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://flightnudge.com/f/`). Set `SHARE_BASE_URL` in both apps.
 5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Postmark still works as before.
 6. **Cloud ticket parsing:** `ANTHROPIC_API_KEY` is optional. Without it only the rule parsers run (`_shared/ticket-rules`); `parse-ticket` then answers with an empty ticket instead of `not_configured`.
 7. **Google sign-in:**
@@ -145,9 +145,9 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
 1. Deploy `delete-account` (`verify_jwt = true`; it also verifies the JWT itself, like `search-flight`).
 2. Delete a test account on each platform, then `select * from public.account_deletions order by id desc limit 1;`
    (the row holds a hash of the account id, never the id).
-3. Play Console → Data safety → account deletion URL: `https://airbourne.voylark.com/delete-account/`.
+3. Play Console → Data safety → account deletion URL: `https://flightnudge.com/delete-account/`.
    App Store Connect review notes: "Settings → Account & plan → Delete account".
-4. Deletion requests by email to hello@voylark.com (no admin tool yet): in the SQL editor run
+4. Deletion requests by email to hello@flightnudge.com (no admin tool yet): in the SQL editor run
    `select public.delete_user_data('<account id>'::uuid, 'support');` then delete the user in Supabase → Authentication → Users.
 5. A feature that later stores user files in Supabase Storage must add its bucket prefix to `USER_STORAGE_PREFIXES` in
    `supabase/functions/_shared/delete-account.ts`.
@@ -158,14 +158,14 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
    `cloudflare/email-worker`, `npx wrangler secret put INBOUND_EMAIL_SECRET`.
 2. Fill `INBOUND_URL` in `cloudflare/email-worker/wrangler.toml` with `https://<project-ref>.supabase.co/functions/v1/inbound-email`,
    then `npx wrangler deploy`.
-3. Cloudflare dashboard → voylark.com → Email → Email Routing: add the **subdomain** `in.airbourne.voylark.com` and let
+3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain** `in.flightnudge.com` and let
    Cloudflare add its records for that name only (three `MX` to `route1/2/3.mx.cloudflare.net`, one `TXT`
-   `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of voylark.com itself**
-   (hello@voylark.com must keep working; send it a test mail afterwards).
-4. Routing rules → Catch-all address → "Send to a Worker" → `airbourne-email` → enable.
+   `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of flightnudge.com itself**
+   (hello@flightnudge.com must keep working; send it a test mail afterwards).
+4. Routing rules → Catch-all address → "Send to a Worker" → `flightnudge-email` → enable.
 5. Deploy `inbound-email` and `parse-ticket`. Check
    `select key, value from public.app_config where key in ('inbound_email_domain', 'inbound_email_template');`
-   gives `in.airbourne.voylark.com` and no template (or one for this domain).
+   gives `in.flightnudge.com` and no template (or one for this domain).
 6. Test: forward a booking email from a Pro test account, then add the address in Gmail → Forwarding and check that the
    confirmation card appears in the app (`select public.my_forwarding_status()` as that user).
 7. Limits: 30 emails per user and UTC day, 8 flights per email, a repeated Message-ID within 7 days is ignored.

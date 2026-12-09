@@ -25,7 +25,7 @@ enum class TrackSource(val wire: String) {
     /** A boarding-pass barcode read by the camera (P1 contract, section 5). */
     SCAN("scan"),
 
-    /** Added by forwarding a booking email to the user's Airbourne address (P2 wave 2, section 2). */
+    /** Added by forwarding a booking email to the user's FlightNudge address (P2 wave 2, section 2). */
     EMAIL("email"),
 
     /** Added from a device-calendar suggestion (P3 A3). */

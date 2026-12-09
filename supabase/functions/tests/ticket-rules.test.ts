@@ -28,7 +28,7 @@ const NOW = new Date("2026-12-02T10:00:00Z");
 
 function asEmail(f: Pick<BookingFixture, "from" | "subject" | "text" | "html">): InboundEmail {
   return {
-    to: "trips+abcdefghjk@in.airbourne.voylark.com", from: f.from, subject: f.subject, text: f.text,
+    to: "trips+abcdefghjk@in.flightnudge.com", from: f.from, subject: f.subject, text: f.text,
     html: f.html ?? "", attachments: [],
   };
 }

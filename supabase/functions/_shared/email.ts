@@ -1,6 +1,6 @@
 // Email forwarding import (docs/P2_WAVE2_CONTRACTS.md section 2). A Pro user forwards a booking
 // confirmation to their forwarding address (app_config 'inbound_email_template', default
-// trips+{inbox_token}@in.airbourne.voylark.com). Either a provider adapter POSTs it here in the provider-neutral
+// trips+{inbox_token}@in.flightnudge.com). Either a provider adapter POSTs it here in the provider-neutral
 // shape, or Postmark's inbound webhook POSTs its own JSON, which parsePostmarkInbound() maps; every
 // flight found is tracked with source 'email'.
 //

@@ -292,7 +292,7 @@ struct RouteMapScreen: View {
                 AirTimeFieldGrid(fields: airTimeFields(airTime, crewMode: shell.p3.crewMode, includesTime: true))
                     .flyCard()
                 if let since = airTime.memberSince {
-                    Text(String(localized: "Flying with Airbourne since \(airTimeDate(since, pattern: "LLLL yyyy"))"))
+                    Text(String(localized: "Flying with FlightNudge since \(airTimeDate(since, pattern: "LLLL yyyy"))"))
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.muted)
                         .multilineTextAlignment(.center)

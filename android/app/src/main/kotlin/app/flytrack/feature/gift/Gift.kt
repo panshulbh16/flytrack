@@ -16,10 +16,10 @@ import kotlin.time.Instant
 /** Gift Pro (docs/P4_CONTRACTS.md section 3 and the notes in section 7). Pure Kotlin, JVM-tested. */
 object GiftContract {
     /** Consumable, 365 days of Pro for someone else. Not attached to the `pro` entitlement. */
-    const val PRODUCT_YEAR = "airbourne_gift_year"
+    const val PRODUCT_YEAR = "flightnudge_gift_year"
 
     /** Consumable, 7 days of Pro for someone else. */
-    const val PRODUCT_TRIP = "airbourne_gift_trip"
+    const val PRODUCT_TRIP = "flightnudge_gift_trip"
 
     const val RPC_MY_GIFTS = "my_gifts"
     const val RPC_REDEEM = "redeem_gift"

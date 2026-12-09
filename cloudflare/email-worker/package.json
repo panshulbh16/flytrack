@@ -1,8 +1,8 @@
 {
-  "name": "airbourne-email-worker",
+  "name": "flightnudge-email-worker",
   "version": "1.0.0",
   "private": true,
-  "description": "Cloudflare Email Worker that passes forwarded booking emails to the Airbourne inbound-email function.",
+  "description": "Cloudflare Email Worker that passes forwarded booking emails to the FlightNudge inbound-email function.",
   "type": "module",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",

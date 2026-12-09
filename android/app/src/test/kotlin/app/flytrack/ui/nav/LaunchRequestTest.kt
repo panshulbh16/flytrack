@@ -41,7 +41,7 @@ class LaunchRequestTest {
     @Test
     fun `iOS invites open the confirmation form with a normalized code`() {
         val expected = LaunchRequest.OpenFamilyFlightInvite("ABCD2345")
-        for (link in listOf("airbourne://friend?code=ABCD2345", "airbourne://friend/abcd-2345")) {
+        for (link in listOf("flightnudge://friend?code=ABCD2345", "flightnudge://friend/abcd-2345")) {
             assertEquals(expected, resolveLaunchRequest(IncomingIntent(action = ACTION_VIEW, data = link)))
         }
     }
@@ -49,13 +49,13 @@ class LaunchRequestTest {
     @Test
     fun `other links and invalid codes do not open the family flight form`() {
         for (link in listOf(
-            "airbourne://family?code=ABCD2345", "airbourne://tripit/callback?code=ABCD2345",
-            "https://example.org/?code=ABCD2345", "airbourne://friend?code=BAD",
-            "airbourne://friend", "airbourne://friend?ref=x%26code=ABCD2345",
+            "flightnudge://family?code=ABCD2345", "flightnudge://tripit/callback?code=ABCD2345",
+            "https://example.org/?code=ABCD2345", "flightnudge://friend?code=BAD",
+            "flightnudge://friend", "flightnudge://friend?ref=x%26code=ABCD2345",
         )) {
             assertNull(resolveLaunchRequest(IncomingIntent(action = ACTION_VIEW, data = link)))
         }
-        assertNull(resolveLaunchRequest(IncomingIntent(data = "airbourne://friend?code=ABCD2345")))
+        assertNull(resolveLaunchRequest(IncomingIntent(data = "flightnudge://friend?code=ABCD2345")))
     }
 
     @Test

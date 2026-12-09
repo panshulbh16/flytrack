@@ -15,7 +15,7 @@ const fixture: GmailConfirmationFixture = {
   name: "gmail-forwarding-confirmation",
   from: "Gmail Team <forwarding-noreply@google.com>",
   subject: "(#482913675) Gmail Forwarding Confirmation - Receive Mail from asha.example@example.com",
-  text: `asha.example@example.com has requested to automatically forward mail to your email address trips+abcdefghjk@in.airbourne.voylark.com.
+  text: `asha.example@example.com has requested to automatically forward mail to your email address trips+abcdefghjk@in.flightnudge.com.
 Confirmation code: 482913675
 
 To allow asha.example@example.com to automatically forward mail to your address, please click the link below to confirm the request:

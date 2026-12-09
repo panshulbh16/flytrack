@@ -119,7 +119,7 @@ struct DeleteAccountScreen: View {
         PaperScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(String(localized: "This deletes your Airbourne account and everything in it. It can't be undone."))
+                    Text(String(localized: "This deletes your FlightNudge account and everything in it. It can't be undone."))
                         .font(FlyFont.text(.body))
                         .foregroundStyle(FlyColor.ink)
                         .fixedSize(horizontal: false, vertical: true)

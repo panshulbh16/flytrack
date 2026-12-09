@@ -9,7 +9,7 @@ The files `*.geojson` in this folder (and their copies in
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 See <https://www.openstreetmap.org/copyright>.
 
-## What this means for Airbourne
+## What this means for FlightNudge
 
 * Each file is a **Derivative Database** of OpenStreetMap: a filtered,
   simplified extract (selected `aeroway`, `amenity` and `shop` features inside

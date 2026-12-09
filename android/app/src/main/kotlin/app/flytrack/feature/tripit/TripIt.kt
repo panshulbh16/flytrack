@@ -24,12 +24,12 @@ object TripItContract {
     /** POST {code}: finishes the connect for the signed-in user (login CSRF fix, migration 35). */
     const val FUNCTION_COMPLETE = "tripit-complete"
 
-    const val SCHEME = "airbourne"
+    const val SCHEME = "flightnudge"
     const val HOST = "tripit"
     const val PATH_CONNECTED = "/connected"
     const val PATH_FAILED = "/failed"
 
-    /** `airbourne://tripit/callback?code=...`: the one-time code tripit-callback hands the app. */
+    /** `flightnudge://tripit/callback?code=...`: the one-time code tripit-callback hands the app. */
     const val PATH_CALLBACK = "/callback"
 
     /** tripit-callback's code: 32 random bytes, base64url without padding. */
@@ -65,7 +65,7 @@ sealed interface TripItResult<out T> {
     /** `tripit_revoked` (409): the user revoked access in TripIt; offer "Connect again". */
     data object Revoked : TripItResult<Nothing>
 
-    /** `tripit-complete` `not_your_link` (403): the TripIt link was started from another Airbourne account. */
+    /** `tripit-complete` `not_your_link` (403): the TripIt link was started from another FlightNudge account. */
     data object NotYourLink : TripItResult<Nothing>
 
     /** `tripit-complete` `expired` (410): the code is unknown, used or older than 10 minutes. */
@@ -96,7 +96,7 @@ sealed interface TripItLink {
     /** Legacy redirect (before the login CSRF fix): the server already connected. */
     data object Connected : TripItLink
 
-    /** `airbourne://tripit/callback?code=...`: the app finishes with `tripit-complete` as the signed-in user. */
+    /** `flightnudge://tripit/callback?code=...`: the app finishes with `tripit-complete` as the signed-in user. */
     data class Code(val code: String) : TripItLink {
         override fun toString(): String = "Code(***)" // a live one-time secret: never logged
     }
@@ -183,7 +183,7 @@ object TripItParser {
         TripItJson.encodeToString(CompleteDto.serializer(), CompleteDto(code))
 
     /**
-     * `airbourne://tripit/callback?code=...`, `airbourne://tripit/connected` or `airbourne://tripit/failed?error=...`;
+     * `flightnudge://tripit/callback?code=...`, `flightnudge://tripit/connected` or `flightnudge://tripit/failed?error=...`;
      * null for anything else. A callback without a well-formed code reads as a failed connect.
      */
     fun link(uri: String?): TripItLink? {

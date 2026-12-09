@@ -394,7 +394,7 @@ the owner can see drift and correct `provider_unit_weights`.
 `POST OPS_ALERT_WEBHOOK_URL` with `content-type: application/json`, 5 s timeout:
 
 ```json
-{ "text": "Airbourne: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
+{ "text": "FlightNudge: flight-data budget at 80% (432 of 540 units, month from 1 Dec). Remaining 108.",
   "kind": "budget_month", "threshold": 80, "used": 432, "budget": 540, "remaining": 108,
   "period_start": "2026-12-01", "chat_id": "<OPS_ALERT_CHAT_ID when set>" }
 ```
@@ -403,8 +403,8 @@ A 2xx marks it sent; anything else stores `last_error` (retried by later cycles,
 `OPS_ALERT_WEBHOOK_URL` → nothing is claimed (alerts wait). The URL and its token are never logged. Called at
 the start of `runPollCycle` through a new optional `deps.sendOpsAlerts?: () => Promise<number>`; a failure
 never fails the cycle. Texts: `budget_month` as above (50, 80, 100; at 100: "…budget used up. Free polls and
-searches are paused until <date>."); `budget_day`: "Airbourne: today's flight-data budget is used up (36
-units)."; `breaker_open`: "Airbourne: flight-data provider is failing (<reason>, HTTP <status>). Calls paused
+searches are paused until <date>."); `budget_day`: "FlightNudge: today's flight-data budget is used up (36
+units)."; `breaker_open`: "FlightNudge: flight-data provider is failing (<reason>, HTTP <status>). Calls paused
 until <time> UTC.". De-duplication is the unique `dedupe_key`: each threshold fires once per budget month.
 
 ### A.8 Honest numbers (for the owner; no builder action)
@@ -619,7 +619,7 @@ Strings (Android file `strings_settings.xml`; iOS key = the English text):
 |---|---|
 | `settings_delete_account` | Delete account |
 | `delete_account_title` | Delete account |
-| `delete_account_intro` | This deletes your Airbourne account and everything in it. It can't be undone. |
+| `delete_account_intro` | This deletes your FlightNudge account and everything in it. It can't be undone. |
 | `delete_account_list_title` | What is deleted |
 | `delete_account_item_flights` | Your flights, your flight log and your Air Time numbers |
 | `delete_account_item_people` | Your friends, family sharing and share links |
@@ -644,15 +644,15 @@ Each platform ships only its own subscription line.
 
 ### B.6 Web page `web/delete-account/index.html` (Web builder)
 
-URL `https://airbourne.voylark.com/delete-account/` (this is the URL for the Play Data safety form). Same
-header, footer, `assets/site.css` and meta pattern as `web/support/index.html`; `<title>Delete your Airbourne
+URL `https://flightnudge.com/delete-account/` (this is the URL for the Play Data safety form). Same
+header, footer, `assets/site.css` and meta pattern as `web/support/index.html`; `<title>Delete your FlightNudge
 account</title>`; canonical link; no script. Content, in this order:
 
-1. `h1` "Delete your Airbourne account" and a lede: "You can delete your account and your data at any time.
+1. `h1` "Delete your FlightNudge account" and a lede: "You can delete your account and your data at any time.
    It takes a minute in the app."
-2. `h2` "In the app": ordered list: Open Airbourne → tap your profile, then Settings → Account & plan →
+2. `h2` "In the app": ordered list: Open FlightNudge → tap your profile, then Settings → Account & plan →
    Delete account → type DELETE and confirm.
-3. `h2` "If you can't open the app": "Email hello@voylark.com from any address with the subject 'Delete my
+3. `h2` "If you can't open the app": "Email hello@flightnudge.com from any address with the subject 'Delete my
    account' and the account ID shown in Settings → Account & plan. We delete the account within 30 days and
    reply when it is done." (mailto link with that subject).
 4. `h2` "What is deleted": the four items of B.5 in web wording, plus "Your forwarded emails are never stored,
@@ -701,7 +701,7 @@ After the MVP line: `reset_forwarding_address()` and its button; a push for a wa
 
 ### C.2 Address and routing
 
-Address: `trips+<token>@in.airbourne.voylark.com`, token `^[a-hjkmnp-z2-9]{10}$` (unchanged;
+Address: `trips+<token>@in.flightnudge.com`, token `^[a-hjkmnp-z2-9]{10}$` (unchanged;
 `my_forwarding_address()` already renders it since migration 39). Cloudflare Email Routing catch-all for the
 subdomain → the worker. The token is the capability; it is read from the **envelope recipient's** +tag.
 
@@ -712,8 +712,8 @@ Files: `wrangler.toml`, `package.json` (`postal-mime` dependency, `wrangler` dev
 recipient parsing, caps, payload building, signing), `test/lib.test.js` (Node's built-in test runner, no
 network), `README.md`. Plain ES modules with JSDoc types; no build step besides wrangler's bundling.
 
-`wrangler.toml`: `name = "airbourne-email"`, `main = "src/index.js"`, `compatibility_date = "2026-11-01"`,
-`[vars] INBOUND_DOMAIN = "in.airbourne.voylark.com"`, `INBOUND_URL = "https://<project-ref>.supabase.co/functions/v1/inbound-email"`
+`wrangler.toml`: `name = "flightnudge-email"`, `main = "src/index.js"`, `compatibility_date = "2026-11-01"`,
+`[vars] INBOUND_DOMAIN = "in.flightnudge.com"`, `INBOUND_URL = "https://<project-ref>.supabase.co/functions/v1/inbound-email"`
 (placeholder the owner fills), `MAX_RAW_BYTES = "5242880"`. Secret (never in the file): `INBOUND_EMAIL_SECRET`.
 
 Behaviour of `email(message, env, ctx)`:
@@ -745,14 +745,14 @@ Behaviour of `email(message, env, ctx)`:
 | `x-inbound-signature` | `v1=` + lower-case hex of `HMAC-SHA256(key = INBOUND_EMAIL_SECRET (UTF-8), message = timestamp + "." + rawBody)` where `rawBody` is the exact bytes sent |
 
 Test vector both sides must reproduce: secret `test-secret-do-not-use`, timestamp `1796212800`, body
-`{"v":1,"to":"trips+abcdefghjk@in.airbourne.voylark.com"}` → signature
-`v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac`.
+`{"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"}` → signature
+`v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14`.
 
 Body:
 
 ```json
 { "v": 1,
-  "to": "trips+abcdefghjk@in.airbourne.voylark.com",
+  "to": "trips+abcdefghjk@in.flightnudge.com",
   "token": "abcdefghjk",
   "envelope_from": "someone@gmail.com",
   "from": "Asha Example <someone@gmail.com>",
@@ -831,7 +831,7 @@ push "Gmail is waiting for you to confirm" may be sent through the existing impo
   `my_forwarding_address`):
 
   ```json
-  { "address": "trips+abcdefghjk@in.airbourne.voylark.com",
+  { "address": "trips+abcdefghjk@in.flightnudge.com",
     "is_pro": true,
     "confirmation": { "id": 12, "provider": "gmail", "code": "123456789",
                       "link": "https://mail-settings.google.com/mail/vf-…", "account": "as•••@gmail.com",
@@ -959,13 +959,13 @@ Strings (Android `strings_forwarding.xml`; iOS key = the English text):
 | `forwarding_action_share` | Share address |
 | `forwarding_gmail_title` | Forward automatically from Gmail |
 | `forwarding_gmail_step_1` | On a computer, open Gmail settings and choose "Forwarding and POP/IMAP". |
-| `forwarding_gmail_step_2` | Choose "Add a forwarding address" and paste your Airbourne address. |
-| `forwarding_gmail_step_3` | Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail. |
+| `forwarding_gmail_step_2` | Choose "Add a forwarding address" and paste your FlightNudge address. |
+| `forwarding_gmail_step_3` | Gmail sends a confirmation to FlightNudge. Come back to this screen and tap Confirm in Gmail. |
 | `forwarding_gmail_step_4` | In Gmail, create a filter for your booking emails, for example mail with "itinerary" or "e-ticket" in the subject. |
-| `forwarding_gmail_step_5` | In the filter, choose "Forward it to" and pick your Airbourne address. |
+| `forwarding_gmail_step_5` | In the filter, choose "Forward it to" and pick your FlightNudge address. |
 | `forwarding_confirm_title` | Gmail is waiting for you to confirm |
 | `forwarding_confirm_body` | Gmail wants to forward mail from %1$s. Open the link to confirm, or enter this code in Gmail settings. |
-| `forwarding_confirm_body_no_account` | Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings. |
+| `forwarding_confirm_body_no_account` | Gmail wants to forward mail to FlightNudge. Open the link to confirm, or enter this code in Gmail settings. |
 | `forwarding_confirm_code_label` | Confirmation code |
 | `forwarding_confirm_open` | Confirm in Gmail |
 | `forwarding_confirm_copy_code` | Copy code |
@@ -1107,9 +1107,9 @@ retention job for `provider_calls`, an allow-list of senders per user, pushes fo
 
 1. Apply migration 44; deploy `delete-account` (it verifies the JWT itself; deploy it like `search-flight`).
 2. Delete a test account on each platform and check `select * from public.account_deletions order by id desc limit 1;`.
-3. Play Console → Data safety → account deletion URL: `https://airbourne.voylark.com/delete-account/`.
+3. Play Console → Data safety → account deletion URL: `https://flightnudge.com/delete-account/`.
    App Store Connect review notes: "Settings → Account & plan → Delete account".
-4. Deletion requests by email to hello@voylark.com: there is no admin tool yet. Until one exists, run in the
+4. Deletion requests by email to hello@flightnudge.com: there is no admin tool yet. Until one exists, run in the
    SQL editor `select public.delete_user_data('<account id>'::uuid, 'support');` then delete the user in
    Supabase → Authentication → Users.
 
@@ -1120,17 +1120,17 @@ retention job for `provider_calls`, an allow-list of senders per user, pushes fo
    `npx wrangler secret put INBOUND_EMAIL_SECRET`.
 2. Fill `INBOUND_URL` in `wrangler.toml` with the project's function URL, then `npx wrangler deploy`
    (Workers Paid plan is already active).
-3. Cloudflare dashboard → voylark.com → Email → Email Routing: add the **subdomain**
-   `in.airbourne.voylark.com` (Settings → Subdomains) and let Cloudflare add **its** records for that name
-   only: three `MX` records for `in.airbourne` pointing to `route1/2/3.mx.cloudflare.net` and a `TXT`
-   `v=spf1 include:_spf.mx.cloudflare.net ~all` on `in.airbourne`. **Do not change the MX records of
-   voylark.com itself** (hello@voylark.com must keep working; send it a test mail afterwards).
-4. Routing rules → Catch-all address → action "Send to a Worker" → `airbourne-email` → enable. If the
+3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain**
+   `in.flightnudge.com` (Settings → Subdomains) and let Cloudflare add **its** records for that name
+   only: three `MX` records for `in.flightnudge` pointing to `route1/2/3.mx.cloudflare.net` and a `TXT`
+   `v=spf1 include:_spf.mx.cloudflare.net ~all` on `in.flightnudge`. **Do not change the MX records of
+   flightnudge.com itself** (hello@flightnudge.com must keep working; send it a test mail afterwards).
+4. Routing rules → Catch-all address → action "Send to a Worker" → `flightnudge-email` → enable. If the
    dashboard only offers one catch-all for the whole zone, that is fine: the worker rejects everything that is
-   not `trips+<token>@in.airbourne.voylark.com`.
+   not `trips+<token>@in.flightnudge.com`.
 5. Apply migration 45; deploy `inbound-email` and `parse-ticket`. Check
    `select value from public.app_config where key in ('inbound_email_domain','inbound_email_template');`
-   gives `in.airbourne.voylark.com` and no template (or one for this domain).
+   gives `in.flightnudge.com` and no template (or one for this domain).
 6. Test: forward a booking email from a Pro test account; then add the address in Gmail → Forwarding and check
    the confirmation card appears in the app.
 7. `ANTHROPIC_API_KEY` stays optional. Without it only the rule parsers run.

@@ -78,7 +78,7 @@ struct AirTimeShareCard: View {
             StubCard(palette: SharePalette.stub, raised: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: "Airbourne")
+                        Text(verbatim: "FlightNudge")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(SharePalette.line)
                         Spacer(minLength: 8)
@@ -100,7 +100,7 @@ struct AirTimeShareCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ShareFieldGrid(fields: airTimeFields(airTime, crewMode: false))
                     Spacer(minLength: 8)
-                    Text(String(localized: "Tracked with Airbourne"))
+                    Text(String(localized: "Tracked with FlightNudge"))
                         .font(.system(size: 11))
                         .foregroundStyle(SharePalette.secondary)
                 }
@@ -160,13 +160,13 @@ private struct ShareStub<Top: View, Bottom: View>: View {
     }
 }
 
-/// "Airbourne" on the left, the scope line on the right.
+/// "FlightNudge" on the left, the scope line on the right.
 private struct ShareHeader: View {
     var scope: String
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: "Airbourne")
+            Text(verbatim: "FlightNudge")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(SharePalette.line)
                 .lineLimit(1)
@@ -181,7 +181,7 @@ private struct ShareHeader: View {
     }
 }
 
-/// The optional line and "Tracked with Airbourne" at the foot of a share image.
+/// The optional line and "Tracked with FlightNudge" at the foot of a share image.
 private struct ShareFooter: View {
     var note: String?
 
@@ -194,7 +194,7 @@ private struct ShareFooter: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
-            Text(String(localized: "Tracked with Airbourne"))
+            Text(String(localized: "Tracked with FlightNudge"))
                 .font(.system(size: 12))
                 .foregroundStyle(SharePalette.secondary)
                 .lineLimit(1)
@@ -327,7 +327,7 @@ struct RouteMapShareCard: View {
     var body: some View {
         let content = routeMapShareContent(airTime)
         let since = airTime.memberSince.map {
-            String(localized: "Flying with Airbourne since \(airTimeDate($0, pattern: "LLLL yyyy"))")
+            String(localized: "Flying with FlightNudge since \(airTimeDate($0, pattern: "LLLL yyyy"))")
         }
         ShareStub(topHeight: 187) {
             VStack(alignment: .leading, spacing: 0) {
@@ -376,10 +376,10 @@ private struct ShareAirlineTile: View {
     }
 }
 
-/// "My delay report on Airbourne: 59% of my flights arrived late, 12 h lost." (5.4).
+/// "My delay report on FlightNudge: 59% of my flights arrived late, 12 h lost." (5.4).
 func delayReportShareText(_ airTime: AirTime) -> String {
     let content = delayShareContent(airTime)
-    return String(localized: "My delay report on Airbourne: \(content.percent)% of my flights arrived late, \(lostTimeDisplay(content.lostMin)) lost.")
+    return String(localized: "My delay report on FlightNudge: \(content.percent)% of my flights arrived late, \(lostTimeDisplay(content.lostMin)) lost.")
 }
 
 /// The delay report image (5.4): the share of late flights and the time lost over the perforation; up to three

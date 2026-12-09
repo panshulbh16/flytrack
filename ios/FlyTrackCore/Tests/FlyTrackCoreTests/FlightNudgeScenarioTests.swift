@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import FlyTrackCore
 
-final class AirbourneScenarioTests: XCTestCase {
+final class FlightNudgeScenarioTests: XCTestCase {
     private let today = LocalDate(year: 2031, month: 12, day: 8)
     private let flightDay = LocalDate(year: 2031, month: 12, day: 12)
     private let departure = Date(timeIntervalSince1970: 1_797_050_200)
@@ -254,19 +254,19 @@ final class AirbourneScenarioTests: XCTestCase {
     }
 
     func testLowercaseCodeInAnExternalLinkIsNormalized() throws {
-        XCTAssertEqual(try invite("airbourne://friend?code=qwer7892"), "QWER7892")
+        XCTAssertEqual(try invite("flightnudge://friend?code=qwer7892"), "QWER7892")
     }
 
     func testSpacesInTheSharedCodeAreDecoded() throws {
-        XCTAssertEqual(try invite("airbourne://friend?code=QWER%207892"), "QWER7892")
+        XCTAssertEqual(try invite("flightnudge://friend?code=QWER%207892"), "QWER7892")
     }
 
     func testOlderPathStyleInviteRemainsReadable() throws {
-        XCTAssertEqual(try invite("airbourne://friend/QWER-7892"), "QWER7892")
+        XCTAssertEqual(try invite("flightnudge://friend/QWER-7892"), "QWER7892")
     }
 
     func testSubscriptionInviteDoesNotOpenFlightSharing() throws {
-        XCTAssertNil(try invite("airbourne://family?code=QWER7892"))
+        XCTAssertNil(try invite("flightnudge://family?code=QWER7892"))
     }
 
     func testUnexpectedSchemeDoesNotClaimAnInvite() throws {

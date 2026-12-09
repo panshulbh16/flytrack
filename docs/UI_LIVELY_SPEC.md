@@ -1,6 +1,6 @@
-# Airbourne UI pass: "lively + premium" spec (binding)
+# FlightNudge UI pass: "lively + premium" spec (binding)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: binding for the two parallel builders (iOS, Android). Branch `feat/ui-lively`.
 Inputs: owner screenshots 14-17, the four audit lenses (visual, UX, motion, premium) and the owner follow-up.
@@ -413,7 +413,7 @@ Add a compact variant (iOS `FlightRowView`, Android `FlightRow`). Keep the full 
   - primary button `Add a flight by number` / `फ़्लाइट नंबर से जोड़ें` → Add flight;
   - a secondary bordered button with the existing "Import a ticket";
   - "Scan again" as a bordered button (44 pt / 48 dp) instead of a bare link.
-- Grep both string catalogues for `HeyGate`. The only hit today is a comment-like string in Android `TerminalMapStyle.kt` (`"HeyGate terminal map (offline)"`). Rename it to `Airbourne terminal map (offline)`, and only if it is not asserted in a test; otherwise leave it and note it.
+- Grep both string catalogues for `HeyGate`. The only hit today is a comment-like string in Android `TerminalMapStyle.kt` (`"HeyGate terminal map (offline)"`). Rename it to `FlightNudge terminal map (offline)`, and only if it is not asserted in a test; otherwise leave it and note it.
 
 ---
 
@@ -542,11 +542,11 @@ Top level (iOS `SettingsScreen` → `List(.insetGrouped)` on `paper`; Android `S
 
 1. **Profile header card**: avatar circle (first letter of the email, or `person.fill` / `ic_person`), account line (existing account text, e.g. Google email / "Guest on this phone"), and a `PRO` capsule (pearl `highlight` fill, ink text) when Pro. Tapping it opens Account & plan.
 2. Six rows. Each row has an icon tile (28 pt iOS / 36 dp, radius 8, `highlight` fill, `ink` glyph), a title (headline), a one-line summary (footnote muted, may wrap) and a chevron. Minimum 56 pt / 64 dp. Android uses `mergeDescendants` + `Role.Button`.
-3. Footer: `Airbourne {version}` (existing string), centred, footnote faint.
+3. Footer: `FlightNudge {version}` (existing string), centred, footnote faint.
 
 | # | Row (en / hi) | Icon iOS / Android | Summary (en / hi) | Subscreen contents (in this order) |
 |---|---|---|---|---|
-| 1 | Account & plan / खाता और प्लान | `person.crop.circle` / `ic_person` | `{account} · Pro` or `{account} · Free plan` / `मुफ़्त प्लान` | Account (link Google, sign in to that Google account, messages, sign out, not-configured note); Airbourne Pro (`ProSettingsSection`); Gifts: Redeem a gift code, My gifts, Gift Pro to someone |
+| 1 | Account & plan / खाता और प्लान | `person.crop.circle` / `ic_person` | `{account} · Pro` or `{account} · Free plan` / `मुफ़्त प्लान` | Account (link Google, sign in to that Google account, messages, sign out, not-configured note); FlightNudge Pro (`ProSettingsSection`); Gifts: Redeem a gift code, My gifts, Gift Pro to someone |
 | 2 | Alerts & notifications / अलर्ट और नोटिफ़िकेशन | `bell.badge` / `ic_bell` | `Notifications are off` (in rose text) / `नोटिफ़िकेशन बंद हैं`, else `{n} of {m} on · Quiet {from}–{to}` / `{m} में से {n} चालू · शांत समय {from}–{to}` | Notification health (iOS: status text, Open notification settings, Send a test alert; Android: permission, critical channel, updates channel, battery rows, **plus a new "Send a test alert" row if the send-test function already exists in the Android code; otherwise note it**); the alert-type toggles **grouped by journey** (7.4) with the existing intro message; Quiet hours (`AlertPrefsSection`); Language for alerts |
 | 3 | Imports & calendar / इम्पोर्ट और कैलेंडर | `tray.and.arrow.down` / `ic_calendar` | `Connected: {list}` / `जुड़े हुए: {list}`, else `Calendar, Gmail, TripIt and email` / `कैलेंडर, Gmail, TripIt और ईमेल` | Calendar import (auto-check, access, last checked, Scan again); Calendar feed (Subscribe in Apple / Google Calendar, Copy link, Reset link + confirm); Gmail (auto-check, reconnect, disconnect); Import by email; TripIt (connect, status, sync, disconnect); Ticket reading (cloud consent) |
 | 4 | Friends & privacy / दोस्त और प्राइवेसी | `person.2` / `ic_social_family` | `Friends, family and Passport sharing` / `दोस्त, परिवार और पासपोर्ट शेयरिंग` | Friends; Family sharing; Friends can compare Passports with me; Passport (Android has `PassportSettingsEntry`; **add a Passport row on iOS** that opens the existing Passport screen) |

@@ -90,7 +90,7 @@ val BottomBarClearance: Dp = 88.dp
  * button that opens Add flight. Material 3 parts and the app's own tokens; drawn only on tab roots.
  */
 @Composable
-fun AirbourneBottomBar(
+fun FlightNudgeBottomBar(
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
     onSearch: () -> Unit,
@@ -183,11 +183,11 @@ private const val MAX_LABEL_FONT_SCALE = 1.3f
 @Preview(name = "Bottom bar, light", showBackground = true)
 @Composable
 private fun BottomBarLightPreview() {
-    FlyTrackTheme(darkTheme = false) { AirbourneBottomBar(AppTab.FLIGHTS, onSelect = {}, onSearch = {}) }
+    FlyTrackTheme(darkTheme = false) { FlightNudgeBottomBar(AppTab.FLIGHTS, onSelect = {}, onSearch = {}) }
 }
 
 @Preview(name = "Bottom bar, dark", showBackground = true)
 @Composable
 private fun BottomBarDarkPreview() {
-    FlyTrackTheme(darkTheme = true) { AirbourneBottomBar(AppTab.AIR_TIME, onSelect = {}, onSearch = {}) }
+    FlyTrackTheme(darkTheme = true) { FlightNudgeBottomBar(AppTab.AIR_TIME, onSelect = {}, onSearch = {}) }
 }

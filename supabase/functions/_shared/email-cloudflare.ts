@@ -1,6 +1,6 @@
 // The Cloudflare Email Worker → inbound-email wire format (docs/LAUNCH_CORE_SPEC.md C.4).
 //
-// The worker (cloudflare/email-worker) receives mail for trips+<token>@in.airbourne.voylark.com and POSTs it
+// The worker (cloudflare/email-worker) receives mail for trips+<token>@in.flightnudge.com and POSTs it
 // as JSON with three headers:
 //   x-inbound-source:    cloudflare
 //   x-inbound-timestamp: Unix seconds
@@ -9,8 +9,8 @@
 // itself never travels.
 //
 // Test vector both sides reproduce: secret "test-secret-do-not-use", timestamp "1796212800", body
-// {"v":1,"to":"trips+abcdefghjk@in.airbourne.voylark.com"} →
-// v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac
+// {"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"} →
+// v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14
 import { safeEqual } from "./http.ts";
 
 export const SIGNATURE_HEADER = "x-inbound-signature";

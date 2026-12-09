@@ -1,6 +1,6 @@
 # Gmail Ticket Import Implementation Plan
 
-Renamed to Airbourne on 2026-12-01; old names below are historical.
+Renamed to FlightNudge on 2026-12-01; old names below are historical.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12213,7 +12213,7 @@ Use the project that already holds the Android and iOS OAuth clients (`GOOGLE_WE
 
 - [ ] Enable the Gmail API: **APIs & Services → Library → Gmail API → Enable**.
 - [ ] Android OAuth client for package `app.flytrack`, with the SHA-1 of the debug key, the upload key and the Play app signing key (from Play Console → Test and release → App integrity).
-- [ ] iOS OAuth client for bundle id `app.heygate.flytrack` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
+- [ ] iOS OAuth client for bundle id `com.flightnudge.app` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
 - [ ] **Google Auth Platform → Branding**: app name "HeyGate", user support email, logo, app home page, privacy policy link (section 3), terms of service link. Add the home page domain under **Authorized domains**.
 - [ ] The consent screen's app name must match the app name each store listing shows; today the Android app is called "FlyTrack" (`app_name`, and its Gmail disclosure says FlyTrack) while iOS is "HeyGate", so settle on one name for both listings and the consent screen before submitting for verification.
 - [ ] **Google Auth Platform → Data access**: add `https://www.googleapis.com/auth/gmail.readonly`. When the form asks how the scope is used, paste:

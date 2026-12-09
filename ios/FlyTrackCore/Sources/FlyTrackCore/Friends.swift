@@ -54,16 +54,16 @@ public func inviteInput(_ value: String) -> String {
     return String(value.uppercased().prefix(InviteCode.maxInputLength))
 }
 
-/// `airbourne://friend?code=ABCDEFGH` or `airbourne://friend/ABCD-EFGH`: the code, or nil for any other link.
+/// `flightnudge://friend?code=ABCDEFGH` or `flightnudge://friend/ABCD-EFGH`: the code, or nil for any other link.
 public func inviteCode(fromURL url: URL) -> String? {
-    guard url.scheme?.lowercased() == "airbourne", url.host?.lowercased() == "friend" else { return nil }
+    guard url.scheme?.lowercased() == "flightnudge", url.host?.lowercased() == "friend" else { return nil }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
     let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     return normalizeInviteCode(query ?? path)
 }
 
 /// The link that opens the accept screen with `code` filled in.
-public func inviteLink(code: String) -> String { "airbourne://friend?code=\(code)" }
+public func inviteLink(code: String) -> String { "flightnudge://friend?code=\(code)" }
 
 // MARK: - models
 

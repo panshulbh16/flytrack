@@ -55,8 +55,8 @@ class FirstRunTourTest {
     fun `only a plain launcher start counts as a plain launch`() {
         assertFalse(isLinkLaunch("android.intent.action.MAIN", null, null, null))
         assertFalse(isLinkLaunch(null, null, null, null))
-        assertTrue(isLinkLaunch("android.intent.action.VIEW", "https://airbourne.voylark.com/f/abc", null, null))
-        assertTrue(isLinkLaunch("android.intent.action.MAIN", "airbourne://tripit/done", null, null))
+        assertTrue(isLinkLaunch("android.intent.action.VIEW", "https://flightnudge.com/f/abc", null, null))
+        assertTrue(isLinkLaunch("android.intent.action.MAIN", "flightnudge://tripit/done", null, null))
         assertTrue(isLinkLaunch("app.flytrack.OPEN_FLIGHT", null, "flight-1", null))
         assertTrue(isLinkLaunch("android.intent.action.MAIN", null, "flight-1", null))
         assertTrue(isLinkLaunch("android.intent.action.MAIN", null, null, "6E2341_2026-12-03"))

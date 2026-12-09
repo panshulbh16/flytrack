@@ -1,6 +1,6 @@
-# Airbourne sprint plan (Dec 2026 to Mar 2027), reviewed version
+# FlightNudge sprint plan (Dec 2026 to Mar 2027), reviewed version
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 ## What I changed from the draft, and why
 
@@ -16,7 +16,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 8. **Captcha changed.** Supabase Auth captcha (Turnstile) also applies to anonymous sign-ins, and native apps would have to show Turnstile in a WebView. That is real work and adds friction on first launch. New approach: a strict per-IP limit on anonymous sign-ins in the Supabase Auth rate limits, the global provider budget, and signed-in-only for the costly features (trial, cloud parsing). Captcha through a WebView only if abuse actually shows up.
 9. **The global budget and a basic Telegram alert come before friends, in Sprint 1.** The draft added the ops alerts in Sprint 3, two weeks after friends would already be draining a small paid quota.
 10. **Testers no longer hit the search limit.** Anonymous users get 10 searches a day (`search-flight/index.ts:50`, `search-route/index.ts:48`). Beta testers who sign in, or who are on an allowlist, get the signed-in limit of 30.
-11. **The Wear OS app is out of v1 alongside the Apple Watch app.** It shares `applicationId com.voylark.airbourne` (`android/wear/build.gradle.kts:20`). Wear needs its own form-factor opt-in, screenshots and review. The draft dropped the Apple Watch but said nothing about Wear.
+11. **The Wear OS app is out of v1 alongside the Apple Watch app.** It shares `applicationId com.flightnudge.app` (`android/wear/build.gradle.kts:20`). Wear needs its own form-factor opt-in, screenshots and review. The draft dropped the Apple Watch but said nothing about Wear.
 12. **Lite cadence is decided in Sprint 1 and built in Sprint 2, before friends' flights pile up.** The exit check "alert within 3 min" now applies only to Pro and trial flights, because lite cadence makes it impossible for free flights.
 13. **Fixed in the cost section:** AeroDataBox on RapidAPI is sold as monthly tiers with included units, not per call. So cost goes up in steps and can't fall below the smallest tier. I added the cash you pay up front and the bundle-id risk, and removed terminal-map prebuild from the launch path (it's a low-priority Pro feature).
 14. **Already fine, checked in the repo:** `targetSdk = 36` on `:app` and `:wear`, which meets Play's target-API rule. The paywall has "Restore purchases" (`PaywallScreen.swift:129`). There are no universal-link or app-link entitlements, so changing the domain or the Android id needs no `assetlinks.json` or AASA work.
@@ -35,7 +35,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 | 1 | 1 to 14 Dec | Your iPhone runs on the paid team with real push, Apple sign-in and your Pro kept. Quota can't run away. Internal TestFlight build. |
 | 2 | 15 to 28 Dec | Friends on TestFlight and Play. Play closed test (14-day clock) started. Account deletion live. Lite cadence and fog TAF. |
 | 3 | 29 Dec to 11 Jan | Costs and ops under control (light sprint over the holidays) |
-| 4 | 12 to 25 Jan | Import for Indian bookings: OTA emails reach Airbourne. Apply for Play production access. |
+| 4 | 12 to 25 Jan | Import for Indian bookings: OTA emails reach FlightNudge. Apply for Play production access. |
 | 5 | 26 Jan to 8 Feb | Store and DPDP compliance finished |
 | 6 | 9 to 22 Feb | Payments live end to end, store listings in English and Hindi, iOS submitted by the end of the sprint |
 | 7 | 23 Feb to 8 Mar | Review fixes and India-only launch |
@@ -44,13 +44,13 @@ I checked the draft against the repo (read only) and the four audits. These are 
 
 ## Sprint 1 (1 to 14 Dec): your phone, made safe
 
-**Goal:** You use Airbourne every day on your iPhone with real push alerts, an account that survives a reinstall and your lifetime Pro intact. Nobody can drain the AeroDataBox quota.
+**Goal:** You use FlightNudge every day on your iPhone with real push alerts, an account that survives a reinstall and your lifetime Pro intact. Nobody can drain the AeroDataBox quota.
 
 **Owner actions (about 8 to 10 hours)**
 - [ ] **Day 1:** Enrol in the Apple Developer Program as an individual (Apple ID with 2FA, government ID). It can take 1 day to 2+ weeks. (USD 99/yr, about Rs 8,700)
 - [ ] **Day 1:** Create the Google Play Console personal account. Identity checks take days, and nothing depends on this sprint. (USD 25 one-time, about Rs 2,100)
-- [x] **Day 1:** Freeze the brand and ids (Decision 1). Done 2026-12-01: Airbourne on the `airbourne.voylark.com` subdomain (no new domain to buy); every hard-coded URL changed on branch `feat/rebrand-airbourne`.
-- [ ] Point `airbourne.voylark.com` (and `in.airbourne.voylark.com` for forwarded mail) at Cloudflare. Set up Pages and `support@voylark.com` with Cloudflare Email Routing. (Free)
+- [x] **Day 1:** Freeze the brand and ids (Decision 1). Done 2026-12-01: FlightNudge on the `flightnudge.com` subdomain (no new domain to buy); every hard-coded URL changed on branch `feat/rebrand-flightnudge`.
+- [ ] Point `flightnudge.com` (and `in.flightnudge.com` for forwarded mail) at Cloudflare. Set up Pages and `support@flightnudge.com` with Cloudflare Email Routing. (Free)
 - [ ] Decide Decisions 2, 3, 4, 7 and 8 so the agents can start.
 - [ ] Upgrade AeroDataBox to the smallest paid tier. From the RapidAPI dashboard, write down the price, the included units and the **units per endpoint**. (About USD 5 to 30/mo, not verified)
 - [ ] Do the free-team-to-paid-team switch once the agent's merge script is ready:
@@ -105,16 +105,16 @@ I checked the draft against the repo (read only) and the four audits. These are 
 - [ ] Recruit **15 or more Android testers** (Android phones and Google accounts; iPhone friends don't count) into a Google Group. Start the closed test and write down day 1.
 - [ ] Killed-app push test on 2 or 3 OEM phones (Xiaomi, Vivo, Samsung).
 - [ ] CA call about GST and income tax. Finish W-8BEN and banking with the CA's input. (About Rs 3,000 to 15,000)
-- [ ] Create the `airbourne-staging` Supabase project. (Free)
+- [ ] Create the `flightnudge-staging` Supabase project. (Free)
 
 **Build work**
-- [x] [Android] Rename to Airbourne and set the final applicationId `com.voylark.airbourne` for `:app` and `:wear` (Decision 1) before anything is uploaded. Done on `feat/rebrand-airbourne`.
+- [x] [Android] Rename to FlightNudge and set the final applicationId `com.flightnudge.app` for `:app` and `:wear` (Decision 1) before anything is uploaded. Done on `feat/rebrand-flightnudge`.
 - [ ] [Android] Remove `:wear` from the release bundle for v1. (S)
 - [ ] [Android] Release signing from `local.properties` or env, plus automatic versionCode. Check 16 KB page alignment of the native libraries (ML Kit) with APK Analyzer. (S)
 - [ ] [Android] Google sign-in through Credential Manager, linking to the anonymous user. Test-push button, plus a battery and autostart guide for each OEM. Crashlytics. A connectivity listener so the app refreshes when the network comes back. (M)
 - [x] [Backend] `delete-account` Edge Function: revoke the Apple token, delete the auth user (FK cascades exist), clear the leftovers, delete the RevenueCat customer, log it. Add an SQL test that no user rows are left. (M) **Done 2026-12-02 on `feat/launch-core`** (migration 44; RevenueCat deletion runs when `REVENUECAT_SECRET_API_KEY` is set; the Apple token revocation hook is in place and empty until Sign in with Apple exists).
 - [x] [iOS][Android] In-app "Delete account", with a note that subscriptions must be cancelled in the store. This is iOS drop 2. (S) **Built 2026-12-02 on `feat/launch-core`** (`docs/LAUNCH_CORE_SPEC.md` B.5).
-- [x] [Web] Web page for account-deletion requests (the URL Play asks for). (S) **Done 2026-12-02**: `web/delete-account/` → https://airbourne.voylark.com/delete-account/.
+- [x] [Web] Web page for account-deletion requests (the URL Play asks for). (S) **Done 2026-12-02**: `web/delete-account/` → https://flightnudge.com/delete-account/.
 - [ ] [Backend] Lite cadence for free flights (about 20 to 25 calls per flight) and full cadence for Pro and trial. On-demand refresh when a free user opens a flight. Update the simulator. (M)
 - [ ] [Backend] Free cap of 20 active flights, and the trial only for signed-in users (Decision 3). Update the "unlimited" wording in both apps. (S)
 - [ ] [Backend] Fog v2: TAF forecast so warnings come **before** fog arrives (DEL, LKO, JAI, VNS, ATQ), plus RVR groups from Indian METARs. (M)
@@ -218,7 +218,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 
 **Owner actions (about 10 hours)**
 - [ ] Confirm the Paid Apps agreement is active and Play payments are verified.
-- [ ] Create the products using the chosen types (Decisions 5 and 6): `airbourne_pro_yearly` Rs 4,999 and `airbourne_pro_monthly` Rs 499 in one group, plus `airbourne_trip_pass` Rs 99. Add a review screenshot for each IAP.
+- [ ] Create the products using the chosen types (Decisions 5 and 6): `flightnudge_pro_yearly` Rs 4,999 and `flightnudge_pro_monthly` Rs 499 in one group, plus `flightnudge_trip_pass` Rs 99. Add a review screenshot for each IAP.
 - [ ] RevenueCat: entitlement `pro`, offering `default`, the ASC IAP key, the Play service account, the webhook auth and the secret API key. Put the `appl_`/`goog_` keys in config.
 - [ ] Sandbox purchase, refund and restore on both platforms.
 - [ ] Move Supabase to Pro. (USD 25/mo, about Rs 2,200)
@@ -283,7 +283,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 
 | # | Decision | Recommended |
 |---|---|---|
-| 1 | Brand and ids (permanent after the first upload) | **Decided 2026-12-01: Airbourne** (store name "Airbourne: Flight Tracker", Hindi एयरबॉर्न). iOS `com.voylark.airbourne`, Android `com.voylark.airbourne` (`:app` and `:wear`), App Group `group.com.voylark.airbourne` (legacy `group.app.flytrack` dropped), URL scheme `airbourne://`, domain `airbourne.voylark.com`. See `docs/REBRAND_AIRBOURNE.md`. |
+| 1 | Brand and ids (permanent after the first upload) | **Decided 2026-12-01: FlightNudge** (store name "FlightNudge: Flight Tracker", Hindi एयरबॉर्न). iOS `com.flightnudge.app`, Android `com.flightnudge.app` (`:app` and `:wear`), App Group `group.com.flightnudge.app` (legacy `group.app.flytrack` dropped), URL scheme `flightnudge://`, domain `flightnudge.com`. See `docs/REBRAND_FLIGHTNUDGE.md`. |
 | 2 | Free polling cadence | Lite for free flights (about 20 to 25 calls) and full for Pro and trial |
 | 3 | Free limits | 20 active flights. Trial only for signed-in users. |
 | 4 | Login | iOS: Apple in v1 (Google optional later). Android: Google. Anonymous start with a prompt to link. |
