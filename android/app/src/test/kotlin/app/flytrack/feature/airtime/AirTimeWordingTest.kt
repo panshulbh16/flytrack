@@ -94,7 +94,7 @@ class AirTimeWordingTest {
             "social_share_passport_title" to "Share my Air Time with connections",
             "social_compare_action" to "Compare Air Time",
             "social_compare_not_shared_title" to "%1\$s isn't sharing their Air Time",
-            "social_compare_not_shared_message" to "%1\$s can turn on \"Share my Air Time with friends\" in Settings. Then you can compare.",
+            "social_compare_not_shared_message" to "%1\$s can turn on \"Share my Air Time with connections\" in Settings. Then you can compare.",
         )
         expected.forEach { (name, english) -> assertEquals(name, english, text(name)) }
         val plurals = mapOf(
@@ -188,7 +188,7 @@ class AirTimeWordingTest {
             "delayreport_empty_body" to "Delays show up after flights you track have landed.",
             // Reused keys the new screens depend on.
             "flights_title" to "My flights",
-            "friends_title" to "Friends",
+            "friends_title" to "Family flights",
             "passport_tab_overview_all" to "All time",
             "passport_tab_overview_last12" to "Last 12 months",
             "passport_total_delay" to "Time lost to delays",
