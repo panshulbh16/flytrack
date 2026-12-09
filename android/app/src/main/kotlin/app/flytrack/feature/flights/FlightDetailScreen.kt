@@ -318,10 +318,16 @@ private fun DetailContent(
                 DetailSection.MAP -> Section {
                     FlightMapButton(card.flightId)
                     if (card.phase in setOf(FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR)) {
+                        // Merge of #33: keep the Custom Tab, opened on this flight's route and date.
                         val context = LocalContext.current
                         TextButton(onClick = {
+                            val url = Uri.parse("https://heyturbulence.com/").buildUpon()
+                                .appendQueryParameter("from", detail.departure.code)
+                                .appendQueryParameter("to", detail.arrival.code)
+                                .appendQueryParameter("date", detail.flightDate.toString())
+                                .fragment("turbulence").build()
                             try {
-                                CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse("https://heyturbulence.com/#turbulence"))
+                                CustomTabsIntent.Builder().build().launchUrl(context, url)
                             } catch (_: ActivityNotFoundException) {
                                 Toast.makeText(context, R.string.turbulence_browser_unavailable, Toast.LENGTH_SHORT).show()
                             }
