@@ -1,10 +1,15 @@
 name: Backend tests
-on: pull_request
+on:
+  pull_request:
+  # Also on main, so a merge that passed stale PR checks still gets tested.
+  push:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: backend-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: backend-${{ github.event.pull_request.number || github.ref }}
+  # A new PR push replaces the old run; runs on main all finish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   deno:
     name: Edge Functions (deno test)

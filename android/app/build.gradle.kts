@@ -32,7 +32,8 @@ android {
         applicationId = "com.voylark.airbourne"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        // CI sets ANDROID_VERSION_CODE so every Play upload gets a higher code. Must stay below 100_001 (:wear's range).
+        versionCode = System.getenv("ANDROID_VERSION_CODE")?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,6 +46,17 @@ android {
         buildConfigField("String", "REVENUECAT_ANDROID_KEY", quoted(secret("REVENUECAT_ANDROID_KEY")))
     }
 
+    // Upload-key signing only when the keystore env is set (CI release workflow). Otherwise release stays unsigned
+    // and debug builds use the debug key as before.
+    val releaseSigning = System.getenv("ANDROID_KEYSTORE_PATH")?.let { path ->
+        signingConfigs.create("release") {
+            storeFile = file(path)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         // Gmail import needs Google's restricted-scope verification: off in release until it passes.
         debug {
@@ -52,6 +64,7 @@ android {
         }
         release {
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
+            signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
