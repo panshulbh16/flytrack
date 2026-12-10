@@ -8,6 +8,8 @@ options:
   developmentLanguage: en
   xcodeVersion: "27.2"
   projectFormat: xcode27_0
+# MARKETING_VERSION and CURRENT_PROJECT_VERSION live in Config/Shared.xcconfig, never in a target (a target setting
+# would override the xcconfig and the command-line values ios/scripts/testflight.sh passes to every target).
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -96,8 +98,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID)
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -149,8 +149,12 @@ targets:
     entitlements:
       path: FlyTrack/FlyTrack.entitlements
       properties:
-        aps-environment: development
-        com.apple.developer.applesignin: [Default]
+        # development in Debug, production in Release (Config/Shared.xcconfig). Unsigned simulator builds
+        # (CODE_SIGNING_ALLOWED=NO, the PR CI) ignore entitlements, so none of these break them.
+        aps-environment: $(APS_ENVIRONMENT)
+        # "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md B.2). Needs a paid team; see docs/RELEASE_RUNBOOK.md (g).
+        com.apple.developer.applesignin:
+          - Default
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups:
           # One group for the share-extension inbox and the widget / watch snapshot (WidgetContract.appGroup).
@@ -168,8 +172,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).share
         PRODUCT_MODULE_NAME: ShareExtension
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: ShareExtension/Share.entitlements
         SKIP_INSTALL: YES
@@ -203,8 +205,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).activity
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
     info:
@@ -234,8 +234,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).widget
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrackWidget/FlyTrackWidget.entitlements
         SKIP_INSTALL: YES
@@ -276,8 +274,6 @@ targets:
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "26.0"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
@@ -318,8 +314,6 @@ targets:
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "26.0"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatchComplication/FlyTrackWatchComplication.entitlements
         SKIP_INSTALL: YES

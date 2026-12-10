@@ -96,7 +96,7 @@ class BackendAccountDeletion @Inject constructor(
             AuthResult.NotConfigured -> return@withContext DeleteAccountOutcome.FAILED
             // Failed: the stored session may be refused because an earlier attempt already deleted the user.
             // The function's answer and the check below decide.
-            AuthResult.Success, AuthResult.GoogleAccountInUse, is AuthResult.Failed -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse, is AuthResult.Failed -> Unit
         }
         val answer = try {
             api.invokeFunction(FUNCTION, REQUEST_BODY)
@@ -158,9 +158,12 @@ class AndroidAccountLocalReset @Inject constructor(
     private val settings: SettingsStore,
     private val dismissals: LiveDismissals,
     private val live: LiveUpdates,
+    /** A guest-merge ticket of this phone (accounts spec A.4.4); its own file, so the wipe does not reach it. */
+    private val pendingMerges: PendingMergeStore,
 ) : AccountLocalReset {
     override suspend fun run() {
         resetStep { settings.clearUserPreferences() }
+        resetStep { pendingMerges.clear() }
         resetStep { dismissals.clear() }
         resetStep { File(context.cacheDir, SHARED_CARD_DIR).deleteRecursively() }
         // Drops the dead session without a server call, wipes like sign-out, starts a fresh guest session.

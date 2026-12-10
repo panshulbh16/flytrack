@@ -63,8 +63,9 @@ final class SignOutWarningTests: XCTestCase {
     }
 
     func testAGoogleAccountKeepsTheFlights() {
-        XCTAssertEqual(signOutWarning(.google(email: "a@example.com")), .googleKeepsFlights)
-        XCTAssertEqual(signOutWarning(.google(email: nil)), .googleKeepsFlights)
+        XCTAssertEqual(signOutWarning(.google(email: "a@example.com")), .linkedKeepsFlights)
+        XCTAssertEqual(signOutWarning(.google(email: nil)), .linkedKeepsFlights)
+        XCTAssertEqual(signOutWarning(.apple(email: nil)), .linkedKeepsFlights)
     }
 }
 

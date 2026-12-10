@@ -2,10 +2,14 @@
 // Deletes the caller's account and everything in it (docs/LAUNCH_CORE_SPEC.md B.4). The function verifies
 // the JWT itself, like search-flight. Logic and tests: ../_shared/delete-account.ts.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { appleConfig, appleRevoker, providersOf } from "../_shared/apple-signin.ts";
 import { type DeleteAccountDeps, handleDeleteAccount } from "../_shared/delete-account.ts";
 import { log } from "../_shared/http.ts";
 import { publishableKey, secretKey } from "../_shared/supabase-keys.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
+import { parseTokenKey, tokenCipher } from "../_shared/tripit.ts";
+
+const appleCipher = await tokenCipher(parseTokenKey(Deno.env.get("APPLE_TOKEN_KEY")));
 
 function depsFromEnv(): DeleteAccountDeps {
   const url = Deno.env.get("SUPABASE_URL");
@@ -21,7 +25,11 @@ function depsFromEnv(): DeleteAccountDeps {
       const client = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data: { user }, error } = await client.auth.getUser(jwt);
       if (error || !user) return null;
-      return { id: user.id, isAnonymous: typeof user.is_anonymous === "boolean" ? user.is_anonymous : null };
+      return {
+        id: user.id,
+        isAnonymous: typeof user.is_anonymous === "boolean" ? user.is_anonymous : null,
+        providers: providersOf(user),
+      };
     },
 
     async deleteUserData(userId, platform, wasAnonymous) {
@@ -67,8 +75,24 @@ function depsFromEnv(): DeleteAccountDeps {
       if (error) throw new Error("mark_account_deleted failed");
     },
 
-    // Sign in with Apple: token revocation goes here once that sign-in exists.
-    revokeIdentityTokens: () => Promise.resolve(),
+    // Sign in with Apple (App Store 5.1.1(v)): revoke the stored refresh token; skipped with a logged notice
+    // while APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY are not set.
+    revokeIdentityTokens: appleRevoker({
+      apple: appleConfig((n) => Deno.env.get(n)),
+      cipher: appleCipher,
+      fetch,
+      async load(userId) {
+        const { data, error } = await db().from("apple_credentials").select("client_id, refresh_token")
+          .eq("user_id", userId).maybeSingle();
+        if (error) throw new Error("apple_credentials read failed");
+        return data ? { clientId: data.client_id as string, refreshToken: data.refresh_token as string } : null;
+      },
+      async remove(userId) {
+        const { error } = await db().from("apple_credentials").delete().eq("user_id", userId);
+        if (error) throw new Error("apple_credentials delete failed");
+      },
+      log,
+    }),
 
     log,
   };

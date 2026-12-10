@@ -271,4 +271,9 @@
     </plurals>
     <string name="turbulence_forecast">Check turbulence with HeyTurbulence</string>
     <string name="turbulence_browser_unavailable">Install a browser to open the turbulence forecast.</string>
+    <!-- Save your account card (docs/ACCOUNTS_RELEASE_SPEC.md A.9) -->
+    <string name="save_card_title">Save your account</string>
+    <string name="save_card_body">You\'re a guest. Save your account so your flights stay with you if you reinstall or change phones.</string>
+    <string name="save_card_action">Save account</string>
+    <string name="save_card_dismiss">Not now</string>
 </resources>

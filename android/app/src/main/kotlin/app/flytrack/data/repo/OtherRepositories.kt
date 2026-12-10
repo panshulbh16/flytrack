@@ -38,7 +38,7 @@ internal fun BackendException.toActionResult(): ActionResult = when (this) {
 }
 
 internal fun AuthResult.toActionResult(): ActionResult = when (this) {
-    AuthResult.Success, AuthResult.GoogleAccountInUse -> ActionResult.Success
+    AuthResult.Success, AuthResult.IdentityInUse -> ActionResult.Success
     AuthResult.NotConfigured -> ActionResult.NotConfigured
     AuthResult.Offline -> ActionResult.Offline
     is AuthResult.Failed -> ActionResult.Failed(message)

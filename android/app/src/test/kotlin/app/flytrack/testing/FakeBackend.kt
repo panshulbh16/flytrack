@@ -221,6 +221,9 @@ class FakeAuthGateway(override var isConfigured: Boolean = true) : AuthGateway {
     /** When true, linking fails like the server does for a Google account that already has a user. */
     var googleAccountInUse = false
 
+    /** When true, linking fails like a server with manual linking switched off. */
+    var manualLinkingDisabled = false
+
     /** Simulates the stored session not being readable in time. */
     var stillInitializing = false
 
@@ -268,13 +271,16 @@ class FakeAuthGateway(override var isConfigured: Boolean = true) : AuthGateway {
     override suspend fun linkGoogleIdToken(idToken: String, nonce: String?) {
         check()
         if (googleAccountInUse) throw BackendException.Http(422, AuthGateway.CODE_IDENTITY_ALREADY_EXISTS, "Identity is already linked")
+        if (manualLinkingDisabled) throw BackendException.Http(422, AuthGateway.CODE_MANUAL_LINKING_DISABLED, "Manual linking is disabled")
         val current = checkNotNull(currentSession()) { "not signed in" }
-        _state.value = RemoteAuthState.SignedIn(current.copy(isAnonymous = false, email = "user@example.com"))
+        _state.value = RemoteAuthState.SignedIn(current.copy(isAnonymous = false, email = "user@example.com", providers = current.providers + "google"))
     }
 
     override suspend fun signInWithGoogleIdToken(idToken: String, nonce: String?) {
         check()
-        _state.value = RemoteAuthState.SignedIn(RemoteSession(googleUserId, isAnonymous = false, email = "user@example.com"))
+        _state.value = RemoteAuthState.SignedIn(
+            RemoteSession(googleUserId, isAnonymous = false, email = "user@example.com", providers = setOf("google")),
+        )
     }
 
     override suspend fun signOut() {

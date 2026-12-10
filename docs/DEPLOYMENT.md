@@ -81,6 +81,7 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
 7. **Google sign-in:**
    * Enable the Google provider in Supabase Auth with a Web client ID and secret.
    * Put the Web client ID in `GOOGLE_WEB_CLIENT_ID` in `android/local.properties`.
+8. **Accounts (Save your account, Sign in with Apple, merge):** see "Accounts" below and `docs/RELEASE_RUNBOOK.md`.
 
 Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 
@@ -88,9 +89,9 @@ Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 supabase secrets set --project-ref ovilmvrxgqdaapafqqix NAME=value
 ```
 
-## FlightNudge rename (migration 46)
+## FlightNudge rename (migration 48)
 
-Apply `20261210000046_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
+Apply `20261210000048_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
 forwarding domain from `in.airbourne.voylark.com` to `in.flightnudge.com`, the product ids from `airbourne_*` to
 `flightnudge_*`, and `gift_codes_product_id_check` to the `flightnudge_gift_*` ids. The new billing code creates
 `flightnudge_gift_*` codes, which migration 39's CHECK rejects. Older `airbourne_*` and `heygate_*` purchases still count.
@@ -103,7 +104,7 @@ calls the RPCs of migration 43 before every provider request and fails closed: w
 deferred and every search answers `provider_budget` (503).
 
 ```bash
-supabase db push --project-ref ovilmvrxgqdaapafqqix     # 20261203000043_provider_budget, …044_account_deletion, …045_email_forwarding, …046_rebrand_flightnudge
+supabase db push --project-ref ovilmvrxgqdaapafqqix     # 20261203000043_provider_budget, …044_account_deletion, …045_email_forwarding
 supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # includes the new function delete-account
 ```
 
@@ -178,10 +179,39 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
    confirmation card appears in the app (`select public.my_forwarding_status()` as that user).
 7. Limits: 30 emails per user and UTC day, 8 flights per email, a repeated Message-ID within 7 days is ignored.
 
+## Accounts: save, merge, Sign in with Apple tokens (migrations 46 and 47)
+
+Contract: `docs/ACCOUNTS_RELEASE_SPEC.md` A. Owner steps with where-to-click: `docs/RELEASE_RUNBOOK.md` (a), (b), (g).
+Migrations 43 and 45 must be applied first (they are merged but were not live when this was written).
+
+```bash
+supabase db push --project-ref ovilmvrxgqdaapafqqix     # …046_account_merge, …047_apple_tokens (after 43 to 45)
+supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-guest and apple-token; delete-account changed
+```
+
+| What | Detail |
+|---|---|
+| Migration 46 `account_merge` | Tables `guest_merge_tickets`, `account_merges` (service role only). `begin_guest_merge()` (authenticated: the GUEST mints a single-use ticket with its own session, 7 days), `merge_guest_into_account(ticket, target)`, `finish_guest_merge(ticket, target)`, `admin_merge_accounts(from, into)` (service role only), `merge_user_data` (internal). |
+| Migration 47 `apple_tokens` | Table `apple_credentials` (service role only, cascades with the user). |
+| Function `merge-guest` | `verify_jwt = true`. Called by the app as the signed-in account with the ticket; moves the guest's data, deletes the guest, never logs ids. |
+| Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Apple secrets are missing, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
+| Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account; logs a notice and carries on when the secrets are missing. |
+| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.flightnudge.app`; `[functions.merge-guest]`, `[functions.apple-token]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
+
+New function secrets (names only): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8`
+contents), `APPLE_BUNDLE_ID` (optional, default `com.flightnudge.app`), `APPLE_SERVICES_ID` (optional, web only),
+`APPLE_TOKEN_KEY` (`openssl rand -hex 32`, set once, never changed).
+
+Support: to merge two accounts by hand (for example the owner's signing-team switch), run
+`scripts/admin-merge-accounts.sql` with psql (`-v from=<guest id> -v into=<account id>`); it asks before it commits (type `yes`; anything else rolls back).
+
+Check after deploy: `select count(*) from public.guest_merge_tickets;` and `select count(*) from public.apple_credentials;`
+both answer 0; then the final checks at the end of the runbook.
+
 ### Tests
 
 ```bash
-su postgres -c "DB=flytrack_test bash scripts/test-sql.sh"                 # migrations 01 to 45 + supabase/tests/sql
+su postgres -c "DB=flytrack_test bash scripts/test-sql.sh"                 # migrations 01 to 47 + supabase/tests/sql
 su postgres -c "DB=flytrack_test bash scripts/test-budget-concurrency.sh"  # the cap under 20 parallel sessions
 (cd supabase/functions && deno test -A)
 ```

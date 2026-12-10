@@ -361,7 +361,7 @@ class FlightRepositoryImpl @Inject constructor(
 
     private suspend fun requireSession() {
         when (val result = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> throw BackendException.NotConfigured()
             AuthResult.Offline -> throw BackendException.Network(IOException("offline while signing in"))
             is AuthResult.Failed -> throw BackendException.Http(401, "sign_in_failed", result.message)

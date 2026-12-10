@@ -20,6 +20,7 @@ struct FlightsScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var screenWidth: CGFloat = 0
+    /// "Not now" on the save card (seconds since 1970; 0 = never). On this phone only.
     /// docs/UI_FRIENDLY_PASS.md 7: the first-run tour, over this screen (the navigation stack is unchanged).
     @State private var showsTour = false
     @State private var tourExit: TourExit?
@@ -107,6 +108,8 @@ struct FlightsScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         // Background and app-open checks, Not now and the sign-out wipe change suggestions behind this screen.
         .onChange(of: shell.gmailRevision) { Task { await gmail?.refresh() } }
+        // The save flow switched accounts or brought flights over: show the account's flights.
+        .onChange(of: shell.saveAccount.revision) { Task { await store?.reload(session: shell.session) } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await gmail?.refresh() } }
         }
@@ -1813,11 +1816,8 @@ final class SettingsStoreBox {
         model.onChange = { [weak self] in self?.state = $0 }
     }
     func load() async { await model.load(); state = model.state }
-    func beginLink() -> Bool { let ok = model.beginGoogleLink(); state = model.state; return ok }
-    func cancel() { model.cancelGoogleLink(); state = model.state }
-    func fail(missing: Bool) { model.googleLinkFailed(missingCredential: missing); state = model.state }
-    func link(_ token: String) async { await model.linkGoogle(idToken: token); state = model.state }
-    func signInPending() async { await model.signInWithPendingGoogle(); state = model.state }
+    /// After the save flow changed the account.
+    func reloadAccount() async { await model.reloadAccount(); state = model.state }
     func signOut() async { await model.signOut(); state = model.state }
     func setAlert(_ group: AlertGroup, _ enabled: Bool) async { await model.setAlert(group, enabled: enabled); state = model.state }
     func setConsent(_ granted: Bool) async { await model.setCloudConsent(granted); state = model.state }
@@ -1935,16 +1935,14 @@ func accountText(_ account: AccountKind) -> String {
     case .notConfigured: String(localized: "Backend not configured.")
     case .signedOut: String(localized: "Signed out")
     case .anonymous: String(localized: "Guest on this phone")
+    case .apple(let email): appleDisplayEmail(email) ?? String(localized: "Signed in with Apple")
     case .google(let email): email ?? String(localized: "FlightNudge account")
     }
 }
 
 func settingsMessage(_ message: SettingsMessage) -> String {
     switch message {
-    case .noGoogleCredential: String(localized: "No Google account was chosen.")
-    case .googleNotConfigured: String(localized: "Google sign-in is not configured in this build.")
-    case .googleInUse: String(localized: "That Google account already belongs to another FlightNudge user.")
-    case .linked: String(localized: "Google account linked.")
+    case .notConfigured: String(localized: "Signing in isn't set up in this build.")
     case .offline: FlyStateText.offline
     case .failed: String(localized: "Couldn't change your account. Try again in a minute.")
     case .signedOut: String(localized: "Signed out. You're now a guest on this phone.")

@@ -61,7 +61,8 @@ struct SettingsScreen: View {
                 let model = SettingsModel(
                     auth: shell.auth, profiles: shell.profiles, settings: shell.settings, alerts: shell.settings,
                     health: LiveHealth(), push: shell.push, clock: shell.clock,
-                    googleConfigured: AppConfig.isGoogleConfigured, versionName: AppConfig.versionName
+                    googleConfigured: AppConfig.isGoogleConfigured, versionName: AppConfig.versionName,
+                    pendingMerges: shell.pendingMergeStore
                 )
                 store = SettingsStoreBox(model: model)
             }
@@ -80,7 +81,11 @@ struct SettingsScreen: View {
     /// Avatar (first letter of the email), the account line and a PRO capsule. Opens Account & plan.
     private func profileHeader(_ store: SettingsStoreBox) -> some View {
         let account = accountText(store.state.account)
-        let initial: String? = if case .google(let email?) = store.state.account { email.first.map { String($0).uppercased() } } else { nil }
+        let initial: String? = switch store.state.account {
+        case .google(let email?): email.first.map { String($0).uppercased() }
+        case .apple(let email): appleDisplayEmail(email)?.first.map { String($0).uppercased() }
+        default: nil
+        }
         return HStack(spacing: 14) {
             ZStack {
                 Circle().fill(FlyColor.highlight)
@@ -268,8 +273,13 @@ struct SettingsPageScreen: View {
         .navigationTitle(settingsPageTitle(page))
         .navigationBarTitleDisplayMode(.inline)
         // P4 section 2: an `flightnudge://tripit/...` link while the TripIt rows are on screen refreshes them in place.
-        .onAppear { if page == .imports { shell.p4.settingsVisible = true } }
+        .onAppear {
+            if page == .imports { shell.p4.settingsVisible = true }
+            if page == .account { shell.saveAccount.reload() }
+        }
         .onDisappear { if page == .imports { shell.p4.settingsVisible = false } }
+        // The save flow linked, switched or merged: redraw the account line, the rows and Sign out.
+        .onChange(of: shell.saveAccount.revision) { Task { await store.reloadAccount() } }
     }
 
     // MARK: Account & plan
@@ -280,44 +290,49 @@ struct SettingsPageScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(accountText(store.state.account))
                 if case .anonymous = store.state.account {
-                    settingsFootnote(String(localized: "You're using FlightNudge as a guest. Link Google to keep your flights if you change phones."))
+                    settingsFootnote(String(localized: "You're a guest. Your flights stay only on this account. Save it so you don't lose them."))
                 }
             }
-            if case .anonymous = store.state.account, store.state.googleConfigured {
-                Button(store.state.linking ? String(localized: "Linking…") : String(localized: "Link Google account")) {
-                    Task { await link() }
-                }
-                .hitTarget()
-            }
-            if store.state.message == .googleInUse {
-                Button(String(localized: "Sign in to that Google account")) {
-                    Task {
-                        await store.signInPending()
-                        await gmail?.refresh()
-                    }
-                }
-                .hitTarget()
-            }
+            // docs/ACCOUNTS_RELEASE_SPEC.md A.8: guests save their account here; everyone sees a waiting merge.
+            SaveAccountSettingsRows(
+                store: shell.saveAccount,
+                isGuest: isGuestAccount,
+                now: shell.clock.now()
+            )
             if let message = store.state.message { Text(settingsMessage(message)) }
-            Button(String(localized: "Sign out")) { confirmSignOut = true }
-                .hitTarget()
-                .confirmationDialog(String(localized: "Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
-                    Button(String(localized: "Sign out"), role: .destructive) {
-                        Task {
-                            await store.signOut()
-                            shell.session = await shell.auth.session()
-                            await gmail?.refresh()
+            // Guests get no Sign out: their flights stay only on this account (A.8).
+            if signOutAllowed(store.state.account) {
+                Button(store.state.linking ? String(localized: "Signing out…") : String(localized: "Sign out")) { confirmSignOut = true }
+                    .disabled(store.state.linking)
+                    .hitTarget()
+                    .confirmationDialog(String(localized: "Sign out?"), isPresented: $confirmSignOut, titleVisibility: .visible) {
+                        Button(String(localized: "Sign out"), role: .destructive) {
+                            Task {
+                                // SettingsModel.signOut() forgets the merge ticket once the phone is off the account;
+                                // the shared save store re-reads it.
+                                await store.signOut()
+                                shell.saveAccount.reload()
+                                await shell.saveAccount.refreshAccount()
+                                // The login screen replaces the tabs once the session is gone.
+                                shell.session = await shell.auth.session()
+                                await gmail?.refresh()
+                            }
+                        }
+                        Button(String(localized: "Cancel"), role: .cancel) {}
+                    } message: {
+                        switch signOutWarning(store.state.account) {
+                        case .guestLosesFlights:
+                            Text(String(localized: "Guests can't sign out: your flights stay only on this account. Save it first."))
+                        case .linkedKeepsFlights:
+                            if pendingMergeVisible(store: shell.saveAccount.state.pendingMerge, now: shell.clock.now()) {
+                                // The guest's flights are reachable only through the waiting merge ticket.
+                                Text(String(localized: "Your flights stay in your account. Sign in again to see them. Flights from this phone that you haven't brought over yet will be lost."))
+                            } else {
+                                Text(String(localized: "Your flights stay in your account. Sign in again to see them."))
+                            }
                         }
                     }
-                    Button(String(localized: "Cancel"), role: .cancel) {}
-                } message: {
-                    switch signOutWarning(store.state.account) {
-                    case .guestLosesFlights:
-                        Text(String(localized: "You're a guest, so your flights are only on this phone. If you sign out, they're gone. Link Google first to keep them."))
-                    case .googleKeepsFlights:
-                        Text(String(localized: "Your flights stay in your FlightNudge account. Sign in again to see them."))
-                    }
-                }
+            }
             // Launch core B.5: for guests and signed-in accounts alike; not without a backend.
             if let userId = accountUserId {
                 // The account ID is what a deletion request by email quotes (web: /delete-account/).
@@ -344,25 +359,15 @@ struct SettingsPageScreen: View {
     /// The signed-in user's id (guest or Google); nil without a backend or a session.
     private var accountUserId: String? {
         switch store.state.account {
-        case .anonymous, .google: return shell.currentUserId
+        case .anonymous, .apple, .google: return shell.currentUserId
         case .loading, .notConfigured, .signedOut: return nil
         }
     }
 
-    private func link() async {
-        guard store.beginLink() else { return }
-        switch await GoogleLinker.token() {
-        case .success(let token):
-            await store.link(token.idToken)
-        case .failure(.cancelled):
-            store.cancel()
-        case .failure(.missingCredential):
-            store.fail(missing: true)
-        case .failure(.notConfigured):
-            store.fail(missing: false)
-        case .failure(.failed):
-            store.fail(missing: false)
-        }
+    /// A guest (not saved): the save buttons and the "can't sign out" note.
+    private var isGuestAccount: Bool {
+        if case .anonymous = store.state.account { return true }
+        return false
     }
 
     // MARK: Alerts & notifications

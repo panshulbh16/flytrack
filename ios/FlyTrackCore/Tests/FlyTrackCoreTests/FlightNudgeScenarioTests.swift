@@ -68,7 +68,7 @@ final class FlightNudgeScenarioTests: XCTestCase {
     }
 
     func testCloudAccountWithoutEmailKeepsTrackedFlights() {
-        XCTAssertEqual(signOutWarning(.google(email: nil)), .googleKeepsFlights)
+        XCTAssertEqual(signOutWarning(.google(email: nil)), .linkedKeepsFlights)
     }
 
     func testMailboxCaseDifferencePreservesTheGrantedSession() {

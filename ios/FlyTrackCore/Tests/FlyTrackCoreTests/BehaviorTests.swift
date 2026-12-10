@@ -259,41 +259,98 @@ final class ViewModelTests: XCTestCase {
         XCTAssertEqual(model.state.account, .anonymous(userId: "user-1"))
         XCTAssertEqual(model.state.push, .notConfigured)
         XCTAssertFalse(model.state.cloudConsent)
-        XCTAssertFalse(model.beginGoogleLink())
-        XCTAssertEqual(model.state.message, .googleNotConfigured)
         await model.setCloudConsent(true)
         XCTAssertTrue(model.state.cloudConsent)
         let inbound = model.state.alerts.first { $0.group == .inboundAircraft }
         XCTAssertEqual(inbound?.locked, true)
     }
 
-    func testGoogleAlreadyInUseKeepsTheToken() async {
+    func testGuestsCannotSignOut() async {
         let auth = FakeAuth()
-        auth.linkResult = .googleAccountInUse
-        let model = SettingsModel(
-            auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
-            health: FakeHealth(), push: FakePush(), clock: SystemClock(), googleConfigured: true, versionName: "0.1.0"
-        )
-        XCTAssertTrue(model.beginGoogleLink())
-        await model.linkGoogle(idToken: "token")
-        XCTAssertEqual(model.state.message, .googleInUse)
-        XCTAssertEqual(model.state.pendingGoogleToken, "token")
-    }
-
-    func testOnlySignOutTakesThePhoneOffTheAccount() async {
-        let auth = FakeAuth()
-        auth.linkResult = .googleAccountInUse
         let push = FakePush()
         let model = SettingsModel(
             auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
             health: FakeHealth(), push: push, clock: SystemClock(), googleConfigured: true, versionName: "0.1.0"
         )
-        XCTAssertTrue(model.beginGoogleLink())
-        await model.linkGoogle(idToken: "token")
-        await model.signInWithPendingGoogle()
+        await model.load()
+        await model.signOut()
+        XCTAssertEqual(push.beforeSignOutCalls, 0)
+        XCTAssertEqual(auth.signOutCalls, 0)
+    }
+
+    func testOnlySignOutTakesThePhoneOffTheAccount() async {
+        let auth = FakeAuth()
+        auth.current = .signedIn(userId: "user-1", isAnonymous: false, email: "a@example.com")
+        auth.providers = [.google]
+        let push = FakePush()
+        let pending = MemoryPendingMerges()
+        pending.saved = PendingMerge(ticket: String(repeating: "a", count: 43), expiresAt: Date().addingTimeInterval(3600), flights: 1, hasData: true)
+        let model = SettingsModel(
+            auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
+            health: FakeHealth(), push: push, clock: SystemClock(), googleConfigured: true, versionName: "0.1.0",
+            pendingMerges: pending
+        )
+        await model.load()
+        XCTAssertEqual(model.state.account, .google(email: "a@example.com"))
         XCTAssertEqual(push.beforeSignOutCalls, 0)
         await model.signOut()
         XCTAssertEqual(push.beforeSignOutCalls, 1)
+        XCTAssertEqual(auth.signOutCalls, 1)
+        XCTAssertNil(pending.saved, "sign-out forgets the merge ticket")
+        XCTAssertEqual(model.state.message, .signedOut)
+    }
+
+    func testFailedSignOutThatKeptTheAccountKeepsTheMergeTicket() async {
+        let auth = FakeAuth()
+        auth.current = .signedIn(userId: "user-1", isAnonymous: false, email: "a@example.com")
+        auth.providers = [.google]
+        auth.signOutResult = .failed("server")
+        auth.sessionAfterSignOut = nil
+        let pending = MemoryPendingMerges()
+        let ticket = PendingMerge(ticket: String(repeating: "a", count: 43), expiresAt: Date().addingTimeInterval(3600), flights: 2, hasData: true)
+        pending.saved = ticket
+        let model = SettingsModel(
+            auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
+            health: FakeHealth(), push: FakePush(), clock: SystemClock(), googleConfigured: true, versionName: "0.1.0",
+            pendingMerges: pending
+        )
+        await model.load()
+        await model.signOut()
+        XCTAssertEqual(auth.signOutCalls, 1)
+        XCTAssertEqual(pending.saved, ticket, "still on the account: the guest's flights can still be brought over")
+        XCTAssertEqual(model.state.message, .failed)
+    }
+
+    func testSignOutThatLeftTheAccountForgetsTheTicketEvenWhenTheGuestCouldNotStart() async {
+        let auth = FakeAuth()
+        auth.current = .signedIn(userId: "user-1", isAnonymous: false, email: "a@example.com")
+        auth.providers = [.apple]
+        auth.signOutResult = .offline
+        let pending = MemoryPendingMerges()
+        pending.saved = PendingMerge(ticket: String(repeating: "a", count: 43), expiresAt: Date().addingTimeInterval(3600), flights: 2, hasData: true)
+        let model = SettingsModel(
+            auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
+            health: FakeHealth(), push: FakePush(), clock: SystemClock(), googleConfigured: true, versionName: "0.1.0",
+            pendingMerges: pending
+        )
+        // The SDK drops the local session before it tells the server: the phone is off the account even offline.
+        auth.sessionAfterSignOut = .signedOut
+        await model.load()
+        await model.signOut()
+        XCTAssertNil(pending.saved)
+    }
+
+    func testAppleAccountLineAndAnonymousWithProviderIsLinked() async {
+        let auth = FakeAuth()
+        auth.current = .signedIn(userId: "user-1", isAnonymous: true, email: nil)
+        auth.providers = [.apple]
+        let model = SettingsModel(
+            auth: auth, profiles: FakeProfiles(), settings: MemorySettings(), alerts: MemoryAlerts(),
+            health: FakeHealth(), push: FakePush(), clock: SystemClock(), googleConfigured: false, versionName: "0.1.0"
+        )
+        await model.load()
+        XCTAssertEqual(model.state.account, .apple(email: nil))
+        XCTAssertTrue(signOutAllowed(model.state.account))
     }
 
     func testImportChoosesAmongFlightsAndSkipsCloudWhenLocalSucceeds() async {
@@ -362,12 +419,34 @@ final class FakeFlights: FlightRepository {
 @MainActor
 final class FakeAuth: AuthRepository {
     var current: SessionState = .signedIn(userId: "user-1", isAnonymous: true, email: nil)
+    var providers: Set<LinkProvider> = []
     var linkResult: AuthResult = .success
+    var signInResult: AuthResult = .success
+    var linked: [ProviderCredential] = []
+    var signedIn: [ProviderCredential] = []
+    var signOutCalls = 0
+    var signOutResult: AuthResult = .success
+    /// The session after `signOut()` (nil: unchanged). Like LiveAuthRepository, the phone ends on a new guest.
+    var sessionAfterSignOut: SessionState? = .signedIn(userId: "guest-after-sign-out", isAnonymous: true, email: nil)
     func session() async -> SessionState { current }
     func ensureSignedIn() async -> AuthResult { .success }
-    func linkGoogle(idToken: String, nonce: String?) async -> AuthResult { linkResult }
-    func signInWithGoogle(idToken: String, nonce: String?) async -> AuthResult { .success }
-    func signOut() async -> AuthResult { .success }
+    func link(_ credential: ProviderCredential) async -> AuthResult {
+        linked.append(credential)
+        return linkResult
+    }
+    func signIn(_ credential: ProviderCredential) async -> AuthResult {
+        signedIn.append(credential)
+        return signInResult
+    }
+    func linkedProviders() async -> Set<LinkProvider> { providers }
+    func signOut() async -> AuthResult {
+        signOutCalls += 1
+        if let next = sessionAfterSignOut {
+            current = next
+            providers = []
+        }
+        return signOutResult
+    }
 }
 
 @MainActor

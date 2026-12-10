@@ -160,6 +160,10 @@ final class AppShell: ObservableObject {
     let p4: P4Center
     // Calendar import v2 (docs/CALENDAR_IMPORT_V2_CONTRACTS.md): logbook, auto-pickup, banner.
     let calendarImport: CalendarImportCenter
+    // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.3): one store for the card, the sheet and Settings, and the
+    // merge ticket that survives the user-data wipe.
+    let pendingMergeStore: UserDefaultsPendingMergeStore
+    let saveAccount: SaveAccountStore
     private var p3Changes: AnyCancellable?
     private var calendarChanges: AnyCancellable?
     private var p4Changes: AnyCancellable?
@@ -266,6 +270,12 @@ final class AppShell: ObservableObject {
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
         calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
+        let pendingMergeStore = UserDefaultsPendingMergeStore()
+        self.pendingMergeStore = pendingMergeStore
+        saveAccount = SaveAccountStore(
+            model: SaveAccountModel(auth: auth, merges: LiveAccountMerge(stack: stack), store: pendingMergeStore, clock: clock),
+            auth: auth
+        )
         travelTimes = DeviceTravelTimes()
         leaveReminders = LocalLeaveReminders()
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
@@ -354,6 +364,9 @@ final class AppShell: ObservableObject {
             self?.airTimeStore.reset()
             self?.displayName = nil
         }
+        // The save flow switched this phone to a saved account, or brought a guest's flights into it.
+        saveAccount.model.afterSwitch = { [weak self] in await self?.refreshAfterAccountChange() }
+        saveAccount.model.afterMerge = { [weak self] summary in await self?.refreshAfterMerge(summary) }
         // Account deletion: after the wipe above, the rest of the local reset and back to My flights.
         deletionGateway.onLocalReset = { [weak self] in await self?.finishAccountDeletion() }
         // Screens observe the shell; crew mode and the family's Pro live in `p3`.
@@ -430,6 +443,7 @@ final class AppShell: ObservableObject {
         }
         _ = await auth.ensureSignedIn()
         session = await auth.session()
+        await saveAccount.refreshAccount()
         guard hasAccount else { return }
         Task { await refreshFamilyPickupsIfNeeded() }
         // The avatar shows the cached name at once; the refresh below corrects it.
@@ -516,6 +530,33 @@ final class AppShell: ObservableObject {
         airTimeStore.reset()
         _ = await profiles.refresh()
         await reloadDisplayName()
+        await saveAccount.refreshAccount()
+    }
+
+    /// The save flow signed this phone in to a saved account (its local data was wiped): read the new user's flights
+    /// and profile. Device registration, RevenueCat and Air Time follow from the auth listener above.
+    func refreshAfterAccountChange() async {
+        session = await auth.session()
+        _ = await flights.refresh()
+        _ = await profiles.refresh()
+        await reloadDisplayName()
+        await publishWidgets()
+        await saveAccount.refreshAccount()
+    }
+
+    /// A guest was merged into this account (A.3.6): the moved flights, the plan and Air Time are new. When the guest
+    /// had store purchases, RevenueCat is asked to sync them to this user (no prompt).
+    func refreshAfterMerge(_ summary: MergeSummary) async {
+        if summary.restorePurchases {
+            // The auth listener logs RevenueCat in to the new user on its own task; a silent merge can get here first,
+            // and a sync before that would only send the purchases back to the guest. identify is a no-op when done.
+            await pro.identifyAndReload()
+            await billing.syncPurchases()
+        }
+        airTimeStore.invalidate()
+        await refreshAfterAccountChange()
+        await p3.refresh()
+        await pro.identifyAndReload()
     }
 
     /// Reads the display name from the cached profile (after a profile refresh or a save).
@@ -687,6 +728,10 @@ struct RootView: View {
     /// Shared by the flight cards and the detail screen for the zoom push.
     @Namespace private var flightZoom
 
+    private var saveSheetShown: Binding<Bool> {
+        Binding(get: { shell.saveAccount.sheetShown }, set: { shell.saveAccount.sheetShown = $0 })
+    }
+
     /// The tab bar's selection goes through the shell, so a tap on the tab on screen pops its stack to the root.
     private var selection: Binding<AppTab> {
         Binding(get: { shell.tab }, set: { shell.selectTab($0) })
@@ -750,7 +795,14 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if shell.accountDeletedNotice {
                 AccountDeletedToast { shell.accountDeletedNotice = false }
+            } else if let toast = shell.saveAccount.toast {
+                SaveAccountToast(text: toast) { shell.saveAccount.toast = nil }
             }
+        }
+        // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.3.7): opened by the card on My flights, and by the merge
+        // offer when the flow started in Settings.
+        .sheet(isPresented: saveSheetShown) {
+            SaveAccountSheet(store: shell.saveAccount)
         }
         .tint(FlyColor.primary)
     }
@@ -764,15 +816,6 @@ private struct AccountLogin: View {
     @State private var showPhone = false
     @State private var busy = false
     @State private var notice: String?
-    @State private var pending: Credential?
-    @State private var confirmSwitch = false
-
-    private struct Credential {
-        let apple: Bool
-        let token: String
-        let nonce: String
-        var accessToken: String? = nil
-    }
 
     var body: some View {
         GeometryReader { viewport in
@@ -820,14 +863,6 @@ private struct AccountLogin: View {
         .background(FlyColor.paper.ignoresSafeArea())
         .sheet(isPresented: $showPhone) {
             PhoneLogin(shell: shell)
-        }
-        .confirmationDialog("Open your existing account?", isPresented: $confirmSwitch) {
-            Button("Sign in to existing account") {
-                if let pending { Task { await submit(pending, switching: true) } }
-            }
-            Button("Cancel", role: .cancel) { pending = nil }
-        } message: {
-            Text("This login belongs to another FlightNudge account. Its flights will replace the guest flights on this phone.")
         }
     }
 
@@ -941,7 +976,8 @@ private struct AccountLogin: View {
                 notice = "Apple could not verify this sign-in."
                 return
             }
-            await submit(Credential(apple: true, token: token, nonce: challenge))
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+            await submit(ProviderCredential(provider: .apple, idToken: token, nonce: challenge, authorizationCode: code))
         } catch {
             if (error as? ASAuthorizationError)?.code != .canceled {
                 notice = "Apple sign-in is unavailable. Try again."
@@ -955,7 +991,8 @@ private struct AccountLogin: View {
         defer { busy = false }
         switch await GoogleLinker.token(nonce: digest(challenge)) {
         case .success(let token):
-            await submit(Credential(apple: false, token: token.idToken, nonce: challenge, accessToken: token.accessToken))
+            await submit(ProviderCredential(provider: .google, idToken: token.idToken, nonce: challenge,
+                                            authorizationCode: nil, accessToken: token.accessToken))
         case .failure(let error):
             if error != .cancelled { notice = "Google sign-in is unavailable. Check your connection and try again." }
         }
@@ -965,7 +1002,6 @@ private struct AccountLogin: View {
         let value = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64EncodedString() }
         busy = true
         notice = nil
-        pending = nil
         return value
     }
 
@@ -973,22 +1009,45 @@ private struct AccountLogin: View {
         SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
-    private func submit(_ credential: Credential, switching: Bool = false) async {
+    /// docs/ACCOUNTS_RELEASE_SPEC.md A.3.3 through the shared save flow: a guest links the identity (same user, nothing
+    /// moves). When the identity already has an account, the flow mints a merge ticket as the guest, switches to that
+    /// account and then merges the guest's flights (silently when it had none, else the offer sheet opens over the
+    /// tabs). After a sign-out there is no session at all: a fresh, empty guest is started first so the same flow runs
+    /// (and Apple's authorization code is still stored for revocation on deletion).
+    private func submit(_ credential: ProviderCredential) async {
         busy = true
-        pending = nil
-        let result = await shell.auth.authenticate(apple: credential.apple, token: credential.token,
-                                                  nonce: credential.nonce, accessToken: credential.accessToken,
-                                                  switchAccount: switching)
-        switch result {
-        case .success: await shell.bootstrap()
-        case .googleAccountInUse where !switching:
-            pending = credential
-            confirmSwitch = true
-        case .offline: notice = "Connect to the internet and try again."
-        case .notConfigured: notice = "Account sign-in is unavailable in this build."
-        default: notice = "FlightNudge could not complete sign-in. Please try again."
+        defer { busy = false }
+        if case .signedIn(_, true, _) = await shell.auth.session() {} else {
+            let started = await shell.auth.ensureSignedIn()
+            guard case .signedIn(_, true, _) = await shell.auth.session() else {
+                notice = loginFailure(started)
+                return
+            }
         }
-        busy = false
+        let flow = shell.saveAccount
+        guard flow.model.begin(credential.provider) else { return }
+        await flow.model.credential(credential)
+        if let message = flow.state.message, !isSuccessMessage(message) {
+            notice = saveAccountText(message)
+            flow.clearMessage()
+        }
+        // Linked, or switched to the saved account (a merge offer may now be waiting in the sheet over the tabs).
+        if case .signedIn(_, false, _) = await shell.auth.session() { await shell.bootstrap() }
+    }
+
+    private func isSuccessMessage(_ message: SaveAccountMessage) -> Bool {
+        switch message {
+        case .saved, .merged, .mergeLater: true
+        default: false
+        }
+    }
+
+    private func loginFailure(_ result: AuthResult) -> String {
+        switch result {
+        case .offline: "Connect to the internet and try again."
+        case .notConfigured: "Account sign-in is unavailable in this build."
+        default: "FlightNudge could not complete sign-in. Please try again."
+        }
     }
 }
 

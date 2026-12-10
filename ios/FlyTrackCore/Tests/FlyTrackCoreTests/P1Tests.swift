@@ -146,6 +146,8 @@ final class FakeBilling: BillingGateway {
         return purchaseOutcome
     }
     func restore() async -> RestoreOutcome { restoreOutcome }
+    var syncCalls = 0
+    func syncPurchases() async { syncCalls += 1 }
 }
 
 @MainActor

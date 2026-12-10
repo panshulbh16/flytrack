@@ -5,7 +5,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { safeEqual } from "./http.ts";
 
 export const ENTITLEMENT_ID = "pro";
-// The airbourne_* ids were sold before the FlightNudge rename (migration 46): their refunds, renewals and
+// The airbourne_* ids were sold before the FlightNudge rename (migration 48): their refunds, renewals and
 // expiries must still count, so they stay accepted alongside the new ids.
 export const PRO_PRODUCTS: ReadonlySet<string> = new Set([
   "flightnudge_pro_yearly",

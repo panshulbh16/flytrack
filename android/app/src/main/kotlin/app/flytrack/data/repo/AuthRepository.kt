@@ -32,9 +32,11 @@ sealed interface SessionState {
 
     data class SignedIn(
         val userId: String,
-        /** True until a Google account is linked. */
+        /** GoTrue's `is_anonymous`. Whether the account counts as saved is [isLinked] (accounts spec A.2). */
         val isAnonymous: Boolean,
         val email: String?,
+        /** Identity providers of the user (`google`, `apple`, ...); empty for a guest. */
+        val providers: Set<String> = emptySet(),
     ) : SessionState
 }
 
@@ -55,8 +57,9 @@ interface AuthRepository {
     /**
      * Attaches the Google account behind [idToken] (from Credential Manager) to the current
      * anonymous user, keeping the user id and all tracked flights.
-     * Returns [AuthResult.GoogleAccountInUse] when that Google account already owns another
-     * FlightNudge user; offer [signInWithGoogle] then.
+     * Never wipes anything. Returns [AuthResult.IdentityInUse] when that Google account already owns another
+     * FlightNudge user (the save-account flow then mints a merge ticket and calls [signInWithGoogle]), and
+     * [AuthResult.NotConfigured] when the server has manual linking switched off.
      */
     suspend fun linkGoogle(idToken: String, nonce: String? = null): AuthResult
 
@@ -110,7 +113,12 @@ class AuthRepositoryImpl @Inject constructor(
                     RemoteAuthState.SignedOut -> SessionState.SignedOut
                     // Also while a token refresh is pending: the user and the cached data are still theirs.
                     is RemoteAuthState.SignedIn ->
-                        SessionState.SignedIn(state.session.userId, state.session.isAnonymous, state.session.email)
+                        SessionState.SignedIn(
+                            userId = state.session.userId,
+                            isAnonymous = state.session.isAnonymous,
+                            email = state.session.email,
+                            providers = state.session.providers,
+                        )
                 }
             }.stateIn(scope, SharingStarted.Eagerly, SessionState.Loading)
         }
@@ -212,8 +220,11 @@ class AuthRepositoryImpl @Inject constructor(
     private fun BackendException.toAuthResult(): AuthResult = when (this) {
         is BackendException.NotConfigured -> AuthResult.NotConfigured
         is BackendException.Network -> AuthResult.Offline
-        is BackendException.Http ->
-            if (code == AuthGateway.CODE_IDENTITY_ALREADY_EXISTS) AuthResult.GoogleAccountInUse else AuthResult.Failed(message)
+        is BackendException.Http -> when (code) {
+            AuthGateway.CODE_IDENTITY_ALREADY_EXISTS -> AuthResult.IdentityInUse
+            AuthGateway.CODE_MANUAL_LINKING_DISABLED -> AuthResult.NotConfigured
+            else -> AuthResult.Failed(message)
+        }
         is BackendException.Malformed -> AuthResult.Failed(message)
     }
 }

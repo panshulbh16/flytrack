@@ -1,5 +1,7 @@
 // P3 B9: the Wear OS companion. A Tile and a complication showing the next flight, fed by the phone
 // over the Wearable Data Layer (`/next_flight`, written by :app's NextFlightPublisher).
+// Not uploaded in v1 (docs/SPRINT_PLAN.md decision 8). Phone versionCodes come from the CI run number and stay
+// below 100000; watch builds must stay in 1xxxxx.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)

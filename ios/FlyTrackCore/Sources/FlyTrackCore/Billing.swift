@@ -278,6 +278,9 @@ public protocol BillingGateway: AnyObject {
     func loadOffer() async -> OfferResult
     func purchase(_ plan: PlanKind) async -> PurchaseOutcome
     func restore() async -> RestoreOutcome
+    /// After a guest was merged into this account (docs/ACCOUNTS_RELEASE_SPEC.md A.3.6): asks the store to send this
+    /// Apple ID's purchases to the logged-in user. Never prompts; errors are ignored.
+    func syncPurchases() async
 }
 
 /// A build without a RevenueCat key. Nothing crashes; the paywall says "Pro coming soon".
@@ -290,6 +293,7 @@ public final class UnavailableBilling: BillingGateway {
     public func loadOffer() async -> OfferResult { .notAvailable }
     public func purchase(_ plan: PlanKind) async -> PurchaseOutcome { .notAvailable }
     public func restore() async -> RestoreOutcome { .notAvailable }
+    public func syncPurchases() async {}
 }
 
 /// `POST sync-entitlement`: the server re-reads RevenueCat for the caller and updates the profile.
@@ -366,7 +370,7 @@ public final class ProService: ProStateProviding {
         case .success: break
         case .offline: return .offline
         case .notConfigured: return .notConfigured
-        case .googleAccountInUse, .failed: return .failed("sign-in")
+        case .identityInUse, .failed: return .failed("sign-in")
         }
         let synced = await sync.syncEntitlement()
         let refreshed = await profiles.refresh()

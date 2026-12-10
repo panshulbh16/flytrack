@@ -10,6 +10,10 @@ import app.flytrack.data.repo.AuthRepository
 import app.flytrack.data.repo.ProfileRepository
 import app.flytrack.data.repo.SessionState
 import app.flytrack.data.repo.SettingsStore
+import app.flytrack.feature.account.InMemoryPendingMergeStore
+import app.flytrack.feature.account.PendingMergeStore
+import app.flytrack.feature.account.isLinked
+import app.flytrack.feature.account.signOutAllowed
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.flights.presentation.AlertToggleUiModel
 import app.flytrack.feature.gmailimport.GmailConnection
@@ -34,7 +38,9 @@ import kotlin.time.Clock
 
 data class SettingsUiState(
     val account: AccountUi = AccountUi.Loading,
+    /** Signing out: the account buttons are disabled. */
     val linking: Boolean = false,
+    /** False: "Continue with Google" is disabled and the "not set up in this build" note shows. */
     val googleConfigured: Boolean = false,
     val alerts: List<AlertToggleUiModel> = emptyList(),
     val cloudConsent: Boolean = false,
@@ -42,8 +48,6 @@ data class SettingsUiState(
     val push: PushAvailability = PushAvailability.Checking,
     val versionName: String = "",
     val message: SettingsMessage? = null,
-    /** Held so "this Google account already has a FlightNudge user" can offer a real sign-in. */
-    val pendingGoogleToken: String? = null,
     /** Null while Gmail is not connected: the Gmail section is hidden. */
     val gmail: GmailSettingsUi? = null,
 )
@@ -55,25 +59,41 @@ sealed interface AccountUi {
     data object NotConfigured : AccountUi
     data object SignedOut : AccountUi
     data class Anonymous(val userId: String) : AccountUi
-    /** [userId] is shown as the account ID (a deletion request by email quotes it). */
+    /** Saved with Google. [userId] is shown as the account ID (a deletion request by email quotes it). */
     data class Google(val email: String?, val userId: String? = null) : AccountUi
+
+    /** Saved, but not with Google (an Apple-only account made on iOS): "Signed in". */
+    data class SignedInOther(val userId: String) : AccountUi
 }
 
 /** "Delete account" is offered to guests and signed-in accounts, and hidden when there is no backend or no session. */
-fun showsDeleteAccount(account: AccountUi): Boolean = account is AccountUi.Anonymous || account is AccountUi.Google
+fun showsDeleteAccount(account: AccountUi): Boolean =
+    account is AccountUi.Anonymous || account is AccountUi.Google || account is AccountUi.SignedInOther
 
 /** The account ID shown above "Delete account" (web /delete-account/ asks for it in an email request). */
 fun accountIdOf(account: AccountUi): String? = when (account) {
     is AccountUi.Anonymous -> account.userId
     is AccountUi.Google -> account.userId
+    is AccountUi.SignedInOther -> account.userId
     else -> null
 }
 
+/**
+ * The account as Settings shows it (accounts spec A.2, A.4.3): a session counts as saved when it is not anonymous
+ * or holds an Apple or Google identity; Google wins the label when present.
+ */
+fun accountUiOf(session: SessionState): AccountUi = when (session) {
+    SessionState.Loading -> AccountUi.Loading
+    SessionState.NotConfigured -> AccountUi.NotConfigured
+    SessionState.SignedOut -> AccountUi.SignedOut
+    is SessionState.SignedIn -> when {
+        !isLinked(session) -> AccountUi.Anonymous(session.userId)
+        "google" in session.providers || session.providers.isEmpty() -> AccountUi.Google(session.email, session.userId)
+        else -> AccountUi.SignedInOther(session.userId)
+    }
+}
+
 sealed interface SettingsMessage {
-    data object NoGoogleCredential : SettingsMessage
-    data object GoogleNotConfigured : SettingsMessage
-    data object GoogleInUse : SettingsMessage
-    data object Linked : SettingsMessage
     data object Offline : SettingsMessage
     data object Failed : SettingsMessage
     data object SignedOut : SettingsMessage
@@ -94,12 +114,13 @@ class SettingsViewModel @Inject constructor(
     version: AppVersion,
     /** P3 B13: a family member is Pro on the server while their own `plan` stays free. */
     private val social: SocialStore = NoSocialStore,
+    /** Sign-out drops a pending merge ticket (accounts spec A.4.4). */
+    private val pendingMerges: PendingMergeStore = InMemoryPendingMergeStore(),
 ) : ViewModel() {
 
     private val health = MutableStateFlow(healthSource.read())
     private val linking = MutableStateFlow(false)
     private val message = MutableStateFlow<SettingsMessage?>(null)
-    private val pendingToken = MutableStateFlow<String?>(null)
 
     private data class Stored(
         val session: SessionState,
@@ -114,7 +135,6 @@ class SettingsViewModel @Inject constructor(
         val push: PushAvailability,
         val linking: Boolean,
         val message: SettingsMessage?,
-        val token: String?,
     )
 
     private val stored = combine(
@@ -125,8 +145,8 @@ class SettingsViewModel @Inject constructor(
         social.familyGrant,
     ) { session, profile, consent, muted, family -> Stored(session, profile, consent, muted, family) }
 
-    private val transient = combine(health, push.availability, linking, message, pendingToken) { healthNow, pushNow, isLinking, msg, token ->
-        Transient(healthNow, pushNow, isLinking, msg, token)
+    private val transient = combine(health, push.availability, linking, message) { healthNow, pushNow, isLinking, msg ->
+        Transient(healthNow, pushNow, isLinking, msg)
     }
 
     private val gmail = combine(
@@ -141,7 +161,7 @@ class SettingsViewModel @Inject constructor(
         val viaFamily = signedInUser != null && storedNow.familyGrant?.userId == signedInUser
         val isPro = storedNow.profile?.isPro(clock.now()) == true || viaFamily
         SettingsUiState(
-            account = storedNow.session.toAccount(),
+            account = accountUiOf(storedNow.session),
             linking = transientNow.linking,
             googleConfigured = config.isGoogleSignInConfigured,
             alerts = alertToggles(storedNow.muted, isPro),
@@ -150,7 +170,6 @@ class SettingsViewModel @Inject constructor(
             push = transientNow.push,
             versionName = version.name,
             message = transientNow.message,
-            pendingGoogleToken = transientNow.token,
             gmail = gmailNow,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState(versionName = version.name))
@@ -163,44 +182,16 @@ class SettingsViewModel @Inject constructor(
         health.value = healthSource.read()
     }
 
-    /** False when Google sign-in is not configured: the caller must not open Credential Manager. */
-    fun beginGoogleLink(): Boolean {
-        if (!config.isGoogleSignInConfigured) {
-            message.value = SettingsMessage.GoogleNotConfigured
-            return false
-        }
-        if (linking.value) return false
-        linking.value = true
-        message.value = null
-        return true
-    }
-
-    fun onGoogleAttempt(attempt: GoogleSignInAttempt) {
-        when (attempt) {
-            GoogleSignInAttempt.Cancelled -> linking.value = false
-            GoogleSignInAttempt.NoCredential -> finishLink(SettingsMessage.NoGoogleCredential, token = null)
-            GoogleSignInAttempt.NotConfigured -> finishLink(SettingsMessage.GoogleNotConfigured, token = null)
-            is GoogleSignInAttempt.Failed -> finishLink(SettingsMessage.Failed, token = null)
-            is GoogleSignInAttempt.Token -> viewModelScope.launch { link(attempt.idToken) }
-        }
-    }
-
-    fun signInWithPendingGoogle() {
-        val token = pendingToken.value ?: return
-        viewModelScope.launch {
-            linking.value = true
-            // No push.beforeSignOut() here: if the switch fails, the phone must stay on this account. If it
-            // succeeds, the push initializer sees the new user id and register_device moves the device row.
-            finishLink(auth.signInWithGoogle(token).toMessage(SettingsMessage.Linked), token = null)
-        }
-    }
-
+    /** Only saved accounts may sign out (accounts spec A.8): a guest would lose everything. */
     fun signOut() {
-        if (linking.value) return
+        if (linking.value || !signOutAllowed(uiState.value.account)) return
         viewModelScope.launch {
             linking.value = true
             push.beforeSignOut()
             val result = auth.signOut()
+            // Only once signed out: a sign-out that fails (offline) keeps the user here, and with them the
+            // ticket that is the only way left to bring the guest's flights over.
+            if (result.isSuccess) pendingMerges.clear()
             linking.value = false
             message.value = if (result.isSuccess) SettingsMessage.SignedOut else result.toMessage(SettingsMessage.SignedOut)
         }
@@ -244,18 +235,6 @@ class SettingsViewModel @Inject constructor(
     fun openChannelSettings(channelId: String) = healthSource.openChannelSettings(channelId)
 
     fun openBatterySettings() = healthSource.openBatterySettings()
-
-    private suspend fun link(idToken: String) {
-        val result = auth.linkGoogle(idToken)
-        val msg = result.toMessage(SettingsMessage.Linked)
-        finishLink(msg, token = idToken.takeIf { result is AuthResult.GoogleAccountInUse })
-    }
-
-    private fun finishLink(msg: SettingsMessage?, token: String?) {
-        linking.value = false
-        pendingToken.value = token
-        message.value = msg
-    }
 }
 
 interface AppVersion {
@@ -266,17 +245,8 @@ class BuildAppVersion @Inject constructor() : AppVersion {
     override val name: String = app.flytrack.BuildConfig.VERSION_NAME
 }
 
-private fun SessionState.toAccount(): AccountUi = when (this) {
-    SessionState.Loading -> AccountUi.Loading
-    SessionState.NotConfigured -> AccountUi.NotConfigured
-    SessionState.SignedOut -> AccountUi.SignedOut
-    is SessionState.SignedIn -> if (isAnonymous) AccountUi.Anonymous(userId) else AccountUi.Google(email, userId)
-}
-
 private fun AuthResult.toMessage(success: SettingsMessage): SettingsMessage = when (this) {
     AuthResult.Success -> success
     AuthResult.Offline -> SettingsMessage.Offline
-    AuthResult.NotConfigured -> SettingsMessage.GoogleNotConfigured
-    AuthResult.GoogleAccountInUse -> SettingsMessage.GoogleInUse
-    is AuthResult.Failed -> SettingsMessage.Failed
+    AuthResult.NotConfigured, AuthResult.IdentityInUse, is AuthResult.Failed -> SettingsMessage.Failed
 }

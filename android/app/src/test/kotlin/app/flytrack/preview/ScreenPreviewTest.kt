@@ -409,7 +409,7 @@ class ScreenPreviewTest {
                 push = PushAvailability.Ready,
                 versionName = "0.1.0",
             ),
-            onBack = {}, onLinkGoogle = {}, onSignInWithGoogle = {}, onSignOut = {}, onAlertGroup = { _, _ -> },
+            onBack = {}, onSignOut = {}, onAlertGroup = { _, _ -> },
             onCloudConsent = {}, onOpenNotifications = {}, onOpenCriticalChannel = {}, onOpenUpdatesChannel = {},
             onOpenBattery = {}, onMessageShown = {},
             appearance = Appearance.SYSTEM, onAppearance = {},

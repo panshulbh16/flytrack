@@ -72,7 +72,7 @@ class DefaultRadarRepository @Inject constructor(
 ) : RadarRepository {
     override suspend fun nearby(query: RadarQuery): RadarResult = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext RadarResult.NotConfigured
             AuthResult.Offline -> return@withContext RadarResult.Offline
             is AuthResult.Failed -> return@withContext RadarResult.Failed(signedIn.message)
