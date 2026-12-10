@@ -194,6 +194,16 @@ class DeleteAccountTest {
     }
 
     @Test
+    fun `a saved Google account is deleted exactly like a guest (the server revokes provider tokens)`() = runTest {
+        auth.setSession(app.flytrack.data.repo.SessionState.SignedIn("google-user", isAnonymous = false, email = "a@b.c", providers = setOf("google")))
+        answer { """{"ok":true,"deleted":true}""" }
+        assertEquals(DeleteAccountOutcome.DELETED, deletion().delete())
+        assertEquals(1, resets)
+        assertTrue(showsDeleteAccount(AccountUi.Google("a@b.c", "google-user")))
+        assertTrue(showsDeleteAccount(AccountUi.SignedInOther("apple-user")))
+    }
+
+    @Test
     fun `a clean-up step that throws does not hide that the account is gone`() = runTest {
         answer { """{"ok":true,"deleted":true}""" }
         val deletion = BackendAccountDeletion(api, auth, { error("widget update failed") }, UnconfinedTestDispatcher())

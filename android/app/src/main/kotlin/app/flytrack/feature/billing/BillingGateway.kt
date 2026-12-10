@@ -82,4 +82,11 @@ interface BillingGateway {
     suspend fun loadOffer(): OfferResult
     suspend fun purchase(host: PurchaseHost, plan: PlanKind): PurchaseOutcome
     suspend fun restore(): RestoreOutcome
+
+    /**
+     * After a guest merge whose guest owned store purchases (accounts spec A.4.4): asks the store SDK to send
+     * this phone's purchases to the now signed-in user without any prompt. Never throws; a failure is harmless
+     * (the server already moved the plan; the next restore or webhook catches up).
+     */
+    suspend fun syncPurchases()
 }

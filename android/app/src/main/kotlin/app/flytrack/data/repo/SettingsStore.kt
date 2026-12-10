@@ -70,6 +70,13 @@ interface SettingsStore {
     suspend fun setFlightLogDensity(value: String?)
 
     /**
+     * When the guest last tapped "Not now" on the "Save your account" card (epoch millis); null until then.
+     * The card comes back 14 days later (accounts spec A.4.5).
+     */
+    val saveCardDismissedAtMillis: Flow<Long?>
+    suspend fun setSaveCardDismissedAtMillis(value: Long?)
+
+    /**
      * Account deletion (launch core B.5): removes every preference that belongs to the user, including the ones
      * other stores keep in the same file (alert defaults, travel times, family and crew flags, flight log
      * density). Only what belongs to the phone stays: appearance, the first-run tour, the notification
@@ -167,6 +174,11 @@ class DataStoreSettingsStore @Inject constructor(
 
     override suspend fun setFlightLogDensity(value: String?) = put(FLIGHT_LOG_DENSITY, value)
 
+    override val saveCardDismissedAtMillis: Flow<Long?> =
+        preferences.map { it[SAVE_CARD_DISMISSED_AT] }.distinctUntilChanged()
+
+    override suspend fun setSaveCardDismissedAtMillis(value: Long?) = put(SAVE_CARD_DISMISSED_AT, value)
+
     override suspend fun clearUserPreferences() {
         dataStore.edit { prefs ->
             val keep = DEVICE_KEYS.map { it.name }.toSet()
@@ -198,6 +210,7 @@ class DataStoreSettingsStore @Inject constructor(
         val FCM_USER_ID = stringPreferencesKey("last_registered_fcm_user_id")
         val FIRST_RUN_TOUR_SEEN = booleanPreferencesKey("first_run_tour_seen")
         val FLIGHT_LOG_DENSITY = stringPreferencesKey("flight_log_density")
+        val SAVE_CARD_DISMISSED_AT = longPreferencesKey("save_card_dismissed_at")
 
         /**
          * What survives [clearUserPreferences]: facts about this phone, not about the account. The push

@@ -51,7 +51,7 @@ class Wave2Caller @Inject constructor(
     /** [block] gets the API and the signed-in user's id. */
     suspend fun <T> call(block: suspend (api: Wave2Api, userId: String) -> T): RemoteResult<T> = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext RemoteResult.NotConfigured
             AuthResult.Offline -> return@withContext RemoteResult.Offline
             is AuthResult.Failed -> return@withContext RemoteResult.Failed(signedIn.message)

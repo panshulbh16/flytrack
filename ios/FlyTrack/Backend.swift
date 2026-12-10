@@ -56,22 +56,21 @@ final class LiveAuthRepository: AuthRepository {
         }
     }
 
-    func linkGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        await exchange(provider: .google, idToken: idToken, nonce: nonce, link: true)
+    /// docs/ACCOUNTS_RELEASE_SPEC.md A.3.1: links the identity to the current user (same user id). Never wipes.
+    func link(_ credential: ProviderCredential) async -> AuthResult {
+        await idToken(credential, link: true)
     }
 
-    func signInWithGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        let result = await exchange(provider: .google, idToken: idToken, nonce: nonce, link: false)
+    /// Signs in as the owner of the identity: another user's data follows, so the local user data is wiped.
+    func signIn(_ credential: ProviderCredential) async -> AuthResult {
+        let result = await idToken(credential, link: false)
         if result.isSuccess { await wipeUserData() }
         return result
     }
 
-    func authenticate(apple: Bool, token: String, nonce: String, accessToken: String?, switchAccount: Bool) async -> AuthResult {
-        let guest = stack.client?.auth.currentSession?.user.isAnonymous == true
-        let link = guest && !switchAccount
-        let result = await exchange(provider: apple ? .apple : .google, idToken: token, nonce: nonce, link: link, accessToken: accessToken)
-        if result.isSuccess && !link { await wipeUserData() }
-        return result
+    func linkedProviders() async -> Set<LinkProvider> {
+        guard let client = stack.client else { return [] }
+        return linkProviders(client.auth.currentSession?.user.identities?.map(\.provider) ?? [])
     }
 
     struct PhoneChallenge {
@@ -158,15 +157,22 @@ final class LiveAuthRepository: AuthRepository {
 
     func signOut() async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
+        var failure: AuthResult?
         do {
             try await client.auth.signOut()
             await wipeUserData()
             return .success
         } catch is URLError {
-            return .offline
+            failure = .offline
         } catch {
-            return .failed(error.localizedDescription)
+            failure = .failed(error.localizedDescription)
         }
+        // supabase-swift 2.55.7 removes the local session BEFORE it calls the server, so an offline or failed server
+        // call still takes the phone off the account. Then the old account's cached flights must go too, or the next
+        // guest would show (and sync) them.
+        if let failure, client.auth.currentSession != nil { return failure }
+        await wipeUserData()
+        return await ensureSignedIn()
     }
 
     /// Account deletion (docs/LAUNCH_CORE_SPEC.md B.5): asks the server whether the stored session can still be
@@ -209,9 +215,14 @@ final class LiveAuthRepository: AuthRepository {
         return .success
     }
 
-    private func exchange(provider: OpenIDConnectCredentials.Provider, idToken: String, nonce: String?, link: Bool, accessToken: String? = nil) async -> AuthResult {
+    private func idToken(_ credential: ProviderCredential, link: Bool) async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
-        let credentials = OpenIDConnectCredentials(provider: provider, idToken: idToken, accessToken: accessToken, nonce: nonce)
+        let credentials: OpenIDConnectCredentials
+        switch credential.provider {
+        case .apple: credentials = OpenIDConnectCredentials(provider: .apple, idToken: credential.idToken, nonce: credential.nonce)
+        case .google: credentials = OpenIDConnectCredentials(provider: .google, idToken: credential.idToken,
+                                                             accessToken: credential.accessToken, nonce: credential.nonce)
+        }
         do {
             if link {
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)
@@ -220,8 +231,10 @@ final class LiveAuthRepository: AuthRepository {
             }
             return .success
         } catch let error as AuthError {
-            if case .api(_, let code, _, _) = error, code == .identityAlreadyExists {
-                return .googleAccountInUse
+            if case .api(_, let code, _, _) = error {
+                if code == .identityAlreadyExists { return .identityInUse }
+                // Manual linking is switched off in the Supabase dashboard: saving is not set up on the server.
+                if code == .manualLinkingDisabled { return .notConfigured }
             }
             return .failed(error.localizedDescription)
         } catch is URLError {
@@ -562,7 +575,7 @@ final class LiveFlightSharing: FlightSharing {
         case .success: break
         case .offline: return .offline
         case .notConfigured: return .notConfigured
-        case .googleAccountInUse, .failed: return .failed("sign-in")
+        case .identityInUse, .failed: return .failed("sign-in")
         }
         guard let client = stack.client else { return .notConfigured }
         do {

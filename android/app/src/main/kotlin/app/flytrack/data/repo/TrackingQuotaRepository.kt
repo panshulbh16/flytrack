@@ -33,7 +33,7 @@ class SupabaseTrackingQuotaRepository @Inject constructor(
 
     override suspend fun quota(): TrackingQuota? = withContext(io) {
         when (auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             else -> return@withContext null
         }
         try {

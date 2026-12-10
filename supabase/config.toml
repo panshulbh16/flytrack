@@ -6,6 +6,8 @@ enabled = true
 site_url = "http://localhost:3000"
 # low-friction start: anonymous session, link Google/phone later
 enable_anonymous_sign_ins = true
+# "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A): the apps link Apple / Google to the current guest
+# with linkIdentityWithIdToken, so manual linking must be on (Dashboard → Authentication → Sign In / Providers).
 enable_manual_linking = true
 
 [auth.external.google]
@@ -16,9 +18,11 @@ skip_nonce_check = false
 
 [auth.external.apple]
 enabled = true
-client_id = "app.heygate.flytrack"
-secret = "env(APPLE_OAUTH_CLIENT_SECRET)"
-skip_nonce_check = false
+# Native Sign in with Apple on iOS sends an ID token whose audience is the bundle id. Add the Services ID here
+# (comma separated) only if web sign-in is added later.
+client_id = "com.voylark.airbourne"
+# Only needed for the web OAuth flow (not used in v1): native sign-in sends an ID token and needs no secret.
+secret = "env(APPLE_SIGNIN_SECRET)"
 
 [functions.search-flight]
 verify_jwt = true
@@ -90,3 +94,9 @@ verify_jwt = false # checked in the function: user JWT (GET ?iata=, Pro; &meta=1
 
 [functions.delete-account]
 verify_jwt = true # account deletion (App Store 5.1.1(v), Google Play): deletes the caller's own account; the function verifies the JWT itself as well
+
+[functions.merge-guest]
+verify_jwt = true # A.6: redeems a merge ticket the guest minted with its own session (begin_guest_merge) for the signed-in caller; the function verifies the JWT itself as well
+
+[functions.apple-token]
+verify_jwt = true # A.7.3: stores the caller's Sign in with Apple refresh token (for revocation on deletion); skips cleanly without APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY
