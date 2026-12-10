@@ -234,7 +234,12 @@ Deno.test("delete-account: logs carry the user_ref hash, never the account id", 
 
 // ---------- Sign in with Apple revocation (docs/ACCOUNTS_RELEASE_SPEC.md A.7.4) ----------
 
-async function appleSetup(apple: "configured" | "missing", stored: boolean, revokeStatus = 200) {
+async function appleSetup(
+  apple: "configured" | "missing",
+  stored: boolean,
+  revokeStatus = 200,
+  opts: { providers?: string[]; tokenKey?: boolean; storedToken?: string } = {},
+) {
   let cfg: AppleConfig | null = null;
   if (apple === "configured") {
     const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
@@ -248,8 +253,11 @@ async function appleSetup(apple: "configured" | "missing", stored: boolean, revo
       clientIds: ["com.voylark.airbourne"],
     };
   }
-  const cipher = await tokenCipher(parseTokenKey("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"));
-  const sealed = await cipher.seal("apple-refresh-1");
+  const keyed = await tokenCipher(parseTokenKey("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"));
+  const sealed = opts.storedToken ?? await keyed.seal("apple-refresh-1");
+  // tokenKey: false = APPLE_TOKEN_KEY removed after the token was stored
+  const cipher = opts.tokenKey === false ? await tokenCipher(null) : keyed;
+  const marked: string[] = [];
   const order: string[] = [];
   const revoked: URLSearchParams[] = [];
   const f = fake({
@@ -257,7 +265,7 @@ async function appleSetup(apple: "configured" | "missing", stored: boolean, revo
       order.push("auth");
       return Promise.resolve("deleted");
     },
-  }, { id: USER_ID, isAnonymous: false, providers: ["apple"] });
+  }, { id: USER_ID, isAnonymous: false, providers: opts.providers ?? ["apple"] });
   const revokeDeps: AppleRevokeDeps = {
     apple: cfg,
     cipher,
@@ -265,8 +273,9 @@ async function appleSetup(apple: "configured" | "missing", stored: boolean, revo
       order.push("load");
       return Promise.resolve(stored ? { clientId: "com.voylark.airbourne", refreshToken: sealed } : null);
     },
-    remove: () => {
-      order.push("remove");
+    markRevoked: (_userId, storedToken) => {
+      order.push("markRevoked");
+      marked.push(storedToken);
       return Promise.resolve();
     },
     fetch: ((url: string | URL | Request, init?: RequestInit) => {
@@ -277,34 +286,56 @@ async function appleSetup(apple: "configured" | "missing", stored: boolean, revo
     log: f.deps.log,
   };
   f.deps.revokeIdentityTokens = appleRevoker(revokeDeps);
-  return { f, order, revoked };
+  return { f, order, revoked, marked, sealed };
 }
 
 Deno.test("delete-account: Apple user + key + stored token → revoked at Apple before the auth delete, row deleted", async () => {
-  const { f, order, revoked } = await appleSetup("configured", true);
+  const { f, order, revoked, marked, sealed } = await appleSetup("configured", true);
   const res = await handleDeleteAccount(post({ confirm: "DELETE", platform: "ios" }), f.deps);
   assertEquals(res.status, 200);
-  assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "remove", "auth"]);
+  assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "markRevoked", "auth"]);
+  assertEquals(marked, [sealed], "only the token that was revoked is dropped unqueued");
   assertEquals(revoked[0].get("token"), "apple-refresh-1", "the decrypted token is revoked");
   assertEquals(revoked[0].get("token_type_hint"), "refresh_token");
   assertEquals(revoked[0].get("client_id"), "com.voylark.airbourne");
   for (const line of f.logs) assert(!line.includes("apple-refresh-1") && !line.includes(USER_ID), line);
 });
 
-Deno.test("delete-account: Apple user without the key → logged notice, deletion still 200", async () => {
+Deno.test("delete-account: Apple user without the key → row left for the queue, logged, deletion still 200", async () => {
   const { f, order } = await appleSetup("missing", true);
   const res = await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps);
   assertEquals(res.status, 200);
-  assertEquals(order, ["auth"]);
-  assert(f.logs.some((l) => l.startsWith("delete-account: Apple token not revoked, Sign in with Apple key not configured")));
+  assertEquals(order, ["load", "auth"], "not marked revoked: the auth delete's cascade queues it");
+  assert(
+    f.logs.some((l) => l.startsWith("delete-account: Apple token queued for retry, Sign in with Apple key not configured")),
+  );
 });
 
 Deno.test("delete-account: Apple refuses the revocation → logged, the account is still deleted", async () => {
   const { f, order } = await appleSetup("configured", true, 400);
   const res = await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps);
   assertEquals(res.status, 200);
-  assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "auth"]);
-  assert(f.logs.some((l) => l.startsWith("delete-account: revoke failed")));
+  assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "auth"], "not marked revoked: queued by the cascade");
+  assert(f.logs.some((l) => l.startsWith("delete-account: revoke failed, Apple token queued for retry")));
+  assert(f.logs.some((l) => l.includes('"error":"revoke_400"')));
+});
+
+Deno.test("delete-account: APPLE_TOKEN_KEY removed after storing → unreadable token logged and queued, deletion 200", async () => {
+  const { f, order } = await appleSetup("configured", true, 200, { tokenKey: false });
+  const res = await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps);
+  assertEquals([res.status, await res.json()], [200, { ok: true, deleted: true }]);
+  assertEquals(order, ["load", "auth"], "nothing sent to Apple, row left for the queue");
+  assert(f.logs.some((l) => l.startsWith("delete-account: Apple token queued for retry, stored token unreadable")));
+  assert(!f.logs.some((l) => l.startsWith("delete-account: revoke failed {")), "handled, not an escaped error");
+  for (const line of f.logs) assert(!line.includes(USER_ID), line);
+});
+
+Deno.test("delete-account: a plain-text token stored before the key was required is still revoked", async () => {
+  const { f, order, revoked } = await appleSetup("configured", true, 200, { storedToken: "legacy-plain-refresh" });
+  assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps)).status, 200);
+  assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "markRevoked", "auth"]);
+  assertEquals(revoked[0].get("token"), "legacy-plain-refresh");
+  for (const line of f.logs) assert(!line.includes("legacy-plain-refresh"), line);
 });
 
 Deno.test("delete-account: Apple identity without a stored token → notice, nothing sent", async () => {
@@ -314,13 +345,18 @@ Deno.test("delete-account: Apple identity without a stored token → notice, not
   assert(f.logs.some((l) => l.startsWith("delete-account: Apple identity without a stored token")));
 });
 
-Deno.test("delete-account: a non-Apple user → revoke never reaches Apple or the table", async () => {
-  const { f, order } = await appleSetup("configured", true);
-  const g = fake({}, { id: USER_ID, isAnonymous: false, providers: ["google"] });
-  g.deps.revokeIdentityTokens = f.deps.revokeIdentityTokens;
-  assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), g.deps)).status, 200);
-  const h = fake(); // anonymous, no providers at all
-  h.deps.revokeIdentityTokens = f.deps.revokeIdentityTokens;
-  assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), h.deps)).status, 200);
-  assertEquals(order, []);
+Deno.test("delete-account: a user who unlinked Apple but still has a stored token → revoked all the same", async () => {
+  for (const providers of [["google"], []]) {
+    const { f, order, revoked } = await appleSetup("configured", true, 200, { providers });
+    assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps)).status, 200);
+    assertEquals(order, ["load", `fetch:${APPLE_REVOKE_URL}`, "markRevoked", "auth"], JSON.stringify(providers));
+    assertEquals(revoked[0].get("token"), "apple-refresh-1");
+  }
+});
+
+Deno.test("delete-account: no stored token and no Apple identity → nothing sent, no notice", async () => {
+  const { f, order } = await appleSetup("configured", false, 200, { providers: ["google"] });
+  assertEquals((await handleDeleteAccount(post({ confirm: "DELETE" }), f.deps)).status, 200);
+  assertEquals(order, ["load", "auth"]);
+  assert(!f.logs.some((l) => l.includes("Apple")), "no Apple notice for a non-Apple user");
 });

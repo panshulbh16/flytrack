@@ -43,7 +43,8 @@ export interface DeleteAccountDeps {
   deleteStoreSubscriber?(userId: string): Promise<void>;
   /**
    * Revokes Sign in with Apple tokens (./apple-signin.ts appleRevoker) before the auth user is deleted.
-   * Failures are logged, never fatal.
+   * Failures are logged, never fatal: a token not revoked here is queued by the auth delete's cascade
+   * (migration 49) and retried by apple-revoke-retry.
    */
   revokeIdentityTokens?(user: DeleteAccountUser): Promise<void>;
   storagePrefixes?: readonly string[];

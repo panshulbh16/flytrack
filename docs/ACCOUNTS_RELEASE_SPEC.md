@@ -561,8 +561,10 @@ Logs: the guest's `user_ref` hash and the target's hash, never ids, tickets or t
 `apple_credentials (user_id uuid primary key references auth.users(id) on delete cascade, client_id text not
 null, refresh_token text not null, created_at timestamptz not null default now(), updated_at timestamptz not null
 default now())`, RLS on, no policies, no grants to `anon`/`authenticated`. The token is stored as
-`v1:<base64(iv|ciphertext)>` when `APPLE_TOKEN_KEY` is set, else plain (with a one-time log notice), using
-`tokenCipher` / `parseTokenKey` exported from `_shared/tripit.ts` (reuse; do not copy).
+`v1:<base64(iv|ciphertext)>`, always: without `APPLE_TOKEN_KEY` (missing or malformed) `apple-token` stores
+nothing (A.7.3), so a token is never stored as plain text. (Rows written before the key was required may be
+plain; they are still read.) Uses `tokenCipher` / `parseTokenKey` exported from `_shared/tripit.ts` (reuse; do
+not copy).
 
 #### A.7.2 `_shared/apple-signin.ts`
 
@@ -585,10 +587,14 @@ default now())`, RLS on, no policies, no grants to `anon`/`authenticated`. The t
 `POST { "authorization_code": string }`, user JWT (`verify_jwt = true`, verified again). The user must have an
 `apple` identity (`user.identities[].provider` or `app_metadata.providers` includes `apple`), else 400
 `not_apple`. Config missing → **200 `{ "ok": true, "stored": false, "reason": "not_configured" }`** and a log
-notice `apple-token: skipped, Sign in with Apple key not configured` (the app ignores it). Else exchange with
-`client_id = APPLE_BUNDLE_ID` and upsert `apple_credentials` → 200 `{ "ok": true, "stored": true }`. Apple
-refuses → 502 `{ "error": "apple_exchange_failed" }`. Apps call it once, right after a successful Apple link or
-sign-in, and ignore the answer.
+notice `apple-token: skipped, Sign in with Apple key not configured` (the app ignores it). `APPLE_TOKEN_KEY`
+missing or malformed → **503 `{ "error": "token_key_missing" }`**, checked before the exchange, nothing stored.
+The account's Apple ID (`sub` of its Apple identity) unknown, or Apple returns no Apple ID → **409
+`{ "error": "apple_unverified" }`**; a code of another Apple ID → 400 `apple_mismatch` (in both exchange cases
+the token is revoked at once and not stored). Else exchange with `client_id = APPLE_BUNDLE_ID` and upsert
+`apple_credentials` → 200 `{ "ok": true, "stored": true }`. Apple refuses → 502
+`{ "error": "apple_exchange_failed" }`. Apps call it once, right after a successful Apple link or sign-in, and
+ignore the answer.
 
 #### A.7.4 Revocation in `delete-account`
 
