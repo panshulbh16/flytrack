@@ -101,8 +101,8 @@ sealed interface AuthResult {
 
     data object NotConfigured : AuthResult
 
-    /** linkGoogle only: this Google account already belongs to another Airbourne user. */
-    data object GoogleAccountInUse : AuthResult
+    /** link only: this Google (or Apple) identity already belongs to another Airbourne user. */
+    data object IdentityInUse : AuthResult
 
     data class Failed(val message: String? = null) : AuthResult
 

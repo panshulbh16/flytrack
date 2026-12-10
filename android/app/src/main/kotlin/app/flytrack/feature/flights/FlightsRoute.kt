@@ -95,6 +95,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.drop
+import app.flytrack.feature.account.SaveAccountCard
+import app.flytrack.feature.account.SaveAccountHost
+import app.flytrack.feature.account.SaveAccountViewModel
 import app.flytrack.feature.gmailimport.GmailSuggestion
 import app.flytrack.feature.gmailimport.ImportChooserSheet
 import app.flytrack.feature.gmailimport.isGmailImportAvailable
@@ -153,6 +156,13 @@ fun FlightsRoute(
     // P3: connection assistant (Pro; a teaser for free users who track a connecting trip).
     val connections = rememberConnections()
 
+    // Save your account (accounts spec A.4.5): a gentle card for guests once they track a flight.
+    val save: SaveAccountViewModel = hiltViewModel()
+    val saveCard by save.saveCard.collectAsStateWithLifecycle()
+    var saveSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val snackbars = remember { SnackbarHostState() }
+    SaveAccountHost(save, sheetRequested = saveSheetOpen, onSheetClosed = { saveSheetOpen = false }, snackbars = snackbars)
+
     if (choosingImport) {
         ImportChooserSheet(
             onFromFile = navigator::openImportTicket,
@@ -195,6 +205,16 @@ fun FlightsRoute(
                 onFindMyFlights = navigator::openCalendarImport,
                 connections = connections.state.value,
                 profileAction = { ProfileButton() },
+                snackbars = snackbars,
+                saveCard = {
+                    if (saveCard.visible) {
+                        SaveAccountCard(
+                            onSave = { saveSheetOpen = true },
+                            onDismiss = save::dismissCard,
+                            modifier = Modifier.padding(bottom = 16.dp),
+                        )
+                    }
+                },
             )
         }
         if (tour == TourDecision.SHOW) {
@@ -231,8 +251,11 @@ fun FlightsScreen(
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
     /** The profile button of the tab root (it needs the signed-in user, so the Route passes it in). */
     profileAction: @Composable () -> Unit = {},
+    /** Shared with the save-account flow so its messages show here. */
+    snackbars: SnackbarHostState = remember { SnackbarHostState() },
+    /** "Save your account" card, below the next-flight hero. */
+    saveCard: @Composable () -> Unit = {},
 ) {
-    val snackbars = remember { SnackbarHostState() }
     FlightsSnackbar(state.message, snackbars, onUndo, onMessageShown, onRetry = onRefresh)
     // Stop tracking deletes the PNR and seat saved for the flight, so it asks first (Undo still follows).
     var confirmUntrackId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -287,7 +310,7 @@ fun FlightsScreen(
             when {
                 state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
                 showEmpty -> EmptyFlights(state.isBackendConfigured, onAddFlight, onImportTicket, onFindMyFlights, clearance)
-                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, connections, clearance)
+                else -> FlightList(state, onOpenFlight, onArchive, askUntrack, connections, clearance, saveCard)
             }
             }
         }
@@ -435,6 +458,7 @@ private fun FlightList(
     onUntrack: (String) -> Unit,
     connections: ConnectionsUiState = ConnectionsUiState.Hidden,
     bottomClearance: Dp = 0.dp,
+    saveCard: @Composable () -> Unit = {},
 ) {
     val navigator = LocalAppNavigator.current
     val reduced = rememberReducedMotion()
@@ -473,6 +497,8 @@ private fun FlightList(
                 )
             }
         }
+        // Below the hero, above the list (empty when the card is not shown).
+        item(key = "save-account", contentType = "save-account") { saveCard() }
         // P3: connections between the tracked flights, right under the next flight.
         connectionsItems(connections, onOpenFlight)
         if (state.upcoming.isNotEmpty()) {

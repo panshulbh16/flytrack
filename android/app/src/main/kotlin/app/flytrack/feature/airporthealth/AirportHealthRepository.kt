@@ -51,7 +51,7 @@ class SupabaseAirportHealthRepository @Inject constructor(
             synchronized(cache) { cache[code] }?.takeIf { now - it.at < CACHE_FOR }?.let { return@withContext it.result }
         }
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext AirportHealthResult.NotConfigured
             AuthResult.Offline -> return@withContext AirportHealthResult.Offline
             is AuthResult.Failed -> return@withContext AirportHealthResult.Failed(signedIn.message)

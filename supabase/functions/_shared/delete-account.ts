@@ -20,6 +20,8 @@ export type DeletePlatform = "ios" | "android";
 export interface DeleteAccountUser {
   id: string;
   isAnonymous: boolean | null;
+  /** Identity providers of the account ("apple", "google", ...); absent = none known. */
+  providers?: string[];
 }
 
 export interface DeleteAccountDeps {
@@ -39,7 +41,10 @@ export interface DeleteAccountDeps {
   markDeleted(userId: string): Promise<void>;
   /** After the auth delete; failures are logged, never fatal. Absent when REVENUECAT_SECRET_API_KEY is not set. */
   deleteStoreSubscriber?(userId: string): Promise<void>;
-  /** Where Sign in with Apple token revocation goes. Does nothing today. */
+  /**
+   * Revokes Sign in with Apple tokens (./apple-signin.ts appleRevoker) before the auth user is deleted.
+   * Failures are logged, never fatal.
+   */
   revokeIdentityTokens?(user: DeleteAccountUser): Promise<void>;
   storagePrefixes?: readonly string[];
   log(msg: string, extra?: Record<string, unknown>): void;

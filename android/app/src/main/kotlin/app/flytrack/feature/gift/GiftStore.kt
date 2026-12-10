@@ -98,7 +98,7 @@ class RevenueCatGiftStore @Inject constructor(
             AuthResult.Success -> Unit
             AuthResult.Offline -> return GiftPurchaseOutcome.Offline
             AuthResult.NotConfigured -> return GiftPurchaseOutcome.NotAvailable
-            AuthResult.GoogleAccountInUse, is AuthResult.Failed -> return GiftPurchaseOutcome.Failed("sign-in: $signedIn")
+            AuthResult.IdentityInUse, is AuthResult.Failed -> return GiftPurchaseOutcome.Failed("sign-in: $signedIn")
         }
         val userId = auth.currentUserId ?: return GiftPurchaseOutcome.Failed("no user")
         return try {

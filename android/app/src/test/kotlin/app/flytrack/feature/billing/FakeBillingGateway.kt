@@ -19,6 +19,7 @@ class FakeBillingGateway(override var isAvailable: Boolean = true) : BillingGate
     var startCalls = 0
     val purchases = mutableListOf<PlanKind>()
     var restoreCalls = 0
+    var syncCalls = 0
 
     override fun start() {
         startCalls++
@@ -35,6 +36,10 @@ class FakeBillingGateway(override var isAvailable: Boolean = true) : BillingGate
     override suspend fun restore(): RestoreOutcome {
         restoreCalls++
         return restoreOutcome
+    }
+
+    override suspend fun syncPurchases() {
+        syncCalls++
     }
 }
 

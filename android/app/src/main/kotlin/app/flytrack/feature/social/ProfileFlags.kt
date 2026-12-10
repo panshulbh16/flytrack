@@ -138,7 +138,7 @@ class SupabaseProfileFlagsRepository @Inject constructor(
     /** Signs in, runs [block], caches crew mode from its answer, and maps every error. */
     private suspend fun call(block: suspend (userId: String) -> ProfileFlags): RemoteResult<ProfileFlags> = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext RemoteResult.NotConfigured
             AuthResult.Offline -> return@withContext RemoteResult.Offline
             is AuthResult.Failed -> return@withContext RemoteResult.Failed(signedIn.message)

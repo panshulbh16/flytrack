@@ -25,7 +25,7 @@ final class Wave2Backend {
     func call<T: Sendable>(_ work: (SupabaseClient, String) async throws -> T) async -> RemoteResult<T> {
         guard let client = stack.client else { return .notConfigured }
         switch await auth.ensureSignedIn() {
-        case .success, .googleAccountInUse: break
+        case .success, .identityInUse: break
         case .notConfigured: return .notConfigured
         case .offline: return .offline
         case .failed(let message): return .failed(message)

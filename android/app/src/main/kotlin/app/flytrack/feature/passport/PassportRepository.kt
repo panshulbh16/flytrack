@@ -35,7 +35,7 @@ class SupabasePassportRepository @Inject constructor(
 
     override suspend fun passport(year: Int?, fallbackYear: Int): PassportResult = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext PassportResult.NotConfigured
             AuthResult.Offline -> return@withContext PassportResult.Offline
             is AuthResult.Failed -> return@withContext PassportResult.Failed(signedIn.message)

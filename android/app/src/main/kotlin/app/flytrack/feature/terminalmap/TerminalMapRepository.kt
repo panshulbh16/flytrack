@@ -154,7 +154,7 @@ class TerminalMapRepository @Inject constructor(
         }
         // 3. Network.
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return fallback() ?: TerminalMapLoad.NotAvailable
             AuthResult.Offline -> return fallback() ?: TerminalMapLoad.Offline
             is AuthResult.Failed -> return fallback() ?: TerminalMapLoad.Unavailable.also { logWarn(code, "sign-in failed: ${signedIn.message}") }

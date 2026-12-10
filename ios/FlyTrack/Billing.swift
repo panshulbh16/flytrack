@@ -119,6 +119,17 @@ final class RevenueCatBilling: BillingGateway {
         }
     }
 
+    /// After a guest merge (docs/ACCOUNTS_RELEASE_SPEC.md A.3.6): RevenueCat 5.x `syncPurchases()` does not prompt.
+    func syncPurchases() async {
+        guard Purchases.isConfigured else { return }
+        do {
+            let info = try await Purchases.shared.syncPurchases()
+            apply(info)
+        } catch {
+            // The next launch or restore catches up.
+        }
+    }
+
     /// Only reached without a signed-in user (no backend): an anonymous RevenueCat user, replaced by logIn later.
     private func configureIfNeeded() {
         guard !Purchases.isConfigured else { return }

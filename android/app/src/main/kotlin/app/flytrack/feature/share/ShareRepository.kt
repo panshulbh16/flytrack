@@ -39,7 +39,7 @@ class SupabaseShareRepository @Inject constructor(
 
     override suspend fun createShare(flightId: String): ShareResult = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext ShareResult.NotConfigured
             AuthResult.Offline -> return@withContext ShareResult.Offline
             is AuthResult.Failed -> return@withContext ShareResult.Failed(signedIn.message)

@@ -49,6 +49,12 @@ class SupabaseBackendApi(
         text
     }
 
+    /**
+     * `POST /rest/v1/rpc/<name>` without arguments, as the signed-in user; returns the JSON text. Not on
+     * [BackendApi] (no fake needs it): the account merge gateway calls it directly.
+     */
+    suspend fun rpcWithoutArguments(name: String): String = call { client -> client.postgrest.rpc(name).data }
+
     override suspend fun searchFlight(flight: String, date: String): List<FlightViewDto> {
         val body = json.encodeToString(SearchFlightRequest.serializer(), SearchFlightRequest(flight, date))
         val text = invokeFunction(SEARCH_FLIGHT, body)

@@ -4,18 +4,40 @@
 
     <string name="settings_section_account">Account</string>
     <string name="settings_account_loading">Checking your account…</string>
-    <string name="settings_account_anonymous">You\'re using Airbourne as a guest. Link Google to keep your flights if you change phones.</string>
+    <string name="settings_account_guest">Guest on this phone</string>
+    <string name="settings_account_guest_note">You\'re a guest. Your flights stay only on this account. Save it so you don\'t lose them.</string>
+    <string name="settings_guest_no_sign_out">Guests can\'t sign out: your flights stay only on this account. Save it first.</string>
+    <string name="settings_account_linked_other">Signed in</string>
+    <string name="settings_sign_out_confirm_linked">Your flights stay in your account. Sign in again to see them.</string>
+    <!-- Save your account (docs/ACCOUNTS_RELEASE_SPEC.md A.9) -->
+    <string name="save_sheet_title">Save your account</string>
+    <string name="save_sheet_body">Sign in to keep your flights, Air Time and Pro safe. Already saved it on another phone? Sign in with the same account and we\'ll bring this phone\'s flights along.</string>
+    <string name="save_continue_google">Continue with Google</string>
+    <string name="save_sheet_privacy">We only use this to keep your account. We never post anything or read your mail.</string>
+    <string name="save_working">Saving your account…</string>
+    <string name="save_done">Account saved. Your flights stay with you.</string>
+    <string name="save_no_credential">No account was found on this phone.</string>
+    <string name="save_not_configured">Signing in isn\'t set up in this build.</string>
+    <string name="save_offline">You\'re offline. Connect and try again.</string>
+    <string name="save_failed">Couldn\'t save your account. Please try again.</string>
+    <string name="save_identity_in_use">That account is already saved on Airbourne. Sign out first to switch to it.</string>
+    <string name="merge_offer_title">Bring your flights over?</string>
+    <string name="merge_offer_body">You signed in to your saved account. This phone also has flights from when you were a guest. Add them to your account?</string>
+    <string name="merge_offer_count">Flights from this phone: %1$d</string>
+    <string name="merge_offer_accept">Bring them over</string>
+    <string name="merge_offer_later">Not now</string>
+    <string name="merge_working">Bringing your flights over…</string>
+    <string name="merge_done">Done. Your flights are in your account.</string>
+    <string name="merge_later">You can bring them over later in Settings → Account &amp; plan.</string>
+    <string name="merge_failed">Couldn\'t bring your flights over. Try again in Settings → Account &amp; plan.</string>
+    <string name="merge_gone">Those guest flights can\'t be brought over any more.</string>
+    <string name="merge_address_changed">Your forwarding address or calendar link changed. Check Settings → Imports.</string>
+    <string name="merge_pending_row">Bring over flights from this phone</string>
     <string name="settings_account_google">Signed in with Google</string>
     <string name="settings_account_google_email">Signed in as %1$s</string>
     <string name="settings_account_signed_out">Signed out</string>
     <string name="settings_account_not_configured">This build has no server, so there is no account to link.</string>
-    <string name="settings_action_link_google">Link Google account</string>
-    <string name="settings_action_sign_in_google">Sign in with this Google account</string>
     <string name="settings_action_sign_out">Sign out</string>
-    <string name="settings_google_not_configured">Google sign-in isn\'t set up in this build.</string>
-    <string name="settings_google_no_credential">No Google account was found on this phone.</string>
-    <string name="settings_google_in_use">That Google account already has an Airbourne user. Signing in switches to it and leaves this guest account behind.</string>
-    <string name="settings_google_linked">Google account linked. Your flights stay with you.</string>
     <string name="settings_signed_out">Signed out. You\'re now a guest on this phone.</string>
     <string name="settings_offline">You\'re offline. Try again when you have a connection.</string>
     <string name="settings_failed">That didn\'t work. Please try again.</string>
@@ -96,8 +118,6 @@
     <string name="settings_open_page">Open</string>
     <!-- Sign-out confirmation; the message depends on the account kind -->
     <string name="settings_sign_out_confirm_title">Sign out?</string>
-    <string name="settings_sign_out_confirm_guest">You\'re a guest, so your flights are only on this phone. If you sign out, they\'re gone. Link Google first to keep them.</string>
-    <string name="settings_sign_out_confirm_google">Your flights stay in your Google account. Sign in again to see them.</string>
     <string name="settings_gmail_disconnect_confirm_title">Disconnect Gmail?</string>
     <string name="settings_gmail_disconnect_confirm_message">Flights you already added stay. We stop looking for new booking emails.</string>
     <!-- One-line explanations under Settings rows -->
