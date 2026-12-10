@@ -814,6 +814,9 @@ private struct AccountLogin: View {
     @ScaledMetric(relativeTo: .headline) private var buttonHeight: CGFloat = 52
     @ObservedObject var shell: AppShell
     @State private var showPhone = false
+    /// Phone sign-in is offered only while the project has it turned on (auth settings say so). Off, unknown or offline:
+    /// hidden, so nobody reaches a sheet that can only say SMS is unavailable. Turning it on needs no app update.
+    @State private var phoneAvailable = false
     @State private var busy = false
     @State private var notice: String?
 
@@ -863,6 +866,9 @@ private struct AccountLogin: View {
         .background(FlyColor.paper.ignoresSafeArea())
         .sheet(isPresented: $showPhone) {
             PhoneLogin(shell: shell)
+        }
+        .task {
+            phoneAvailable = await shell.auth.phoneProviderEnabled() == true
         }
     }
 
@@ -919,9 +925,11 @@ private struct AccountLogin: View {
             providerButton("Continue with Google", mark: .google) {
                 Task { await signInWithGoogle() }
             }
-            providerButton("Continue with phone number", mark: .phone) {
-                notice = nil
-                showPhone = true
+            if phoneAvailable {
+                providerButton("Continue with phone number", mark: .phone) {
+                    notice = nil
+                    showPhone = true
+                }
             }
         }
         .disabled(busy || shell.session == .notConfigured)

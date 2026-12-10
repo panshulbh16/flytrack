@@ -29,24 +29,29 @@ final class FlightNudgeLaunchTests: XCTestCase {
 
     private func checkAccountOrFlights(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), file: file, line: line)
+        // The login screen's mark is the Apple button: the phone button shows only while phone sign-in is on.
+        let apple = app.buttons["Continue with Apple"]
         let phone = app.buttons["Continue with phone number"]
         let family = app.buttons["Family flights"].firstMatch
         let skip = app.buttons["Skip the introduction"]
         if skip.waitForExistence(timeout: 3), skip.isHittable { skip.tap() }
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 2), allow.isHittable { allow.tap() }
-        if phone.waitForExistence(timeout: 5) {
-            XCTAssertTrue(app.buttons["Continue with Apple"].exists, file: file, line: line)
+        if apple.waitForExistence(timeout: 5) {
             XCTAssertTrue(app.buttons["Continue with Google"].exists, file: file, line: line)
             if app.staticTexts["Account sign-in is unavailable in this build."].exists {
-                XCTAssertFalse(phone.isEnabled, file: file, line: line)
+                XCTAssertFalse(apple.isEnabled, file: file, line: line)
+                XCTAssertFalse(phone.exists, file: file, line: line)
                 return
             }
-            XCTAssertTrue(phone.isHittable && phone.isEnabled, file: file, line: line)
-            phone.tap()
-            XCTAssertTrue(app.navigationBars["Phone sign-in"].waitForExistence(timeout: 8), file: file, line: line)
-            app.buttons["Close"].tap()
-            XCTAssertTrue(phone.waitForExistence(timeout: 8), file: file, line: line)
+            XCTAssertTrue(apple.isHittable && apple.isEnabled, file: file, line: line)
+            // Offered only when the project's auth settings report phone sign-in on (it is off on live).
+            if phone.waitForExistence(timeout: 6) {
+                phone.tap()
+                XCTAssertTrue(app.navigationBars["Phone sign-in"].waitForExistence(timeout: 8), file: file, line: line)
+                app.buttons["Close"].tap()
+                XCTAssertTrue(apple.waitForExistence(timeout: 8), file: file, line: line)
+            }
             return
         }
         XCTAssertTrue(family.waitForExistence(timeout: 10), file: file, line: line)
