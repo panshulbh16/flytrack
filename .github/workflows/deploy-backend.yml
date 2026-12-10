@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/**'
+      # A change to this deploy (for example a new step) runs it.
+      - '.github/workflows/deploy-backend.yml'
       # This test imports the public website. Changes to its copy do not deploy a database or function.
       - '!supabase/functions/tests/public-web.test.ts'
   workflow_dispatch:
@@ -104,3 +106,25 @@ jobs:
       - name: Deploy all Edge Functions (verify_jwt from config.toml)
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy --yes
+      # APPLE_TOKEN_KEY encrypts the stored Apple refresh tokens; without it apple-token stores nothing (503
+      # token_key_missing). Generated here once, straight into the project's function secrets, so the value never
+      # exists anywhere else. Never replaced: tokens sealed with it could not be read any more. After the deploy, so a
+      # failure here never blocks one. The Apple keys (from the owner's Apple developer account) are only checked.
+      - name: Apple token key (generated once) and Apple key check
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          names=$(supabase secrets list -o json | jq -er '.[].name')
+          if grep -qx APPLE_TOKEN_KEY <<<"$names"; then
+            echo "APPLE_TOKEN_KEY is already set; left unchanged."
+          else
+            key=$(openssl rand -hex 32)
+            echo "::add-mask::$key"
+            supabase secrets set --yes "APPLE_TOKEN_KEY=$key" >/dev/null
+            echo "::notice::APPLE_TOKEN_KEY was missing: generated and stored in the project's function secrets."
+          fi
+          for n in APPLE_TEAM_ID APPLE_KEY_ID APPLE_SIGNIN_PRIVATE_KEY; do
+            if ! grep -qx "$n" <<<"$names"; then
+              echo "::warning::$n is not set: Apple tokens are stored but cannot be revoked at Apple yet (docs/RELEASE_RUNBOOK.md b2)."
+            fi
+          done
