@@ -62,7 +62,7 @@ export function shareText(report) {
 // ---------- network ----------
 
 async function fetchReport(year) {
-  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   if (!base || base.includes("YOUR-PROJECT-REF")) throw new Error("not_configured");
   const res = await fetch(`${base}/functions/v1/global-report?year=${year}`, {

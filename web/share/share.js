@@ -354,7 +354,7 @@ function render(f, now = new Date()) {
 }
 
 function boot() {
-  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   const every = Math.max(30, Number(cfg.REFRESH_SECONDS) || 60) * 1000;
   let token = tokenFromHash(location.hash);

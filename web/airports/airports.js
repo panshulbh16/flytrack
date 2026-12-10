@@ -90,7 +90,7 @@ export function weatherLine(w) {
 // ---------- network ----------
 
 function config() {
-  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   return { base: base && !base.includes("YOUR-PROJECT-REF") ? base : null, key: cfg.SUPABASE_ANON_KEY || "" };
 }

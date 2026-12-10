@@ -14,6 +14,7 @@ import {
   SETS_EXPIRY,
   syncEntitlement,
   TRIP_PASS_PRODUCT,
+  TRIP_PASS_PRODUCTS,
 } from "../_shared/billing.ts";
 import { safeEqual } from "../_shared/http.ts";
 import { keyFromJson, publishableKey, secretKey } from "../_shared/supabase-keys.ts";
@@ -64,7 +65,7 @@ class MemoryBillingStore implements BillingStore {
     let best: number | null = null;
     for (const e of this.events.values()) {
       if (
-        e.processed && e.type === "NON_RENEWING_PURCHASE" && e.product_id === TRIP_PASS_PRODUCT &&
+        e.processed && e.type === "NON_RENEWING_PURCHASE" && TRIP_PASS_PRODUCTS.has(e.product_id ?? "") &&
         e.app_user_id === userId && e.purchased_at
       ) {
         const t = Date.parse(e.purchased_at);
@@ -236,6 +237,13 @@ Deno.test("webhook: trip pass grants 7 days, stacks with the later grant, surviv
   assertEquals(store.profile(U1).proUntil?.getTime(), NOW + 30 * DAY);
   // the sub is refunded at once: the latest trip pass (bought NOW) still covers 7 days
   await send(ev("CANCELLATION", { cancel_reason: "CUSTOMER_SUPPORT", expiration_at_ms: NOW }));
+  assertEquals(store.profile(U1).plan, "pro");
+  assertEquals(store.profile(U1).proUntil?.getTime(), NOW + 7 * DAY);
+});
+
+Deno.test("webhook: a trip pass bought under the airbourne_ id still grants 7 days", async () => {
+  const { send, store } = setup();
+  await send(ev("NON_RENEWING_PURCHASE", { product_id: "airbourne_trip_pass", purchased_at_ms: NOW, expiration_at_ms: null }));
   assertEquals(store.profile(U1).plan, "pro");
   assertEquals(store.profile(U1).proUntil?.getTime(), NOW + 7 * DAY);
 });

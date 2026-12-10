@@ -5,7 +5,7 @@ The second repo, `panshulbh16/panshulbh16.github.io` (the owner's portfolio), is
 
 ---
 
-You are taking over **FlightNudge** (by Voylark), a live flight tracker for iPhone and Android, from another
+You are taking over **FlightNudge**, a live flight tracker for iPhone and Android, from another
 coding agent that had to stop. Read this whole brief before changing anything.
 
 ## How to work with the owner
@@ -19,7 +19,7 @@ coding agent that had to stop. Read this whole brief before changing anything.
 
 ## Product decisions already made (do not re-open)
 
-- Name **FlightNudge** (with the "u"), by **Voylark**. Website: https://flightnudge.com (live, GitHub
+- Name **FlightNudge**, by Panshul Bharadwaj. Website: https://flightnudge.com (live, GitHub
   Pages from `web/` on `main`, DNS on Cloudflare).
 - Permanent ids: iOS bundle id and Android applicationId `com.flightnudge.app`; App Group
   `group.com.flightnudge.app`; URL scheme `flightnudge://`. Internal code names stay `FlyTrack` /
