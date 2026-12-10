@@ -14,7 +14,7 @@ Branch `backend`. Written 2026-11-22. Development continues in another session.
 | PNR | No PNR-only lookup: airlines have no public PNR API. The PNR is stored and parsed from the PDF or screenshot, and the flight is found by flight number + date |
 | Ticket-parsing LLM | Opt-in, extracted text only. Primary **Claude Haiku 5.5** (`claude-haiku-5-5`); fallback Claude Sonnet 5.5. Set effort `low`, because thinking tokens are billed. No Chinese model was clearly better, and they add DPDP and reputational risk. Qwen3-VL on a US/EU host could be an A/B arm later |
 | Instant alerts | Gate, belt, delay, cancel and boarding alerts are pushed in the same poll run that detects them. They go out as FCM **notification** messages on a high-priority channel, so Xiaomi/Vivo/Oppo/Realme battery killers can't block them. A separate data-only "sync" message updates the widget and live notification |
-| UI | Match **HeyTurbulence (by Roamly)**. Tokens are in `docs/design-brief.md` |
+| UI | Match **HeyTurbulence**. Tokens are in `docs/design-brief.md` |
 | Min/target SDK | Proposed minSdk 26 and targetSdk 36, single Gradle module for v0.1. **Not yet explicitly confirmed** |
 
 ## 2. What Step 2 contains
