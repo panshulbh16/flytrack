@@ -56,7 +56,8 @@ Check: Identifiers → `com.flightnudge.ios` shows Sign In with Apple, Push Noti
    - `APPLE_SIGNIN_PRIVATE_KEY` = the whole contents of the `.p8` file, including the `-----BEGIN PRIVATE KEY-----`
      and `-----END PRIVATE KEY-----` lines (real newlines or `\n` both work)
    - `APPLE_BUNDLE_ID` = `com.flightnudge.ios` (optional; that is the default)
-   - `APPLE_TOKEN_KEY` = a new random value: run `openssl rand -hex 32` in Terminal and paste the 64 characters.
+   - `APPLE_TOKEN_KEY`: set automatically. The "Deploy backend" workflow generates it once if it is missing (and
+     never replaces it). To set it by hand instead: run `openssl rand -hex 32` in Terminal and paste the 64 characters.
      It encrypts the stored Apple tokens. **Required**: without it `apple-token` stores nothing (503
      `token_key_missing`), so no Apple token can be revoked when the account is deleted. **Never change it
      later** (stored tokens could not be read any more; queued revocations wait while it is missing).
