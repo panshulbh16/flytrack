@@ -1,5 +1,5 @@
-# `archive` only archives. `beta` archives and uploads to TestFlight through ios/scripts/testflight.sh (same env:
-# DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH; see docs/RELEASE_RUNBOOK.md).
+# archive: local App Store archive, no upload.
+# beta: CI build uploaded to TestFlight only (no App Store release), see .github/workflows/ios-testflight.yml.
 default_platform(:ios)
 
 platform :ios do
@@ -14,9 +14,30 @@ platform :ios do
     )
   end
 
-  desc "Archive and upload to TestFlight (runs ios/scripts/testflight.sh)."
+  desc "Build with cloud-managed automatic signing and upload to TestFlight."
+  desc "Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (raw .p8 or base64), FLYTRACK_BUNDLE_ID."
   lane :beta do
-    # fastlane runs `sh` from the ios/fastlane folder.
-    sh("bash", "../scripts/testflight.sh")
+    key = ENV.fetch("ASC_KEY_P8")
+    key = key.unpack1("m") unless key.include?("BEGIN PRIVATE KEY")
+    key_path = File.join(ENV.fetch("RUNNER_TEMP", Dir.tmpdir), "AuthKey_flytrack.p8")
+    File.write(key_path, key, perm: 0o600)
+    app_store_connect_api_key(key_id: ENV.fetch("ASC_KEY_ID"), issuer_id: ENV.fetch("ASC_ISSUER_ID"), key_content: key)
+
+    build_number = latest_testflight_build_number(app_identifier: ENV.fetch("FLYTRACK_BUNDLE_ID"), initial_build_number: 0) + 1
+    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key_path.shellescape} " \
+           "-authenticationKeyID #{ENV['ASC_KEY_ID']} -authenticationKeyIssuerID #{ENV['ASC_ISSUER_ID']}"
+    build_app(
+      project: "FlyTrack.xcodeproj",
+      scheme: "FlyTrack",
+      configuration: "Release",
+      export_method: "app-store",
+      skip_profile_detection: true,
+      # Command-line build settings apply to every target, so the app and its extensions share the build number.
+      xcargs: "#{auth} CURRENT_PROJECT_VERSION=#{build_number}",
+      export_xcargs: auth
+    )
+    upload_to_testflight(skip_waiting_for_build_processing: true)
+  ensure
+    File.delete(key_path) if key_path && File.exist?(key_path)
   end
 end

@@ -5,16 +5,132 @@ import WidgetKit
 // System fonts only: the app's fonts are not bundled in this extension. Colours are the "Midnight & Pearl" tokens
 // (docs/UI_LIVELY_SPEC.md 2.1): a midnight tint with ivory and pearl text in both appearances.
 
-/// Midnight #0E1117, ivory #F2EEE6, pearl #A7ADB8.
+/// Midnight #0E1117, ivory #F2EEE6, pearl #A7ADB8, mint #A1DBBE (the app's dark primary, for the Open Uber pill).
 private enum ActivityColor {
     static let midnight = Color(red: 0x0E / 255, green: 0x11 / 255, blue: 0x17 / 255)
     static let ivory = Color(red: 0xF2 / 255, green: 0xEE / 255, blue: 0xE6 / 255)
     static let pearl = Color(red: 0xA7 / 255, green: 0xAD / 255, blue: 0xB8 / 255)
+    /// The app's primary accent in dark mode (FlyTrack Theme.swift FlyColor.primary, #A1DBBE).
+    static let mint = Color(red: 0xA1 / 255, green: 0xDB / 255, blue: 0xBE / 255)
 }
 
 @main
 struct FlightActivityBundle: WidgetBundle {
-    var body: some Widget { FlightLiveActivity() }
+    var body: some Widget {
+        FlightLiveActivity()
+        CabReminderActivity()
+    }
+}
+
+private struct CabReminderActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: CabReminderAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 6) {
+                Label(title(context), systemImage: "car.fill").font(.headline)
+                flightDetails(context.state)
+                uberAction(context)
+            }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+                .widgetURL(link(context))
+        } dynamicIsland: { context in
+            // Two short rows, like other apps' expanded Islands: place and time up top, flight and action below.
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label(islandPlace(context.state), systemImage: "car.fill")
+                        .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                        // The leading and trailing regions run into the Island's rounded corners: keep text clear of them.
+                        .padding(.leading, 6)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Group {
+                        if context.isStale {
+                            Text("Check flight")
+                        } else if let time = departureTime(context.state) {
+                            Label(time, systemImage: "airplane.departure")
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(ActivityColor.pearl).lineLimit(1).minimumScaleFactor(0.75)
+                    .padding(.trailing, 6)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        if let line = flightLine(context.state) {
+                            Text(line).font(.footnote).foregroundStyle(ActivityColor.pearl).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        Spacer(minLength: 8)
+                        uberAction(context)
+                    }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+            } compactLeading: {
+                Image(systemName: "car.fill")
+            } compactTrailing: {
+                Text(context.state.airport)
+            } minimal: {
+                Image(systemName: "car.fill")
+            }
+            .widgetURL(link(context))
+        }
+    }
+
+    private func flightDetails(_ state: CabReminderAttributes.ContentState) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let number = state.flightNumber, let arrival = state.arrival {
+                Text("\(number) · \(state.airport) → \(arrival)").font(.subheadline.weight(.semibold))
+            }
+            HStack {
+                if let date = state.departure, let zone = state.departureZone.flatMap(TimeZone.init(identifier:)) {
+                    Text("Departs \(date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone)))")
+                }
+                if let gate = state.gate, !gate.isEmpty { Text("Gate \(gate)") }
+            }
+            .font(.caption)
+        }
+    }
+
+    /// "BLR · T1": short enough for the Island's leading region.
+    private func islandPlace(_ state: CabReminderAttributes.ContentState) -> String {
+        [state.airport, state.terminal.map { "T\($0)" }].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "2:18 AM" in the departure airport's zone; the plane icon says "departs".
+    private func departureTime(_ state: CabReminderAttributes.ContentState) -> String? {
+        guard let date = state.departure, let zone = state.departureZone.flatMap(TimeZone.init(identifier:)) else { return nil }
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: zone))
+    }
+
+    /// "ZZ 9001 · BLR → DEL · Gate 4"
+    private func flightLine(_ state: CabReminderAttributes.ContentState) -> String? {
+        guard let number = state.flightNumber, let arrival = state.arrival else { return nil }
+        let gate = state.gate.flatMap { $0.isEmpty ? nil : "Gate \($0)" }
+        return ["\(number) · \(state.airport) → \(arrival)", gate].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private func title(_ context: ActivityViewContext<CabReminderAttributes>) -> String {
+        let target = [context.state.airport, context.state.terminal.map { "Terminal \($0)" }].compactMap { $0 }.joined(separator: " · ")
+        return context.isStale ? "Check flight · \(target)" : "Airport cab · \(target)"
+    }
+
+    private func link(_ context: ActivityViewContext<CabReminderAttributes>) -> URL? {
+        URL(string: "airbourne://flight")?.appendingPathComponent(context.attributes.flightId)
+    }
+
+    @ViewBuilder private func uberAction(_ context: ActivityViewContext<CabReminderAttributes>) -> some View {
+        if !context.isStale, let url = link(context) {
+            // Airbourne's mint pill (FlyColor.primary, dark) with the ↗ "opens another app" icon the flight screen uses.
+            Link(destination: url.appending(queryItems: [URLQueryItem(name: "action", value: "open-uber")])) {
+                Label("Open Uber", systemImage: "arrow.up.right")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .foregroundStyle(ActivityColor.midnight)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(ActivityColor.mint, in: Capsule())
+            }
+        }
+    }
 }
 
 struct FlightLiveActivity: Widget {

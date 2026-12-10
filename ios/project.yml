@@ -40,6 +40,18 @@ packages:
     url: https://github.com/RevenueCat/purchases-ios-spm.git
     exactVersion: 5.102.3
 targets:
+  FlyTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FlyTrackUITests
+    dependencies:
+      - target: FlyTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voylark.airbourne.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: FlyTrack
   FlyTrack:
     type: application
     platform: iOS
@@ -97,6 +109,7 @@ targets:
       path: FlyTrack/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
+        UIAppFonts: [Inter.ttf]
         # English only. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/en.lproj/InfoPlist.strings.
         CFBundleLocalizations:
           - en
@@ -107,7 +120,7 @@ targets:
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
         NSCalendarsFullAccessUsageDescription: Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: Airbourne uses your approximate location only while the radar screen is open, to show the planes near you. It is never stored.
+        NSLocationWhenInUseUsageDescription: Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification
@@ -214,6 +227,7 @@ targets:
           - Info.plist
           - FlyTrackWidget.entitlements
       - path: FlyTrack/Theme.swift
+      - path: FlyTrack/Resources/Fonts
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
@@ -227,6 +241,7 @@ targets:
       path: FlyTrackWidget/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
+        UIAppFonts: [Inter.ttf]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -334,6 +349,7 @@ schemes:
       config: Debug
       targets:
         - package: FlyTrackCore/FlyTrackCoreTests
+        - FlyTrackUITests
     archive:
       config: Release
   # P3 B9: run the watch app on a paired watch simulator.

@@ -37,7 +37,7 @@ struct SettingsScreen: View {
                     }
                     .listRowBackground(FlyColor.paperRaised)
                     Section {
-                        Text(String(localized: "Airbourne \(store.state.versionName)"))
+                        Text(String(localized: "Airbourne · \(store.state.versionName)"))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .foregroundStyle(FlyColor.muted)
                             .frame(maxWidth: .infinity)
@@ -146,7 +146,7 @@ struct SettingsScreen: View {
             if sources.isEmpty { return String(localized: "Calendar, Gmail, TripIt and email") }
             return String(localized: "Connected: \(sources.map(importSourceName).formatted(.list(type: .and)))")
         case .privacy:
-            return String(localized: "Friends, family and Air Time sharing")
+            return String(localized: "Flight sharing, Pro and Air Time")
         case .travel:
             return shell.p3.crewMode ? String(localized: "Crew mode on") : String(localized: "Crew mode and planes near me")
         case .appearance:
@@ -208,7 +208,7 @@ func settingsPageTitle(_ page: SettingsPage) -> String {
     case .account: String(localized: "Account & plan")
     case .alerts: String(localized: "Alerts & notifications")
     case .imports: String(localized: "Imports & calendar")
-    case .privacy: String(localized: "Friends & privacy")
+    case .privacy: String(localized: "Sharing & privacy")
     case .travel: String(localized: "Travel tools")
     case .appearance: String(localized: "Appearance")
     }
@@ -313,6 +313,8 @@ struct SettingsPageScreen: View {
                                 await store.signOut()
                                 shell.saveAccount.reload()
                                 await shell.saveAccount.refreshAccount()
+                                // The login screen replaces the tabs once the session is gone.
+                                shell.session = await shell.auth.session()
                                 await gmail?.refresh()
                             }
                         }
@@ -337,7 +339,7 @@ struct SettingsPageScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Account ID"))
                     Text(verbatim: userId)
-                        .font(.footnote.monospaced())
+                        .font(.footnote)
                         .foregroundStyle(FlyColor.muted)
                         .textSelection(.enabled)
                 }

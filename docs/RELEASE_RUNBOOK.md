@@ -96,8 +96,8 @@ Check: after your first Apple sign-in on the new build, in the Supabase SQL edit
 3. **Download API Key** (once) → `AuthKey_YYYYYYYYYY.p8`. Note the **Key ID** and, at the top of the page, the
    **Issuer ID** (a UUID).
 4. Keep the file outside the repo (for example `~/.appstoreconnect/private_keys/`). The repo ignores `*.p8`.
-5. GitHub secrets (f): `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (`base64 -i AuthKey_YYYYYYYYYY.p8 | pbcopy`
-   on a Mac, then paste).
+5. GitHub secrets (f): `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the .p8 file's text, or `base64 -i
+   AuthKey_YYYYYYYYYY.p8 | pbcopy` on a Mac, then paste).
 
 ### a6. First TestFlight build and testers
 
@@ -110,8 +110,9 @@ ASC_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_YYYYYYYYYY.p8 \
   bash scripts/testflight.sh
 ```
 
-or GitHub → **Actions → iOS to TestFlight → Run workflow** once the secrets of (f) are in. Build numbers are set
-automatically (date and time, always increasing); the version comes from `ios/Config/Shared.xcconfig`.
+or from GitHub once the secrets of (f) are in: push a tag `ios-vX.Y.Z` (or **Actions → iOS TestFlight → Run
+workflow**). `.github/workflows/ios-testflight.yml` runs `fastlane beta`, which sets the build number to TestFlight's
+latest + 1. The version comes from `ios/Config/Shared.xcconfig`.
 
 1. App Store Connect → your app → **TestFlight**. The build appears after 5 to 30 minutes of processing.
    Export compliance is answered by the app itself (`ITSAppUsesNonExemptEncryption = NO`), so no question.
@@ -268,19 +269,19 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
    passwords in your password manager **and** an offline backup. Losing it means a key reset through Google
    support.
    - Local release builds: in `android/local.properties` (gitignored) add
-     `ANDROID_KEYSTORE_FILE=/absolute/path/upload.jks`, `ANDROID_KEYSTORE_PASSWORD=…`, `ANDROID_KEY_ALIAS=upload`,
-     `ANDROID_KEY_PASSWORD=…`.
+     `ANDROID_KEYSTORE_PATH=/absolute/path/upload.jks`, `ANDROID_KEYSTORE_PASSWORD=…`, `ANDROID_KEY_ALIAS=upload`,
+     `ANDROID_KEY_PASSWORD=…` (optional: `ANDROID_VERSION_CODE`, `ANDROID_VERSION_NAME`).
    - GitHub (f): `ANDROID_KEYSTORE_BASE64` (`base64 -i upload.jks | pbcopy`), `ANDROID_KEYSTORE_PASSWORD`,
      `ANDROID_KEY_ALIAS` (`upload`), `ANDROID_KEY_PASSWORD`.
 3. **e3. Play App Signing:** on by default for new apps. **Test and release → App integrity → App signing**:
    confirm "Releases signed by Google Play". After the first upload, copy the app signing SHA-1 into (d) d4 and
    Firebase (c) c2.
-4. **e4. First upload (by hand, once):** GitHub → **Actions → Android to Google Play → Run workflow** with `track =
-   internal`, `release_status = draft`. If the Play upload step fails because the app has never been published
-   (expected the first time), download the **app-release.aab** artifact from that run. Play Console → **Test and
-   release → Testing → Internal testing → Create new release** → upload the `.aab` → release name auto → Save →
-   Review → **Start rollout to Internal testing**. Later runs upload by themselves (use `release_status =
-   completed` once the app has one published release).
+4. **e4. First upload (by hand, once):** Google Play accepts API uploads only after the first `.aab` was uploaded
+   by hand. Build one locally with the keystore of e2 (`cd android && ./gradlew :app:bundleRelease`, output
+   `app/build/outputs/bundle/release/app-release.aab`). Play Console → **Test and release → Testing → Internal
+   testing → Create new release** → upload the `.aab` → release name auto → Save → Review → **Start rollout to
+   Internal testing**. After that, push a tag `android-vX.Y.Z` (or **Actions → Android to Play internal → Run
+   workflow**): `.github/workflows/android-play-internal.yml` tests, builds and uploads to the internal track.
 5. **e5. Testers:** Internal testing → **Testers** tab → Create email list `Owner` (your Google account) → Save →
    copy the **opt-in link** and open it on your phone. (Sprint 2: a **Closed testing** track with 12 or more
    testers for 14 days is required before production.)
@@ -320,28 +321,29 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
 
 ### GitHub (repo → **Settings → Secrets and variables → Actions → New repository secret**)
 
-Only needed for the two optional upload workflows (`ios-testflight.yml`, `android-play.yml`). PR CI needs none.
-A workflow started without its required secrets stops at once and lists the missing names.
+Only needed for the release workflows: `ios-testflight.yml` (tag `ios-v*`), `android-play-internal.yml` (tag
+`android-v*`) and `deploy-backend.yml` (every push to `main` that touches `supabase/`). PR CI needs none.
+A workflow started without its required secrets stops at once (or skips) and lists the missing names.
 
 | Secret | Required by | Where the value comes from |
 |---|---|---|
-| `APPLE_TEAM_ID` | iOS | developer.apple.com → Account → Membership details (a) |
 | `ASC_KEY_ID` | iOS | App Store Connect API key, Key ID (a5) |
 | `ASC_ISSUER_ID` | iOS | App Store Connect API page, Issuer ID (a5) |
-| `ASC_KEY_P8_BASE64` | iOS | `base64 -i AuthKey_YYYYYYYYYY.p8` (a5) |
-| `GOOGLE_IOS_CLIENT_ID` | iOS (optional) | iOS OAuth client id (d3) |
-| `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` | iOS (optional) | `base64 -i GoogleService-Info.plist` (c1) |
+| `ASC_KEY_P8` | iOS | the .p8 file's text, or `base64 -i AuthKey_YYYYYYYYYY.p8` (a5) |
 | `REVENUECAT_IOS_KEY` | iOS (optional) | RevenueCat → Project settings → API keys → Apple public SDK key |
 | `ANDROID_KEYSTORE_BASE64` | Android | `base64 -i upload.jks` (e2) |
 | `ANDROID_KEYSTORE_PASSWORD` | Android | keystore password (e2) |
 | `ANDROID_KEY_ALIAS` | Android | `upload` (e2) |
 | `ANDROID_KEY_PASSWORD` | Android | key password (e2) |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Android | service account JSON key (e7) |
-| `ANDROID_GOOGLE_SERVICES_JSON_BASE64` | Android (optional) | `base64 -i google-services.json` (c2) |
-| `REVENUECAT_ANDROID_KEY` | Android (optional) | RevenueCat → Project settings → API keys → Google public SDK key |
-| `SUPABASE_URL` | both | Supabase → Project Settings → API → Project URL |
-| `SUPABASE_ANON_KEY` | both | Supabase → Project Settings → API Keys → anon / publishable key |
-| `GOOGLE_WEB_CLIENT_ID` | both (required for Android) | Web OAuth client id (d2) |
+| `GOOGLE_SERVICES_JSON` | Android (optional) | the `google-services.json` file's text (c2) |
+| `SUPABASE_ANON_KEY` | iOS and Android | Supabase → Project Settings → API Keys → anon / publishable key |
+| `SUPABASE_ACCESS_TOKEN` | backend deploy | supabase.com → Account → Access Tokens |
+| `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
+
+Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend deploy),
+`DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.voylark.airbourne`),
+`GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`, `REVENUECAT_ANDROID_KEY`.
 
 ### Supabase function secrets (Dashboard → **Edge Functions → Secrets**, or `supabase secrets set`)
 

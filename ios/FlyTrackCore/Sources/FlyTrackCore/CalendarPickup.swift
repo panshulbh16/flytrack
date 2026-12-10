@@ -307,13 +307,14 @@ public final class CalendarAutoPickupModel {
         self.homeTimeZone = homeTimeZone
     }
 
-    public func runIfDue() async -> CalendarAutoScanOutcome {
+    public func runIfDue(manual: Bool = false) async -> CalendarAutoScanOutcome {
         if running { return .skipped }
         let now = clock.now()
         let epoch = Int64(now.timeIntervalSince1970)
         let state = store.load()
-        guard calendarAutoScanDue(
-            autoPickup: state.autoPickup, permissionGranted: calendar.authorization() == .fullAccess,
+        guard calendar.authorization() == .fullAccess else { return .skipped }
+        guard manual || calendarAutoScanDue(
+            autoPickup: state.autoPickup, permissionGranted: true,
             lastAutoScanAt: state.lastAutoScanAt, now: epoch
         ) else { return .skipped }
         running = true

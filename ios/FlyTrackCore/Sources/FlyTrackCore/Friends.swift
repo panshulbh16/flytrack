@@ -289,7 +289,7 @@ public struct InviteShareRequest: Hashable, Sendable {
 public struct FriendsState: Equatable, Sendable {
     public var load: FriendsLoad = .loading
     public var friends: [Friend] = []
-    /// The user's open invite code, once created.
+    /// The last code shown. Only the server knows whether someone has used it.
     public var inviteCode: String?
     public var isCreatingInvite = false
     public var inviteShare: InviteShareRequest?
@@ -337,15 +337,11 @@ public final class FriendsModel {
         publish()
     }
 
-    /// "Invite on WhatsApp", "Share…" or "Copy code": creates the code when there is none yet (the server reuses an
-    /// open one), then `inviteShare` carries it to the screen.
+    /// The server reuses an open code and replaces a used or expired one.
     public func invite(_ target: InviteTarget) async {
         if state.isCreatingInvite { return }
-        if let code = state.inviteCode {
-            state.inviteShare = InviteShareRequest(code: code, target: target)
-            publish()
-            return
-        }
+        state.inviteCode = nil
+        state.inviteShare = nil
         state.isCreatingInvite = true
         publish()
         let result = await repository.createInvite()
@@ -531,6 +527,7 @@ public final class FriendsFlightsModel {
     private let repository: FriendsRepository
     private let clock: FlyClock
     private var flights: [FriendFlight] = []
+    private var latestRequest = 0
 
     public init(repository: FriendsRepository, clock: FlyClock) {
         self.repository = repository
@@ -538,9 +535,12 @@ public final class FriendsFlightsModel {
     }
 
     public func load() async {
+        latestRequest += 1
+        let request = latestRequest
         state.isRefreshing = state.load == .loaded
         publish()
         let result = await repository.friendsFlights()
+        guard request == latestRequest else { return }
         state.isRefreshing = false
         switch result {
         case .ok(let list):

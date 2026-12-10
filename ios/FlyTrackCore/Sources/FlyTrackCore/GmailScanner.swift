@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 public final class GmailScanner {
     static let maxMessages = 50
-    static let maxPdfBytes: Int64 = 5_000_000
+    nonisolated static let maxPdfBytes: Int64 = 5_000_000
 
     private let api: GmailAPI
     private let tokens: GmailTokenProviding

@@ -204,12 +204,14 @@ final class SwiftDataGmailStore: GmailSuggestionStoring {
 
     func seen(_ messageIds: [String]) async -> Set<String> {
         let stored = ((try? context.fetch(FetchDescriptor<GmailSeenMessageRecord>())) ?? []).map(\.messageId)
-        return Set(messageIds).intersection(stored)
+        // Revisit messages processed before ticket PDFs were preferred over invoices.
+        let keys = Set(stored)
+        return Set(messageIds.filter { keys.contains("v2:" + $0) })
     }
 
     func markSeen(_ messageIds: [String]) async {
         let known = await seen(messageIds)
-        for id in Set(messageIds).subtracting(known) { context.insert(GmailSeenMessageRecord(messageId: id)) }
+        for id in Set(messageIds).subtracting(known) { context.insert(GmailSeenMessageRecord(messageId: "v2:" + id)) }
         try? context.save()
     }
 

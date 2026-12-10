@@ -18,12 +18,15 @@ public struct ProviderCredential: Sendable, Equatable {
     public var nonce: String?
     /// Apple only: sent to `apple-token` after a successful link or sign-in so the server can revoke it on deletion.
     public var authorizationCode: String?
+    /// Google only, optional: passed to Supabase with the ID token.
+    public var accessToken: String?
 
-    public init(provider: LinkProvider, idToken: String, nonce: String?, authorizationCode: String?) {
+    public init(provider: LinkProvider, idToken: String, nonce: String?, authorizationCode: String?, accessToken: String? = nil) {
         self.provider = provider
         self.idToken = idToken
         self.nonce = nonce
         self.authorizationCode = authorizationCode
+        self.accessToken = accessToken
     }
 }
 

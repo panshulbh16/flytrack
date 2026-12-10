@@ -74,18 +74,10 @@ class FriendsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * "Invite on WhatsApp", "Share…" or "Copy code": creates the code when there is none yet (the server reuses
-     * an open one), then [FriendsUiState.inviteShare] carries it to the screen.
-     */
+    /** The server reuses an open code and replaces a used or expired one. */
     fun invite(target: ShareTarget?) {
-        val state = _uiState.value
-        if (state.isCreatingInvite) return
-        state.inviteCode?.let { code ->
-            _uiState.update { it.copy(inviteShare = InviteShareRequest(code, target)) }
-            return
-        }
-        _uiState.update { it.copy(isCreatingInvite = true) }
+        if (_uiState.value.isCreatingInvite) return
+        _uiState.update { it.copy(isCreatingInvite = true, inviteCode = null, inviteShare = null) }
         viewModelScope.launch {
             val result = repository.createInvite()
             _uiState.update {

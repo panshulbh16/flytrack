@@ -11,10 +11,10 @@ enable_anonymous_sign_ins = true
 enable_manual_linking = true
 
 [auth.external.google]
-enabled = false # turn on in Step 3 with Android OAuth client id
+enabled = true
 client_id = "env(GOOGLE_WEB_CLIENT_ID)"
 secret = "env(GOOGLE_WEB_CLIENT_SECRET)"
-skip_nonce_check = true
+skip_nonce_check = false
 
 [auth.external.apple]
 enabled = true

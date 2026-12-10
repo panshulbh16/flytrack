@@ -45,6 +45,7 @@ private let notIATA: Set<String> = Set(months.keys).union([
     "APP", "ROW", "ETA", "ETD", "STD", "STA", "MR", "MRS", "MS",
 ])
 
+let ticketDurationPattern = #"(?i)\b\d{1,2}h\s*\d{1,2}m\b"#
 private let flightToken = #"(?<![A-Z0-9])([A-Z0-9]{2})[ \t]*-?[ \t]*([0-9]{1,4})([A-Z])?(?![A-Z0-9])"#
 private let ocrFlight = #"(?<![A-Z0-9])([A-Z0-9]{2})([ \t]*)-?([ \t]*)([0-9ILO]*[0-9][0-9ILO]*)([A-Z])?(?![A-Z0-9])"#
 private let notADesignator = #"(?!\s+(?!\d\d)[A-Z0-9]{2}\s*-?\s*\d)"#
@@ -87,6 +88,7 @@ public func parseTicketText(_ text: String, today: LocalDate) -> ParsedTicket {
 
 public func normalizeTicketText(_ raw: String) -> String {
     var text = raw
+        .replacingOccurrences(of: ticketDurationPattern, with: " ", options: .regularExpression)
         .replacingOccurrences(of: "\u{00A0}", with: " ")
         .replacingOccurrences(of: "\u{200B}", with: " ")
         .replacingOccurrences(of: "–", with: "-")

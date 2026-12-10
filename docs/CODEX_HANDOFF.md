@@ -64,8 +64,8 @@ coding agent. Read this whole brief before changing anything.
 - Website: static files in `web/`; deploys by `.github/workflows/pages.yml` on push to `main`.
 - **CI on every pull request:** `mobile-builds.yml` (Android tests + build; iOS `swift test` + an unsigned
   simulator build on Xcode 27) and `backend-tests.yml` (Deno, SQL on postgres:16, worker tests). A green
-  PR is the only place iOS gets compiled if you have no Mac. Optional release workflows:
-  `ios-testflight.yml` and `android-play.yml` (manual `workflow_dispatch`, need secrets).
+  PR is the only place iOS gets compiled if you have no Mac. Release CD (from #35):
+  `ios-testflight.yml` (tag `ios-v*`), `android-play-internal.yml` (tag `android-v*`), `deploy-backend.yml`.
 
 ## Open pull request
 

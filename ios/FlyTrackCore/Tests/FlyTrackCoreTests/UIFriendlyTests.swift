@@ -207,13 +207,13 @@ final class FriendlyCopyTests: XCTestCase {
         }
     }
 
-    func testTheAppsUseOnlyTheSystemFont() throws {
+    func testThePhoneAndWidgetRegisterOnlyInterAndUseSharedTypography() throws {
         try requireSources()
         let folders = ["FlyTrack", "FlyTrackWidget", "FlyTrackWatch", "FlyTrackWatchComplication", "FlightActivity", "ShareExtension"]
         // Spelled in parts, so the repo-wide acceptance grep (section 11) only finds real uses, not this guard.
         let retiredFace = "ser" + "if"
         let banned: [String] = [
-            "Instru" + "ment", "DM" + " Sans", "DM" + "Sans", ".ita" + "lic", "design: .rou" + "nded", "Font.custom", ".custom(",
+            "Instru" + "ment", "DM" + " Sans", "DM" + "Sans", ".ita" + "lic", "design: .rou" + "nded",
         ]
         var found: [String] = []
         for folder in folders {
@@ -221,16 +221,25 @@ final class FriendlyCopyTests: XCTestCase {
             guard let walker = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { continue }
             for case let url as URL in walker where url.pathExtension == "swift" {
                 let text = try String(contentsOf: url, encoding: .utf8)
+                if url != iosRoot.appendingPathComponent("FlyTrack/Theme.swift"),
+                   text.contains(".custom(") || text.contains("Font.custom") {
+                    found.append("\(folder)/\(url.lastPathComponent): custom font outside the theme")
+                }
                 for word in banned where text.contains(word) { found.append("\(folder)/\(url.lastPathComponent): \(word)") }
                 if text.range(of: retiredFace, options: .caseInsensitive) != nil { found.append("\(folder)/\(url.lastPathComponent): \(retiredFace)") }
             }
         }
         XCTAssertEqual(found, [], found.joined(separator: "\n"))
         XCTAssertFalse(FileManager.default.fileExists(atPath: iosRoot.appendingPathComponent("FlyTrack/Fonts").path))
-        for plist in ["FlyTrack/Info.plist", "FlyTrackWidget/Info.plist", "project.yml"] {
-            let text = try String(contentsOf: iosRoot.appendingPathComponent(plist), encoding: .utf8)
-            XCTAssertFalse(text.contains("UIAppFonts"), plist)
-            XCTAssertFalse(text.contains(".ttf"), plist)
+        let fonts = iosRoot.appendingPathComponent("FlyTrack/Resources/Fonts")
+        let files = try FileManager.default.contentsOfDirectory(atPath: fonts.path)
+        XCTAssertEqual(files.filter { ["ttf", "otf"].contains(URL(fileURLWithPath: $0).pathExtension) }, ["Inter.ttf"])
+        for path in ["FlyTrack/Info.plist", "FlyTrackWidget/Info.plist"] {
+            let data = try Data(contentsOf: iosRoot.appendingPathComponent(path))
+            let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+            XCTAssertEqual(plist["UIAppFonts"] as? [String], ["Inter.ttf"], path)
         }
+        let project = try String(contentsOf: iosRoot.appendingPathComponent("project.yml"), encoding: .utf8)
+        XCTAssertEqual(project.components(separatedBy: "UIAppFonts: [Inter.ttf]").count - 1, 2)
     }
 }
