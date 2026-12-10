@@ -10,7 +10,7 @@ test("a late response for the previous link cannot replace the current flight", 
   for (const [, id] of page("index.html").matchAll(/id="([^"]+)"/g)) {
     elements.set(id, Object.assign(new EventTarget(), { dataset: {}, setAttribute() {}, append() {} }));
   }
-  const defaultTitle = "Live flight · Airbourne";
+  const defaultTitle = "Live flight · FlightNudge";
   const document = Object.assign(new EventTarget(), {
     getElementById: (id) => elements.get(id),
     createElement: () => ({}),
@@ -23,7 +23,7 @@ test("a late response for the previous link cannot replace the current flight", 
   const context = {
     document, location,
     addEventListener: window.addEventListener.bind(window),
-    HEYGATE_SHARE_CONFIG: { SUPABASE_URL: "https://qa.invalid" },
+    FLIGHTNUDGE_SHARE_CONFIG: { SUPABASE_URL: "https://qa.invalid" },
     setTimeout() {}, setInterval() {}, clearTimeout() {},
     fetch(url) {
       if (url.startsWith("vendor/")) return Promise.reject(new Error("Map unavailable"));
