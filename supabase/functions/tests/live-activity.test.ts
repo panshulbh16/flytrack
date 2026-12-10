@@ -29,7 +29,7 @@ Deno.test("live activity update: FCM token + activity token, liveactivity header
   assertEquals(m.apns!.live_activity_token, "abcd1234");
   assertEquals(m.apns!.headers, {
     "apns-push-type": "liveactivity",
-    "apns-topic": "com.flightnudge.app.push-type.liveactivity",
+    "apns-topic": "com.flightnudge.ios.push-type.liveactivity",
     "apns-priority": "5",
   });
   assertEquals(aps(m).event, "update");
@@ -43,7 +43,7 @@ Deno.test("live activity update: FCM token + activity token, liveactivity header
   assertEquals([state.status, state.depGate, state.depTerminal, state.belt], ["boarding", "29", "1", null]);
   assertEquals(buildLiveActivityMessage("f", "a", row, NOW, true).apns!.headers, {
     "apns-push-type": "liveactivity",
-    "apns-topic": "com.flightnudge.app.push-type.liveactivity",
+    "apns-topic": "com.flightnudge.ios.push-type.liveactivity",
     "apns-priority": "10",
   });
 });

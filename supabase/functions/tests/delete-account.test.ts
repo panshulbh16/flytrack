@@ -250,7 +250,7 @@ async function appleSetup(
       teamId: "TEAM123456",
       keyId: "KEY1234567",
       privateKeyPem: `-----BEGIN PRIVATE KEY-----\n${btoa(bin)}\n-----END PRIVATE KEY-----`,
-      clientIds: ["com.flightnudge.app"],
+      clientIds: ["com.flightnudge.ios"],
     };
   }
   const keyed = await tokenCipher(parseTokenKey("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"));
@@ -271,7 +271,7 @@ async function appleSetup(
     cipher,
     load: () => {
       order.push("load");
-      return Promise.resolve(stored ? { clientId: "com.flightnudge.app", refreshToken: sealed } : null);
+      return Promise.resolve(stored ? { clientId: "com.flightnudge.ios", refreshToken: sealed } : null);
     },
     markRevoked: (_userId, storedToken) => {
       order.push("markRevoked");
@@ -297,7 +297,7 @@ Deno.test("delete-account: Apple user + key + stored token → revoked at Apple 
   assertEquals(marked, [sealed], "only the token that was revoked is dropped unqueued");
   assertEquals(revoked[0].get("token"), "apple-refresh-1", "the decrypted token is revoked");
   assertEquals(revoked[0].get("token_type_hint"), "refresh_token");
-  assertEquals(revoked[0].get("client_id"), "com.flightnudge.app");
+  assertEquals(revoked[0].get("client_id"), "com.flightnudge.ios");
   for (const line of f.logs) assert(!line.includes("apple-refresh-1") && !line.includes(USER_ID), line);
 });
 

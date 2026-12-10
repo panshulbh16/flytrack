@@ -59,7 +59,7 @@ jobs:
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
       DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
-      FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID || 'com.flightnudge.app' }}
+      FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID || 'com.flightnudge.ios' }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
       GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}

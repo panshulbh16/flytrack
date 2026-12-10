@@ -256,7 +256,7 @@ export function buildSyncMessage(token: string, row: FlightRow, nearFlight: bool
 
 // ---- iOS Live Activity ------------------------------------------------------------------------
 
-const IOS_BUNDLE_ID = "com.flightnudge.app";
+const IOS_BUNDLE_ID = "com.flightnudge.ios";
 /** Seconds between 1970-01-01 and 2001-01-01, the epoch of Swift's Date. */
 const APPLE_EPOCH_OFFSET_S = 978_307_200;
 /** How long an ended activity stays on the lock screen: long enough to walk to the belt. */

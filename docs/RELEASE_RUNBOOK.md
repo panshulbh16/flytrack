@@ -9,7 +9,8 @@ Rules for the whole runbook:
   or `android/local.properties` (the last two are gitignored). This file names secrets; it never holds a value.
 - **Keep every downloaded key file.** Apple lets you download a `.p8` key **once**. Store each key file and each
   password in your password manager, and keep an offline copy of the Android upload keystore.
-- Ids used everywhere: bundle id / package `com.flightnudge.app`, App Group `group.com.flightnudge.app`,
+- Ids used everywhere: iOS bundle id `com.flightnudge.ios` (Apple reports `com.flightnudge.app` unavailable),
+  Android package `com.flightnudge.app`, App Group `group.com.flightnudge.app`,
   URL scheme `flightnudge://`, site `https://flightnudge.com`.
 
 Suggested order: **(b) first steps → (g) Path 1 on your current phone build** (protects your lifetime Pro before
@@ -28,33 +29,33 @@ Prerequisite: the paid Apple Developer Program membership is active (developer.a
 ### a1. App ID capabilities
 
 1. developer.apple.com → **Account → Certificates, Identifiers & Profiles → Identifiers**.
-2. If `com.flightnudge.app` is not listed yet, build once from Xcode with the paid team selected (automatic
-   signing registers every id), or click **+ → App IDs → App** → Bundle ID "Explicit" `com.flightnudge.app`.
+2. If `com.flightnudge.ios` is not listed yet, build once from Xcode with the paid team selected (automatic
+   signing registers every id), or click **+ → App IDs → App** → Bundle ID "Explicit" `com.flightnudge.ios`.
    If Xcode says the id "is not available", stop: the free personal team may hold it (see `docs/SPRINT_PLAN.md`).
-3. Click `com.flightnudge.app` → **Capabilities** tab, tick:
+3. Click `com.flightnudge.ios` → **Capabilities** tab, tick:
    - **Sign In with Apple** → Edit → "Enable as a primary App ID" → Save.
    - **Push Notifications** (no certificate needed; we use a key, a3).
    - **App Groups** → Edit → tick `group.com.flightnudge.app` (create it under Identifiers → + → App Groups if
      it is missing) → Continue → Save.
 4. **Save**, confirm the "modify capabilities" dialog.
-5. For each extension and watch id that Xcode registered — `com.flightnudge.app.share`, `.activity`,
+5. For each extension and watch id that Xcode registered — `com.flightnudge.ios.share`, `.activity`,
    `.widget`, `.watchkitapp`, `.watchkitapp.complication` — open it and tick **App Groups** →
    `group.com.flightnudge.app`. (Only the main app gets Sign In with Apple and Push.)
 
-Check: Identifiers → `com.flightnudge.app` shows Sign In with Apple, Push Notifications and App Groups enabled.
+Check: Identifiers → `com.flightnudge.ios` shows Sign In with Apple, Push Notifications and App Groups enabled.
 
 ### a2. Sign in with Apple key (for token revocation on account deletion)
 
 1. Certificates, Identifiers & Profiles → **Keys → +**.
 2. Key name `FlightNudge Sign in with Apple`, tick **Sign in with Apple** → **Configure** → Primary App ID
-   `com.flightnudge.app` → Save → Continue → **Register**.
+   `com.flightnudge.ios` → Save → Continue → **Register**.
 3. **Download** the `AuthKey_XXXXXXXXXX.p8` (only once). Note the **Key ID** (10 characters).
 4. Supabase Dashboard → your project → **Edge Functions → Secrets** (or the CLI line below), add:
    - `APPLE_TEAM_ID` = your Team ID
    - `APPLE_KEY_ID` = the Key ID from step 3
    - `APPLE_SIGNIN_PRIVATE_KEY` = the whole contents of the `.p8` file, including the `-----BEGIN PRIVATE KEY-----`
      and `-----END PRIVATE KEY-----` lines (real newlines or `\n` both work)
-   - `APPLE_BUNDLE_ID` = `com.flightnudge.app` (optional; that is the default)
+   - `APPLE_BUNDLE_ID` = `com.flightnudge.ios` (optional; that is the default)
    - `APPLE_TOKEN_KEY` = a new random value: run `openssl rand -hex 32` in Terminal and paste the 64 characters.
      It encrypts the stored Apple tokens. **Required**: without it `apple-token` stores nothing (503
      `token_key_missing`), so no Apple token can be revoked when the account is deleted. **Never change it
@@ -86,7 +87,7 @@ Check: after your first Apple sign-in on the new build, in the Supabase SQL edit
 
 1. appstoreconnect.apple.com → **Apps → + → New App**.
 2. Platforms **iOS**; Name **FlightNudge: Flight Tracker**; Primary language **English (U.S.)** (or UK; English
-   only); Bundle ID `com.flightnudge.app`; SKU `flightnudge-ios` (any text you like, never shown);
+   only); Bundle ID `com.flightnudge.ios`; SKU `flightnudge-ios` (any text you like, never shown);
    User Access **Full Access** → **Create**.
 3. App Information → Category **Travel**. Privacy policy URL `https://flightnudge.com/privacy/`.
 
@@ -153,7 +154,7 @@ Dashboard: supabase.com/dashboard → your project.
    - **Allow anonymous sign-ins**: on (already on).
    - **Allow manual linking**: **on**. Without it every "Save your account" fails with "Signing in isn't set up
      in this build".
-2. **Apple** → Enable → **Client IDs** = `com.flightnudge.app` → leave "Secret Key (for OAuth)" empty (native
+2. **Apple** → Enable → **Client IDs** = `com.flightnudge.ios,app.heygate.flytrack` (drop the old id once the pre-rename build is gone) → leave "Secret Key (for OAuth)" empty (native
    sign-in sends an ID token; the secret is only for a web flow we do not use) → Save.
 3. **Google** → Enable →
    - **Client IDs** = the **Web** client id, then a comma, then the **iOS** client id (both from (d)).
@@ -203,7 +204,7 @@ Use one Firebase project for both apps, in the **same Google Cloud project** as 
 
 1. console.firebase.google.com → **Add project** (or open the existing one) → Google Analytics **off** (not
    needed).
-2. **c1. iOS app:** Project Overview → **Add app → iOS** → bundle id `com.flightnudge.app`, nickname
+2. **c1. iOS app:** Project Overview → **Add app → iOS** → bundle id `com.flightnudge.ios`, nickname
    `FlightNudge iOS` → Register → **Download `GoogleService-Info.plist`** → put it in `ios/FlyTrack/` on your Mac
    (gitignored) → skip the SDK steps (already in the code) → Continue to console.
 3. **c3. APNs:** Project settings (gear) → **Cloud Messaging → Apple app configuration → APNs Authentication
@@ -245,7 +246,7 @@ console.cloud.google.com → pick the project Firebase created (top bar project 
    application** → name `FlightNudge web (Supabase)` → no origins or redirect URIs needed → Create. Copy the
    **Client ID** → `GOOGLE_WEB_CLIENT_ID` (Android `local.properties`, iOS `Secrets.xcconfig`, GitHub secret) and
    into Supabase (b1 step 3). Copy the **Client secret** → Supabase Google provider only.
-3. **d3. iOS client:** Create credentials → OAuth client ID → **iOS** → bundle id `com.flightnudge.app`, Team ID
+3. **d3. iOS client:** Create credentials → OAuth client ID → **iOS** → bundle id `com.flightnudge.ios`, Team ID
    → Create. Copy the **Client ID** → `GOOGLE_IOS_CLIENT_ID` in `ios/Config/Secrets.xcconfig` and GitHub; its
    reversed form (shown as "iOS URL scheme", like `com.googleusercontent.apps.123-abc`) →
    `REVERSED_GOOGLE_CLIENT_ID` in `Secrets.xcconfig` (the workflow computes it by itself). Add the client id to
@@ -352,7 +353,7 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
 
 Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend deploy),
-`DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.app`),
+`DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),
 `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`, `REVENUECAT_ANDROID_KEY`.
 
 ### Supabase function secrets (Dashboard → **Edge Functions → Secrets**, or `supabase secrets set`)
@@ -362,7 +363,7 @@ Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF`
 | `APPLE_TEAM_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Team ID (a) |
 | `APPLE_KEY_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Sign in with Apple key id (a2) |
 | `APPLE_SIGNIN_PRIVATE_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | contents of that key's `.p8` (a2) |
-| `APPLE_BUNDLE_ID` | same (optional) | `com.flightnudge.app` (the default) |
+| `APPLE_BUNDLE_ID` | same (optional) | `com.flightnudge.ios` (the default) |
 | `APPLE_SERVICES_ID` | same (optional) | only if web Sign in with Apple is added later |
 | `APPLE_TOKEN_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | **required**: `openssl rand -hex 32`, set once, never changed (a2) |
 | `FCM_SERVICE_ACCOUNT_JSON` | push functions | Firebase service account JSON (c5); then unset `PUSH_DRY_RUN` |

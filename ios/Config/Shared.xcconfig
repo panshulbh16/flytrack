@@ -1,6 +1,6 @@
 // Committed defaults. Real values belong in Secrets.xcconfig, which is gitignored.
 // Create it with: cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
-FLYTRACK_BUNDLE_ID = com.flightnudge.app
+FLYTRACK_BUNDLE_ID = com.flightnudge.ios
 DEVELOPMENT_TEAM = TEAMID
 SUPABASE_URL =
 SUPABASE_ANON_KEY =

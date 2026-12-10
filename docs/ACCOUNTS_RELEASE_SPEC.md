@@ -570,7 +570,7 @@ not copy).
 
 - `appleConfig(env)` → `{ teamId, keyId, privateKeyPem, clientIds: string[] } | null`: from `APPLE_TEAM_ID`,
   `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents, PEM with `\n` or real newlines), client ids
-  `APPLE_BUNDLE_ID` (default `com.flightnudge.app`) and optional `APPLE_SERVICES_ID`. Null when any of the
+  `APPLE_BUNDLE_ID` (default `com.flightnudge.ios`) and optional `APPLE_SERVICES_ID`. Null when any of the
   first three is missing.
 - `clientSecret(cfg, clientId, nowSec)`: ES256 JWT, header `{ alg: "ES256", kid: keyId }`, claims `{ iss:
   teamId, iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: clientId }`, signed with WebCrypto
@@ -793,7 +793,7 @@ contents.
    `exit 1` before anything else runs.
 2. Checkout; `brew install xcodegen` if missing.
 3. Write `ios/Config/Secrets.xcconfig` from secrets (with the `https:/$()/` trick for URLs): `DEVELOPMENT_TEAM`,
-   `FLYTRACK_BUNDLE_ID = com.flightnudge.app`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_IOS_CLIENT_ID`,
+   `FLYTRACK_BUNDLE_ID = com.flightnudge.ios`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_IOS_CLIENT_ID`,
    `GOOGLE_WEB_CLIENT_ID`, `REVERSED_GOOGLE_CLIENT_ID` (computed from the iOS client id; placeholder when empty),
    `REVENUECAT_IOS_KEY`. Optional `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` → `ios/FlyTrack/GoogleService-Info.plist`.
 4. Decode `ASC_KEY_P8_BASE64` to `$RUNNER_TEMP/AuthKey.p8` (`chmod 600`).
@@ -891,7 +891,7 @@ Plain English, numbered, each step says where to click (site → menu → button
 values, only names. Sections in this order:
 
 (a) **Apple.** Prerequisite: paid Apple Developer Program. 1. Certificates, Identifiers & Profiles →
-Identifiers → `com.flightnudge.app`: enable Sign in with Apple (primary App ID), Push Notifications, App
+Identifiers → `com.flightnudge.ios`: enable Sign in with Apple (primary App ID), Push Notifications, App
 Groups (`group.com.flightnudge.app`); the extension and watch ids (`.share`, `.activity`, `.widget`,
 `.watchkitapp`, `.watchkitapp.complication`) get App Groups. 2. Keys → + → "Sign in with Apple" key (choose the
 primary App ID) → download `.p8` once → note Key ID → Supabase function secrets `APPLE_TEAM_ID`,
@@ -905,14 +905,14 @@ group (friends) → Beta App Review info (description, feedback email, privacy U
 questionnaire answers matching B.6.
 
 (b) **Supabase Auth.** Authentication → Sign In / Providers: Anonymous on; **Allow manual linking** on; Apple:
-enable, Client IDs = `com.flightnudge.app` (add the Services ID only if web sign-in is added later), secret key
+enable, Client IDs = `com.flightnudge.ios,app.heygate.flytrack` (the old id only while the pre-rename build is in use; add the Services ID only if web sign-in is added later), secret key
 not needed for native sign-in; Google: enable, Client IDs = Web client id and iOS client id (comma separated),
 client secret = the Web client's secret, Skip nonce checks on. URL Configuration: add `flightnudge://auth-callback`
 to Redirect URLs (reserved; native id-token sign-in uses no redirect). Rate limits: anonymous sign-ins per IP.
 Deploy: migrations 43 to 47 in order (43 and 45 are merged but not applied yet), functions `merge-guest`,
 `apple-token`, `delete-account`; `config.toml` entries; secrets of (a) step 2.
 
-(c) **Firebase.** Project → add iOS app (`com.flightnudge.app`) → `GoogleService-Info.plist` →
+(c) **Firebase.** Project → add iOS app (`com.flightnudge.ios`) → `GoogleService-Info.plist` →
 `ios/FlyTrack/` locally and `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` in GitHub; Cloud Messaging → APNs
 Authentication Key upload (Key ID, Team ID); add Android app (`com.flightnudge.app`, SHA-1s from (d)) →
 `google-services.json` → `android/app/` locally and `ANDROID_GOOGLE_SERVICES_JSON_BASE64`; Service accounts →
@@ -961,7 +961,7 @@ Also update `docs/DEPLOYMENT.md`: new migrations, functions, secrets, config.tom
 ## E. Per-builder checklist
 
 - **Backend:** A.5, A.6, A.7, `config.toml` (`[auth] enable_manual_linking = true`; `[auth.external.apple]
-  enabled = true`, `client_id = "com.flightnudge.app"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
+  enabled = true`, `client_id = "com.flightnudge.ios"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
   that the secret is only needed for web OAuth (native sign-in sends an ID token); `[functions.merge-guest] verify_jwt = true`; `[functions.apple-token]
   verify_jwt = true`), `scripts/test-sql.sh`, `scripts/admin-merge-accounts.sql`, `.gitignore` lines
   (`ios/build/`, `*.p8`, `AuthKey_*.p8`), D, `docs/DEPLOYMENT.md`. Tests: SQL suite, `deno test -A`,

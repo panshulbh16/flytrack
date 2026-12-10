@@ -21,7 +21,7 @@ Use the project that already holds the Android and iOS OAuth clients (`GOOGLE_WE
 
 - [ ] Enable the Gmail API: **APIs & Services → Library → Gmail API → Enable**.
 - [ ] Android OAuth client for package `com.flightnudge.app` (the `applicationId`), with the SHA-1 of the debug key, the upload key and the Play app signing key (from Play Console → Test and release → App integrity).
-- [ ] iOS OAuth client for bundle id `com.flightnudge.app` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
+- [ ] iOS OAuth client for bundle id `com.flightnudge.ios` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
 - [ ] **Google Auth Platform → Branding**: app name, user support email, logo, app home page, privacy policy link (section 3), terms of service link. Add the home page domain under **Authorized domains**.
 - [ ] The consent screen's app name must match the app name each store listing shows: `FlightNudge` (Android `app_name`, iOS `CFBundleDisplayName`). Make the store listings, the privacy policy, the demo video and the consent screen agree.
 - [ ] **Google Auth Platform → Data access**: add `https://www.googleapis.com/auth/gmail.readonly`. When the form asks how the scope is used, paste (replace APP with the settled name):

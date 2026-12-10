@@ -52,8 +52,8 @@ Classes:
 
 | Old | New | Where |
 |---|---|---|
-| iOS bundle id `com.flightnudge.app` | `com.flightnudge.app` | `ios/Config/Shared.xcconfig`, `ios/Config/Secrets.xcconfig.example` (`FLYTRACK_BUNDLE_ID` value; the variable name stays), `supabase/functions/_shared/notify.ts` `IOS_BUNDLE_ID` (APNs topic) |
-| `$(FLYTRACK_BUNDLE_ID).share` / `.activity` / `.widget` / `.watchkitapp` / `.watchkitapp.complication` | same suffixes on `com.flightnudge.app` | Derived in `ios/project.yml`; no edit beyond the xcconfig value. |
+| iOS bundle id `app.heygate.flytrack` | `com.flightnudge.ios` (Apple reports `com.flightnudge.app` unavailable) | `ios/Config/Shared.xcconfig`, `ios/Config/Secrets.xcconfig.example` (`FLYTRACK_BUNDLE_ID` value; the variable name stays), `supabase/functions/_shared/notify.ts` `IOS_BUNDLE_ID` (APNs topic) |
+| `$(FLYTRACK_BUNDLE_ID).share` / `.activity` / `.widget` / `.watchkitapp` / `.watchkitapp.complication` | same suffixes on `com.flightnudge.ios` (and `.UITests`) | Derived in `ios/project.yml`; no edit beyond the xcconfig value. |
 | `project.yml` `bundleIdPrefix: app.heygate` | `com.voylark` | |
 | App Group `group.com.flightnudge.app` | `group.com.flightnudge.app` | entitlements, `project.yml`, `AppConfig.appGroup`, `ShareViewController.group` |
 | Legacy App Group `group.app.flytrack` | **removed**; its users move to `group.com.flightnudge.app` | `WidgetContract.appGroup` (also used by `WatchContract.watchAppGroup`), widget / watch / complication entitlements, the second entry in `FlyTrack.entitlements`, `project.yml` |
@@ -99,7 +99,7 @@ Classes:
 | `tests/gifts.test.ts` | 22 product ids (`heygate_gift_*`, `heygate_pro_*`, `heygate_trip_pass`) |
 | `tests/ics.test.ts` | `X-WR-CALNAME` "HeyGate flights", UID `@heygate.app` (2x), "Live updates in the HeyGate app." (2x) |
 | `tests/tripit.test.ts` | 14 `heygate://tripit/...` strings and regexes, `replace("heygate://", "https://")`, "Return to the HeyGate app" |
-| `tests/live-activity.test.ts` | `apns-topic` `com.flightnudge.app.push-type.liveactivity` (2x) |
+| `tests/live-activity.test.ts` | `apns-topic` `com.flightnudge.ios.push-type.liveactivity` (2x) |
 | `tests/terminal-maps.test.ts`, `tests/terminal-map.test.ts` | `"HeyGate/1.0"` User-Agent, test title |
 | `tests/weather.test.ts` | test title says `FlyTrack/1.0` (the body compares with the `USER_AGENT` constant, so only the title changes) |
 | `tests/public-web.test.ts` | `shareText()` "2026 in flights on HeyGate" (2x) -> the `web/report/report.js` text |
@@ -162,10 +162,10 @@ SQL tests to update (they run **after** all migrations, so they see migration 39
 | `README.md` | Title "FlyTrack (working name)" -> FlightNudge; "HeyGate" for the iOS app; "FlyTrack on Android, HeyGate on iOS" -> one name; `app.heygate.gmail-check`; "Google matches ... package `app.flytrack`" -> `com.flightnudge.app`. Paths like `ios/FlyTrackCore`, `FlyTrack.xcodeproj`, `-scheme FlyTrack`, `android/app/src/main/kotlin/app/flytrack/...` stay (C). |
 | `docs/DEPLOYMENT.md` | product ids, `SHARE_BASE_URL` default, MX for `in.heygate.app` -> `in.flightnudge.com`, migration count (now 01 to 39). Supabase project name `Flytrack` / ref `ovilmvrxgqdaapafqqix` and the `flytrack-*` cron names stay. |
 | `docs/GROK_HANDOFF.md` | "FlyTrack ... iOS app is named HeyGate" -> FlightNudge; App Groups to register: only `group.com.flightnudge.app`; product list (5 ids); `SHARE_BASE_URL`; MX. The GitHub repo name `panshulbh16/flytrack` and `FLYTRACK_RULES.md` file name stay. |
-| `docs/SPRINT_PLAN.md` | Decision 1 (row in "Decisions needed", line ~280) -> **Decided 2026-12-01: FlightNudge; iOS `com.flightnudge.app`, Android `com.flightnudge.app`, App Group `group.com.flightnudge.app` (legacy `group.app.flytrack` dropped), domain `flightnudge.com`.** Tick or rewrite the Day 1 item (buy `heygate.app`) and the "[Android] Rename to HeyGate" item; product ids on line ~215; title; `heygate-staging` Supabase project name -> `flightnudge-staging`; remove "drop `group.app.flytrack`" from iOS drop 1 (done here). |
+| `docs/SPRINT_PLAN.md` | Decision 1 (row in "Decisions needed", line ~280) -> **Decided 2026-12-01: FlightNudge; iOS `com.flightnudge.ios`, Android `com.flightnudge.app`, App Group `group.com.flightnudge.app` (legacy `group.app.flytrack` dropped), domain `flightnudge.com`.** Tick or rewrite the Day 1 item (buy `heygate.app`) and the "[Android] Rename to HeyGate" item; product ids on line ~215; title; `heygate-staging` Supabase project name -> `flightnudge-staging`; remove "drop `group.app.flytrack`" from iOS drop 1 (done here). |
 | `docs/design-brief.md` | "HeyGate and HeyTurbulence ..." -> FlightNudge. `ios/FlyTrack/Theme.swift`, `FlyTrackTheme` stay (C). |
 | `android/ARCHITECTURE.md`, `ios/ARCHITECTURE.md` | product names, product ids, App Group, URL scheme, applicationId / bundle id. Package / module / file names stay. |
-| `docs/gmail-release-checklist.md` | "Android shown as FlyTrack, iOS as HeyGate" -> both FlightNudge; OAuth clients for `com.flightnudge.app` (Android package and iOS bundle); consent-screen name `FlightNudge`. |
+| `docs/gmail-release-checklist.md` | "Android shown as FlyTrack, iOS as HeyGate" -> both FlightNudge; OAuth clients for `com.flightnudge.app` (Android package) and `com.flightnudge.ios` (iOS bundle); consent-screen name `FlightNudge`. |
 | `FLYTRACK_RULES.md` | Keep the **file name** (many references). Update the product name in the text; the repo URL stays. |
 | `web/share/README.md`, `web/airports/README.md` | URLs (above). |
 | `data/terminal-maps/LICENSE.md`, `data/terminal-maps/README.md` | "What this means for FlyTrack" -> FlightNudge; the path `ios/FlyTrack/Resources/TerminalMaps/` stays. |
@@ -241,7 +241,7 @@ rendered text with a literal: grep `test/` for "FlyTrack" after the string chang
 
 | File | Change |
 |---|---|
-| `ios/Config/Shared.xcconfig` | `FLYTRACK_BUNDLE_ID = com.flightnudge.app`; `SHARE_BASE_URL = https:/$()/flightnudge.com/f/` |
+| `ios/Config/Shared.xcconfig` | `FLYTRACK_BUNDLE_ID = com.flightnudge.ios`; `SHARE_BASE_URL = https:/$()/flightnudge.com/f/` |
 | `ios/Config/Secrets.xcconfig.example` | same two values |
 | `ios/project.yml` | `bundleIdPrefix: com.flightnudge`; `CFBundleDisplayName` / `INFOPLIST_KEY_CFBundleDisplayName: FlightNudge` (lines 90, 99, 172, 206, 241, 283, 291, 331); usage descriptions 107 / 109 / 111; `BGTaskSchedulerPermittedIdentifiers` `com.flightnudge.app.gmail-check`; `CFBundleURLName: com.flightnudge.app`, `CFBundleURLSchemes: [flightnudge]`; App Groups: lines 148 + 150 (app: only `group.com.flightnudge.app`), 187 (share), 258 (widget), 303 (watch), 343 (complication), with comments 149 / 212 / 355 |
 | `ios/FlyTrack/Info.plist` | `CFBundleDisplayName`, `BGTaskSchedulerPermittedIdentifiers`, `CFBundleURLName`, `CFBundleURLSchemes`, 3 usage descriptions. Must match `project.yml` (XcodeGen writes the plist from it). |
@@ -345,8 +345,8 @@ links, "Follow my flights on HeyGate", "My HeyGate code is", forwarding addresse
    DEPLOYMENT.md.)
 9. **APNs topic.** `notify.ts` `IOS_BUNDLE_ID` is the APNs topic for alerts and `.push-type.liveactivity`. It must equal
    the new bundle id, or APNs answers `DeviceTokenNotForTopic`. Device tokens registered by an
-   `com.flightnudge.app` build stop working after the switch (new app install anyway).
-10. **New ids mean a new install.** `com.flightnudge.app` is a different app on both platforms: local data (Room
+   `app.heygate.flytrack` build stop working after the switch (new app install anyway).
+10. **New ids mean a new install.** `com.flightnudge.ios` (iOS) and `com.flightnudge.app` (Android) are different apps: local data (Room
     `flytrack.db`, DataStore, SwiftData cache, App Group contents) does not carry over, and the anonymous Supabase
     session in the old app's keychain/storage is not visible to the new one. **The owner's lifetime Pro lives on an
     anonymous user in the current install** (SPRINT_PLAN item 1): link Google (or Sign in with Apple) on the old
