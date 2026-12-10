@@ -21,8 +21,8 @@ coding agent. Read this whole brief before changing anything.
 ## Product decisions already made (do not re-open)
 
 - Name **FlightNudge**, by Panshul Bharadwaj. Website https://flightnudge.com (GitHub Pages
-  from `web/` on `main`; DNS on Cloudflare). Permanent ids: iOS bundle id and Android applicationId
-  `com.flightnudge.app`, App Group `group.com.flightnudge.app`, URL scheme `flightnudge://`. Internal
+  from `web/` on `main`; DNS on Cloudflare). Permanent ids: iOS bundle id `com.flightnudge.ios`, Android
+  applicationId `com.flightnudge.app`, App Group `group.com.flightnudge.app`, URL scheme `flightnudge://`. Internal
   code names stay `FlyTrack` / `app.flytrack` (not user-visible; do not rename).
 - **Global, English only.** No Hindi, no Hinglish, no "India-first" wording, no country setting.
 - Design: **Midnight & Pearl** palette, true dark mode, **system fonts only** (no serif, no italics), plain
@@ -83,7 +83,7 @@ coding agent. Read this whole brief before changing anything.
 1. **Help the owner verify on a real iPhone.** Nothing has been run on a device since the big UI changes.
    The owner builds `main` (after #30, that branch) in Xcode; fix whatever they report. To run it they need
    `ios/Config/Secrets.xcconfig` with `SUPABASE_URL`, `SUPABASE_ANON_KEY` (the publishable key from the
-   Supabase dashboard), `FLYTRACK_BUNDLE_ID = com.flightnudge.app` and `DEVELOPMENT_TEAM`.
+   Supabase dashboard), `FLYTRACK_BUNDLE_ID = com.flightnudge.ios` and `DEVELOPMENT_TEAM`.
    **Before switching the build to the paid Apple team**, follow `docs/RELEASE_RUNBOOK.md` section (g) so
    the owner's guest account (lifetime Pro, 6E 331) is not stranded.
 2. **Quota protection go-live (migration 43).** Ask the owner for the AeroDataBox plan figures on RapidAPI

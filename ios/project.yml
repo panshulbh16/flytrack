@@ -49,7 +49,7 @@ targets:
       - target: FlyTrack
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.flightnudge.app.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).UITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: FlyTrack
   FlyTrack:
@@ -343,7 +343,7 @@ schemes:
     run:
       config: Debug
       # Launch the app itself. Without this, Xcode can pick an extension (e.g. the Live Activity widget) and fail with
-      # "Failed to show Widget 'com.flightnudge.app.activity'".
+      # "Failed to show Widget 'com.flightnudge.ios.activity'".
       executable: FlyTrack
     test:
       config: Debug

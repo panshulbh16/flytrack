@@ -57,7 +57,7 @@ async function testKey() {
 async function config(): Promise<{ cfg: AppleConfig; publicKey: CryptoKey }> {
   const { pem, publicKey } = await testKey();
   return {
-    cfg: { teamId: "TEAM123456", keyId: "KEY1234567", privateKeyPem: pem, clientIds: ["com.flightnudge.app"] },
+    cfg: { teamId: "TEAM123456", keyId: "KEY1234567", privateKeyPem: pem, clientIds: ["com.flightnudge.ios"] },
     publicKey,
   };
 }
@@ -85,15 +85,19 @@ Deno.test("apple: config from env; null when any required secret is missing", ()
     teamId: "T",
     keyId: "K",
     privateKeyPem: "P",
-    clientIds: ["com.flightnudge.app"],
+    clientIds: ["com.flightnudge.ios", "app.heygate.flytrack"],
   });
   assertEquals(
     appleConfig(env({ ...full, APPLE_BUNDLE_ID: "com.example.app", APPLE_SERVICES_ID: "com.example.web" }))?.clientIds,
     [
       "com.example.app",
       "com.example.web",
+      "app.heygate.flytrack",
     ],
   );
+  assertEquals(appleConfig(env({ ...full, APPLE_BUNDLE_ID: "app.heygate.flytrack" }))?.clientIds, [
+    "app.heygate.flytrack",
+  ]);
   for (const k of Object.keys(full)) {
     const o: Record<string, string> = { ...full };
     delete o[k];
@@ -105,7 +109,7 @@ Deno.test("apple: config from env; null when any required secret is missing", ()
 
 Deno.test("apple: the client secret is an ES256 JWT with Apple's header and claims, verifiable with the public key", async () => {
   const { cfg, publicKey } = await config();
-  const jwt = await clientSecret(cfg, "com.flightnudge.app", 1_800_000_000);
+  const jwt = await clientSecret(cfg, "com.flightnudge.ios", 1_800_000_000);
   const [h, p, s] = jwt.split(".");
   assertEquals(JSON.parse(new TextDecoder().decode(unb64url(h))), { alg: "ES256", kid: "KEY1234567" });
   assertEquals(JSON.parse(new TextDecoder().decode(unb64url(p))), {
@@ -113,7 +117,7 @@ Deno.test("apple: the client secret is an ES256 JWT with Apple's header and clai
     iat: 1_800_000_000,
     exp: 1_800_000_300,
     aud: "https://appleid.apple.com",
-    sub: "com.flightnudge.app",
+    sub: "com.flightnudge.ios",
   });
   const sig = unb64url(s);
   assertEquals(sig.length, 64, "raw r‖s, not DER");
@@ -147,10 +151,10 @@ Deno.test("apple: the private key may come with escaped newlines (secret pasted 
 Deno.test("apple: exchangeCode posts the right form to /auth/token and returns the refresh token", async () => {
   const { cfg } = await config();
   const f = fakeFetch(200, { access_token: "a", refresh_token: REFRESH, id_token: "i" });
-  assertEquals(await exchangeCode(cfg, "com.flightnudge.app", CODE, f.fn), REFRESH);
+  assertEquals(await exchangeCode(cfg, "com.flightnudge.ios", CODE, f.fn), REFRESH);
   assertEquals(f.sent.length, 1);
   assertEquals(f.sent[0].url, APPLE_TOKEN_URL);
-  assertEquals(f.sent[0].form.get("client_id"), "com.flightnudge.app");
+  assertEquals(f.sent[0].form.get("client_id"), "com.flightnudge.ios");
   assertEquals(f.sent[0].form.get("code"), CODE);
   assertEquals(f.sent[0].form.get("grant_type"), "authorization_code");
   assertEquals(f.sent[0].form.get("client_secret")?.split(".").length, 3);
@@ -161,9 +165,9 @@ Deno.test("apple: exchangeCode posts the right form to /auth/token and returns t
 Deno.test("apple: revokeToken posts the right form to /auth/revoke; non-200 throws", async () => {
   const { cfg } = await config();
   const f = fakeFetch(200);
-  await revokeToken(cfg, "com.flightnudge.app", REFRESH, f.fn);
+  await revokeToken(cfg, "com.flightnudge.ios", REFRESH, f.fn);
   assertEquals(f.sent[0].url, APPLE_REVOKE_URL);
-  assertEquals(f.sent[0].form.get("client_id"), "com.flightnudge.app");
+  assertEquals(f.sent[0].form.get("client_id"), "com.flightnudge.ios");
   assertEquals(f.sent[0].form.get("token"), REFRESH);
   assertEquals(f.sent[0].form.get("token_type_hint"), "refresh_token");
   assert(f.sent[0].form.get("client_secret"));
@@ -247,7 +251,7 @@ Deno.test("apple-token: success stores an encrypted token when APPLE_TOKEN_KEY i
   assertEquals(t.sent[0].form.get("code"), CODE);
   assertEquals(t.stored.length, 1);
   const [uid, clientId, sealed] = t.stored[0];
-  assertEquals([uid, clientId], [USER_ID, "com.flightnudge.app"]);
+  assertEquals([uid, clientId], [USER_ID, "com.flightnudge.ios"]);
   assert(sealed.startsWith("v1:") && !sealed.includes(REFRESH), "encrypted");
   assertEquals(await cipher.open(sealed), REFRESH);
   assertClean(t.logs);
@@ -293,6 +297,27 @@ Deno.test("apple-token: Apple refuses → 502; store fails → 500; bad input / 
   assertEquals(c.sent.length, 0);
 });
 
+Deno.test("apple-token: a code of the pre-rename build (legacy client id) is exchanged, stored and revoked with that id", async () => {
+  const { cfg } = await config();
+  const sent: Sent[] = [];
+  const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+    const form = new URLSearchParams(String(init?.body ?? ""));
+    sent.push({ url: String(input), form });
+    const ok = form.get("client_id") === "app.heygate.flytrack";
+    const body = ok ? { refresh_token: REFRESH, id_token: idToken(SUB) } : { error: "invalid_grant" };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: ok ? 200 : 400 }));
+  }) as typeof fetch;
+  const t = await tokenDeps({
+    apple: { ...cfg, clientIds: ["com.flightnudge.ios", "app.heygate.flytrack"] },
+    fetch: fetchFn,
+  });
+  const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+  assertEquals([res.status, await res.json()], [200, { ok: true, stored: true }]);
+  assertEquals(sent.map((s) => s.form.get("client_id")), ["com.flightnudge.ios", "app.heygate.flytrack"]);
+  assertEquals(t.stored.map(([, clientId]) => clientId), ["app.heygate.flytrack"]);
+  assertClean(t.logs);
+});
+
 // ---------- revoker ----------
 
 Deno.test("appleRevoker: no row → nothing (notice only for an Apple user); not configured → row left, notice", async () => {
@@ -322,7 +347,7 @@ Deno.test("appleRevoker: no row → nothing (notice only for an Apple user); not
   await appleRevoker(base)({ id: USER_ID, providers: ["apple"] });
   assert(logs.some((l) => l.startsWith("delete-account: Apple identity without a stored token")));
 
-  const row = { clientId: "com.flightnudge.app", refreshToken: await base.cipher.seal(REFRESH) };
+  const row = { clientId: "com.flightnudge.ios", refreshToken: await base.cipher.seal(REFRESH) };
   await appleRevoker({ ...base, apple: null, load: () => Promise.resolve(row) })({ id: USER_ID, providers: ["apple"] });
   assert(
     logs.some((l) =>
@@ -344,7 +369,7 @@ Deno.test("appleRevoker: a stored token is revoked whatever the current provider
       apple: cfg,
       cipher,
       fetch: f.fn,
-      load: () => Promise.resolve({ clientId: "com.flightnudge.app", refreshToken: sealed }),
+      load: () => Promise.resolve({ clientId: "com.flightnudge.ios", refreshToken: sealed }),
       markRevoked: (u, t) => {
         marked.push([u, t]);
         return Promise.resolve();
@@ -366,7 +391,7 @@ Deno.test("appleRevoker: APPLE_TOKEN_KEY gone → unreadable v1 token is a handl
     apple: cfg,
     cipher: await tokenCipher(null),
     fetch: f.fn,
-    load: () => Promise.resolve({ clientId: "com.flightnudge.app", refreshToken: sealed }),
+    load: () => Promise.resolve({ clientId: "com.flightnudge.ios", refreshToken: sealed }),
     markRevoked: (_u: string, t: string) => {
       marked.push(t);
       return Promise.resolve();
@@ -380,7 +405,7 @@ Deno.test("appleRevoker: APPLE_TOKEN_KEY gone → unreadable v1 token is a handl
   // a row stored in plain text before the key was required: revoked as it is, with or without the key
   for (const cipher of [await tokenCipher(null), await tokenCipher(parseTokenKey(KEY_HEX))]) {
     const g = fakeFetch(200);
-    const load = () => Promise.resolve({ clientId: "com.flightnudge.app", refreshToken: "plain-r" });
+    const load = () => Promise.resolve({ clientId: "com.flightnudge.ios", refreshToken: "plain-r" });
     await appleRevoker({ ...deps, cipher, fetch: g.fn, load })({ id: USER_ID });
     assertEquals(g.sent.map((x) => x.form.get("token")), ["plain-r"]);
   }
@@ -392,7 +417,7 @@ Deno.test("appleRevoker: APPLE_TOKEN_KEY gone → unreadable v1 token is a handl
 
 function idToken(sub: string): string {
   const enc = (v: unknown) => btoa(JSON.stringify(v)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${enc({ alg: "RS256" })}.${enc({ sub, aud: "com.flightnudge.app" })}.sig`;
+  return `${enc({ alg: "RS256" })}.${enc({ sub, aud: "com.flightnudge.ios" })}.sig`;
 }
 
 Deno.test("apple: idTokenSubject and appleSubjectsOf", () => {
@@ -501,7 +526,7 @@ async function queued(id: number, attempts = 0, ageMs = 3600_000, token?: string
   return {
     id,
     userRef: REF,
-    clientId: "com.flightnudge.app",
+    clientId: "com.flightnudge.ios",
     refreshToken: token ?? await (await tokenCipher(parseTokenKey(KEY_HEX))).seal(REFRESH),
     attempts,
     createdAt: new Date(NOW.getTime() - ageMs),

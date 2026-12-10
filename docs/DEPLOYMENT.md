@@ -199,10 +199,10 @@ supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-
 | Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (always encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Sign in with Apple key is missing, 503 `token_key_missing` while `APPLE_TOKEN_KEY` is missing (nothing stored: the key is required), 409 `apple_unverified` when the account's Apple ID is unknown or Apple returns none, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
 | Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account. When it cannot (secrets missing, Apple down), the auth delete's cascade queues the token in `apple_revocations` and the deletion carries on. |
 | Function `apple-revoke-retry` | `verify_jwt = false`, protected by `x-cron-secret` (= `CRON_SECRET`). Retries the queued revocations with a backoff; gives up (logged) after 8 failed attempts or 30 days. A missing Sign in with Apple key or `APPLE_TOKEN_KEY` is not counted as an attempt. |
-| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.flightnudge.app`; `[functions.merge-guest]`, `[functions.apple-token]`, `[functions.apple-revoke-retry]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
+| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client ids `com.flightnudge.ios,app.heygate.flytrack` (the old id only while the pre-rename build is installed); `[functions.merge-guest]`, `[functions.apple-token]`, `[functions.apple-revoke-retry]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
 
 New function secrets (names only): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8`
-contents), `APPLE_BUNDLE_ID` (optional, default `com.flightnudge.app`), `APPLE_SERVICES_ID` (optional, web only),
+contents), `APPLE_BUNDLE_ID` (optional, default `com.flightnudge.ios`), `APPLE_SERVICES_ID` (optional, web only),
 `APPLE_TOKEN_KEY` (required; `openssl rand -hex 32`, set once, never changed; also read by `apple-revoke-retry`).
 
 Support: to merge two accounts by hand (for example the owner's signing-team switch), run

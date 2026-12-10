@@ -1,6 +1,6 @@
 # FlightNudge for iOS
 
-FlightNudge (renamed from HeyGate / FlyTrack on 2026-12-01; bundle id `com.flightnudge.app`, URL scheme `flightnudge://`, web `https://flightnudge.com`). This is the iOS app; the Xcode project, targets and Swift modules keep their internal `FlyTrack` names. Behaviour matches the Android app in `android/ARCHITECTURE.md`: anonymous sign-in, Google linking, add-flight, the flight list and detail, settings, ticket import, and a push tap that opens the flight.
+FlightNudge (renamed from HeyGate / FlyTrack on 2026-12-01; bundle id `com.flightnudge.ios`, URL scheme `flightnudge://`, web `https://flightnudge.com`). This is the iOS app; the Xcode project, targets and Swift modules keep their internal `FlyTrack` names. Behaviour matches the Android app in `android/ARCHITECTURE.md`: anonymous sign-in, Google linking, add-flight, the flight list and detail, settings, ticket import, and a push tap that opens the flight.
 
 The Mac this was written for is macOS 27.2.1 with Xcode 27.2 (build 27B52). That Xcode has the iOS 27 SDK and simulator runtimes 26.5 and 27.2. There is no Xcode on the Linux machine that produced this tree, so the app target was not compiled here. `ios/FlyTrackCore` was.
 
@@ -294,7 +294,7 @@ Before the first archive, on the `FlyTrack` app target in Signing & Capabilities
 ## TestFlight checklist
 
 1. Apple Developer Program membership, and the Team ID copied into `Secrets.xcconfig`.
-2. A bundle id (the placeholder is `com.flightnudge.app`) registered, and an App Store Connect app record with that id.
+2. A bundle id (the placeholder is `com.flightnudge.ios`) registered, and an App Store Connect app record with that id.
 3. Automatic signing. The project uses `CODE_SIGN_STYLE = Automatic`. Replace `TEAMID` before building.
 4. An APNs Auth Key (`.p8`) created in the Apple developer account and uploaded to Firebase Cloud Messaging for the same Firebase project as Android. Do not commit the key.
 5. `GoogleService-Info.plist` downloaded for the iOS app in that Firebase project and added to the `FlyTrack` app target. It is gitignored.

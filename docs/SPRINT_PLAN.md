@@ -283,7 +283,7 @@ I checked the draft against the repo (read only) and the four audits. These are 
 
 | # | Decision | Recommended |
 |---|---|---|
-| 1 | Brand and ids (permanent after the first upload) | **Decided 2026-12-01: FlightNudge** (store name "FlightNudge: Flight Tracker", Hindi एयरबॉर्न). iOS `com.flightnudge.app`, Android `com.flightnudge.app` (`:app` and `:wear`), App Group `group.com.flightnudge.app` (legacy `group.app.flytrack` dropped), URL scheme `flightnudge://`, domain `flightnudge.com`. See `docs/REBRAND_FLIGHTNUDGE.md`. |
+| 1 | Brand and ids (permanent after the first upload) | **Decided 2026-12-01: FlightNudge** (store name "FlightNudge: Flight Tracker", Hindi एयरबॉर्न). iOS `com.flightnudge.ios` (Apple reports `com.flightnudge.app` unavailable), Android `com.flightnudge.app` (`:app` and `:wear`), App Group `group.com.flightnudge.app` (legacy `group.app.flytrack` dropped), URL scheme `flightnudge://`, domain `flightnudge.com`. See `docs/REBRAND_FLIGHTNUDGE.md`. |
 | 2 | Free polling cadence | Lite for free flights (about 20 to 25 calls) and full for Pro and trial |
 | 3 | Free limits | 20 active flights. Trial only for signed-in users. |
 | 4 | Login | iOS: Apple in v1 (Google optional later). Android: Google. Anonymous start with a prompt to link. |
