@@ -1,6 +1,6 @@
-# Airbourne UI pass: "user friendly" (binding)
+# FlightNudge UI pass: "user friendly" (binding)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: binding for the two parallel builders (iOS, Android). Branch `feat/ui-lively`, on top of the Midnight & Pearl pass (`docs/UI_LIVELY_SPEC.md`).
 Where the two documents disagree, **this one wins**. Typography in `UI_LIVELY_SPEC.md` 2.2 has been rewritten to match section 1 below.
@@ -346,7 +346,7 @@ Every remaining Hindi "प्लेन" (12 Android strings) becomes "विम�
 | `flights_message_archived` | — | Flight archived | फ़्लाइट आर्काइव हो गई | Flight hidden from your list | फ़्लाइट आपकी सूची से छिप गई |
 | `flights_detail_archived` | `"This flight is archived. It's hidden from your list and its alerts are off."` | (same) | यह फ़्लाइट आर्काइव है… | This flight is hidden from your list, and its alerts are off. | यह फ़्लाइट आपकी सूची से छिपी है, और इसके अलर्ट बंद हैं। |
 | `flights_action_restore` | — | Restore flight | फ़्लाइट वापस लाएँ | Show in my list again | सूची में फिर दिखाएँ |
-| `airporthealth_source` | (equivalent) | …Delays: flights Airbourne follows. | …फ़ॉलो करता है। | …Delays: flights Airbourne tracks. | …एयरबॉर्न जिन फ़्लाइट्स को ट्रैक करता है। |
+| `airporthealth_source` | (equivalent) | …Delays: flights FlightNudge follows. | …फ़ॉलो करता है। | …Delays: flights FlightNudge tracks. | …एयरबॉर्न जिन फ़्लाइट्स को ट्रैक करता है। |
 | `addflight_results_headline_legs` (plural) | `"One flight number can cover several hops. Track the one you're on."` | This flight has %1$d leg(s). Pick %2$s. / …several hops… | …हिस्सा/हिस्से… / …पड़ाव… | This flight number has %1$d part(s). Pick %2$s. / One flight number can have several parts. Track the one you're on. | इस फ़्लाइट नंबर के %1$d हिस्से हैं। %2$s चुनें। / एक फ़्लाइट नंबर के कई हिस्से हो सकते हैं। जिसमें आप हैं, उसे ट्रैक करें। |
 | `calendarimport_leg_of` | `"Leg %lld of %lld"` | Leg %1$d of %2$d from one calendar event / Leg %lld of %lld | …पड़ाव… / …फ़्लाइट | Part %1$d of %2$d from one calendar event / Part %lld of %lld | एक कैलेंडर इवेंट के %2$d में से हिस्सा %1$d / %2$lld में से हिस्सा %1$lld |
 | `calendarimport_issue_stated_times` | (equivalent) | …times for this leg… | …इस पड़ाव… | …times for this part… | …इस हिस्से… |
@@ -362,7 +362,7 @@ Every remaining Hindi "प्लेन" (12 Android strings) becomes "विम�
 | `tripit_never_synced` | `"First sync running…"` | First sync in progress… | पहला सिंक चल रहा है… | Getting your trips for the first time… | पहली बार आपकी ट्रिप्स ला रहे हैं… |
 | — | `"Syncing…"` | Syncing… | सिंक हो रहा है… | Updating… | अपडेट हो रहा है… |
 | `tripit_revoked_message`, `tripit_msg_revoked` | `"TripIt access was removed. Connect again to keep your trips in sync."` | …keep your trips in sync. / Connect again to sync. | …सिंक… | TripIt access was turned off. Connect again to keep getting your trips. | TripIt की अनुमति बंद कर दी गई। अपनी ट्रिप्स मिलती रहें, इसके लिए फिर से कनेक्ट करें। |
-| `tripit_pro_note` | `"TripIt sync is part of Pro. You can still disconnect TripIt."` | TripIt sync is part of Airbourne Pro. | TripIt सिंक… | Getting trips from TripIt is part of Airbourne Pro. | TripIt से ट्रिप्स लाना एयरबॉर्न Pro का हिस्सा है। |
+| `tripit_pro_note` | `"TripIt sync is part of Pro. You can still disconnect TripIt."` | TripIt sync is part of FlightNudge Pro. | TripIt सिंक… | Getting trips from TripIt is part of FlightNudge Pro. | TripIt से ट्रिप्स लाना एयरबॉर्न Pro का हिस्सा है। |
 | `tripit_msg_cooldown_generic`, `tripit_msg_cooldown` | `"You just synced. Try again in %lld seconds."` | You just synced… | आपने अभी सिंक किया है… | You just updated. Try again in a minute / in %1$d second(s). | आपने अभी अपडेट किया है। एक मिनट / %1$d सेकंड बाद फिर से कोशिश करें। |
 | — | `"TripIt sync is coming soon."` | (same) | TripIt सिंक जल्द आ रहा है। | TripIt is coming soon. | TripIt जल्द आ रहा है। |
 | `calendar_message_not_configured` | (equivalent) | The calendar feed isn't available yet. | कैलेंडर फ़ीड अभी उपलब्ध नहीं है। | The calendar link isn't available yet. Try again later. | कैलेंडर लिंक अभी उपलब्ध नहीं है। बाद में फिर से कोशिश करें। |
@@ -379,7 +379,7 @@ Every remaining Hindi "प्लेन" (12 Android strings) becomes "विम�
 | — | `"Notifications are provisional."` | (same) | … | Alerts arrive quietly. Turn on full alerts in Settings so you hear gate changes. | अलर्ट चुपचाप आते हैं। गेट बदलने की आवाज़ सुनने के लिए सेटिंग्स में पूरे अलर्ट चालू करें। |
 | — | `"Checking push…"`, `"Push is configured."` | (same) | पुश … | Checking alerts… / Alerts can reach this phone. | अलर्ट जाँच रहे हैं… / इस फ़ोन पर अलर्ट आ सकते हैं। |
 | `settings_health_permission` | — | Permission | अनुमति | Notifications allowed | नोटिफ़िकेशन की अनुमति |
-| `settings_health_battery` | — | Battery optimisation | बैटरी ऑप्टिमाइज़ेशन | Battery saver for Airbourne | एयरबॉर्न के लिए बैटरी सेवर |
+| `settings_health_battery` | — | Battery optimisation | बैटरी ऑप्टिमाइज़ेशन | Battery saver for FlightNudge | एयरबॉर्न के लिए बैटरी सेवर |
 | `settings_health_battery_restricted` | — | Restricted — alerts may arrive late | रोक लगी है — अलर्ट देर से आ सकते हैं | On — alerts may arrive late. Tap to turn it off. | चालू — अलर्ट देर से आ सकते हैं। बंद करने के लिए टैप करें। |
 | `settings_health_battery_ok` | — | Unrestricted | कोई रोक नहीं | Off — alerts arrive on time | बंद — अलर्ट समय पर आते हैं |
 | `settings_health_missing` | — | Not created yet | अभी बना नहीं | Not set up yet. Open the app once more. | अभी सेट नहीं हुआ। ऐप एक बार फिर खोलें। |
@@ -525,7 +525,7 @@ Three swipeable cards, full screen on the paper background. Each card has an ico
 
 | # | Icon iOS / Android | Title EN | Title HI | Body EN | Body HI |
 |---|---|---|---|---|---|
-| 1 | `airplane` / `ic_plane` | Add a flight | फ़्लाइट जोड़ें | Type your flight number and date. Airbourne keeps an eye on it for you. | अपना फ़्लाइट नंबर और तारीख डालें। एयरबॉर्न आपके लिए उस पर नज़र रखेगा। |
+| 1 | `airplane` / `ic_plane` | Add a flight | फ़्लाइट जोड़ें | Type your flight number and date. FlightNudge keeps an eye on it for you. | अपना फ़्लाइट नंबर और तारीख डालें। एयरबॉर्न आपके लिए उस पर नज़र रखेगा। |
 | 2 | `bell.badge` / `ic_bell` | Get alerts — gate, delay, belt | अलर्ट पाएँ — गेट, देरी, बेल्ट | We tell you when your gate changes, when your flight is late, and which belt your bags come on. | गेट बदलने पर, फ़्लाइट लेट होने पर, और आपका सामान किस बेल्ट पर आएगा, हम आपको बताएँगे। |
 | 3 | `calendar` / `ic_calendar` | Find my flights from your calendar | अपने कैलेंडर से फ़्लाइट्स ढूँढें | Already booked? We can find your flights in your calendar. Your calendar stays on your phone. | पहले से बुक है? हम आपके कैलेंडर में आपकी फ़्लाइट्स ढूँढ सकते हैं। आपका कैलेंडर आपके फ़ोन पर ही रहता है। |
 
@@ -540,7 +540,7 @@ Controls:
 | Android key (new `values/strings_tour.xml` + `values-hi/strings_tour.xml`) | iOS key (`ios/FlyTrack/Localizable.xcstrings`) | EN | HI |
 |---|---|---|---|
 | `tour_add_title` | `"Add a flight"` | Add a flight | फ़्लाइट जोड़ें |
-| `tour_add_body` | `"Type your flight number and date. Airbourne keeps an eye on it for you."` | (as 7.1) | (as 7.1) |
+| `tour_add_body` | `"Type your flight number and date. FlightNudge keeps an eye on it for you."` | (as 7.1) | (as 7.1) |
 | `tour_alerts_title` | `"Get alerts — gate, delay, belt"` | Get alerts — gate, delay, belt | अलर्ट पाएँ — गेट, देरी, बेल्ट |
 | `tour_alerts_body` | `"We tell you when your gate changes, when your flight is late, and which belt your bags come on."` | (as 7.1) | (as 7.1) |
 | `tour_calendar_title` | `"Find my flights from your calendar"` | Find my flights from your calendar | अपने कैलेंडर से फ़्लाइट्स ढूँढें |
@@ -592,16 +592,16 @@ Each row below gets a footnote (iOS `Text(...).font(.footnote).foregroundStyle(m
 | Row (both) | Android key (new) | iOS key (new) | EN | HI |
 |---|---|---|---|---|
 | Alerts for new flights (section) | reuse `settings_alerts_message` | `"New flights start with these alerts. You can change them for one flight on its page."` | (same; Android updated to match) | नई फ़्लाइट्स इन अलर्ट के साथ शुरू होती हैं। किसी एक फ़्लाइट के अलर्ट उसके पेज पर बदल सकते हैं। |
-| Notifications allowed | `settings_health_permission_message` | — (iOS `healthText` already explains) | Without this, Airbourne can't send you any alert. | इसके बिना एयरबॉर्न आपको कोई अलर्ट नहीं भेज सकता। |
+| Notifications allowed | `settings_health_permission_message` | — (iOS `healthText` already explains) | Without this, FlightNudge can't send you any alert. | इसके बिना एयरबॉर्न आपको कोई अलर्ट नहीं भेज सकता। |
 | Gate, delay and cancellation (channel) | `settings_health_channel_critical_message` | — | Urgent alerts. Keep these on, with sound. | ज़रूरी अलर्ट। इन्हें आवाज़ के साथ चालू रखें। |
 | Flight updates (channel) | `settings_health_channel_updates_message` | — | Take-off, landing and the first gate. | टेक-ऑफ़, लैंडिंग और पहला गेट। |
-| Battery saver for Airbourne | `settings_health_battery_message` | — | If it's on, your phone may delay alerts. | चालू होने पर फ़ोन अलर्ट देर से दे सकता है। |
+| Battery saver for FlightNudge | `settings_health_battery_message` | — | If it's on, your phone may delay alerts. | चालू होने पर फ़ोन अलर्ट देर से दे सकता है। |
 | Time-Sensitive (iOS) | — | `"Lets gate changes reach you even in Focus or Do Not Disturb."` | (same) | फ़ोकस या डू नॉट डिस्टर्ब में भी गेट बदलने का अलर्ट आप तक पहुँचेगा। |
 | Send a test alert | `settings_test_alert_message` (only if the row exists on Android) | `"Sends one alert to this phone so you can check sound and banners."` | (same) | इस फ़ोन पर एक अलर्ट भेजता है, ताकि आप आवाज़ और बैनर जाँच सकें। |
 | Read tickets online | reuse `settings_cloud_message` (3.4) | (iOS footnote with the same text) | | |
 | Appearance | `settings_appearance_message` | `"Light, dark, or follow your phone."` | Light, dark, or follow your phone. | हल्का, गहरा, या फ़ोन के हिसाब से। |
 | Passport (Settings row) | `settings_passport_message` | `"Your flights, countries and distance flown."` | (same) | आपकी फ़्लाइट्स, देश और तय की गई दूरी। |
-| Account (guest) | reuse `settings_account_anonymous` | `"You're using Airbourne as a guest. Link Google to keep your flights if you change phones."` | (Android text, "without an account" → "as a guest") | आप एयरबॉर्न मेहमान के रूप में इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी फ़्लाइट्स रखने के लिए Google जोड़ें। |
+| Account (guest) | reuse `settings_account_anonymous` | `"You're using FlightNudge as a guest. Link Google to keep your flights if you change phones."` | (Android text, "without an account" → "as a guest") | आप एयरबॉर्न मेहमान के रूप में इस्तेमाल कर रहे हैं। फ़ोन बदलने पर भी फ़्लाइट्स रखने के लिए Google जोड़ें। |
 
 ### 8.2 VoiceOver / TalkBack labels in plain words
 

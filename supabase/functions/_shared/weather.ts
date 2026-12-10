@@ -1,9 +1,9 @@
 // Airport weather (docs/P2_CONTRACTS.md section 1): aviationweather.gov METAR JSON → airport_weather rows.
 // Pure parsing/normalising plus the refresh step behind the refresh-airport-weather Edge Function.
-// The source is US public data (no key). Requests carry only ICAO codes and the User-Agent Airbourne/1.0.
+// The source is US public data (no key). Requests carry only ICAO codes and the User-Agent FlightNudge/1.0.
 
 export const METAR_URL = "https://aviationweather.gov/api/data/metar";
-export const USER_AGENT = "Airbourne/1.0";
+export const USER_AGENT = "FlightNudge/1.0";
 /** At most this many ICAO codes per request (contract). */
 export const BATCH_SIZE = 30;
 /** Contract value for "10 km or more" (CAVOK, 9999, 10SM, P6SM, "10+"). */

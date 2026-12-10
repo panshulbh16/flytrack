@@ -54,11 +54,11 @@
         <item quantity="other">%1$d flights</item>
     </plurals>
     <string name="airtime_pro_title">See your full Air Time</string>
-    <string name="airtime_pro_body">The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers.</string>
+    <string name="airtime_pro_body">The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers.</string>
     <string name="airtime_log_title">Flight log</string>
     <string name="airtime_log_see_all">See all</string>
     <!-- %1$s flights, %2$s kilometres, both already grouped. -->
-    <string name="airtime_share_text">My Air Time on Airbourne: %1$s flights, %2$s km.</string>
+    <string name="airtime_share_text">My Air Time on FlightNudge: %1$s flights, %2$s km.</string>
     <string name="airtime_card_in_the_air">in the air</string>
 
     <!-- Flight log -->
@@ -94,7 +94,7 @@
     <string name="routemap_countries_a11y">Countries: %1$s</string>
     <string name="routemap_more">+%1$d</string>
     <!-- %1$s is a month and year, e.g. "March 2025". -->
-    <string name="routemap_since">Flying with Airbourne since %1$s</string>
+    <string name="routemap_since">Flying with FlightNudge since %1$s</string>
     <string name="routemap_map_a11y">Map of your routes: %1$d routes between %2$d airports</string>
     <string name="routemap_capped">Showing your %1$d most-flown routes</string>
     <string name="routemap_empty">Routes show up here after your first flight.</string>
@@ -126,5 +126,5 @@
     <string name="delayreport_card_lost">%1$s lost to delays</string>
     <!-- duration, flight: "Longest delay: 1 h 12 min · AI 174" -->
     <string name="delayreport_card_worst">Longest delay: %1$s · %2$s</string>
-    <string name="delayreport_share_text">My delay report on Airbourne: %1$d%% of my flights arrived late, %2$s lost.</string>
+    <string name="delayreport_share_text">My delay report on FlightNudge: %1$d%% of my flights arrived late, %2$s lost.</string>
 </resources>

@@ -87,7 +87,7 @@ class MainViewModelTest {
     fun `family invite waits for navigation and delivers the next link while running`() = runTest {
         val vm = viewModel()
         fun open(code: String) = vm.onIntent(
-            IncomingIntent(action = "android.intent.action.VIEW", data = "airbourne://friend?code=$code"),
+            IncomingIntent(action = "android.intent.action.VIEW", data = "flightnudge://friend?code=$code"),
         )
         open("ABCD-2345")
         vm.destinations.test {

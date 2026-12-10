@@ -13,7 +13,7 @@
     <string name="tripit_sync_now">Update now</string>
     <string name="tripit_disconnect">Disconnect</string>
     <string name="tripit_status_unknown">Couldn\'t check your TripIt connection.</string>
-    <string name="tripit_pro_note">Getting trips from TripIt is part of Airbourne Pro.</string>
+    <string name="tripit_pro_note">Getting trips from TripIt is part of FlightNudge Pro.</string>
     <string name="tripit_no_browser">No browser found to open TripIt.</string>
 
     <string name="tripit_msg_connected">TripIt is connected. Your trips are being added.</string>

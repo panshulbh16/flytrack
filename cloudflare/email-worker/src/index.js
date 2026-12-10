@@ -1,4 +1,4 @@
-// Airbourne email worker: receives mail for trips+<token>@in.airbourne.voylark.com through Cloudflare Email
+// FlightNudge email worker: receives mail for trips+<token>@in.flightnudge.com through Cloudflare Email
 // Routing and POSTs it, signed, to the inbound-email Edge Function. See README.md and
 // docs/LAUNCH_CORE_SPEC.md C.3 / C.4. All logic is in lib.js; this file only wires the runtime in.
 import PostalMime from "postal-mime";

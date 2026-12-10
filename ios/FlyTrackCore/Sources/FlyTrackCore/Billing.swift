@@ -12,10 +12,10 @@ public enum BillingContract {
     public static let packageAnnual = "$rc_annual"
     public static let packageMonthly = "$rc_monthly"
     public static let packageTripPass = "trip_pass"
-    public static let productAnnual = "airbourne_pro_yearly"
-    public static let productMonthly = "airbourne_pro_monthly"
+    public static let productAnnual = "flightnudge_pro_yearly"
+    public static let productMonthly = "flightnudge_pro_monthly"
     /// Consumable. Each purchase grants Pro for `tripPassDays` from its purchase date.
-    public static let productTripPass = "airbourne_trip_pass"
+    public static let productTripPass = "flightnudge_trip_pass"
     public static let tripPassDays = 7
     public static let tripPassDuration: TimeInterval = TimeInterval(tripPassDays) * 24 * 3600
     /// Edge Function the app calls after a purchase or restore (user JWT, POST).
@@ -161,7 +161,7 @@ public enum EntitlementRules {
     }
 
     /// End of the latest trip pass, or nil when none is running. Same rule as the backend: the latest
-    /// `airbourne_trip_pass` purchase + 7 days.
+    /// `flightnudge_trip_pass` purchase + 7 days.
     public static func tripPassUntil(_ purchases: [StorePurchase], now: Date) -> Date? {
         guard let latest = purchases.filter({ isTripPass($0.productId) }).map(\.purchasedAt).max() else { return nil }
         let until = latest.addingTimeInterval(BillingContract.tripPassDuration)

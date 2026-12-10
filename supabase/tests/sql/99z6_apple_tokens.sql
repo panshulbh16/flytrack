@@ -6,7 +6,7 @@ set client_min_messages = warning;
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000047a1', false)
 on conflict (id) do nothing;
 insert into public.apple_credentials (user_id, client_id, refresh_token)
-values ('00000000-0000-0000-0000-0000000047a1', 'com.voylark.airbourne', 'v1:AAAAz6');
+values ('00000000-0000-0000-0000-0000000047a1', 'com.flightnudge.app', 'v1:AAAAz6');
 
 create function public.test_z6_denied(p_sql text) returns boolean language plpgsql as $$
 begin

@@ -5,7 +5,7 @@
   strings_settings.xml. Prefix feature string names with the feature (flights_…, addflight_…).
 -->
 <resources>
-    <string name="app_name">Airbourne</string>
+    <string name="app_name">FlightNudge</string>
 
     <!-- Common actions -->
     <string name="action_back">Back</string>

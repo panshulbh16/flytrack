@@ -520,7 +520,7 @@ final class SaveAccountWordingTests: XCTestCase {
             "Saving your account…", "Account saved. Your flights stay with you.", "No account was found on this phone.",
             "Signing in isn't set up in this build.", "You're offline. Connect and try again.",
             "Couldn't save your account. Please try again.",
-            "That account is already saved on Airbourne. Sign out first to switch to it.",
+            "That account is already saved on FlightNudge. Sign out first to switch to it.",
             "Bring your flights over?",
             "You signed in to your saved account. This phone also has flights from when you were a guest. Add them to your account?",
             "Flights from this phone: %lld", "Bring them over", "Bringing your flights over…",
@@ -536,7 +536,7 @@ final class SaveAccountWordingTests: XCTestCase {
             XCTAssertNotNil(strings[key], key)
         }
         // The old Google-only linking words are gone (replaced by the save flow).
-        for key in ["Link Google account", "Sign in to that Google account", "That Google account already belongs to another Airbourne user."] {
+        for key in ["Link Google account", "Sign in to that Google account", "That Google account already belongs to another FlightNudge user."] {
             XCTAssertNil(strings[key], key)
         }
     }

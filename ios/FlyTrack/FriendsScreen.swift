@@ -13,7 +13,7 @@ func friendDisplayName(_ name: String?) -> String {
 /// The text sent with an invite: the code in its readable form and a link that opens the accept screen.
 func inviteMessage(code: String) -> String {
     let readable = formatInviteCode(code)
-    return String(localized: "Follow my flights on Airbourne. Open Family flights, tap Enter invite code, and use \(readable)") + "\n" + inviteLink(code: code)
+    return String(localized: "Follow my flights on FlightNudge. Open Family flights, tap Enter invite code, and use \(readable)") + "\n" + inviteLink(code: code)
 }
 
 struct FriendsScreen: View {

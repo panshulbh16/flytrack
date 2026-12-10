@@ -1,15 +1,15 @@
-# Airbourne email worker
+# FlightNudge email worker
 
 A Cloudflare Email Worker that receives booking emails forwarded to
-`trips+<token>@in.airbourne.voylark.com` and passes them, signed, to the Supabase Edge Function
+`trips+<token>@in.flightnudge.com` and passes them, signed, to the Supabase Edge Function
 `inbound-email`. Contract: `docs/LAUNCH_CORE_SPEC.md`, sections C.2 to C.4.
 
 ```
-Gmail / Mail app ──forward──▶ Cloudflare Email Routing (in.airbourne.voylark.com, catch-all)
+Gmail / Mail app ──forward──▶ Cloudflare Email Routing (in.flightnudge.com, catch-all)
                                    │
                                    ▼
-                     Worker "airbourne-email" (this folder)
-                       1. recipient must be trips+<token>@in.airbourne.voylark.com, else reject
+                     Worker "flightnudge-email" (this folder)
+                       1. recipient must be trips+<token>@in.flightnudge.com, else reject
                        2. over 5 MB → reject with a friendly reason
                        3. bounces (empty sender, mailer-daemon, postmaster) → dropped silently
                        4. parse with postal-mime, cap text / HTML / PDFs
@@ -27,7 +27,7 @@ record the envelope sender and recipient) is switched off in `wrangler.toml` (`i
 
 | File | What it is |
 |---|---|
-| `wrangler.toml` | Worker name `airbourne-email`, the three plain variables |
+| `wrangler.toml` | Worker name `flightnudge-email`, the three plain variables |
 | `src/index.js` | The `email()` handler; wires postal-mime and `fetch` into `handleEmail` |
 | `src/lib.js` | Everything else, pure and tested: recipient check, caps, payload, signature, retries |
 | `test/*.test.js` | Node's built-in test runner, no network |
@@ -36,7 +36,7 @@ record the envelope sender and recipient) is switched off in `wrangler.toml` (`i
 
 | Name | Kind | Value |
 |---|---|---|
-| `INBOUND_DOMAIN` | variable (`wrangler.toml`) | `in.airbourne.voylark.com` |
+| `INBOUND_DOMAIN` | variable (`wrangler.toml`) | `in.flightnudge.com` |
 | `INBOUND_URL` | variable (`wrangler.toml`) | `https://<project-ref>.supabase.co/functions/v1/inbound-email`; replace `<project-ref>` |
 | `MAX_RAW_BYTES` | variable (`wrangler.toml`) | `5242880` (5 MiB) |
 | `INBOUND_EMAIL_SECRET` | **secret** (`wrangler secret put`) | the same value as the Supabase secret of the same name |
@@ -57,7 +57,7 @@ Node 22.12 or newer. CI runs the same two commands (`.github/workflows/backend-t
 
 ## Deploy (owner, once)
 
-You need the Cloudflare account that holds `voylark.com` (Workers Paid is already active) and the Supabase
+You need the Cloudflare account that holds `flightnudge.com` (Workers Paid is already active) and the Supabase
 project.
 
 1. **Choose the shared secret.** One long random value, used in both places:
@@ -91,47 +91,47 @@ project.
    `wrangler deploy --dry-run --outdir dist` (`npm run dry-run`) builds without uploading, if you want to
    check first.
 
-5. **Turn on Email Routing for the subdomain only.** Cloudflare dashboard → `voylark.com` → **Email** →
+5. **Turn on Email Routing for the subdomain only.** Cloudflare dashboard → `flightnudge.com` → **Email** →
    **Email Routing**.
    - If Email Routing has never been enabled on the zone, the wizard offers to add MX records for
-     `voylark.com` itself. **Do not accept that** if `hello@voylark.com` is hosted somewhere else: it would
+     `flightnudge.com` itself. **Do not accept that** if `hello@flightnudge.com` is hosted somewhere else: it would
      move that mailbox. Skip/cancel the wizard and go to **Settings**.
-   - **Settings → Subdomains → Add subdomain**: `in.airbourne` (so the full name is
-     `in.airbourne.voylark.com`). Let Cloudflare add **its** records for that name only. They should be:
+   - **Settings → Subdomains → Add subdomain**: `in` (so the full name is
+     `in.flightnudge.com`). Let Cloudflare add **its** records for that name only. They should be:
 
      | Type | Name | Content | Priority | Proxy |
      |---|---|---|---|---|
-     | MX | `in.airbourne` | `route1.mx.cloudflare.net` | as proposed | DNS only |
-     | MX | `in.airbourne` | `route2.mx.cloudflare.net` | as proposed | DNS only |
-     | MX | `in.airbourne` | `route3.mx.cloudflare.net` | as proposed | DNS only |
-     | TXT | `in.airbourne` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | | |
+     | MX | `in` | `route1.mx.cloudflare.net` | as proposed | DNS only |
+     | MX | `in` | `route2.mx.cloudflare.net` | as proposed | DNS only |
+     | MX | `in` | `route3.mx.cloudflare.net` | as proposed | DNS only |
+     | TXT | `in` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | | |
 
      Use exactly what the dashboard proposes if it differs from this table.
-   - **Do not change the MX records of `voylark.com` itself.** Afterwards, check them under DNS → Records:
+   - **Do not change the MX records of `flightnudge.com` itself.** Afterwards, check them under DNS → Records:
      they must be the same as before.
 
 6. **Route the subdomain to the worker.** First write down what **Routing rules → Catch-all address** does
    today (action and destination). Then:
    - **If the catch-all is disabled, or already drops / rejects mail:** Catch-all address → Edit → Action
-     **Send to a Worker** → Destination `airbourne-email` → Save, and make sure it is **enabled**.
-   - **If the catch-all forwards mail somewhere today (for example every `*@voylark.com` to your own
+     **Send to a Worker** → Destination `flightnudge-email` → Save, and make sure it is **enabled**.
+   - **If the catch-all forwards mail somewhere today (for example every `*@flightnudge.com` to your own
      inbox): do not repoint it.** The catch-all covers the whole zone, and the worker refuses every address
-     that is not `trips+<token>@in.airbourne.voylark.com` with "Unknown address", so that mail would start
+     that is not `trips+<token>@in.flightnudge.com` with "Unknown address", so that mail would start
      bouncing. Instead, if Email Routing → **Settings** offers **Subaddressing**, turn it on and add a
-     **custom address** `trips@in.airbourne.voylark.com` → **Send to a Worker** → `airbourne-email`
+     **custom address** `trips@in.flightnudge.com` → **Send to a Worker** → `flightnudge-email`
      (with subaddressing on, `trips+<token>@…` matches that rule). If subaddressing is not offered, stop and
      decide first: moving the catch-all to the worker ends the old catch-all forwarding.
    - Keep existing custom address rules (for example `hello@`) as they are; specific rules win over the
      catch-all.
 
 7. **Check.**
-   - `dig MX in.airbourne.voylark.com +short` shows the three `route*.mx.cloudflare.net` hosts.
-   - `dig MX voylark.com +short` shows the same hosts as before step 5.
-   - Send a test mail to `hello@voylark.com` and check it still arrives.
+   - `dig MX in.flightnudge.com +short` shows the three `route*.mx.cloudflare.net` hosts.
+   - `dig MX flightnudge.com +short` shows the same hosts as before step 5.
+   - Send a test mail to `hello@flightnudge.com` and check it still arrives.
    - In the app (a Pro test account), open the forwarding screen, copy the address and forward a booking
      email to it. It appears under "Recent imports" within a minute.
-   - Send a mail to `nobody@in.airbourne.voylark.com`: it bounces with "Unknown address".
-   - `npx wrangler tail airbourne-email` shows one JSON line per email (`event`, `status`, sizes, a 6-character
+   - Send a mail to `nobody@in.flightnudge.com`: it bounces with "Unknown address".
+   - `npx wrangler tail flightnudge-email` shows one JSON line per email (`event`, `status`, sizes, a 6-character
      token reference). Tail is live only (nothing is stored), but Cloudflare adds the event itself to what it
      shows, including the envelope sender and recipient, so do not paste tail output into tickets or chats.
      The stored Workers Logs keep only our own line: `wrangler.toml` turns Cloudflare's invocation log off.
@@ -156,7 +156,7 @@ npx wrangler secret put INBOUND_EMAIL_SECRET
 Body (C.4):
 
 ```json
-{ "v": 1, "to": "trips+abcdefghjk@in.airbourne.voylark.com", "token": "abcdefghjk",
+{ "v": 1, "to": "trips+abcdefghjk@in.flightnudge.com", "token": "abcdefghjk",
   "envelope_from": "someone@example.com", "from": "Asha Example <someone@example.com>",
   "subject": "Fwd: Your booking", "message_id": "<…@mail.example.com>", "date": "2026-12-05T08:14:00Z",
   "text": "…", "html": "…", "truncated": false,

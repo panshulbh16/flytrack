@@ -286,7 +286,7 @@ fun FlyTrackNavHost(
     navController: NavHostController = rememberNavController(),
     navigator: NavControllerNavigator = remember(navController) { NavControllerNavigator(navController) },
 ) {
-    // P4: a TripIt redirect (airbourne://tripit/...) shows Settings → Imports & calendar, where the TripIt section reads it.
+    // P4: a TripIt redirect (flightnudge://tripit/...) shows Settings → Imports & calendar, where the TripIt section reads it.
     LaunchedEffect(navigator) {
         TripItDeepLinks.pending.filterNotNull().collect {
             navigator.openSettings()
@@ -317,7 +317,7 @@ fun FlyTrackNavHost(
                         enter = if (reduced) EnterTransition.None else slideInVertically(FlyMotion.standard()) { it } + fadeIn(FlyMotion.standard()),
                         exit = if (reduced) ExitTransition.None else slideOutVertically(FlyMotion.standard()) { it } + fadeOut(FlyMotion.standard()),
                     ) {
-                        AirbourneBottomBar(
+                        FlightNudgeBottomBar(
                             selected = lastTab,
                             onSelect = { tab ->
                                 // The bar is only on tab roots, so the current tab is already at its root: scroll it to the top.

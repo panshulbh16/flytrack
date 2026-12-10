@@ -72,7 +72,7 @@ data class ShareCardContent(
     val heroCaption: String = "",
     /** Delay report: "12 h lost to delays". */
     val accentLine: String? = null,
-    /** Route map: "Flying with Airbourne since March 2025". Delay report: "Longest delay: 1 h 12 min · AI 174". */
+    /** Route map: "Flying with FlightNudge since March 2025". Delay report: "Longest delay: 1 h 12 min · AI 174". */
     val note: String? = null,
     val routes: List<FlownRoute> = emptyList(),
     val flags: List<String> = emptyList(),
@@ -127,7 +127,7 @@ fun shareCardContent(context: Context, kind: ShareCardKind, airTime: AirTime): S
             kind = kind, wordmark = wordmark, scope = scope, footer = footer,
             fields = listOf(flights, distance, airports, airlines, countries),
             hero = time, heroCaption = res.getString(R.string.airtime_card_in_the_air),
-            shareText = summaryText, fileName = "airbourne-air-time-$slug.png",
+            shareText = summaryText, fileName = "flightnudge-air-time-$slug.png",
         )
         ShareCardKind.ROUTE_MAP -> ShareCardContent(
             kind = kind, wordmark = wordmark, scope = scope, footer = footer,
@@ -135,7 +135,7 @@ fun shareCardContent(context: Context, kind: ShareCardKind, airTime: AirTime): S
             note = memberSinceText(airTime.memberSince)?.let { res.getString(R.string.routemap_since, it) },
             routes = airTime.routes,
             flags = core.countries.mapNotNull(::flagEmoji).take(SHARE_MAX_FLAGS),
-            shareText = summaryText, fileName = "airbourne-route-map-$slug.png",
+            shareText = summaryText, fileName = "flightnudge-route-map-$slug.png",
         )
         ShareCardKind.DELAY_REPORT -> {
             val delayed = airTime.delayed
@@ -153,7 +153,7 @@ fun shareCardContent(context: Context, kind: ShareCardKind, airTime: AirTime): S
                 airlines = airTime.airlineDelay.take(SHARE_MAX_AIRLINES).map {
                     ShareAirline(it.carrier, airlineDisplayName(it.name, it.carrier) ?: it.carrier, durationText(it.totalMin, words), barFraction(it.totalMin, max))
                 },
-                shareText = res.getString(R.string.delayreport_share_text, pct, lost), fileName = "airbourne-delay-report-$slug.png",
+                shareText = res.getString(R.string.delayreport_share_text, pct, lost), fileName = "flightnudge-delay-report-$slug.png",
             )
         }
     }

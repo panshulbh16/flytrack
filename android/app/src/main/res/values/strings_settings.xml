@@ -20,7 +20,7 @@
     <string name="save_not_configured">Signing in isn\'t set up in this build.</string>
     <string name="save_offline">You\'re offline. Connect and try again.</string>
     <string name="save_failed">Couldn\'t save your account. Please try again.</string>
-    <string name="save_identity_in_use">That account is already saved on Airbourne. Sign out first to switch to it.</string>
+    <string name="save_identity_in_use">That account is already saved on FlightNudge. Sign out first to switch to it.</string>
     <string name="merge_offer_title">Bring your flights over?</string>
     <string name="merge_offer_body">You signed in to your saved account. This phone also has flights from when you were a guest. Add them to your account?</string>
     <string name="merge_offer_count">Flights from this phone: %1$d</string>
@@ -64,7 +64,7 @@
     <string name="settings_health_permission">Notifications allowed</string>
     <string name="settings_health_channel_critical">Gate, delay and cancellation</string>
     <string name="settings_health_channel_updates">Flight updates</string>
-    <string name="settings_health_battery">Battery saver for Airbourne</string>
+    <string name="settings_health_battery">Battery saver for FlightNudge</string>
     <string name="settings_health_on">On</string>
     <string name="settings_health_off">Blocked</string>
     <string name="settings_health_missing">Not set up yet. Open the app once more.</string>
@@ -121,7 +121,7 @@
     <string name="settings_gmail_disconnect_confirm_title">Disconnect Gmail?</string>
     <string name="settings_gmail_disconnect_confirm_message">Flights you already added stay. We stop looking for new booking emails.</string>
     <!-- One-line explanations under Settings rows -->
-    <string name="settings_health_permission_message">Without this, Airbourne can\'t send you any alert.</string>
+    <string name="settings_health_permission_message">Without this, FlightNudge can\'t send you any alert.</string>
     <string name="settings_health_channel_critical_message">Urgent alerts. Keep these on, with sound.</string>
     <string name="settings_health_channel_updates_message">Take-off, landing and the first gate.</string>
     <string name="settings_health_battery_message">If it\'s on, your phone may delay alerts.</string>
@@ -131,7 +131,7 @@
     <string name="settings_delete_account">Delete account</string>
     <string name="settings_account_id">Account ID</string>
     <string name="delete_account_title">Delete account</string>
-    <string name="delete_account_intro">This deletes your Airbourne account and everything in it. It can\'t be undone.</string>
+    <string name="delete_account_intro">This deletes your FlightNudge account and everything in it. It can\'t be undone.</string>
     <string name="delete_account_list_title">What is deleted</string>
     <string name="delete_account_item_flights">Your flights, your flight log and your Air Time numbers</string>
     <string name="delete_account_item_people">Your friends, family sharing and share links</string>

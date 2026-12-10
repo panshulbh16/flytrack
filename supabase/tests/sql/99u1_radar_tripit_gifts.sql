@@ -146,21 +146,21 @@ rollback;
 create temp table t_gift (k text primary key, code text);
 grant all on t_gift to authenticated;
 do $$ declare a jsonb; b jsonb; c jsonb; begin
-  a := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'airbourne_gift_year', 365, 'GPA.1111');
+  a := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'flightnudge_gift_year', 365, 'GPA.1111');
   assert (a ->> 'created')::boolean, a::text;
   assert a ->> 'code' ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$', a::text;
-  b := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'airbourne_gift_year', 365, 'GPA.1111');
+  b := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'flightnudge_gift_year', 365, 'GPA.1111');
   assert b ->> 'code' = a ->> 'code' and not (b ->> 'created')::boolean, 'one code per transaction';
   assert (select count(*) from public.gift_codes where store_transaction_id = 'GPA.1111') = 1;
-  c := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'airbourne_gift_trip', 7, 'GPA.2222');
+  c := public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'flightnudge_gift_trip', 7, 'GPA.2222');
   assert c ->> 'code' <> a ->> 'code';
-  assert public.create_gift_code('00000000-0000-0000-0000-0000000000ff', 'airbourne_gift_trip', 7, 'GPA.3') is null,
+  assert public.create_gift_code('00000000-0000-0000-0000-0000000000ff', 'flightnudge_gift_trip', 7, 'GPA.3') is null,
          'no profile → null';
   -- the purchaser did not get Pro from buying
   assert (select plan from public.profiles where id = '00000000-0000-0000-0000-00000000a4a1') = 'free';
   insert into t_gift values ('year', a ->> 'code'), ('trip', c ->> 'code');
   -- a refunded, unused code is voided; refunds are idempotent; unknown transactions are reported
-  perform public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'airbourne_gift_trip', 7, 'GPA.4444');
+  perform public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'flightnudge_gift_trip', 7, 'GPA.4444');
   insert into t_gift select 'refunded', code from public.gift_codes where store_transaction_id = 'GPA.4444';
   assert public.void_gift_code('GPA.4444') = 'voided';
   assert public.void_gift_code('GPA.4444') = 'already_voided';
@@ -184,7 +184,7 @@ do $$ declare g jsonb := public.my_gifts(); r jsonb; begin
     raise exception 'FAIL: client read gift_codes';
   exception when insufficient_privilege then null; end;
   begin
-    perform public.create_gift_code(auth.uid(), 'airbourne_gift_year', 365, 'fake');
+    perform public.create_gift_code(auth.uid(), 'flightnudge_gift_year', 365, 'fake');
     raise exception 'FAIL: client created a gift code';
   exception when insufficient_privilege then null; end;
 end $$;
@@ -253,7 +253,7 @@ end $$;
 
 -- L has lifetime Pro: the code is not used up
 do $$ begin
-  perform public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'airbourne_gift_trip', 7, 'GPA.5555');
+  perform public.create_gift_code('00000000-0000-0000-0000-00000000a4a1', 'flightnudge_gift_trip', 7, 'GPA.5555');
   insert into t_gift select 'forL', code from public.gift_codes where store_transaction_id = 'GPA.5555';
 end $$;
 begin;

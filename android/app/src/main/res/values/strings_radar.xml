@@ -10,10 +10,10 @@
     <string name="radar_cd_map">Radar map with %1$d planes</string>
 
     <string name="radar_location_title">See the planes around you</string>
-    <string name="radar_location_message">Airbourne uses your approximate location only, rounded to about 5 km, and only while this screen is open.</string>
+    <string name="radar_location_message">FlightNudge uses your approximate location only, rounded to about 5 km, and only while this screen is open.</string>
     <string name="radar_location_action">Use my location</string>
     <string name="radar_location_denied_title">Location not allowed</string>
-    <string name="radar_location_denied_message">Allow approximate location for Airbourne in your phone\'s settings to see planes near you.</string>
+    <string name="radar_location_denied_message">Allow approximate location for FlightNudge in your phone\'s settings to see planes near you.</string>
     <string name="radar_location_open_settings">Open settings</string>
     <string name="radar_location_off_title">Location is off</string>
     <string name="radar_location_off_message">Turn on location in your phone\'s quick settings, then try again.</string>
@@ -29,9 +29,9 @@
     <string name="radar_failed_title">Radar didn\'t load</string>
     <string name="radar_failed_message">Something went wrong on our side. Try again in a moment.</string>
 
-    <string name="radar_pro_title">Radar is part of Airbourne Pro</string>
+    <string name="radar_pro_title">Radar is part of FlightNudge Pro</string>
     <string name="radar_pro_message">See the planes moving at your airport and flying over you, live.</string>
-    <string name="radar_pro_locked_crew">Radar needs Airbourne Pro.</string>
+    <string name="radar_pro_locked_crew">Radar needs FlightNudge Pro.</string>
 
     <plurals name="radar_count_ground">
         <item quantity="one">%1$d plane on the ground</item>

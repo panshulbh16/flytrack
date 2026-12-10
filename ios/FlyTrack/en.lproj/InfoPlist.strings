@@ -1,6 +1,6 @@
 /* Localized Info.plist values (en). Keep in step with project.yml (targets.FlyTrack.info). */
 
-"CFBundleDisplayName" = "Airbourne";
-"NSCameraUsageDescription" = "Airbourne reads the barcode on your boarding pass to add the flight.";
-"NSCalendarsFullAccessUsageDescription" = "Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.";
-"NSLocationWhenInUseUsageDescription" = "Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.";
+"CFBundleDisplayName" = "FlightNudge";
+"NSCameraUsageDescription" = "FlightNudge reads the barcode on your boarding pass to add the flight.";
+"NSCalendarsFullAccessUsageDescription" = "FlightNudge looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.";
+"NSLocationWhenInUseUsageDescription" = "FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.";

@@ -13,9 +13,9 @@ insert into auth.users (id, is_anonymous) values
   ('00000000-0000-0000-0000-0000000049a3', false)
 on conflict (id) do nothing;
 insert into public.apple_credentials (user_id, client_id, refresh_token) values
-  ('00000000-0000-0000-0000-0000000049a1', 'com.voylark.airbourne', 'v1:AAAAa1'),
-  ('00000000-0000-0000-0000-0000000049a2', 'com.voylark.airbourne', 'v1:AAAAa2'),
-  ('00000000-0000-0000-0000-0000000049a3', 'com.voylark.airbourne', 'plain-legacy-a3');
+  ('00000000-0000-0000-0000-0000000049a1', 'com.flightnudge.app', 'v1:AAAAa1'),
+  ('00000000-0000-0000-0000-0000000049a2', 'com.flightnudge.app', 'v1:AAAAa2'),
+  ('00000000-0000-0000-0000-0000000049a3', 'com.flightnudge.app', 'plain-legacy-a3');
 
 create function public.test_z8_denied(p_sql text) returns boolean language plpgsql as $$
 begin
@@ -101,7 +101,7 @@ begin
   select * into r from public.apple_revocations;
   assert r.user_ref = public.account_user_ref('00000000-0000-0000-0000-0000000049a2'), 'sha256 ref, as in the logs';
   assert r.refresh_token = 'v1:AAAAa2', 'kept as stored (sealed)';
-  assert r.client_id = 'com.voylark.airbourne';
+  assert r.client_id = 'com.flightnudge.app';
   assert r.attempts = 0 and r.last_error is null and r.next_attempt_at <= now();
   assert public.user_rows_remaining('00000000-0000-0000-0000-0000000049a2') = '{}'::jsonb, 'the queue names no account';
 end $$;

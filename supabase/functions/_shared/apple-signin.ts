@@ -5,7 +5,7 @@
 //
 // Secrets (Supabase function secrets; every part is skipped with a logged notice while they are missing):
 //   APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_SIGNIN_PRIVATE_KEY (the .p8 contents, real newlines or "\n"),
-//   APPLE_BUNDLE_ID (default com.voylark.airbourne), APPLE_SERVICES_ID (optional, web sign-in only),
+//   APPLE_BUNDLE_ID (default com.flightnudge.app), APPLE_SERVICES_ID (optional, web sign-in only),
 //   APPLE_TOKEN_KEY (32 bytes hex/base64: AES-256-GCM for the stored token; without it apple-token refuses
 //   to store anything: a token is never stored in plain text. Rows stored in plain text before that rule
 //   are still read and revoked as they are).
@@ -17,7 +17,7 @@ import type { TokenCipher } from "./tripit.ts";
 export const APPLE_AUDIENCE = "https://appleid.apple.com";
 export const APPLE_TOKEN_URL = "https://appleid.apple.com/auth/token";
 export const APPLE_REVOKE_URL = "https://appleid.apple.com/auth/revoke";
-export const DEFAULT_BUNDLE_ID = "com.voylark.airbourne";
+export const DEFAULT_BUNDLE_ID = "com.flightnudge.app";
 
 export type FetchFn = typeof fetch;
 

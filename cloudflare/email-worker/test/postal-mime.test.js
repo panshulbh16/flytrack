@@ -9,7 +9,7 @@ const PDF_BYTES = Buffer.from("%PDF-1.4\n% synthetic test file\n%%EOF\n");
 
 const RAW = [
   "From: Sam Sample <sam.sample@example.com>",
-  "To: trips+abcdefghjk@in.airbourne.voylark.com",
+  "To: trips+abcdefghjk@in.flightnudge.com",
   "Subject: Fwd: Your booking is confirmed",
   "Message-ID: <synthetic-1@mail.example.com>",
   "Date: Sat, 05 Dec 2026 08:14:00 +0000",
@@ -43,13 +43,13 @@ test("a raw MIME message becomes the signed C.4 body", async () => {
   let rejected = null;
   const message = {
     from: "sam.sample@example.com",
-    to: "trips+abcdefghjk@in.airbourne.voylark.com",
+    to: "trips+abcdefghjk@in.flightnudge.com",
     rawSize: RAW.length,
     raw: new Blob([RAW]).stream(),
     setReject(reason) { rejected = reason; },
   };
   const out = await handleEmail(message, {
-    INBOUND_DOMAIN: "in.airbourne.voylark.com",
+    INBOUND_DOMAIN: "in.flightnudge.com",
     INBOUND_URL: "https://example.supabase.co/functions/v1/inbound-email",
     MAX_RAW_BYTES: "5242880",
     INBOUND_EMAIL_SECRET: "test-secret-do-not-use",

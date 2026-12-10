@@ -115,12 +115,12 @@ private struct CabReminderActivity: Widget {
     }
 
     private func link(_ context: ActivityViewContext<CabReminderAttributes>) -> URL? {
-        URL(string: "airbourne://flight")?.appendingPathComponent(context.attributes.flightId)
+        URL(string: "flightnudge://flight")?.appendingPathComponent(context.attributes.flightId)
     }
 
     @ViewBuilder private func uberAction(_ context: ActivityViewContext<CabReminderAttributes>) -> some View {
         if !context.isStale, let url = link(context) {
-            // Airbourne's mint pill (FlyColor.primary, dark) with the ↗ "opens another app" icon the flight screen uses.
+            // FlightNudge's mint pill (FlyColor.primary, dark) with the ↗ "opens another app" icon the flight screen uses.
             Link(destination: url.appending(queryItems: [URLQueryItem(name: "action", value: "open-uber")])) {
                 Label("Open Uber", systemImage: "arrow.up.right")
                     .font(.footnote.weight(.semibold))
@@ -200,7 +200,7 @@ struct FlightLiveActivity: Widget {
 }
 
 private func deepLink(_ flight: FlightActivityAttributes) -> URL? {
-    URL(string: "airbourne://flight/\(flight.flightId)")
+    URL(string: "flightnudge://flight/\(flight.flightId)")
 }
 
 private struct LockScreenView: View {

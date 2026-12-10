@@ -4,7 +4,7 @@ The owner works through this list before switching `GMAIL_IMPORT_ENABLED` on in 
 
 Background: `https://www.googleapis.com/auth/gmail.readonly` is a **restricted** scope. Public use needs Google's restricted-scope verification. Without it, the "unverified app" screen appears and the app is capped at 100 new users. Plan for a CASA security assessment before launch, and for yearly reverification, until Google confirms in writing that on-device processing exempts the app (sections 6 and 7). All Gmail data, and everything derived from it, stays on the phone. The design is in `docs/superpowers/specs/2026-11-24-gmail-ticket-import-design.md`.
 
-Both apps are shown to users as "Airbourne" (store listing "Airbourne: Flight Tracker"). Below, "the app" means either one.
+Both apps are shown to users as "FlightNudge" (store listing "FlightNudge: Flight Tracker"). Below, "the app" means either one.
 
 ## 0. Device checks not yet run
 
@@ -20,10 +20,10 @@ These could not be run where the feature was built. Do them before anything else
 Use the project that already holds the Android and iOS OAuth clients (`GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`).
 
 - [ ] Enable the Gmail API: **APIs & Services → Library → Gmail API → Enable**.
-- [ ] Android OAuth client for package `com.voylark.airbourne` (the `applicationId`), with the SHA-1 of the debug key, the upload key and the Play app signing key (from Play Console → Test and release → App integrity).
-- [ ] iOS OAuth client for bundle id `com.voylark.airbourne` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
+- [ ] Android OAuth client for package `com.flightnudge.app` (the `applicationId`), with the SHA-1 of the debug key, the upload key and the Play app signing key (from Play Console → Test and release → App integrity).
+- [ ] iOS OAuth client for bundle id `com.flightnudge.app` (or the `FLYTRACK_BUNDLE_ID` actually shipped).
 - [ ] **Google Auth Platform → Branding**: app name, user support email, logo, app home page, privacy policy link (section 3), terms of service link. Add the home page domain under **Authorized domains**.
-- [ ] The consent screen's app name must match the app name each store listing shows: `Airbourne` (Android `app_name`, iOS `CFBundleDisplayName`). Make the store listings, the privacy policy, the demo video and the consent screen agree.
+- [ ] The consent screen's app name must match the app name each store listing shows: `FlightNudge` (Android `app_name`, iOS `CFBundleDisplayName`). Make the store listings, the privacy policy, the demo video and the consent screen agree.
 - [ ] **Google Auth Platform → Data access**: add `https://www.googleapis.com/auth/gmail.readonly`. When the form asks how the scope is used, paste (replace APP with the settled name):
 
   > APP is a flight tracker. With the user's permission, it searches the user's Gmail for airline booking emails (subjects containing ticket, e-ticket, itinerary, booking, PNR, confirmation or boarding pass). It reads those messages and their attached PDF tickets on the user's phone to find flight numbers and dates, then suggests those flights so the user can confirm tracking them. The app needs message bodies and attachments because the flight details are in the body or the PDF ticket. gmail.metadata does not include bodies, and no narrower Gmail scope can read them. All Gmail data is processed on the user's device. None of it is sent to our servers or to any third party.

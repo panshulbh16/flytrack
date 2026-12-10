@@ -62,7 +62,7 @@ Test data left on live: one anonymous test user tracking mock flight 6E 2345 (to
 
 ## To go live (in this order)
 
-First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain, product ids; see `docs/REBRAND_AIRBOURNE.md`). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
+First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain `in.airbourne.voylark.com`, `airbourne_*` product ids). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
 
 1. **Flight data:** set `ADB_API_KEY` (RapidAPI, AeroDataBox) and change `FLIGHT_PROVIDER` to `aerodatabox`.
 2. **Push:**
@@ -70,12 +70,12 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
    * Put `google-services.json` in `android/app/` (gitignored).
    * Set the `FCM_SERVICE_ACCOUNT_JSON` secret, then **remove** `PUSH_DRY_RUN`.
 3. **Payments:**
-   * Create the products in Play Console and App Store Connect: `airbourne_pro_yearly` (₹4,999), `airbourne_pro_monthly` (₹499), `airbourne_trip_pass` (₹99, consumable).
+   * Create the products in Play Console and App Store Connect: `flightnudge_pro_yearly` (₹4,999), `flightnudge_pro_monthly` (₹499), `flightnudge_trip_pass` (₹99, consumable).
    * In RevenueCat, set up entitlement `pro` (without the trip pass) and offering `default`.
    * Set the secrets `REVENUECAT_WEBHOOK_AUTH` (`openssl rand -hex 32`) and `REVENUECAT_SECRET_API_KEY`.
    * Point the RevenueCat webhook at `/functions/v1/revenuecat-webhook`.
    * Put `REVENUECAT_ANDROID_KEY` in `local.properties` and `REVENUECAT_IOS_KEY` in the xcconfig.
-4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://airbourne.voylark.com/f/`). Set `SHARE_BASE_URL` in both apps.
+4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://flightnudge.com/f/`). Set `SHARE_BASE_URL` in both apps.
 5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Postmark still works as before.
 6. **Cloud ticket parsing:** `ANTHROPIC_API_KEY` is optional. Without it only the rule parsers run (`_shared/ticket-rules`); `parse-ticket` then answers with an empty ticket instead of `not_configured`.
 7. **Google sign-in:**
@@ -88,6 +88,14 @@ Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 ```bash
 supabase secrets set --project-ref ovilmvrxgqdaapafqqix NAME=value
 ```
+
+## FlightNudge rename (migration 50)
+
+Apply `20261210000050_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
+forwarding domain from `in.airbourne.voylark.com` to `in.flightnudge.com`, the product ids from `airbourne_*` to
+`flightnudge_*`, and `gift_codes_product_id_check` to the `flightnudge_gift_*` ids. The new billing code creates
+`flightnudge_gift_*` codes, which migration 39's CHECK rejects. Older `airbourne_*` and `heygate_*` purchases still count.
+See `docs/REBRAND_FLIGHTNUDGE.md`.
 
 ## Launch core: provider budget, account deletion, email forwarding (migrations 43 to 45)
 
@@ -146,9 +154,9 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
 1. Deploy `delete-account` (`verify_jwt = true`; it also verifies the JWT itself, like `search-flight`).
 2. Delete a test account on each platform, then `select * from public.account_deletions order by id desc limit 1;`
    (the row holds a hash of the account id, never the id).
-3. Play Console → Data safety → account deletion URL: `https://airbourne.voylark.com/delete-account/`.
+3. Play Console → Data safety → account deletion URL: `https://flightnudge.com/delete-account/`.
    App Store Connect review notes: "Settings → Account & plan → Delete account".
-4. Deletion requests by email to hello@voylark.com (no admin tool yet): in the SQL editor run
+4. Deletion requests by email to hello@flightnudge.com (no admin tool yet): in the SQL editor run
    `select public.delete_user_data('<account id>'::uuid, 'support');` then delete the user in Supabase → Authentication → Users.
 5. A feature that later stores user files in Supabase Storage must add its bucket prefix to `USER_STORAGE_PREFIXES` in
    `supabase/functions/_shared/delete-account.ts`.
@@ -159,14 +167,14 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
    `cloudflare/email-worker`, `npx wrangler secret put INBOUND_EMAIL_SECRET`.
 2. Fill `INBOUND_URL` in `cloudflare/email-worker/wrangler.toml` with `https://<project-ref>.supabase.co/functions/v1/inbound-email`,
    then `npx wrangler deploy`.
-3. Cloudflare dashboard → voylark.com → Email → Email Routing: add the **subdomain** `in.airbourne.voylark.com` and let
+3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain** `in.flightnudge.com` and let
    Cloudflare add its records for that name only (three `MX` to `route1/2/3.mx.cloudflare.net`, one `TXT`
-   `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of voylark.com itself**
-   (hello@voylark.com must keep working; send it a test mail afterwards).
-4. Routing rules → Catch-all address → "Send to a Worker" → `airbourne-email` → enable.
+   `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of flightnudge.com itself**
+   (hello@flightnudge.com must keep working; send it a test mail afterwards).
+4. Routing rules → Catch-all address → "Send to a Worker" → `flightnudge-email` → enable.
 5. Deploy `inbound-email` and `parse-ticket`. Check
    `select key, value from public.app_config where key in ('inbound_email_domain', 'inbound_email_template');`
-   gives `in.airbourne.voylark.com` and no template (or one for this domain).
+   gives `in.flightnudge.com` and no template (or one for this domain).
 6. Test: forward a booking email from a Pro test account, then add the address in Gmail → Forwarding and check that the
    confirmation card appears in the app (`select public.my_forwarding_status()` as that user).
 7. Limits: 30 emails per user and UTC day, 8 flights per email, a repeated Message-ID within 7 days is ignored.
@@ -191,10 +199,10 @@ supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-
 | Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (always encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Sign in with Apple key is missing, 503 `token_key_missing` while `APPLE_TOKEN_KEY` is missing (nothing stored: the key is required), 409 `apple_unverified` when the account's Apple ID is unknown or Apple returns none, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
 | Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account. When it cannot (secrets missing, Apple down), the auth delete's cascade queues the token in `apple_revocations` and the deletion carries on. |
 | Function `apple-revoke-retry` | `verify_jwt = false`, protected by `x-cron-secret` (= `CRON_SECRET`). Retries the queued revocations with a backoff; gives up (logged) after 8 failed attempts or 30 days. A missing Sign in with Apple key or `APPLE_TOKEN_KEY` is not counted as an attempt. |
-| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.voylark.airbourne`; `[functions.merge-guest]`, `[functions.apple-token]`, `[functions.apple-revoke-retry]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
+| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.flightnudge.app`; `[functions.merge-guest]`, `[functions.apple-token]`, `[functions.apple-revoke-retry]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
 
 New function secrets (names only): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8`
-contents), `APPLE_BUNDLE_ID` (optional, default `com.voylark.airbourne`), `APPLE_SERVICES_ID` (optional, web only),
+contents), `APPLE_BUNDLE_ID` (optional, default `com.flightnudge.app`), `APPLE_SERVICES_ID` (optional, web only),
 `APPLE_TOKEN_KEY` (required; `openssl rand -hex 32`, set once, never changed; also read by `apple-revoke-retry`).
 
 Support: to merge two accounts by hand (for example the owner's signing-team switch), run

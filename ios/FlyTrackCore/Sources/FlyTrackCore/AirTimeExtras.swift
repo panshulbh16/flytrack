@@ -143,7 +143,7 @@ public struct RouteMapShareContent: Hashable, Sendable {
     public var airportCount: Int
     public var airlineCount: Int
     public var countryCount: Int
-    /// For the optional "Flying with Airbourne since March 2025" line.
+    /// For the optional "Flying with FlightNudge since March 2025" line.
     public var memberSince: LocalDate?
 }
 

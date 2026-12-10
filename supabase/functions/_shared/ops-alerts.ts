@@ -40,21 +40,21 @@ export function opsAlertText(kind: string, p: Record<string, unknown>): string {
     const used = num(p.used) ?? 0, budget = num(p.budget) ?? 0, threshold = num(p.threshold) ?? 0;
     const from = shortDay(str(p.period_start));
     if (threshold >= 100) {
-      return `Airbourne: flight-data budget used up (${used} of ${budget} units, month from ${from}). ` +
+      return `FlightNudge: flight-data budget used up (${used} of ${budget} units, month from ${from}). ` +
         `Free polls and searches are paused until ${shortDay(str(p.period_end))}.`;
     }
-    return `Airbourne: flight-data budget at ${threshold}% (${used} of ${budget} units, month from ${from}). ` +
+    return `FlightNudge: flight-data budget at ${threshold}% (${used} of ${budget} units, month from ${from}). ` +
       `Remaining ${num(p.remaining) ?? Math.max(budget - used, 0)}.`;
   }
   if (kind === "budget_day") {
-    return `Airbourne: today's flight-data budget is used up (${num(p.budget) ?? 0} units).`;
+    return `FlightNudge: today's flight-data budget is used up (${num(p.budget) ?? 0} units).`;
   }
   if (kind === "breaker_open") {
     const status = num(p.status);
-    return `Airbourne: flight-data provider is failing (${str(p.reason) ?? "errors"}, ` +
+    return `FlightNudge: flight-data provider is failing (${str(p.reason) ?? "errors"}, ` +
       `${status == null ? "no answer" : `HTTP ${status}`}). Calls paused until ${utcTime(str(p.open_until))} UTC.`;
   }
-  return `Airbourne: ${kind}`;
+  return `FlightNudge: ${kind}`;
 }
 
 /** The POST body: the text plus the alert's own fields, and chat_id when OPS_ALERT_CHAT_ID is set. */

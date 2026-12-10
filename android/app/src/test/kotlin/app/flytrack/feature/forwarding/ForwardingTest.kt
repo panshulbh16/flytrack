@@ -26,7 +26,7 @@ import kotlin.time.Instant
 class ForwardingTest {
     @get:Rule val main = MainDispatcherRule()
 
-    private val address = "trips+abcdefghjk@in.airbourne.voylark.com"
+    private val address = "trips+abcdefghjk@in.flightnudge.com"
 
     /** The example of the contract (C.7), with fields this app version does not know. */
     private val full = """

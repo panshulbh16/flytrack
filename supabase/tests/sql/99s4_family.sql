@@ -22,9 +22,9 @@ update public.profiles set plan = 'pro', pro_until = null where id = '00000000-0
 update public.profiles set plan = 'pro', pro_until = now() + interval '20 days'
  where id in ('00000000-0000-0000-0000-00000099a4b2', '00000000-0000-0000-0000-00000099a4b3');               -- Y, R
 insert into public.billing_events (id, type, app_user_id, product_id, expires_at, processed_at) values
-  ('fam-y-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b2', 'airbourne_pro_monthly', now() + interval '20 days', now()),
-  ('fam-r-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b3', 'airbourne_pro_monthly', now() - interval '345 days', now()),
-  ('fam-r-2', 'RENEWAL', '00000000-0000-0000-0000-00000099a4b3', 'airbourne_pro_yearly', now() + interval '20 days', now());
+  ('fam-y-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b2', 'flightnudge_pro_monthly', now() + interval '20 days', now()),
+  ('fam-r-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-00000099a4b3', 'flightnudge_pro_monthly', now() - interval '345 days', now()),
+  ('fam-r-2', 'RENEWAL', '00000000-0000-0000-0000-00000099a4b3', 'flightnudge_pro_yearly', now() + interval '20 days', now());
 
 -- M1 tracks a flight (for tracker counts and flight_view masking)
 insert into public.flights (id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, status, sched_dep, sched_arr,

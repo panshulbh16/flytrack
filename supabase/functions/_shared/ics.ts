@@ -9,8 +9,8 @@
 //   * DATE-TIME in UTC form YYYYMMDDTHHMMSSZ (3.3.5); DTSTAMP and UID on every VEVENT (3.6.1)
 
 export const CALENDAR_TOKEN_RE = /^[A-Za-z0-9]{32}$/;
-export const CALENDAR_NAME = "Airbourne flights";
-export const PRODID = "-//Airbourne//Flight calendar 1.0//EN";
+export const CALENDAR_NAME = "FlightNudge flights";
+export const PRODID = "-//FlightNudge//Flight calendar 1.0//EN";
 /** Used when the arrival time is unknown or not after the departure. */
 const DEFAULT_EVENT_MIN = 60;
 
@@ -185,7 +185,7 @@ export function eventDescription(f: CalendarFlight): string {
   if (f.dep.gate) lines.push(`Gate: ${f.dep.gate}`);
   if (f.arr.belt) lines.push(`Belt: ${f.arr.belt}`);
   if (f.updated_at && ms(f.updated_at) != null) lines.push(`Last updated: ${localStamp(f.updated_at, f.dep.tz)}`);
-  lines.push("Live updates in the Airbourne app.");
+  lines.push("Live updates in the FlightNudge app.");
   return lines.join("\n");
 }
 
@@ -204,7 +204,7 @@ export function flightEventLines(f: CalendarFlight, now: Date): string[] {
   if (!times) return [];
   const lines = [
     "BEGIN:VEVENT",
-    `UID:${f.flight_id}@airbourne.voylark.com`,
+    `UID:${f.flight_id}@flightnudge.com`,
     `DTSTAMP:${icsDateTime(now)}`,
     `DTSTART:${icsDateTime(new Date(times.start))}`,
     `DTEND:${icsDateTime(new Date(times.end))}`,
@@ -309,7 +309,7 @@ export async function handleCalendarFeed(req: Request, deps: CalendarFeedDeps): 
       status: 200,
       headers: {
         "content-type": "text/calendar; charset=utf-8",
-        "content-disposition": 'inline; filename="airbourne.ics"',
+        "content-disposition": 'inline; filename="flightnudge.ics"',
         // Calendar apps poll on their own schedule; a short private cache absorbs bursts.
         "cache-control": "private, max-age=300",
       },

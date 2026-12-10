@@ -48,8 +48,8 @@ final class EntitlementRulesTests: XCTestCase {
 
     func testTripPassLastsSevenDaysFromLatestPurchase() {
         let purchases = [
-            StorePurchase(productId: "airbourne_trip_pass", purchasedAt: now.addingTimeInterval(-10 * day)),
-            StorePurchase(productId: "airbourne_trip_pass", purchasedAt: now.addingTimeInterval(-2 * day)),
+            StorePurchase(productId: "flightnudge_trip_pass", purchasedAt: now.addingTimeInterval(-10 * day)),
+            StorePurchase(productId: "flightnudge_trip_pass", purchasedAt: now.addingTimeInterval(-2 * day)),
             StorePurchase(productId: "something_else", purchasedAt: now),
         ]
         XCTAssertEqual(EntitlementRules.tripPassUntil(purchases, now: now), now.addingTimeInterval(5 * day))
@@ -61,7 +61,7 @@ final class EntitlementRulesTests: XCTestCase {
     }
 
     func testExpiredTripPassGrantsNothing() {
-        let purchases = [StorePurchase(productId: "airbourne_trip_pass", purchasedAt: now.addingTimeInterval(-8 * day))]
+        let purchases = [StorePurchase(productId: "flightnudge_trip_pass", purchasedAt: now.addingTimeInterval(-8 * day))]
         XCTAssertNil(EntitlementRules.tripPassUntil(purchases, now: now))
         let store = StoreEntitlement(appUserId: "u1", proEntitlementActive: false, proExpiresAt: nil, nonSubscriptionPurchases: purchases)
         XCTAssertFalse(EntitlementRules.storeGrantsPro(store, now: now))
@@ -70,7 +70,7 @@ final class EntitlementRulesTests: XCTestCase {
     func testLongestGrantWinsAndNoEndBeatsAnyDate() {
         let profile = UserProfile(id: "u1", displayName: nil, plan: .pro, proUntil: now.addingTimeInterval(3 * day))
         let trip = StoreEntitlement(appUserId: "u1", proEntitlementActive: false, proExpiresAt: nil, nonSubscriptionPurchases: [
-            StorePurchase(productId: "airbourne_trip_pass", purchasedAt: now),
+            StorePurchase(productId: "flightnudge_trip_pass", purchasedAt: now),
         ])
         let byTrip = EntitlementRules.resolve(profile: profile, store: trip, currentUserId: "u1", now: now)
         XCTAssertEqual(byTrip.source, .tripPass)
@@ -98,9 +98,9 @@ final class EntitlementRulesTests: XCTestCase {
     }
 
     func testTripPassProductIdIgnoresSuffix() {
-        XCTAssertTrue(EntitlementRules.isTripPass("airbourne_trip_pass"))
-        XCTAssertTrue(EntitlementRules.isTripPass("airbourne_trip_pass:base"))
-        XCTAssertFalse(EntitlementRules.isTripPass("airbourne_pro_yearly"))
+        XCTAssertTrue(EntitlementRules.isTripPass("flightnudge_trip_pass"))
+        XCTAssertTrue(EntitlementRules.isTripPass("flightnudge_trip_pass:base"))
+        XCTAssertFalse(EntitlementRules.isTripPass("flightnudge_pro_yearly"))
     }
 }
 
@@ -165,9 +165,9 @@ final class FakeSync: EntitlementSyncing {
 final class PaywallModelTests: XCTestCase {
     private func options() -> [PlanOption] {
         [
-            PlanOption(kind: .tripPass, productId: "airbourne_trip_pass", price: StorePrice(formatted: "₹99.00", amount: 99, currencyCode: "INR")),
-            PlanOption(kind: .monthly, productId: "airbourne_pro_monthly", price: StorePrice(formatted: "₹499.00", amount: 499, currencyCode: "INR")),
-            PlanOption(kind: .annual, productId: "airbourne_pro_yearly", price: StorePrice(formatted: "₹4,999.00", amount: 4999, currencyCode: "INR")),
+            PlanOption(kind: .tripPass, productId: "flightnudge_trip_pass", price: StorePrice(formatted: "₹99.00", amount: 99, currencyCode: "INR")),
+            PlanOption(kind: .monthly, productId: "flightnudge_pro_monthly", price: StorePrice(formatted: "₹499.00", amount: 499, currencyCode: "INR")),
+            PlanOption(kind: .annual, productId: "flightnudge_pro_yearly", price: StorePrice(formatted: "₹4,999.00", amount: 4999, currencyCode: "INR")),
         ]
     }
 
@@ -410,17 +410,17 @@ final class CheckinPushTests: XCTestCase {
 
 final class ShareTests: XCTestCase {
     func testShareURL() {
-        XCTAssertEqual(shareURL(base: nil, token: "abc"), "https://airbourne.voylark.com/f/#abc")
-        XCTAssertEqual(shareURL(base: "  ", token: "abc"), "https://airbourne.voylark.com/f/#abc")
+        XCTAssertEqual(shareURL(base: nil, token: "abc"), "https://flightnudge.com/f/#abc")
+        XCTAssertEqual(shareURL(base: "  ", token: "abc"), "https://flightnudge.com/f/#abc")
         XCTAssertEqual(shareURL(base: "https://example.com/s/#old", token: " abc "), "https://example.com/s/#abc")
-        XCTAssertEqual(shareURL(base: "https:", token: "abc"), "https://airbourne.voylark.com/f/#abc", "a base cut by an xcconfig // comment")
+        XCTAssertEqual(shareURL(base: "https:", token: "abc"), "https://flightnudge.com/f/#abc", "a base cut by an xcconfig // comment")
     }
 
     func testShareMessageJoinsLines() {
-        XCTAssertEqual(shareMessage(lines: ["  I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKLM ", "", "Redeem it in Airbourne: Settings → Redeem a gift code."]),
-                       "I've gifted you Airbourne Pro! Code: ABCD-EFGH-JKLM\nRedeem it in Airbourne: Settings → Redeem a gift code.")
-        XCTAssertEqual(shareMessage(lines: [" Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t "]),
-                       "Track my flight 6E 2341 DEL→BOM live: https://airbourne.voylark.com/f/#t")
+        XCTAssertEqual(shareMessage(lines: ["  I've gifted you FlightNudge Pro! Code: ABCD-EFGH-JKLM ", "", "Redeem it in FlightNudge: Settings → Redeem a gift code."]),
+                       "I've gifted you FlightNudge Pro! Code: ABCD-EFGH-JKLM\nRedeem it in FlightNudge: Settings → Redeem a gift code.")
+        XCTAssertEqual(shareMessage(lines: [" Track my flight 6E 2341 DEL→BOM live: https://flightnudge.com/f/#t "]),
+                       "Track my flight 6E 2341 DEL→BOM live: https://flightnudge.com/f/#t")
     }
 
     func testWhatsAppURLEncodesEverything() throws {
@@ -522,7 +522,7 @@ final class FlightDetailP1Tests: XCTestCase {
     private func makeModel(_ repo: RecordingFlights, pro: FakeProState? = nil, rules: FakeRules? = nil, sharing: FakeSharing? = nil) -> FlightDetailScreenModel {
         FlightDetailScreenModel(
             flightId: flightId, flights: repo, profiles: FakeProfiles(), clock: ManualClock(now),
-            pro: pro, checkinRules: rules, sharing: sharing, shareBaseURL: "https://airbourne.voylark.com/f/"
+            pro: pro, checkinRules: rules, sharing: sharing, shareBaseURL: "https://flightnudge.com/f/"
         )
     }
 
@@ -617,7 +617,7 @@ final class FlightDetailP1Tests: XCTestCase {
         await model.load()
         await model.share()
         XCTAssertEqual(sharing.calls, [flightId])
-        XCTAssertEqual(model.state.shareReady?.url, "https://airbourne.voylark.com/f/#tok_abcdefghijklmnopqrstuv")
+        XCTAssertEqual(model.state.shareReady?.url, "https://flightnudge.com/f/#tok_abcdefghijklmnopqrstuv")
         XCTAssertEqual(model.state.shareReady?.flight, ShareFlight(carrierIata: "6E", flightNumber: "2341", depIata: "DEL", arrIata: "BOM"))
         model.shareHandled()
         XCTAssertNil(model.state.shareReady)

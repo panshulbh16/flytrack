@@ -32,7 +32,7 @@ jobs:
         run: npm test
 
   deploy:
-    name: Deploy airbourne-email
+    name: Deploy flightnudge-email
     needs: test
     # workflow_dispatch can pick any branch; only main goes to production.
     if: github.ref == 'refs/heads/main'
@@ -45,11 +45,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; skipping the email worker deploy."
+            echo "::notice::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID or the SUPABASE_PROJECT_REF variable is not set; skipping the email worker deploy."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.secrets.outputs.ok == 'true'
@@ -62,11 +63,26 @@ jobs:
         if: steps.secrets.outputs.ok == 'true'
         working-directory: cloudflare/email-worker
         run: npm ci
+      # wrangler.toml keeps the <project-ref> placeholder (test/config.test.js); the real URL comes from the
+      # SUPABASE_PROJECT_REF repository variable, and the secret from the INBOUND_EMAIL_SECRET repository secret.
       - name: wrangler deploy
         if: steps.secrets.outputs.ok == 'true'
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: cloudflare/email-worker
-          wranglerVersion: '4.163.0'
+        working-directory: cloudflare/email-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: npx wrangler deploy --var "INBOUND_URL:https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/inbound-email"
+      - name: Upload INBOUND_EMAIL_SECRET
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: cloudflare/email-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          INBOUND_EMAIL_SECRET: ${{ secrets.INBOUND_EMAIL_SECRET }}
+        run: |
+          if [ -n "$INBOUND_EMAIL_SECRET" ]; then
+            printf '%s' "$INBOUND_EMAIL_SECRET" | npx wrangler secret put INBOUND_EMAIL_SECRET
+          else
+            echo "::notice::INBOUND_EMAIL_SECRET is not set; the worker refuses mail until it is."
+          fi

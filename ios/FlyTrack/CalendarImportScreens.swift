@@ -79,7 +79,7 @@ struct CalendarImportScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(restricted
                          ? String(localized: "Calendar access is restricted on this iPhone.")
-                         : String(localized: "Airbourne needs full access to your calendar to find flights. You can allow it in Settings."))
+                         : String(localized: "FlightNudge needs full access to your calendar to find flights. You can allow it in Settings."))
                         .font(FlyFont.sans(16, relativeTo: .body))
                     if !restricted {
                         Button(String(localized: "Open Settings")) {
@@ -150,7 +150,7 @@ private struct CalendarExplainer: View {
                         .font(.system(size: 20))
                         .foregroundStyle(FlyColor.onTime)
                         .accessibilityHidden(true)
-                    Text(String(localized: "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to Airbourne."))
+                    Text(String(localized: "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to FlightNudge."))
                         .font(FlyFont.sans(15, relativeTo: .subheadline))
                         .foregroundStyle(FlyColor.muted)
                         .fixedSize(horizontal: false, vertical: true)

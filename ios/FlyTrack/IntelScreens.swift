@@ -403,7 +403,7 @@ struct ConnectionsScreen: View {
                     case .notConfigured:
                         Text(String(localized: "Backend not configured."))
                     case .ready(let list) where list.isEmpty:
-                        Text(String(localized: "No connections. Track every flight of a trip and Airbourne checks the time between them."))
+                        Text(String(localized: "No connections. Track every flight of a trip and FlightNudge checks the time between them."))
                             .font(FlyFont.sans(15, relativeTo: .body))
                     case .ready(let list):
                         ForEach(list, id: \.id) { connection in

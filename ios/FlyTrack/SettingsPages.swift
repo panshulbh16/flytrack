@@ -37,7 +37,7 @@ struct SettingsScreen: View {
                     }
                     .listRowBackground(FlyColor.paperRaised)
                     Section {
-                        Text(String(localized: "Airbourne · \(store.state.versionName)"))
+                        Text(String(localized: "FlightNudge · \(store.state.versionName)"))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .foregroundStyle(FlyColor.muted)
                             .frame(maxWidth: .infinity)
@@ -272,7 +272,7 @@ struct SettingsPageScreen: View {
         }
         .navigationTitle(settingsPageTitle(page))
         .navigationBarTitleDisplayMode(.inline)
-        // P4 section 2: an `airbourne://tripit/...` link while the TripIt rows are on screen refreshes them in place.
+        // P4 section 2: an `flightnudge://tripit/...` link while the TripIt rows are on screen refreshes them in place.
         .onAppear {
             if page == .imports { shell.p4.settingsVisible = true }
             if page == .account { shell.saveAccount.reload() }

@@ -31,7 +31,7 @@ struct GmailImportScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     // Google's required in-app disclosure for the restricted Gmail scope.
-                    Text(String(localized: "Airbourne reads your booking emails (read-only Gmail access) to find tickets to import. It reads them on this phone only. Nothing from your mail is sent to Airbourne."))
+                    Text(String(localized: "FlightNudge reads your booking emails (read-only Gmail access) to find tickets to import. It reads them on this phone only. Nothing from your mail is sent to FlightNudge."))
                         .font(FlyFont.sans(15, relativeTo: .body))
                     if let store { content(store) }
                 }
@@ -62,7 +62,7 @@ struct GmailImportScreen: View {
         case .notConnected:
             connectButton(store, String(localized: "Connect Gmail"))
         case .needsReconnect:
-            Text(String(localized: "Airbourne can no longer read this Gmail account."))
+            Text(String(localized: "FlightNudge can no longer read this Gmail account."))
             connectButton(store, String(localized: "Reconnect Gmail"))
         case .scanning:
             ProgressView(String(localized: "Checking your booking emails…"))
@@ -198,7 +198,7 @@ struct GmailSettingsSection: View {
                     set: { value in Task { await store.setAutoCheck(value) } }
                 ))
                 if store.state.scan == .needsReconnect {
-                    Text(String(localized: "Airbourne can no longer read this Gmail account."))
+                    Text(String(localized: "FlightNudge can no longer read this Gmail account."))
                     Button(String(localized: "Reconnect Gmail")) { Task { await store.connect() } }
                         .disabled(store.state.busy)
                         .hitTarget()

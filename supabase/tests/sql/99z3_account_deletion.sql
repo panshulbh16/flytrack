@@ -72,9 +72,9 @@ insert into public.tripit_segments (user_id, segment_key, flight_id, outcome)
 values ('00000000-0000-0000-0000-0000000044a1', '6E4401:2026-12-05:DEL', '44444444-0000-0000-0000-000000000001', 'added');
 insert into public.gift_attempts (user_id) values ('00000000-0000-0000-0000-0000000044a1');
 insert into public.gift_codes (code, purchaser_id, product_id, days, store_transaction_id, redeemed_by, redeemed_at, starts_at, grants_until)
-values ('Z3AA-BBBB-CCCC', '00000000-0000-0000-0000-0000000044a1', 'airbourne_gift_year', 365, 'z3-tx-1',
+values ('Z3AA-BBBB-CCCC', '00000000-0000-0000-0000-0000000044a1', 'flightnudge_gift_year', 365, 'z3-tx-1',
         '00000000-0000-0000-0000-0000000044d1', now(), now(), now() + interval '365 days'),
-       ('Z3DD-EEEE-FFFF', '00000000-0000-0000-0000-0000000044d1', 'airbourne_gift_trip', 30, 'z3-tx-2',
+       ('Z3DD-EEEE-FFFF', '00000000-0000-0000-0000-0000000044d1', 'flightnudge_gift_trip', 30, 'z3-tx-2',
         '00000000-0000-0000-0000-0000000044a1', now(), now(), now() + interval '30 days');
 insert into public.logbook_legs (user_id, carrier_iata, flight_number, flight_date, dep_iata, arr_iata, distance_km)
 values ('00000000-0000-0000-0000-0000000044a1', '6E', '4409', current_date - 40, 'DEL', 'BOM', 1138);

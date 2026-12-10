@@ -1,8 +1,8 @@
 # P2 contracts, wave 2 (backend ⇄ Android ⇄ iOS)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
 
-Renamed to Airbourne on 2026-12-01; old names below are historical.
+Renamed to FlightNudge on 2026-12-01; old names below are historical.
 
 These names are fixed for wave 2. P1 and P2 wave 1 contracts still apply.
 

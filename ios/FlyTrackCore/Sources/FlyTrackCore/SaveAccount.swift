@@ -1,7 +1,7 @@
 import Foundation
 
 // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.2 and A.3.3): link Sign in with Apple or Google to the guest
-// this phone is using, or, when that identity already belongs to another Airbourne account, sign in to it and offer
+// this phone is using, or, when that identity already belongs to another FlightNudge account, sign in to it and offer
 // to bring the guest's flights over. The server does the moving (`merge-guest`); the guest proves it owns its data by
 // minting a single-use merge ticket with its own session before the phone switches users.
 

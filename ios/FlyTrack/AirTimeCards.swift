@@ -493,7 +493,7 @@ struct AirTimeProPrompt: View {
             Text(String(localized: "See your full Air Time"))
                 .font(FlyFont.text(.title3, weight: .semibold))
                 .foregroundStyle(FlyColor.ink)
-            Text(String(localized: "The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers."))
+            Text(String(localized: "The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers."))
                 .font(FlyFont.text(.subheadline))
                 .foregroundStyle(FlyColor.muted)
                 .fixedSize(horizontal: false, vertical: true)

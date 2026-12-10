@@ -52,8 +52,8 @@
     <string name="family_action_invite">Invite on WhatsApp</string>
     <string name="family_action_copy">Copy code</string>
     <!-- The invite message. {code} is replaced by the code; keep it exactly. -->
-    <string name="family_invite_text">Join my Airbourne family and get Pro flight alerts free. Open Airbourne → Settings → Pro family plan and enter the code {code}</string>
-    <string name="family_invite_subject">Join my Airbourne family</string>
+    <string name="family_invite_text">Join my FlightNudge family and get Pro flight alerts free. Open FlightNudge → Settings → Pro family plan and enter the code {code}</string>
+    <string name="family_invite_subject">Join my FlightNudge family</string>
     <string name="family_invite_chooser">Send family invite</string>
     <string name="family_action_leave">Leave family</string>
     <string name="family_action_end">End family sharing</string>

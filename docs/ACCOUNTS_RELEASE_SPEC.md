@@ -114,7 +114,7 @@ summary.
 - `supabase/config.toml` already has `enable_anonymous_sign_ins = true` and a Google provider with
   `skip_nonce_check = true` (needed because GoogleSignIn on iOS sends no nonce we can see).
 - `ios/project.yml`: every target sets `MARKETING_VERSION: "0.1.0"` and `CURRENT_PROJECT_VERSION: "1"`; app
-  entitlements: `aps-environment: development`, time-sensitive, App Group `group.com.voylark.airbourne`. Info
+  entitlements: `aps-environment: development`, time-sensitive, App Group `group.com.flightnudge.app`. Info
   already has `ITSAppUsesNonExemptEncryption: false` (and `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO`).
   `PrivacyInfo.xcprivacy` declares no collected data types (inaccurate, fixed in B.6).
 - Android `:app` release: `isMinifyEnabled = true`, `isShrinkResources = true`, no signing config,
@@ -309,7 +309,7 @@ public protocol PendingMergeStore: AnyObject {             // @MainActor; NOT cl
 - `LiveAccountMerge: AccountMergeGateway` using A.3.1. Maps RPC errors: `URLError` → `.offline`;
   `PostgrestError` with `message` containing `not_a_guest` → `.notGuest`; else `.failed`. Function errors per
   the A.6 table.
-- `UserDefaultsPendingMergeStore: PendingMergeStore`: key `airbourne.pendingGuestMerge` in
+- `UserDefaultsPendingMergeStore: PendingMergeStore`: key `flightnudge.pendingGuestMerge` in
   `UserDefaults.standard`, JSON-encoded `PendingMerge` (ISO-8601 dates). Read `LocalCache.wipeUserData` and
   every `onUserDataWiped` hook: none may remove this key (if one clears whole defaults domains, exclude it).
 - Wire: `SettingsModel` / `SettingsStoreBox` stay for settings; add `SaveAccountStore` (`@Observable`, same
@@ -329,7 +329,7 @@ public protocol PendingMergeStore: AnyObject {             // @MainActor; NOT cl
 - **Save card** on My flights (`FlightsScreen` in `Screens.swift`), below the hero card and above the list,
   when `showsSaveCard(...)` is true: `flyCard()`, icon `person.crop.circle.badge.checkmark`, title
   `save_card_title`, body `save_card_body`, primary button `save_card_action` (opens the sheet), text button
-  `save_card_dismiss` (stores `Date()` in `@AppStorage("airbourne.saveCardDismissedAt")` as a time interval).
+  `save_card_dismiss` (stores `Date()` in `@AppStorage("flightnudge.saveCardDismissedAt")` as a time interval).
 - **Save sheet** (`SaveAccountSheet` in `SaveAccountViews.swift`), `.presentationDetents([.medium, .large])`,
   `paperRaised` background: title `save_sheet_title`, body `save_sheet_body`, the Apple button, then (only when
   `AppConfig.isGoogleConfigured`) a bordered full-width button `save_continue_google` with SF Symbol `globe`
@@ -570,7 +570,7 @@ not copy).
 
 - `appleConfig(env)` → `{ teamId, keyId, privateKeyPem, clientIds: string[] } | null`: from `APPLE_TEAM_ID`,
   `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents, PEM with `\n` or real newlines), client ids
-  `APPLE_BUNDLE_ID` (default `com.voylark.airbourne`) and optional `APPLE_SERVICES_ID`. Null when any of the
+  `APPLE_BUNDLE_ID` (default `com.flightnudge.app`) and optional `APPLE_SERVICES_ID`. Null when any of the
   first three is missing.
 - `clientSecret(cfg, clientId, nowSec)`: ES256 JWT, header `{ alg: "ES256", kid: keyId }`, claims `{ iss:
   teamId, iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: clientId }`, signed with WebCrypto
@@ -646,7 +646,7 @@ message (replaced by the save flow); the guest sign-out dialog text.
 | `save_not_configured` | Signing in isn't set up in this build. |
 | `save_offline` | You're offline. Connect and try again. |
 | `save_failed` | Couldn't save your account. Please try again. |
-| `save_identity_in_use` | That account is already saved on Airbourne. Sign out first to switch to it. |
+| `save_identity_in_use` | That account is already saved on FlightNudge. Sign out first to switch to it. |
 | `merge_offer_title` | Bring your flights over? |
 | `merge_offer_body` | You signed in to your saved account. This phone also has flights from when you were a guest. Add them to your account? |
 | `merge_offer_count` | Flights from this phone: %1$d |
@@ -737,7 +737,7 @@ removing the Watch targets. The Watch app stays embedded; automatic signing regi
     - Default
   com.apple.developer.usernotifications.time-sensitive: true
   com.apple.security.application-groups:
-    - group.com.voylark.airbourne
+    - group.com.flightnudge.app
   ```
   and the generated `FlyTrack/FlyTrack.entitlements` updated to match (XcodeGen rewrites it; keep the committed
   file identical to what XcodeGen writes).
@@ -793,7 +793,7 @@ contents.
    `exit 1` before anything else runs.
 2. Checkout; `brew install xcodegen` if missing.
 3. Write `ios/Config/Secrets.xcconfig` from secrets (with the `https:/$()/` trick for URLs): `DEVELOPMENT_TEAM`,
-   `FLYTRACK_BUNDLE_ID = com.voylark.airbourne`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_IOS_CLIENT_ID`,
+   `FLYTRACK_BUNDLE_ID = com.flightnudge.app`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_IOS_CLIENT_ID`,
    `GOOGLE_WEB_CLIENT_ID`, `REVERSED_GOOGLE_CLIENT_ID` (computed from the iOS client id; placeholder when empty),
    `REVENUECAT_IOS_KEY`. Optional `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` → `ios/FlyTrack/GoogleService-Info.plist`.
 4. Decode `ASC_KEY_P8_BASE64` to `$RUNNER_TEMP/AuthKey.p8` (`chmod 600`).
@@ -879,7 +879,7 @@ proves it.
    `REVENUECAT_ANDROID_KEY`.
 5. Upload `android/app/build/outputs/bundle/release/app-release.aab` as a workflow artifact (14 days) — the
    owner's very first Play upload is this file, by hand (D (e)).
-6. `r0adkll/upload-google-play@v1.1.3` with `serviceAccountJsonPlainText`, `packageName: com.voylark.airbourne`,
+6. `r0adkll/upload-google-play@v1.1.3` with `serviceAccountJsonPlainText`, `packageName: com.flightnudge.app`,
    `releaseFiles`, `track`, `status`, `mappingFile: android/app/build/outputs/mapping/release/mapping.txt`.
 7. Always: remove the keystore and google-services.json.
 
@@ -891,13 +891,13 @@ Plain English, numbered, each step says where to click (site → menu → button
 values, only names. Sections in this order:
 
 (a) **Apple.** Prerequisite: paid Apple Developer Program. 1. Certificates, Identifiers & Profiles →
-Identifiers → `com.voylark.airbourne`: enable Sign in with Apple (primary App ID), Push Notifications, App
-Groups (`group.com.voylark.airbourne`); the extension and watch ids (`.share`, `.activity`, `.widget`,
+Identifiers → `com.flightnudge.app`: enable Sign in with Apple (primary App ID), Push Notifications, App
+Groups (`group.com.flightnudge.app`); the extension and watch ids (`.share`, `.activity`, `.widget`,
 `.watchkitapp`, `.watchkitapp.complication`) get App Groups. 2. Keys → + → "Sign in with Apple" key (choose the
 primary App ID) → download `.p8` once → note Key ID → Supabase function secrets `APPLE_TEAM_ID`,
 `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (paste the file contents), optional `APPLE_BUNDLE_ID`; generate
 `APPLE_TOKEN_KEY` (`openssl rand -hex 32`). 3. Keys → APNs key (.p8) → uploaded to Firebase (c). 4. App Store
-Connect → Apps → + New App (platform iOS, name "Airbourne: Flight Tracker", bundle id, SKU). 5. Users and
+Connect → Apps → + New App (platform iOS, name "FlightNudge: Flight Tracker", bundle id, SKU). 5. Users and
 Access → Integrations → App Store Connect API → Team Keys → + (role **Admin**, needed for cloud signing) →
 download `.p8` → GitHub secrets (f). 6. TestFlight → Internal Testing group (owner) → first build from
 `ios/scripts/testflight.sh` or the workflow → export compliance is answered by the Info.plist key; External
@@ -905,23 +905,23 @@ group (friends) → Beta App Review info (description, feedback email, privacy U
 questionnaire answers matching B.6.
 
 (b) **Supabase Auth.** Authentication → Sign In / Providers: Anonymous on; **Allow manual linking** on; Apple:
-enable, Client IDs = `com.voylark.airbourne` (add the Services ID only if web sign-in is added later), secret key
+enable, Client IDs = `com.flightnudge.app` (add the Services ID only if web sign-in is added later), secret key
 not needed for native sign-in; Google: enable, Client IDs = Web client id and iOS client id (comma separated),
-client secret = the Web client's secret, Skip nonce checks on. URL Configuration: add `airbourne://auth-callback`
+client secret = the Web client's secret, Skip nonce checks on. URL Configuration: add `flightnudge://auth-callback`
 to Redirect URLs (reserved; native id-token sign-in uses no redirect). Rate limits: anonymous sign-ins per IP.
 Deploy: migrations 43 to 47 in order (43 and 45 are merged but not applied yet), functions `merge-guest`,
 `apple-token`, `delete-account`; `config.toml` entries; secrets of (a) step 2.
 
-(c) **Firebase.** Project → add iOS app (`com.voylark.airbourne`) → `GoogleService-Info.plist` →
+(c) **Firebase.** Project → add iOS app (`com.flightnudge.app`) → `GoogleService-Info.plist` →
 `ios/FlyTrack/` locally and `IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64` in GitHub; Cloud Messaging → APNs
-Authentication Key upload (Key ID, Team ID); add Android app (`com.voylark.airbourne`, SHA-1s from (d)) →
+Authentication Key upload (Key ID, Team ID); add Android app (`com.flightnudge.app`, SHA-1s from (d)) →
 `google-services.json` → `android/app/` locally and `ANDROID_GOOGLE_SERVICES_JSON_BASE64`; Service accounts →
 generate key → Supabase secret `FCM_SERVICE_ACCOUNT_JSON`; remove `PUSH_DRY_RUN`.
 
 (d) **Google Cloud OAuth** (same project as Firebase): consent screen (External, app name, support email, privacy
-URL `https://airbourne.voylark.com/privacy/`, scopes openid/email/profile only for sign-in); clients: Web
+URL `https://flightnudge.com/privacy/`, scopes openid/email/profile only for sign-in); clients: Web
 (→ `GOOGLE_WEB_CLIENT_ID` in both apps, secret into Supabase), iOS (bundle id → `GOOGLE_IOS_CLIENT_ID`,
-`REVERSED_GOOGLE_CLIENT_ID`), Android ×3 (package `com.voylark.airbourne` with the SHA-1 of the debug key, the
+`REVERSED_GOOGLE_CLIENT_ID`), Android ×3 (package `com.flightnudge.app` with the SHA-1 of the debug key, the
 upload key and the Play app signing key; how to read each: `keytool -list -v`, Play Console → Test and release →
 App integrity → App signing).
 
@@ -929,7 +929,7 @@ App integrity → App signing).
 -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`), back it up
 offline, passwords in a password manager; first AAB uploaded by hand from the workflow artifact; Internal testing
 track + testers list; App content: privacy policy, Data safety (account deletion URL
-`https://airbourne.voylark.com/delete-account/`, data types matching B.6), ads No, app access "no login
+`https://flightnudge.com/delete-account/`, data types matching B.6), ads No, app access "no login
 needed", content rating, target audience; Setup → API access → link a Google Cloud service account with
 "Release manager" permission for this app → JSON key → `PLAY_SERVICE_ACCOUNT_JSON`.
 
@@ -961,7 +961,7 @@ Also update `docs/DEPLOYMENT.md`: new migrations, functions, secrets, config.tom
 ## E. Per-builder checklist
 
 - **Backend:** A.5, A.6, A.7, `config.toml` (`[auth] enable_manual_linking = true`; `[auth.external.apple]
-  enabled = true`, `client_id = "com.voylark.airbourne"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
+  enabled = true`, `client_id = "com.flightnudge.app"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
   that the secret is only needed for web OAuth (native sign-in sends an ID token); `[functions.merge-guest] verify_jwt = true`; `[functions.apple-token]
   verify_jwt = true`), `scripts/test-sql.sh`, `scripts/admin-merge-accounts.sql`, `.gitignore` lines
   (`ios/build/`, `*.p8`, `AuthKey_*.p8`), D, `docs/DEPLOYMENT.md`. Tests: SQL suite, `deno test -A`,

@@ -53,7 +53,7 @@ object RouteMapStyle {
 
     fun style(palette: MapPalette): JsonObject = buildJsonObject {
         put("version", 8)
-        put("name", "Airbourne route map")
+        put("name", "FlightNudge route map")
         putJsonObject("sources") {
             put(SOURCE_LAND, geoJsonSource(JsonPrimitive(FlightMapStyle.LAND_DATA_URL)))
             put(SOURCE_GRATICULE, geoJsonSource(FlightMapStyle.graticule()))

@@ -70,7 +70,7 @@ final class LiveFlightIntel: FlightIntelSource {
     }
 }
 
-/// Writes the widget snapshot into the App Group `group.com.voylark.airbourne` and asks WidgetKit to reload, on every sync
+/// Writes the widget snapshot into the App Group `group.com.flightnudge.app` and asks WidgetKit to reload, on every sync
 /// (`LiveFlightRepository.onCacheChanged`). An unchanged list does not reload the widget (WidgetKit budgets reloads).
 @MainActor
 final class WidgetPublisher {
@@ -78,7 +78,7 @@ final class WidgetPublisher {
     private var lastFlights: [WidgetFlight]?
 
     func refreshBrandingIfNeeded() {
-        let key = "widget.airbourneBrandingRefreshed"
+        let key = "widget.flightnudgeBrandingRefreshed"
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetContract.kind)
         UserDefaults.standard.set(true, forKey: key)

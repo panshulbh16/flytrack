@@ -141,7 +141,7 @@ object EntitlementRules {
 
     /**
      * End of the latest trip pass, or null when none is active. Same rule as the backend:
-     * the latest `airbourne_trip_pass` purchase date + 7 days.
+     * the latest `flightnudge_trip_pass` purchase date + 7 days.
      */
     fun tripPassUntil(purchases: List<StorePurchase>, now: Instant): Instant? {
         val latest = purchases.filter { isTripPass(it.productId) }.maxOfOrNull { it.purchasedAt } ?: return null

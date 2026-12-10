@@ -1,10 +1,10 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Copies a shared PDF, image or text into the app group, then opens Airbourne.
+/// Copies a shared PDF, image or text into the app group, then opens FlightNudge.
 /// The share extension cannot read the main app's database, so the host app picks the files up from the group.
 final class ShareViewController: UIViewController {
-    private let group = "group.com.voylark.airbourne"
+    private let group = "group.com.flightnudge.app"
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -34,7 +34,7 @@ final class ShareViewController: UIViewController {
             }
         }
         writeManifest(files: files, text: text, mime: mime)
-        if let url = URL(string: "airbourne://import") {
+        if let url = URL(string: "flightnudge://import") {
             extensionContext?.open(url) { _ in self.finish() }
         } else {
             finish()

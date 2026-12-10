@@ -153,7 +153,7 @@ function jsonResponse(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, json: async () => body };
 }
 
-Deno.test("terminal-maps: postOverpass sends form data with the Airbourne User-Agent", async () => {
+Deno.test("terminal-maps: postOverpass sends form data with the FlightNudge User-Agent", async () => {
   let seen: Parameters<FetchLike>[1] | null = null;
   let seenUrl = "";
   const fetchImpl: FetchLike = async (url, init) => {
@@ -166,7 +166,7 @@ Deno.test("terminal-maps: postOverpass sends form data with the Airbourne User-A
   assertEquals(seenUrl, "https://overpass.example/api/interpreter");
   assertEquals(seen!.method, "POST");
   assertEquals(seen!.headers["user-agent"], USER_AGENT);
-  assertEquals(USER_AGENT, "Airbourne/1.0 (+https://airbourne.voylark.com; flight tracker)");
+  assertEquals(USER_AGENT, "FlightNudge/1.0 (+https://flightnudge.com; flight tracker)");
   assertEquals(seen!.headers["content-type"], "application/x-www-form-urlencoded");
   assertEquals(seen!.body, "data=" + encodeURIComponent("[out:json];"));
   assert(seen!.signal instanceof AbortSignal);

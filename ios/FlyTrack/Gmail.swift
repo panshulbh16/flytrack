@@ -90,7 +90,7 @@ private enum SignedIn: Sendable {
 }
 
 /// Read-only Gmail access through the GoogleSignIn user. The app stores no token: GoogleSignIn keeps it in
-/// the keychain. GoogleSignIn holds one current user, so linking a different Google account to Airbourne
+/// the keychain. GoogleSignIn holds one current user, so linking a different Google account to FlightNudge
 /// replaces the Gmail user. The scope and email checks then return `.needsUser` ("Reconnect Gmail").
 @MainActor
 final class GmailAuth: GmailTokenProviding {

@@ -107,7 +107,7 @@ struct TourCard {
             TourCard(
                 systemImage: "airplane",
                 title: String(localized: "Add a flight"),
-                body: String(localized: "Type your flight number and date. Airbourne keeps an eye on it for you.")
+                body: String(localized: "Type your flight number and date. FlightNudge keeps an eye on it for you.")
             ),
             TourCard(
                 systemImage: "bell.badge",

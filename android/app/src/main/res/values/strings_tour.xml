@@ -2,7 +2,7 @@
 <!-- First-run tour (app.flytrack.feature.onboarding). Three cards, shown once. Every name starts with tour_. -->
 <resources>
     <string name="tour_add_title">Add a flight</string>
-    <string name="tour_add_body">Type your flight number and date. Airbourne keeps an eye on it for you.</string>
+    <string name="tour_add_body">Type your flight number and date. FlightNudge keeps an eye on it for you.</string>
     <string name="tour_alerts_title">Get alerts — gate, delay, belt</string>
     <string name="tour_alerts_body">We tell you when your gate changes, when your flight is late, and which belt your bags come on.</string>
     <string name="tour_calendar_title">Find my flights from your calendar</string>

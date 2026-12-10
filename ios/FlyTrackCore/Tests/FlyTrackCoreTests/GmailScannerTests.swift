@@ -306,7 +306,7 @@ final class GmailScannerTests: XCTestCase {
     func testDisconnectWhileScanningWritesNothing() async {
         inbox([mail("m1", body: indigo), mail("m2", body: airIndia)])
         let store = self.store!, settings = self.settings!
-        // Disconnect Gmail (or Airbourne sign-out) lands while m2 is being fetched.
+        // Disconnect Gmail (or FlightNudge sign-out) lands while m2 is being fetched.
         // Clearing Gmail state forgets the account first, then wipes the store.
         api.onFetch = { id in
             guard id == "m2" else { return }
