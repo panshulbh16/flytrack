@@ -99,7 +99,8 @@ jobs:
       # Migrations first, so functions never run against an older schema.
       - name: Push migrations
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+        # --include-all: 43 landed after 44 was already applied; CI's sql job proves the full sequence works.
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --include-all --yes
       - name: Deploy all Edge Functions (verify_jwt from config.toml)
         if: steps.secrets.outputs.ready == 'true'
         run: supabase functions deploy --yes
