@@ -570,7 +570,8 @@ not copy).
 
 - `appleConfig(env)` → `{ teamId, keyId, privateKeyPem, clientIds: string[] } | null`: from `APPLE_TEAM_ID`,
   `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8` contents, PEM with `\n` or real newlines), client ids
-  `APPLE_BUNDLE_ID` (default `com.flightnudge.ios`) and optional `APPLE_SERVICES_ID`. Null when any of the
+  `APPLE_BUNDLE_ID` (default `com.flightnudge.ios`), optional `APPLE_SERVICES_ID`, then always the pre-rename
+  bundle id `app.heygate.flytrack` (`LEGACY_BUNDLE_ID`; drop it once that build is gone). Null when any of the
   first three is missing.
 - `clientSecret(cfg, clientId, nowSec)`: ES256 JWT, header `{ alg: "ES256", kid: keyId }`, claims `{ iss:
   teamId, iat: now, exp: now + 300, aud: "https://appleid.apple.com", sub: clientId }`, signed with WebCrypto
@@ -591,9 +592,10 @@ notice `apple-token: skipped, Sign in with Apple key not configured` (the app ig
 missing or malformed → **503 `{ "error": "token_key_missing" }`**, checked before the exchange, nothing stored.
 The account's Apple ID (`sub` of its Apple identity) unknown, or Apple returns no Apple ID → **409
 `{ "error": "apple_unverified" }`**; a code of another Apple ID → 400 `apple_mismatch` (in both exchange cases
-the token is revoked at once and not stored). Else exchange with `client_id = APPLE_BUNDLE_ID` and upsert
-`apple_credentials` → 200 `{ "ok": true, "stored": true }`. Apple refuses → 502
-`{ "error": "apple_exchange_failed" }`. Apps call it once, right after a successful Apple link or sign-in, and
+the token is revoked at once and not stored). Else exchange with each client id in order (`APPLE_BUNDLE_ID`,
+`APPLE_SERVICES_ID`, `app.heygate.flytrack`) until Apple accepts one, since a code is bound to the client of the
+build that asked for it, and upsert `apple_credentials` with that client id (revocation uses it too) → 200
+`{ "ok": true, "stored": true }`. Apple refuses every client id → 502 `{ "error": "apple_exchange_failed" }`. Apps call it once, right after a successful Apple link or sign-in, and
 ignore the answer.
 
 #### A.7.4 Revocation in `delete-account`

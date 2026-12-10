@@ -85,15 +85,19 @@ Deno.test("apple: config from env; null when any required secret is missing", ()
     teamId: "T",
     keyId: "K",
     privateKeyPem: "P",
-    clientIds: ["com.flightnudge.ios"],
+    clientIds: ["com.flightnudge.ios", "app.heygate.flytrack"],
   });
   assertEquals(
     appleConfig(env({ ...full, APPLE_BUNDLE_ID: "com.example.app", APPLE_SERVICES_ID: "com.example.web" }))?.clientIds,
     [
       "com.example.app",
       "com.example.web",
+      "app.heygate.flytrack",
     ],
   );
+  assertEquals(appleConfig(env({ ...full, APPLE_BUNDLE_ID: "app.heygate.flytrack" }))?.clientIds, [
+    "app.heygate.flytrack",
+  ]);
   for (const k of Object.keys(full)) {
     const o: Record<string, string> = { ...full };
     delete o[k];
@@ -291,6 +295,27 @@ Deno.test("apple-token: Apple refuses → 502; store fails → 500; bad input / 
   const d = await tokenDeps({ configured: false });
   assertEquals((await handleAppleToken(post({ authorization_code: CODE }), d.deps)).status, 503);
   assertEquals(c.sent.length, 0);
+});
+
+Deno.test("apple-token: a code of the pre-rename build (legacy client id) is exchanged, stored and revoked with that id", async () => {
+  const { cfg } = await config();
+  const sent: Sent[] = [];
+  const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+    const form = new URLSearchParams(String(init?.body ?? ""));
+    sent.push({ url: String(input), form });
+    const ok = form.get("client_id") === "app.heygate.flytrack";
+    const body = ok ? { refresh_token: REFRESH, id_token: idToken(SUB) } : { error: "invalid_grant" };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: ok ? 200 : 400 }));
+  }) as typeof fetch;
+  const t = await tokenDeps({
+    apple: { ...cfg, clientIds: ["com.flightnudge.ios", "app.heygate.flytrack"] },
+    fetch: fetchFn,
+  });
+  const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+  assertEquals([res.status, await res.json()], [200, { ok: true, stored: true }]);
+  assertEquals(sent.map((s) => s.form.get("client_id")), ["com.flightnudge.ios", "app.heygate.flytrack"]);
+  assertEquals(t.stored.map(([, clientId]) => clientId), ["app.heygate.flytrack"]);
+  assertClean(t.logs);
 });
 
 // ---------- revoker ----------
