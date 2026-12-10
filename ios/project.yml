@@ -49,7 +49,7 @@ targets:
       - target: FlyTrack
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.flightnudge.ios.UITests
+        PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).UITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: FlyTrack
   FlyTrack:

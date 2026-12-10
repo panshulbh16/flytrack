@@ -963,7 +963,7 @@ Also update `docs/DEPLOYMENT.md`: new migrations, functions, secrets, config.tom
 ## E. Per-builder checklist
 
 - **Backend:** A.5, A.6, A.7, `config.toml` (`[auth] enable_manual_linking = true`; `[auth.external.apple]
-  enabled = true`, `client_id = "com.flightnudge.ios"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
+  enabled = true`, `client_id = "com.flightnudge.ios,app.heygate.flytrack"`, `secret = "env(APPLE_SIGNIN_SECRET)"` with a comment
   that the secret is only needed for web OAuth (native sign-in sends an ID token); `[functions.merge-guest] verify_jwt = true`; `[functions.apple-token]
   verify_jwt = true`), `scripts/test-sql.sh`, `scripts/admin-merge-accounts.sql`, `.gitignore` lines
   (`ios/build/`, `*.p8`, `AuthKey_*.p8`), D, `docs/DEPLOYMENT.md`. Tests: SQL suite, `deno test -A`,
