@@ -210,7 +210,7 @@ After connecting, new mail is checked automatically: on app open (at most once a
 
 ### On the phone only
 
-* The app calls the Gmail API directly from the phone. The Google token never reaches an FlightNudge server. Gmail calls use their own HTTP client and send only the Google bearer token.
+* The app calls the Gmail API directly from the phone. The Google token never reaches a FlightNudge server. Gmail calls use their own HTTP client and send only the Google bearer token.
 * Nothing from the mailbox reaches the server: no mail, no attachment, no text taken from them. The Gmail path never calls `parse-ticket`, even when cloud reading is allowed. On iOS, PDF tickets are read in memory with `PDFDocument(data:)`.
 * Stored on the phone only: the connected Gmail address, the ids of messages already read, and for each suggestion the flight, date, route, PNR and email subject. Email bodies are never stored, and email content is never logged.
 * The server receives only what the user confirms on Add flight (flight, date, PNR, source `gmail`), the same fields as a manual add.

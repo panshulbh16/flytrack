@@ -62,7 +62,7 @@ Test data left on live: one anonymous test user tracking mock flight 6E 2345 (to
 
 ## To go live (in this order)
 
-First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the FlightNudge rename: forwarding domain, product ids; see `docs/REBRAND_FLIGHTNUDGE.md`). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
+First apply the migrations not yet on live, up to `20261202000039_rebrand_airbourne` (the Airbourne rename: forwarding domain `in.airbourne.voylark.com`, `airbourne_*` product ids). Migrations in the repo now run from 01 to 41 (40 = Pro tiers, `docs/PRO_TIERS.md`; 41 = `20261202000041_english_only`: alerts are English only, `profiles.alert_language` is always `en` and old builds that still send `hi` / `hinglish` get no error). Deploy the Edge Functions together with 41, so the English-only alert texts and the column change go live at the same time.
 
 1. **Flight data:** set `ADB_API_KEY` (RapidAPI, AeroDataBox) and change `FLIGHT_PROVIDER` to `aerodatabox`.
 2. **Push:**
@@ -88,6 +88,14 @@ Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 supabase secrets set --project-ref ovilmvrxgqdaapafqqix NAME=value
 ```
 
+## FlightNudge rename (migration 46)
+
+Apply `20261210000046_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
+forwarding domain from `in.airbourne.voylark.com` to `in.flightnudge.com`, the product ids from `airbourne_*` to
+`flightnudge_*`, and `gift_codes_product_id_check` to the `flightnudge_gift_*` ids. The new billing code creates
+`flightnudge_gift_*` codes, which migration 39's CHECK rejects. Older `airbourne_*` and `heygate_*` purchases still count.
+See `docs/REBRAND_FLIGHTNUDGE.md`.
+
 ## Launch core: provider budget, account deletion, email forwarding (migrations 43 to 45)
 
 Contract: `docs/LAUNCH_CORE_SPEC.md`. **Apply the migrations before deploying the functions.** The new function code
@@ -95,7 +103,7 @@ calls the RPCs of migration 43 before every provider request and fails closed: w
 deferred and every search answers `provider_budget` (503).
 
 ```bash
-supabase db push --project-ref ovilmvrxgqdaapafqqix     # 20261203000043_provider_budget, …044_account_deletion, …045_email_forwarding
+supabase db push --project-ref ovilmvrxgqdaapafqqix     # 20261203000043_provider_budget, …044_account_deletion, …045_email_forwarding, …046_rebrand_flightnudge
 supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # includes the new function delete-account
 ```
 

@@ -37,12 +37,12 @@
 
     <!-- Share text. %1$s = the code. -->
     <string name="gift_share_english">I\'ve gifted you FlightNudge Pro! Code: %1$s. Open FlightNudge, go to Settings, Redeem a gift code.</string>
-    <string name="gift_share_subject">An FlightNudge Pro gift for you</string>
+    <string name="gift_share_subject">A FlightNudge Pro gift for you</string>
     <string name="gift_share_chooser">Send your gift</string>
     <string name="gift_share_no_app">No app on this phone can share text.</string>
 
     <string name="gift_settings_redeem">Redeem a gift code</string>
-    <string name="gift_settings_redeem_message">Got an FlightNudge Pro gift? Enter the code here.</string>
+    <string name="gift_settings_redeem_message">Got a FlightNudge Pro gift? Enter the code here.</string>
     <string name="gift_settings_my_gifts">My gifts</string>
     <string name="gift_settings_my_gifts_message">Codes you bought, and whether they\'ve been used</string>
     <string name="gift_settings_give">Gift Pro</string>

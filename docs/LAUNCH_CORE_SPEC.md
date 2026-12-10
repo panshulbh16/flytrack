@@ -1122,8 +1122,8 @@ retention job for `provider_calls`, an allow-list of senders per user, pushes fo
    (Workers Paid plan is already active).
 3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain**
    `in.flightnudge.com` (Settings → Subdomains) and let Cloudflare add **its** records for that name
-   only: three `MX` records for `in.flightnudge` pointing to `route1/2/3.mx.cloudflare.net` and a `TXT`
-   `v=spf1 include:_spf.mx.cloudflare.net ~all` on `in.flightnudge`. **Do not change the MX records of
+   only: three `MX` records for `in` (in.flightnudge.com) pointing to `route1/2/3.mx.cloudflare.net` and a `TXT`
+   `v=spf1 include:_spf.mx.cloudflare.net ~all` on `in`. **Do not change the MX records of
    flightnudge.com itself** (hello@flightnudge.com must keep working; send it a test mail afterwards).
 4. Routing rules → Catch-all address → action "Send to a Worker" → `flightnudge-email` → enable. If the
    dashboard only offers one catch-all for the whole zone, that is fine: the worker rejects everything that is

@@ -14,7 +14,7 @@
     <string name="settings_action_sign_out">Sign out</string>
     <string name="settings_google_not_configured">Google sign-in isn\'t set up in this build.</string>
     <string name="settings_google_no_credential">No Google account was found on this phone.</string>
-    <string name="settings_google_in_use">That Google account already has an FlightNudge user. Signing in switches to it and leaves this guest account behind.</string>
+    <string name="settings_google_in_use">That Google account already has a FlightNudge user. Signing in switches to it and leaves this guest account behind.</string>
     <string name="settings_google_linked">Google account linked. Your flights stay with you.</string>
     <string name="settings_signed_out">Signed out. You\'re now a guest on this phone.</string>
     <string name="settings_offline">You\'re offline. Try again when you have a connection.</string>

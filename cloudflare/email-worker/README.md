@@ -96,15 +96,15 @@ project.
    - If Email Routing has never been enabled on the zone, the wizard offers to add MX records for
      `flightnudge.com` itself. **Do not accept that** if `hello@flightnudge.com` is hosted somewhere else: it would
      move that mailbox. Skip/cancel the wizard and go to **Settings**.
-   - **Settings → Subdomains → Add subdomain**: `in.flightnudge` (so the full name is
+   - **Settings → Subdomains → Add subdomain**: `in` (so the full name is
      `in.flightnudge.com`). Let Cloudflare add **its** records for that name only. They should be:
 
      | Type | Name | Content | Priority | Proxy |
      |---|---|---|---|---|
-     | MX | `in.flightnudge` | `route1.mx.cloudflare.net` | as proposed | DNS only |
-     | MX | `in.flightnudge` | `route2.mx.cloudflare.net` | as proposed | DNS only |
-     | MX | `in.flightnudge` | `route3.mx.cloudflare.net` | as proposed | DNS only |
-     | TXT | `in.flightnudge` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | | |
+     | MX | `in` | `route1.mx.cloudflare.net` | as proposed | DNS only |
+     | MX | `in` | `route2.mx.cloudflare.net` | as proposed | DNS only |
+     | MX | `in` | `route3.mx.cloudflare.net` | as proposed | DNS only |
+     | TXT | `in` | `v=spf1 include:_spf.mx.cloudflare.net ~all` | | |
 
      Use exactly what the dashboard proposes if it differs from this table.
    - **Do not change the MX records of `flightnudge.com` itself.** Afterwards, check them under DNS → Records:

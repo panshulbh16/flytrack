@@ -787,6 +787,8 @@ private struct AccountLogin: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("FlightNudge")
                             .font(FlyFont.sans(42, weight: .bold, relativeTo: .largeTitle))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(FlyColor.ink)
                             .accessibilityAddTraits(.isHeader)
                         Text("Sign in to see your flights and airport reminders.")
