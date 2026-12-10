@@ -3,7 +3,7 @@
 default_platform(:ios)
 
 platform :ios do
-  desc "Archive an App Store build of Airbourne. Does not upload."
+  desc "Archive an App Store build of FlightNudge. Does not upload."
   lane :archive do
     build_app(
       project: "FlyTrack.xcodeproj",

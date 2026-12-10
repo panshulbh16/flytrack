@@ -10,9 +10,9 @@ import UserNotifications
 struct FlightsScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightsStore?
-    @SceneStorage("airbourne.today.expanded") private var todayExpanded = true
-    @SceneStorage("airbourne.upcoming.expanded") private var upcomingExpanded = true
-    @SceneStorage("airbourne.past.expanded") private var pastExpanded = false
+    @SceneStorage("flightnudge.today.expanded") private var todayExpanded = true
+    @SceneStorage("flightnudge.upcoming.expanded") private var upcomingExpanded = true
+    @SceneStorage("flightnudge.past.expanded") private var pastExpanded = false
     @State private var reviewingBookings = false
     @State private var gmail: GmailImportStore?
     @Environment(\.scenePhase) private var scenePhase
@@ -1635,12 +1635,12 @@ private func detailMessage(_ message: FlightDetailMessage, freePlan: Bool) -> St
     }
 }
 
-/// Airbourne Pro in Settings → Account & plan: the current plan, or a way to Pro.
+/// FlightNudge Pro in Settings → Account & plan: the current plan, or a way to Pro.
 struct ProSettingsSection: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
-        Section(String(localized: "Airbourne Pro")) {
+        Section(String(localized: "FlightNudge Pro")) {
             let state = shell.pro.state
             if state.isPro {
                 // "Pro via {owner}'s family" for family members (P3 B13) comes from the Pro state itself.
@@ -1936,7 +1936,7 @@ func accountText(_ account: AccountKind) -> String {
     case .signedOut: String(localized: "Signed out")
     case .anonymous: String(localized: "Guest on this phone")
     case .apple(let email): appleDisplayEmail(email) ?? String(localized: "Signed in with Apple")
-    case .google(let email): email ?? String(localized: "Airbourne account")
+    case .google(let email): email ?? String(localized: "FlightNudge account")
     }
 }
 

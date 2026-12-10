@@ -1,4 +1,4 @@
-// Gmail forwarding confirmation (docs/LAUNCH_CORE_SPEC.md C.6). When a user adds their Airbourne address as
+// Gmail forwarding confirmation (docs/LAUNCH_CORE_SPEC.md C.6). When a user adds their FlightNudge address as
 // a forwarding address, Gmail sends that address an email with a link and a code. We keep the link, the code
 // and a masked form of the Gmail account so the app can show them; nothing else of the email is kept.
 // Pure: no network, no logging. The check never depends on the subject's language.

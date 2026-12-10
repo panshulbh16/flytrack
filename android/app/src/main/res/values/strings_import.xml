@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="import_title">Import ticket</string>
-    <string name="import_intro">Choose a ticket PDF or a screenshot. Airbourne reads it on this phone and only sends the words if you allow reading tickets online.</string>
+    <string name="import_intro">Choose a ticket PDF or a screenshot. FlightNudge reads it on this phone and only sends the words if you allow reading tickets online.</string>
     <string name="import_action_file">Choose a PDF or file</string>
     <string name="import_action_image">Choose a screenshot</string>
     <string name="import_reading">Reading the ticket…</string>

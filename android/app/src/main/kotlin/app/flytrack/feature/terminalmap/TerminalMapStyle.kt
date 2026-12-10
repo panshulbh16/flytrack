@@ -127,7 +127,7 @@ object TerminalMapStyle {
 
     fun style(dataUrl: String, palette: TerminalPalette, highlightGateRef: String?, highlightBeltId: String?): JsonObject = buildJsonObject {
         put("version", 8)
-        put("name", "Airbourne terminal map (offline)")
+        put("name", "FlightNudge terminal map (offline)")
         putJsonObject("sources") {
             putJsonObject(SOURCE) {
                 put("type", "geojson")

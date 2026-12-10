@@ -9,7 +9,7 @@ contact sheets). Where this file and the plan disagree, this file wins.
 
 Owner decisions that are final (they override anything older in the plan or in other docs):
 
-- **English only.** Airbourne is a worldwide app and ships in English. No Hindi or Hinglish anywhere: no
+- **English only.** FlightNudge is a worldwide app and ships in English. No Hindi or Hinglish anywhere: no
   `values-hi`, no `hi` entries in a string catalog, no translation check. Ignore Hindi columns in older docs.
 - **Android gets a flat world route map.** Its MapLibre has no globe. **iOS gets the MapKit globe** (after
   the MVP line, section 0.2).
@@ -269,7 +269,7 @@ existing friends list.
   My flights list** (`FlightsRoute.kt`): My flights shows its empty state when the user has no flights of their
   own, even if friends have flights. Update the affected tests.
 - States (both): loading = the list skeleton; error = the standard error block with "Try again"; no friends'
-  flights = empty state, headline "See where your friends are flying", body "Add a friend on Airbourne to see
+  flights = empty state, headline "See where your friends are flying", body "Add a friend on FlightNudge to see
   their flights here.", primary button "Add friend" (opens the invite flow / the `Friends` route), secondary
   text button "Enter a friend's code" (existing action). On iOS the existing `FriendsScreen` content below the
   flights section stays as it is; the new empty-state headline and body replace its current "no flights" text
@@ -300,10 +300,10 @@ Android top bar on My flights after the change, left to right: Import a ticket, 
 
 ### 1.7 Android specifics
 
-- `FlyTrackNavHost` wraps the `NavHost` in a `Scaffold` whose `bottomBar` is the new `AirbourneBottomBar`. It is
+- `FlyTrackNavHost` wraps the `NavHost` in a `Scaffold` whose `bottomBar` is the new `FlightNudgeBottomBar`. It is
   shown only when the current destination is one of `Flights`, `FriendsTab` (new route), `AirTime` (new route;
   the `Passport` route object is kept and redirects to it).
-- `AirbourneBottomBar` (Material 3 parts and our tokens, no new dependency): a `Row` with 16 dp side padding and
+- `FlightNudgeBottomBar` (Material 3 parts and our tokens, no new dependency): a `Row` with 16 dp side padding and
   12 dp above the navigation-bar inset. Left: a capsule `Surface` (height 64 dp, `surfaceContainerLow`, 1 dp
   `outlineVariant` border, 8 dp shadow in light only) holding three equal-width items. Each item is an icon over
   a `labelMedium` label; the selected item has a `secondaryContainer` capsule behind it and `onSurface` content,
@@ -324,7 +324,7 @@ Android top bar on My flights after the change, left to right: Import a ticket, 
 ### 1.8 Empty My flights
 
 The existing empty state stays (illustration, buttons, calendar and Gmail cards). Only its text changes so that
-it points at the Search button: headline "Where to next?", body "Tap Search and add your flight number. Airbourne will watch the gate, delays
+it points at the Search button: headline "Where to next?", body "Tap Search and add your flight number. FlightNudge will watch the gate, delays
 and baggage belt for you." (strings in 9.1)
 
 ### 1.9 Promotion banner (out of scope)
@@ -450,7 +450,7 @@ Shown above the summary card when the selected chip's answer has `pro_limited = 
 and crew mode is off. Use the existing upsell surface (Android `ProUpsell`, iOS the existing notice row):
 
 - Title: "See your full Air Time".
-- Body: "The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers."
+- Body: "The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers."
 - Action: "See plans" (existing) → the paywall.
 
 It is not dismissible. It replaces the old `passport_pro_*` card (the old title and body strings are deleted).
@@ -467,10 +467,10 @@ When there are no rows the section is hidden.
 Rendered like the existing Year in Review card: iOS `ImageRenderer` at 360 × 450 pt, scale 3; Android the same
 off-screen bitmap path at 1080 × 1350 px, shared through the existing `FileProvider` (`cache/shared_cards`). Fixed
 palette from section 4.5, in both themes. Layout: a stub card filling the image with 24 pt margins. Top part:
-"Airbourne" word mark text (`headline`, pearl) and the scope line; the time in the air in a 72 pt bold numeral;
+"FlightNudge" word mark text (`headline`, pearl) and the scope line; the time in the air in a 72 pt bold numeral;
 "in the air" under it. Perforation. Bottom part: the same field grid as 2.4 (flights + long-haul, distance +
-around-the-world line, airports, airlines, countries). Footer: "Tracked with Airbourne" (existing string).
-Share text: "My Air Time on Airbourne: 53 flights, 196,901 km." No name, no member-since line, no code strip.
+around-the-world line, airports, airlines, countries). Footer: "Tracked with FlightNudge" (existing string).
+Share text: "My Air Time on FlightNudge: 53 flights, 196,901 km." No name, no member-since line, no code strip.
 
 ### 2.10 States
 
@@ -662,7 +662,7 @@ A pushed screen, title "Route map", opened from the summary card's row button. D
    visited first, in a horizontally scrolling row. It does not move by itself.
 6. Stats block: the same field grid as the summary card (2.4) on a `flyCard`, with time in the air as the first
    field.
-7. Line, `footnote`, `muted`, centred: "Flying with Airbourne since March 2025" (month and year of
+7. Line, `footnote`, `muted`, centred: "Flying with FlightNudge since March 2025" (month and year of
    `member_since`, formatted with the locale's stand-alone month, pattern `LLLL yyyy`). Hidden when
    `member_since` is null.
 8. "All stats" sections (4.4).
@@ -744,14 +744,14 @@ themes, so a shared image always looks the same:
 
 Route map image, 1080 × 1350 px (360 × 450 pt at 3×), a stub card with 24 pt margins:
 
-- Top part (about 58 % of the height): "Airbourne" and the scope line ("All time" / "Last 12 months" / "2026");
+- Top part (about 58 % of the height): "FlightNudge" and the scope line ("All time" / "Last 12 months" / "2026");
   then the map, drawn **on a canvas, not from a map snapshot**: equirectangular projection
   (`x = (lon + 180) / 360 × w`, `y = (90 − lat) / 180 × h`, section 8.7 `projectEquirect`), cropped to latitudes
   +75 … −58; land polygons from `land-110m.geojson` filled with the land colour; arcs (48-point great circles,
   split at the antimeridian) in the line colour at 1.5 pt; dots 5 pt. Then the flags row (up to 10 flags).
 - Perforation.
 - Bottom part: the field grid: flights, distance, time in the air, airports, airlines, countries.
-- Footer: "Tracked with Airbourne". Optional line above it when `member_since` is known: "Flying with Airbourne
+- Footer: "Tracked with FlightNudge". Optional line above it when `member_since` is known: "Flying with FlightNudge
   since March 2025". No name, no code strip.
 
 Share text: the same as 2.9.
@@ -809,11 +809,11 @@ A pushed screen, title "Delay report", opened from the delay card. Data: `delaye
 
 ### 5.4 Delay report image (share; after the MVP line, step 10)
 
-1080 × 1350 px, the share palette (4.5), a stub card. Top part: "Airbourne" and "Delay report · 2026" (or the
+1080 × 1350 px, the share palette (4.5), a stub card. Top part: "FlightNudge" and "Delay report · 2026" (or the
 overview scope line); the percent in a 96 pt bold numeral with "of my flights arrived late"; the time lost
 ("12 h lost to delays") in the delayed-figure colour. Perforation. Bottom part: the airline bars (up to three
-rows: tile, name, bar, duration) and "Longest delay: 1 h 12 min · AI 174". Footer "Tracked with Airbourne".
-Share text: "My delay report on Airbourne: 59% of my flights arrived late, 12 h lost."
+rows: tile, name, bar, duration) and "Longest delay: 1 h 12 min · AI 174". Footer "Tracked with FlightNudge".
+Share text: "My delay report on FlightNudge: 59% of my flights arrived late, 12 h lost."
 
 Accessibility of the screen: each card is one element with a full sentence, for example "59 percent of your
 flights arrived late. 29 of 49 flights arrived 15 minutes or more after the planned time." Bars are read as
@@ -1242,7 +1242,7 @@ Shell and profile:
 | reuse `friends_invite_chooser` (step 12) | Invite a friend |
 | `shell_share_airtime_a11y` (step 8) | Share my Air Time |
 | `flights_empty_title` (value changes) | Where to next? |
-| `flights_empty_message` (value changes) | Tap Search and add your flight number. Airbourne will watch the gate, delays and baggage belt for you. |
+| `flights_empty_message` (value changes) | Tap Search and add your flight number. FlightNudge will watch the gate, delays and baggage belt for you. |
 | `profile_name_label` | Your name |
 | `profile_name_helper` | Friends you add see this name. |
 | `profile_name_too_long` | Use 40 characters or fewer |
@@ -1261,7 +1261,7 @@ Friends tab:
 | `friendstab_filter_everyone` (step 12) | Everyone |
 | `friendstab_add` | Add friend |
 | `friendstab_empty_title` | See where your friends are flying |
-| `friendstab_empty_body` | Add a friend on Airbourne to see their flights here. |
+| `friendstab_empty_body` | Add a friend on FlightNudge to see their flights here. |
 | `friendstab_none_for` (step 12) | No flights from %1$s right now |
 | `friendstab_enter_code` (Android: new; iOS: the key already exists) | Enter a friend's code |
 
@@ -1296,7 +1296,7 @@ Air Time tab:
 | `airtime_plane_caption` | Most-flown plane |
 | `airtime_flights_count` (plural) | %1$d flight \| %1$d flights |
 | `airtime_pro_title` | See your full Air Time |
-| `airtime_pro_body` | The free plan covers your last 12 months. Airbourne Pro adds every older flight to your map and numbers. |
+| `airtime_pro_body` | The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers. |
 | reuse `passport_pro_action` | See plans |
 | `airtime_log_title` | Flight log |
 | `airtime_log_see_all` | See all |
@@ -1307,9 +1307,9 @@ Air Time tab:
 | reuse `action_add_flight` | Add flight |
 | reuse `passport_error_title` (renamed, 9.2) | Couldn't load your Air Time |
 | reuse `action_retry` | Try again |
-| `airtime_share_text` (step 8) | My Air Time on Airbourne: %1$s flights, %2$s km. |
+| `airtime_share_text` (step 8) | My Air Time on FlightNudge: %1$s flights, %2$s km. |
 | `airtime_card_in_the_air` (step 8) | in the air |
-| reuse `passport_card_footer` | Tracked with Airbourne |
+| reuse `passport_card_footer` | Tracked with FlightNudge |
 | reuse `passport_share_preparing` (step 8) | Preparing your card… |
 | reuse `passport_share_failed` (step 8) | Couldn't share the card. Try again. |
 
@@ -1346,7 +1346,7 @@ Route map and globe:
 | `routemap_title` | Route map |
 | `routemap_countries_a11y` | Countries: %1$s |
 | `routemap_more` | +%1$d |
-| `routemap_since` | Flying with Airbourne since %1$s |
+| `routemap_since` | Flying with FlightNudge since %1$s |
 | `routemap_map_a11y` | Map of your routes: %1$d routes between %2$d airports |
 | `routemap_capped` | Showing your %1$d most-flown routes |
 | `routemap_empty` | Routes show up here after your first flight. |
@@ -1381,7 +1381,7 @@ Delay report:
 | `delayreport_card_caption` (step 10) | of my flights arrived late |
 | `delayreport_card_lost` (step 10) | %1$s lost to delays |
 | `delayreport_card_worst` (step 10) | Longest delay: %1$s · %2$s |
-| `delayreport_share_text` (step 10) | My delay report on Airbourne: %1$d%% of my flights arrived late, %2$s lost. |
+| `delayreport_share_text` (step 10) | My delay report on FlightNudge: %1$d%% of my flights arrived late, %2$s lost. |
 
 Spoken durations (VoiceOver / TalkBack) are not strings: use the platform formatter in wide style (iOS
 `Duration.formatted(.units(allowed: [.days, .hours, .minutes], width: .wide))`, Android
@@ -1441,7 +1441,7 @@ iOS (`FlyTrack/Localizable.xcstrings`; the other four string catalogs do not con
 | Couldn't load your passport | Couldn't load your Air Time |
 | Share my passport | Share my Air Time |
 | Share your passport | Share your Air Time |
-| My Airbourne passport: %@ flights, %@ km. | My Air Time on Airbourne: %@ flights, %@ km. |
+| My FlightNudge passport: %@ flights, %@ km. | My Air Time on FlightNudge: %@ flights, %@ km. |
 | Past · for your Passport | Past · for your Air Time |
 | In your Passport | In your Air Time |
 | Added to Passport | Added to Air Time |

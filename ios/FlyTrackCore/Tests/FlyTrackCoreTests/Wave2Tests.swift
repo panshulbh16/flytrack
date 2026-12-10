@@ -317,14 +317,14 @@ final class InviteCodeFixtureTests: XCTestCase {
     }
 
     func testInputAndLinks() throws {
-        XCTAssertEqual(inviteInput("Follow my flights on Airbourne: ABCD-EFGH"), "ABCD-EFGH")
+        XCTAssertEqual(inviteInput("Follow my flights on FlightNudge: ABCD-EFGH"), "ABCD-EFGH")
         XCTAssertEqual(inviteInput("abcd-ef"), "ABCD-EF")
         XCTAssertEqual(inviteInput("abcdefghjkmnpq"), "ABCDEFGHJKMN")
-        XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "airbourne://friend?code=abcd-efgh"))), "ABCDEFGH")
-        XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "airbourne://friend/ABCDEFGH"))), "ABCDEFGH")
-        XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "airbourne://import"))))
+        XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend?code=abcd-efgh"))), "ABCDEFGH")
+        XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend/ABCDEFGH"))), "ABCDEFGH")
+        XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://import"))))
         XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "https://friend/ABCDEFGH"))))
-        XCTAssertEqual(inviteLink(code: "ABCDEFGH"), "airbourne://friend?code=ABCDEFGH")
+        XCTAssertEqual(inviteLink(code: "ABCDEFGH"), "flightnudge://friend?code=ABCDEFGH")
     }
 }
 
@@ -512,7 +512,7 @@ final class AcceptInviteModelTests: XCTestCase {
         XCTAssertEqual(model.state.error, .invalidCode)
         XCTAssertTrue(repo.accepted.isEmpty, "text that cannot be a code is never sent")
 
-        model.setInput("My Airbourne code is k7mn-p2qr")
+        model.setInput("My FlightNudge code is k7mn-p2qr")
         XCTAssertEqual(model.state.input, "K7MN-P2QR")
         XCTAssertNil(model.state.error)
         repo.acceptResult = .ownCode
@@ -768,8 +768,8 @@ final class CalendarLinkTests: XCTestCase {
     }
 
     func testForwardingAddress() {
-        XCTAssertTrue(isForwardingAddress("trips+ab12cd34ef@in.airbourne.voylark.com"))
-        XCTAssertFalse(isForwardingAddress("trips+ab12 cd@in.airbourne.voylark.com"))
+        XCTAssertTrue(isForwardingAddress("trips+ab12cd34ef@in.flightnudge.com"))
+        XCTAssertFalse(isForwardingAddress("trips+ab12 cd@in.flightnudge.com"))
         XCTAssertTrue(isForwardingAddress("trips+ab12cd34ef@in.heygate.app"), "no domain allow-list: the pre-rename domain still shows")
         XCTAssertFalse(isForwardingAddress("trips@localhost"))
         XCTAssertFalse(isForwardingAddress("<script>@x.y"))

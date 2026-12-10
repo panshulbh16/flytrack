@@ -4,12 +4,12 @@
     <string name="calendarimport_title">Import from calendar</string>
     <string name="calendarimport_action_open">Import from calendar</string>
     <string name="calendarimport_intro">We look through your phone\'s calendar, one year back and one year ahead, and list the flights we find. You choose what to add.</string>
-    <string name="calendarimport_privacy">Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to Airbourne.</string>
+    <string name="calendarimport_privacy">Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to FlightNudge.</string>
     <string name="calendarimport_scan">Scan my calendar</string>
     <string name="calendarimport_scan_again">Scan again</string>
     <string name="calendarimport_scanning">Looking for flights in your calendar…</string>
     <string name="calendarimport_denied_title">Calendar access is off</string>
-    <string name="calendarimport_denied_message">To find flights, Airbourne needs to read your calendar. It only reads; it never changes or uploads your events.</string>
+    <string name="calendarimport_denied_message">To find flights, FlightNudge needs to read your calendar. It only reads; it never changes or uploads your events.</string>
     <string name="calendarimport_try_again">Allow calendar access</string>
     <string name="calendarimport_open_settings">Open app settings</string>
     <string name="calendarimport_unavailable">We couldn\'t read your calendar</string>

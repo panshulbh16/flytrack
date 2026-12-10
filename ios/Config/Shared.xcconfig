@@ -1,6 +1,6 @@
 // Committed defaults. Real values belong in Secrets.xcconfig, which is gitignored.
 // Create it with: cp Config/Secrets.xcconfig.example Config/Secrets.xcconfig
-FLYTRACK_BUNDLE_ID = com.voylark.airbourne
+FLYTRACK_BUNDLE_ID = com.flightnudge.ios
 DEVELOPMENT_TEAM = TEAMID
 SUPABASE_URL =
 SUPABASE_ANON_KEY =
@@ -10,7 +10,7 @@ REVERSED_GOOGLE_CLIENT_ID = com.googleusercontent.apps.PLACEHOLDER
 // RevenueCat public iOS SDK key (appl_...). Blank: billing is off and the paywall says "Pro coming soon".
 REVENUECAT_IOS_KEY =
 // Public share page. "//" starts an xcconfig comment, hence $() between the slashes. Blank uses the same default.
-SHARE_BASE_URL = https:/$()/airbourne.voylark.com/f/
+SHARE_BASE_URL = https:/$()/flightnudge.com/f/
 // Gmail import: on in Debug, off in Release until Google's restricted-scope verification passes.
 GMAIL_IMPORT_ENABLED = NO
 GMAIL_IMPORT_ENABLED[config=Debug] = YES

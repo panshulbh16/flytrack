@@ -60,7 +60,7 @@ struct AddToCalendarRow: View {
     }
 
     private func calendarEventSpec(_ flight: Flight) -> CalendarEventSpec? {
-        let notes = String(localized: "\(flight.designator), \(flight.depIata) to \(flight.arrIata). Gate, delay and belt updates are live in Airbourne.")
+        let notes = String(localized: "\(flight.designator), \(flight.depIata) to \(flight.arrIata). Gate, delay and belt updates are live in FlightNudge.")
         return FlyTrackCore.calendarEvent(
             for: flight,
             terminalLocation: { name, terminal in String(localized: "\(name), Terminal \(terminal)") },
@@ -441,7 +441,7 @@ struct ForwardingScreen: View {
                     Text(String(localized: "Forward your booking emails"))
                         .font(FlyFont.text(.title, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
-                    Text(String(localized: "Send airline and travel-site confirmations to your own Airbourne address. We find the flights and start tracking them, and tell you when they're added."))
+                    Text(String(localized: "Send airline and travel-site confirmations to your own FlightNudge address. We find the flights and start tracking them, and tell you when they're added."))
                         .font(FlyFont.text(.body))
                         .fixedSize(horizontal: false, vertical: true)
                     if !shell.pro.state.isPro {
@@ -507,7 +507,7 @@ struct ForwardingScreen: View {
     /// The free user's teaser: what Pro adds here, and the way to the plans (hidden in crew mode, P3 B12).
     private var proTeaser: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(String(localized: "Email import is part of Airbourne Pro. Emails forwarded without Pro are not read."))
+            Text(String(localized: "Email import is part of FlightNudge Pro. Emails forwarded without Pro are not read."))
                 .font(FlyFont.text(.subheadline))
                 .fixedSize(horizontal: false, vertical: true)
             if !shell.p3.crewMode {
@@ -622,7 +622,7 @@ struct ForwardingScreen: View {
         if let account = confirmation.account {
             return String(localized: "Gmail wants to forward mail from \(account). Open the link to confirm, or enter this code in Gmail settings.")
         }
-        return String(localized: "Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings.")
+        return String(localized: "Gmail wants to forward mail to FlightNudge. Open the link to confirm, or enter this code in Gmail settings.")
     }
 
     /// The five steps of Gmail's automatic forwarding, closed until asked for.
@@ -630,10 +630,10 @@ struct ForwardingScreen: View {
         DisclosureGroup(isExpanded: $showsGmailSteps) {
             VStack(alignment: .leading, spacing: 10) {
                 step(1, String(localized: "On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\"."))
-                step(2, String(localized: "Choose \"Add a forwarding address\" and paste your Airbourne address."))
-                step(3, String(localized: "Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail."))
+                step(2, String(localized: "Choose \"Add a forwarding address\" and paste your FlightNudge address."))
+                step(3, String(localized: "Gmail sends a confirmation to FlightNudge. Come back to this screen and tap Confirm in Gmail."))
                 step(4, String(localized: "In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject."))
-                step(5, String(localized: "In the filter, choose \"Forward it to\" and pick your Airbourne address."))
+                step(5, String(localized: "In the filter, choose \"Forward it to\" and pick your FlightNudge address."))
             }
             .padding(.top, 8)
         } label: {
@@ -652,7 +652,7 @@ struct ForwardingScreen: View {
             FlyCaption(text: String(localized: "How it works"))
             step(1, String(localized: "Open a booking confirmation from your airline or travel site in your email app."))
             step(2, String(localized: "Forward it to your address above. PDF tickets work too."))
-            step(3, String(localized: "In a minute, the flights appear in Airbourne with alerts turned on."))
+            step(3, String(localized: "In a minute, the flights appear in FlightNudge with alerts turned on."))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .flyCard()
@@ -890,7 +890,7 @@ struct AirportCabRow: View {
             return
         }
         guard case .located(let fix) = await shell.p4.location.requestCoarseLocation() else {
-            message = "Allow location access while using Airbourne to estimate the drive."
+            message = "Allow location access while using FlightNudge to estimate the drive."
             return
         }
         let request = MKDirections.Request()
@@ -904,7 +904,7 @@ struct AirportCabRow: View {
         do {
             let eta = try await MKDirections(request: request).calculateETA()
             guard try await AirportCab.center.requestAuthorization(options: [.alert, .sound]) else {
-                message = "Enable Airbourne notifications in Settings for the cab reminder."
+                message = "Enable FlightNudge notifications in Settings for the cab reminder."
                 return
             }
             guard shell.hasAccount, let current = await shell.flights.trackedFlight(flightId: id)?.flight else { return }

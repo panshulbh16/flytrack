@@ -99,7 +99,7 @@ struct NextFlightScreen: View {
             VStack(spacing: 8) {
                 Image(systemName: "airplane").font(.title2).foregroundStyle(WatchColor.accent).accessibilityHidden(true)
                 Text(String(localized: "No upcoming flights")).font(.headline).foregroundStyle(WatchColor.ink)
-                Text(String(localized: "Track one in Airbourne on your iPhone."))
+                Text(String(localized: "Track one in FlightNudge on your iPhone."))
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(WatchColor.muted)

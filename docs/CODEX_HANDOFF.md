@@ -4,7 +4,7 @@ Paste everything below the line into Codex, with this repository (`panshulbh16/f
 
 ---
 
-You are taking over **Airbourne** (by Voylark), a live flight tracker for iPhone and Android, from another
+You are taking over **FlightNudge**, a live flight tracker for iPhone and Android, from another
 coding agent. Read this whole brief before changing anything.
 
 ## How to work with the owner
@@ -15,14 +15,14 @@ coding agent. Read this whole brief before changing anything.
 - **Never hardcode secrets** and never ask for them in chat. Keys live in Supabase secrets, GitHub secrets
   and the owner's local `ios/Config/Secrets.xcconfig` / `android/local.properties` (both gitignored).
 - Report honestly: say what was tested, what was not, and what is unverified.
-- This repo is **only Airbourne**. The owner's other apps (Roamly / Voykoo, other repos) are separate
+- This repo is **only FlightNudge**. The owner's other apps (Roamly / Voykoo, other repos) are separate
   projects: do not touch them unless the owner asks.
 
 ## Product decisions already made (do not re-open)
 
-- Name **Airbourne** (with the "u"), by **Voylark**. Website https://airbourne.voylark.com (GitHub Pages
-  from `web/` on `main`; DNS on Cloudflare). Permanent ids: iOS bundle id and Android applicationId
-  `com.voylark.airbourne`, App Group `group.com.voylark.airbourne`, URL scheme `airbourne://`. Internal
+- Name **FlightNudge**, by Panshul Bharadwaj. Website https://flightnudge.com (GitHub Pages
+  from `web/` on `main`; DNS on Cloudflare). Permanent ids: iOS bundle id `com.flightnudge.ios`, Android
+  applicationId `com.flightnudge.app`, App Group `group.com.flightnudge.app`, URL scheme `flightnudge://`. Internal
   code names stay `FlyTrack` / `app.flytrack` (not user-visible; do not rename).
 - **Global, English only.** No Hindi, no Hinglish, no "India-first" wording, no country setting.
 - Design: **Midnight & Pearl** palette, true dark mode, **system fonts only** (no serif, no italics), plain
@@ -42,7 +42,7 @@ coding agent. Read this whole brief before changing anything.
   provider call matters). The mock provider is refused on hosted projects.
 - Live and working: route search (about 10 s), terminal maps for 39 airports, Pro tiers (5 free flights,
   slower polling for free flights), English-only alerts, Air Time stats and the flight log, and account
-  deletion (`delete-account` function + https://airbourne.voylark.com/delete-account/).
+  deletion (`delete-account` function + https://flightnudge.com/delete-account/).
 - The owner's own anonymous account has a manual lifetime Pro (`profiles.plan = 'pro'`,
   `pro_until = null`) and tracks 6E 331. Do not remove it.
 - Not set up yet (owner actions, all listed in `docs/RELEASE_RUNBOOK.md`): Firebase / APNs push,
@@ -83,7 +83,7 @@ coding agent. Read this whole brief before changing anything.
 1. **Help the owner verify on a real iPhone.** Nothing has been run on a device since the big UI changes.
    The owner builds `main` (after #30, that branch) in Xcode; fix whatever they report. To run it they need
    `ios/Config/Secrets.xcconfig` with `SUPABASE_URL`, `SUPABASE_ANON_KEY` (the publishable key from the
-   Supabase dashboard), `FLYTRACK_BUNDLE_ID = com.voylark.airbourne` and `DEVELOPMENT_TEAM`.
+   Supabase dashboard), `FLYTRACK_BUNDLE_ID = com.flightnudge.ios` and `DEVELOPMENT_TEAM`.
    **Before switching the build to the paid Apple team**, follow `docs/RELEASE_RUNBOOK.md` section (g) so
    the owner's guest account (lifetime Pro, 6E 331) is not stranded.
 2. **Quota protection go-live (migration 43).** Ask the owner for the AeroDataBox plan figures on RapidAPI
@@ -91,8 +91,8 @@ coding agent. Read this whole brief before changing anything.
    `provider_unit_weights` in `app_config` (SQL in `docs/LAUNCH_CORE_SPEC.md`), then with the owner's OK
    apply 43 and deploy the functions listed there. Default is 540 units a month at 1 unit per request.
 3. **Email forwarding go-live (migration 45).** Owner does the Cloudflare steps in
-   `cloudflare/email-worker/README.md` (Email Routing for `in.airbourne.voylark.com` only — never touch
-   voylark.com's own MX records — and `wrangler deploy` with `INBOUND_EMAIL_SECRET`). Then apply 45 and
+   `cloudflare/email-worker/README.md` (Email Routing for `in.flightnudge.com` only — never touch
+   flightnudge.com's own MX records — and `wrangler deploy` with `INBOUND_EMAIL_SECRET`). Then apply 45 and
    deploy `inbound-email` and `parse-ticket`; test with a forwarded booking and a Gmail confirmation.
 4. **Accounts go-live (#30).** After merge and the owner's Supabase Auth / Apple / Google setup
    (runbook b, a, d), apply 46 and 47 and deploy `merge-guest`, `apple-token`, `delete-account`.

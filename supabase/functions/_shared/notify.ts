@@ -201,7 +201,7 @@ export function buildAlertMessage(
  * handle it there when Android gets the "Send a test alert" button.
  */
 export function buildTestMessage(token: string): FcmMessage {
-  const title = "Airbourne test alert";
+  const title = "FlightNudge test alert";
   const body = "Alerts reach this phone. Gate changes and delays will arrive like this.";
   const data = { kind: "test", title, body };
   return {
@@ -256,7 +256,7 @@ export function buildSyncMessage(token: string, row: FlightRow, nearFlight: bool
 
 // ---- iOS Live Activity ------------------------------------------------------------------------
 
-const IOS_BUNDLE_ID = "com.voylark.airbourne";
+const IOS_BUNDLE_ID = "com.flightnudge.ios";
 /** Seconds between 1970-01-01 and 2001-01-01, the epoch of Swift's Date. */
 const APPLE_EPOCH_OFFSET_S = 978_307_200;
 /** How long an ended activity stays on the lock screen: long enough to walk to the belt. */

@@ -85,7 +85,7 @@ import app.flytrack.feature.airtime.shareCardContent
 import app.flytrack.feature.profile.EditProfileScreen
 import app.flytrack.feature.profile.EditProfileUiState
 import app.flytrack.feature.profile.ProfileMenuButton
-import app.flytrack.ui.nav.AirbourneBottomBar
+import app.flytrack.ui.nav.FlightNudgeBottomBar
 import app.flytrack.ui.nav.AppTab
 import app.flytrack.ui.nav.BottomBarClearance
 import app.flytrack.ui.nav.LocalBottomBarClearance
@@ -354,7 +354,7 @@ class ScreenPreviewTest {
     private fun Forwarding() {
         EmailForwardingScreen(
             state = ForwardingUiState.Ready(
-                address = "trips+ab3kq7mz2x@in.airbourne.voylark.com",
+                address = "trips+ab3kq7mz2x@in.flightnudge.com",
                 confirmation = ForwardingConfirmation(12, "123456789", "https://mail-settings.google.com/mail/vf-example", "as•••@gmail.com"),
                 imports = listOf(
                     ForwardingImport(88, Instant.parse("2026-12-05T09:00:11Z"), "example.com", "added", 2, null),
@@ -519,7 +519,7 @@ class ScreenPreviewTest {
     private fun WithBottomBar(tab: AppTab, content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             CompositionLocalProvider(LocalBottomBarClearance provides BottomBarClearance) { content() }
-            AirbourneBottomBar(selected = tab, onSelect = {}, onSearch = {}, modifier = Modifier.align(Alignment.BottomCenter))
+            FlightNudgeBottomBar(selected = tab, onSelect = {}, onSearch = {}, modifier = Modifier.align(Alignment.BottomCenter))
         }
     }
 

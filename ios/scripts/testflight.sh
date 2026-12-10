@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Archive Airbourne and upload it to App Store Connect (TestFlight). docs/ACCOUNTS_RELEASE_SPEC.md B.3 and B.4,
+# Archive FlightNudge and upload it to App Store Connect (TestFlight). docs/ACCOUNTS_RELEASE_SPEC.md B.3 and B.4,
 # owner steps in docs/RELEASE_RUNBOOK.md (a) and (f). Runs on the owner's Mac and in .github/workflows/ios-testflight.yml.
 #
 # Required environment:
@@ -56,7 +56,7 @@ if ! [[ "$MARKETING_VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
 fi
 
 UPLOAD="${UPLOAD:-1}"
-echo "Airbourne $MARKETING_VERSION ($BUILD_NUMBER), team $DEVELOPMENT_TEAM, upload=$UPLOAD"
+echo "FlightNudge $MARKETING_VERSION ($BUILD_NUMBER), team $DEVELOPMENT_TEAM, upload=$UPLOAD"
 
 command -v xcodegen >/dev/null || { echo "error: xcodegen is not installed (brew install xcodegen)." >&2; exit 2; }
 xcodegen generate
@@ -102,5 +102,5 @@ xcodebuild \
 if [ "$UPLOAD" = "0" ]; then
   echo "Exported to ios/build/export (not uploaded)."
 else
-  echo "Uploaded Airbourne $MARKETING_VERSION ($BUILD_NUMBER). It shows in App Store Connect → TestFlight after processing (usually 5 to 30 minutes)."
+  echo "Uploaded FlightNudge $MARKETING_VERSION ($BUILD_NUMBER). It shows in App Store Connect → TestFlight after processing (usually 5 to 30 minutes)."
 fi

@@ -5,7 +5,8 @@
 //
 // Secrets (Supabase function secrets; every part is skipped with a logged notice while they are missing):
 //   APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_SIGNIN_PRIVATE_KEY (the .p8 contents, real newlines or "\n"),
-//   APPLE_BUNDLE_ID (default com.voylark.airbourne), APPLE_SERVICES_ID (optional, web sign-in only),
+//   APPLE_BUNDLE_ID (default com.flightnudge.ios), APPLE_SERVICES_ID (optional, web sign-in only),
+//   (LEGACY_BUNDLE_ID app.heygate.flytrack is always tried last, for the pre-rename build),
 //   APPLE_TOKEN_KEY (32 bytes hex/base64: AES-256-GCM for the stored token; without it apple-token refuses
 //   to store anything: a token is never stored in plain text. Rows stored in plain text before that rule
 //   are still read and revoked as they are).
@@ -17,7 +18,9 @@ import type { TokenCipher } from "./tripit.ts";
 export const APPLE_AUDIENCE = "https://appleid.apple.com";
 export const APPLE_TOKEN_URL = "https://appleid.apple.com/auth/token";
 export const APPLE_REVOKE_URL = "https://appleid.apple.com/auth/revoke";
-export const DEFAULT_BUNDLE_ID = "com.voylark.airbourne";
+export const DEFAULT_BUNDLE_ID = "com.flightnudge.ios";
+/** The pre-rename iOS build's bundle id; its codes and tokens belong to this client. Drop once that build is gone. */
+export const LEGACY_BUNDLE_ID = "app.heygate.flytrack";
 
 export type FetchFn = typeof fetch;
 
@@ -25,7 +28,7 @@ export interface AppleConfig {
   teamId: string;
   keyId: string;
   privateKeyPem: string;
-  /** The bundle id first (native sign-in), then the Services ID when set. */
+  /** The bundle id first (native sign-in), then the Services ID when set, then LEGACY_BUNDLE_ID. */
   clientIds: string[];
 }
 
@@ -46,6 +49,7 @@ export function appleConfig(env: (name: string) => string | undefined): AppleCon
   const clientIds = [get("APPLE_BUNDLE_ID") || DEFAULT_BUNDLE_ID];
   const services = get("APPLE_SERVICES_ID");
   if (services && !clientIds.includes(services)) clientIds.push(services);
+  if (!clientIds.includes(LEGACY_BUNDLE_ID)) clientIds.push(LEGACY_BUNDLE_ID);
   return { teamId, keyId, privateKeyPem, clientIds };
 }
 
@@ -291,16 +295,27 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
     return json({ error: "apple_unverified" }, 409);
   }
 
-  const clientId = deps.apple.clientIds[0];
-  let refreshToken: string;
-  let subject: string | null;
-  try {
-    ({ refreshToken, subject } = await exchangeCodeForTokens(deps.apple, clientId, code.trim(), deps.fetch));
-  } catch (e) {
+  // A code is bound to the client that asked for it (new build: the bundle id; pre-rename build:
+  // LEGACY_BUNDLE_ID), and the app does not say which, so try each client id until Apple accepts one. The
+  // token is then stored, and later revoked, with that client id.
+  let clientId = "";
+  let refreshToken = "";
+  let subject: string | null = null;
+  let lastError: unknown = null;
+  for (const id of deps.apple.clientIds) {
+    try {
+      ({ refreshToken, subject } = await exchangeCodeForTokens(deps.apple, id, code.trim(), deps.fetch));
+      clientId = id;
+      break;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  if (!clientId) {
     deps.log("apple-token: exchange failed", {
       user_ref: ref,
-      error: errName(e),
-      status: e instanceof AppleError ? e.status : null,
+      error: errName(lastError),
+      status: lastError instanceof AppleError ? lastError.status : null,
     });
     return json({ error: "apple_exchange_failed" }, 502);
   }

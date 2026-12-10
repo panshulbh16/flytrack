@@ -5,14 +5,22 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { safeEqual } from "./http.ts";
 
 export const ENTITLEMENT_ID = "pro";
-export const PRO_PRODUCTS: ReadonlySet<string> = new Set(["airbourne_pro_yearly", "airbourne_pro_monthly"]);
-export const TRIP_PASS_PRODUCT = "airbourne_trip_pass";
+// The airbourne_* ids were sold before the FlightNudge rename (migration 50): their refunds, renewals and
+// expiries must still count, so they stay accepted alongside the new ids.
+export const PRO_PRODUCTS: ReadonlySet<string> = new Set([
+  "flightnudge_pro_yearly",
+  "flightnudge_pro_monthly",
+  "airbourne_pro_yearly",
+  "airbourne_pro_monthly",
+]);
+export const TRIP_PASS_PRODUCT = "flightnudge_trip_pass";
+export const TRIP_PASS_PRODUCTS: ReadonlySet<string> = new Set([TRIP_PASS_PRODUCT, "airbourne_trip_pass"]);
 export const TRIP_PASS_DAYS = 7;
 /**
  * Gift Pro (docs/P4_CONTRACTS.md section 3): consumables that create a code for someone else. They are not
  * attached to the `pro` entitlement and never give the purchaser Pro.
  */
-export const GIFT_PRODUCTS: Readonly<Record<string, number>> = { airbourne_gift_year: 365, airbourne_gift_trip: 7 };
+export const GIFT_PRODUCTS: Readonly<Record<string, number>> = { flightnudge_gift_year: 365, flightnudge_gift_trip: 7 };
 export const REVENUECAT_API_BASE = "https://api.revenuecat.com/v1";
 
 const DAY_MS = 86_400_000;
@@ -158,7 +166,7 @@ export function grantFromSubscriber(sub: RcSubscriber): Grant {
     else pro = laterGrant(parseMs(ent.expires_date), parseMs(ent.grace_period_expires_date));
   }
   let lastTrip: number | null = null;
-  for (const p of sub.non_subscriptions?.[TRIP_PASS_PRODUCT] ?? []) {
+  for (const p of [...TRIP_PASS_PRODUCTS].flatMap((id) => sub.non_subscriptions?.[id] ?? [])) {
     const t = parseMs(p.purchase_date);
     if (t !== null && (lastTrip === null || t > lastTrip)) lastTrip = t;
   }
@@ -199,7 +207,7 @@ function isProEvent(ev: RcEvent): boolean {
 }
 
 function isTripPassEvent(ev: RcEvent): boolean {
-  return baseProductId(ev.product_id) === TRIP_PASS_PRODUCT;
+  return TRIP_PASS_PRODUCTS.has(baseProductId(ev.product_id));
 }
 
 /** Slack for clock skew between RevenueCat's expiration time and ours. */
@@ -701,7 +709,7 @@ export class SupabaseBillingStore implements BillingStore {
 
   async latestTripPassPurchase(userId: string): Promise<number | null> {
     const { data, error } = await this.db.from("billing_events").select("purchased_at")
-      .eq("type", "NON_RENEWING_PURCHASE").eq("product_id", TRIP_PASS_PRODUCT).eq("app_user_id", userId)
+      .eq("type", "NON_RENEWING_PURCHASE").in("product_id", [...TRIP_PASS_PRODUCTS]).eq("app_user_id", userId)
       .not("processed_at", "is", null).not("purchased_at", "is", null)
       .order("purchased_at", { ascending: false }).limit(1);
     if (error) throw new Error(`billing_events trip: ${error.message}`);

@@ -1,13 +1,13 @@
 # Air Time plan (from the owner's Flighty screen recording, 1 Dec 2026)
 
 The owner recorded a 19-second walk through Flighty's Passport tab and asked that every function in it
-is built in the next sprint. This file lists what the video shows, what Airbourne has today, and what to
+is built in the next sprint. This file lists what the video shows, what FlightNudge has today, and what to
 build. We build the same **functions** with our own design (Midnight & Pearl, system font): we do not copy
 Flighty's artwork, colours, layouts, wording or airline tail illustrations.
 
 ## Name and look (owner decisions, 1 Dec 2026)
 
-- The feature is called **Air Time** in Airbourne ("Your Air Time: 11 days in the air"). The word
+- The feature is called **Air Time** in FlightNudge ("Your Air Time: 11 days in the air"). The word
   "Passport" is not used anywhere a user can see it: tab, screens, share cards, paywall, website, store text.
   Existing user-facing "Passport" strings are renamed (English and Hindi) as the first task of this work;
   internal names (`passport_core`, `feature/passport`, `PassportScreen.swift`) may stay.
@@ -65,7 +65,7 @@ Flighty's artwork, colours, layouts, wording or airline tail illustrations.
 2. A map-style button at the top right.
 3. The sheet slides back up over the globe.
 
-## What Airbourne has today
+## What FlightNudge has today
 
 | Function | Today |
 |---|---|
@@ -111,7 +111,7 @@ Apps (iOS and Android, English + Hindi where shown)
 - [ ] Past flights: grouped by year with counts, search, sort/group by Date, From, To, Airline, Aircraft,
       Registration; compact/comfortable toggle; airline monogram tiles. (M)
 - [ ] Route map screen: map of all flights (MapLibre / MapKit, our own style) with airport dots and arcs
-      per year, flags row for countries, stats block, "flying with Airbourne since" line; share as a
+      per year, flags row for countries, stats block, "flying with FlightNudge since" line; share as a
       boarding-pass style image. (L)
 - [ ] Delay report screen: percent delayed, hours lost counter, average delay, worst delay, airline
       ranking bar; share as an image. (M)

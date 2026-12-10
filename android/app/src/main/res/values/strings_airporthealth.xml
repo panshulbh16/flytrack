@@ -50,6 +50,6 @@
     <string name="airporthealth_wx_dust">Dust</string>
 
     <string name="airporthealth_teaser_title">Delays and weather at these airports</string>
-    <string name="airporthealth_teaser_body">Airbourne Pro shows how late departures are running, cancellations today and the latest weather report.</string>
-    <string name="airporthealth_source">Weather: aviationweather.gov METAR. Delays: flights Airbourne tracks.</string>
+    <string name="airporthealth_teaser_body">FlightNudge Pro shows how late departures are running, cancellations today and the latest weather report.</string>
+    <string name="airporthealth_source">Weather: aviationweather.gov METAR. Delays: flights FlightNudge tracks.</string>
 </resources>

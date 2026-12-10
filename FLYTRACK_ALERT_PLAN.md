@@ -1,8 +1,8 @@
 # FlyTrack: Alert Plan ("alert before airline, and never wrong")
 
-> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** Airbourne is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
+> **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
 
-Renamed to Airbourne on 2026-12-01; old names below are historical.
+Renamed to FlightNudge on 2026-12-01; old names below are historical.
 
 Owner: Panshul Bharadwaj · Written 23 Nov 2026 · Companion to `FLYTRACK_RULES.md`
 Scope: fixing the #1 complaint from the research (delay / cancel / gate alerts arriving late or never)

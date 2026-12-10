@@ -3,15 +3,15 @@
 <resources>
     <string name="forwarding_title">Import by email</string>
     <string name="forwarding_settings_row">Import by email</string>
-    <string name="forwarding_settings_row_message">Forward booking emails to your own Airbourne address</string>
-    <string name="forwarding_intro">Forward an airline or travel-site booking email to your Airbourne address. We add the flights and send you an alert.</string>
+    <string name="forwarding_settings_row_message">Forward booking emails to your own FlightNudge address</string>
+    <string name="forwarding_intro">Forward an airline or travel-site booking email to your FlightNudge address. We add the flights and send you an alert.</string>
     <string name="forwarding_address_label">Your forwarding address</string>
     <string name="forwarding_action_copy">Copy address</string>
     <string name="forwarding_copied">Address copied</string>
     <string name="forwarding_howto_title">How it works</string>
     <string name="forwarding_step_1">Open a booking confirmation from your airline or travel site in your email app.</string>
     <string name="forwarding_step_2">Forward it to your address above. PDF tickets work too.</string>
-    <string name="forwarding_step_3">In a minute, the flights appear in Airbourne with alerts turned on.</string>
+    <string name="forwarding_step_3">In a minute, the flights appear in FlightNudge with alerts turned on.</string>
     <string name="forwarding_privacy">Only the flight details are kept; the email itself is not stored. Emails that arrive while you are not on Pro are ignored.</string>
     <string name="forwarding_failed">Couldn\'t get your forwarding address</string>
     <string name="forwarding_teaser_title">Add flights by forwarding an email</string>
@@ -23,13 +23,13 @@
     <string name="forwarding_gmail_expanded">Steps shown</string>
     <string name="forwarding_gmail_collapsed">Steps hidden</string>
     <string name="forwarding_gmail_step_1">On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\".</string>
-    <string name="forwarding_gmail_step_2">Choose \"Add a forwarding address\" and paste your Airbourne address.</string>
-    <string name="forwarding_gmail_step_3">Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail.</string>
+    <string name="forwarding_gmail_step_2">Choose \"Add a forwarding address\" and paste your FlightNudge address.</string>
+    <string name="forwarding_gmail_step_3">Gmail sends a confirmation to FlightNudge. Come back to this screen and tap Confirm in Gmail.</string>
     <string name="forwarding_gmail_step_4">In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject.</string>
-    <string name="forwarding_gmail_step_5">In the filter, choose \"Forward it to\" and pick your Airbourne address.</string>
+    <string name="forwarding_gmail_step_5">In the filter, choose \"Forward it to\" and pick your FlightNudge address.</string>
     <string name="forwarding_confirm_title">Gmail is waiting for you to confirm</string>
     <string name="forwarding_confirm_body">Gmail wants to forward mail from %1$s. Open the link to confirm, or enter this code in Gmail settings.</string>
-    <string name="forwarding_confirm_body_no_account">Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings.</string>
+    <string name="forwarding_confirm_body_no_account">Gmail wants to forward mail to FlightNudge. Open the link to confirm, or enter this code in Gmail settings.</string>
     <string name="forwarding_confirm_code_label">Confirmation code</string>
     <string name="forwarding_confirm_open">Confirm in Gmail</string>
     <string name="forwarding_confirm_copy_code">Copy code</string>

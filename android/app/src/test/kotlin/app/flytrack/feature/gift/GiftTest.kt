@@ -42,7 +42,7 @@ class GiftCodeTest {
 
     @Test
     fun findsTheCodeInAPastedMessage() {
-        val message = "Maine aapko Airbourne Pro gift kiya hai! Code: ABCD-EFGH-JKMN\nI've gifted you Airbourne Pro! Code: ABCD-EFGH-JKMN."
+        val message = "Maine aapko FlightNudge Pro gift kiya hai! Code: ABCD-EFGH-JKMN\nI've gifted you FlightNudge Pro! Code: ABCD-EFGH-JKMN."
         assertEquals("ABCD-EFGH-JKMN", extractGiftCode(message))
         assertEquals("WXYZ-2345-6789", extractGiftCode("code wxyz 2345 6789 thanks"))
         assertNull(extractGiftCode("no code in here"))
@@ -56,11 +56,11 @@ class GiftCodeTest {
 
     @Test
     fun products() {
-        assertEquals(GiftProduct.YEAR, GiftProduct.fromProductId("airbourne_gift_year"))
-        assertEquals(GiftProduct.TRIP, GiftProduct.fromProductId("airbourne_gift_trip"))
+        assertEquals(GiftProduct.YEAR, GiftProduct.fromProductId("flightnudge_gift_year"))
+        assertEquals(GiftProduct.TRIP, GiftProduct.fromProductId("flightnudge_gift_trip"))
         assertEquals(365, GiftProduct.YEAR.days)
         assertEquals(7, GiftProduct.TRIP.days)
-        assertNull(GiftProduct.fromProductId("airbourne_trip_pass"))
+        assertNull(GiftProduct.fromProductId("flightnudge_trip_pass"))
         assertNull(GiftProduct.fromProductId(null))
     }
 }
@@ -69,9 +69,9 @@ class GiftParserTest {
     private val myGifts = Json.parseToJsonElement(
         """
         [
-          {"code":"ABCD-EFGH-JKMN","product_id":"airbourne_gift_year","days":365,"status":"unused","created_at":"2026-11-27T10:00:00.123456+00:00","redeemed_at":null},
-          {"code":"WXYZ-2345-6789","product_id":"airbourne_gift_trip","days":7,"status":"redeemed","created_at":"2026-11-20T10:00:00+00:00","redeemed_at":"2026-11-21T08:00:00+00:00"},
-          {"code":"PQRS-TUVW-XYZ2","product_id":"airbourne_gift_trip","days":7,"status":"voided","created_at":"2026-11-19T10:00:00+00:00","redeemed_at":null}
+          {"code":"ABCD-EFGH-JKMN","product_id":"flightnudge_gift_year","days":365,"status":"unused","created_at":"2026-11-27T10:00:00.123456+00:00","redeemed_at":null},
+          {"code":"WXYZ-2345-6789","product_id":"flightnudge_gift_trip","days":7,"status":"redeemed","created_at":"2026-11-20T10:00:00+00:00","redeemed_at":"2026-11-21T08:00:00+00:00"},
+          {"code":"PQRS-TUVW-XYZ2","product_id":"flightnudge_gift_trip","days":7,"status":"voided","created_at":"2026-11-19T10:00:00+00:00","redeemed_at":null}
         ]
         """,
     )
@@ -153,7 +153,7 @@ class SupabaseGiftRepositoryTest {
         assertEquals(3, api.calls.size)
 
         api.answers["my_gifts"] = Json.parseToJsonElement(
-            """[{"code":"WXYZ-2345-6789","product_id":"airbourne_gift_trip","days":7,"status":"unused","created_at":"2026-11-27T10:00:00Z"}]""",
+            """[{"code":"WXYZ-2345-6789","product_id":"flightnudge_gift_trip","days":7,"status":"unused","created_at":"2026-11-27T10:00:00Z"}]""",
         )
         assertEquals("WXYZ-2345-6789", repo.awaitNewCode(emptySet(), GiftProduct.TRIP)?.code)
     }
@@ -273,7 +273,7 @@ class GiftViewModelsTest {
         vm.redeem()
         assertTrue(repo.redeemed.isEmpty())
         // Pasting the whole message keeps just the code.
-        vm.onInput("Maine aapko Airbourne Pro gift kiya hai! Code: ABCD-EFGH-JKMN")
+        vm.onInput("Maine aapko FlightNudge Pro gift kiya hai! Code: ABCD-EFGH-JKMN")
         assertEquals("ABCD-EFGH-JKMN", vm.uiState.value.input)
         assertTrue(vm.uiState.value.canRedeem)
         repo.redeemOutcome = RedeemOutcome.AlreadyRedeemed

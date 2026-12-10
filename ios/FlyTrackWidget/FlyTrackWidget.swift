@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 // Home Screen and Lock Screen widgets (docs/P3_CONTRACTS.md A4): the next or current flight, read from the snapshot
-// the app writes into the App Group `group.com.voylark.airbourne` on every sync. No network here. Timeline entries are made at
+// the app writes into the App Group `group.com.flightnudge.app` on every sync. No network here. Timeline entries are made at
 // the flight's milestone times (boarding, departure, arrival, roll-over to the next flight); the app also reloads
 // the widget whenever the snapshot changes.
 
@@ -92,7 +92,7 @@ struct FlightWidgetView: View {
                 EmptyFlightView(family: family)
             }
         }
-        .widgetURL(entry.display.flatMap { URL(string: "airbourne://flight/\($0.flight.id)") })
+        .widgetURL(entry.display.flatMap { URL(string: "flightnudge://flight/\($0.flight.id)") })
         .containerBackground(for: .widget) {
             if isAccessory { Color.clear } else { FlyColor.paper }
         }
@@ -267,14 +267,14 @@ private struct EmptyFlightView: View {
         case .accessoryRectangular:
             VStack(alignment: .leading) {
                 Text(String(localized: "No upcoming flights")).font(.headline)
-                Text(String(localized: "Track one in Airbourne")).font(.caption)
+                Text(String(localized: "Track one in FlightNudge")).font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         default:
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "airplane").foregroundStyle(FlyColor.accentLine)
                 Text(String(localized: "No upcoming flights")).font(FlyFont.text(.title3, weight: .semibold))
-                Text(String(localized: "Track one in Airbourne")).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
+                Text(String(localized: "Track one in FlightNudge")).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
             .foregroundStyle(FlyColor.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

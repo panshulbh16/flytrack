@@ -25,26 +25,26 @@ import {
   tokenRef,
 } from "../src/lib.js";
 
-const DOMAIN = "in.airbourne.voylark.com";
+const DOMAIN = "in.flightnudge.com";
 const TO = `trips+abcdefghjk@${DOMAIN}`;
 const SECRET = "test-secret-do-not-use";
 
 // ---- signature ----------------------------------------------------------------------------------------
 
 test("signature reproduces the C.4 test vector", async () => {
-  const body = `{"v":1,"to":"trips+abcdefghjk@in.airbourne.voylark.com"}`;
-  assert.equal(await sign(SECRET, "1796212800", body), "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac");
-  assert.equal(await sign(SECRET, "1796212800", new TextEncoder().encode(body)), "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac");
+  const body = `{"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"}`;
+  assert.equal(await sign(SECRET, "1796212800", body), "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14");
+  assert.equal(await sign(SECRET, "1796212800", new TextEncoder().encode(body)), "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14");
 });
 
 test("signed headers carry source, timestamp in seconds and the signature over that timestamp", async () => {
-  const body = `{"v":1,"to":"trips+abcdefghjk@in.airbourne.voylark.com"}`;
+  const body = `{"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"}`;
   const h = await signedHeaders(SECRET, body, 1796212800_999);
   assert.deepEqual(h, {
     "content-type": "application/json",
     "x-inbound-source": "cloudflare",
     "x-inbound-timestamp": "1796212800",
-    "x-inbound-signature": "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac",
+    "x-inbound-signature": "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14",
   });
 });
 
@@ -62,15 +62,15 @@ test("recipient: valid address gives the token", () => {
 });
 
 test("recipient: upper case is accepted and lower-cased", () => {
-  assert.equal(parseRecipient("TRIPS+ABCDEFGHJK@IN.AIRBOURNE.VOYLARK.COM", DOMAIN), "abcdefghjk");
-  assert.equal(parseRecipient(TO, "IN.Airbourne.voylark.com"), "abcdefghjk");
+  assert.equal(parseRecipient("TRIPS+ABCDEFGHJK@IN.FLIGHTNUDGE.COM", DOMAIN), "abcdefghjk");
+  assert.equal(parseRecipient(TO, "IN.FlightNudge.com"), "abcdefghjk");
 });
 
 test("recipient: wrong domain, parent domain or look-alike domain is unknown", () => {
-  assert.equal(parseRecipient("trips+abcdefghjk@voylark.com", DOMAIN), null);
-  assert.equal(parseRecipient("trips+abcdefghjk@airbourne.voylark.com", DOMAIN), null);
-  assert.equal(parseRecipient("trips+abcdefghjk@evil-in.airbourne.voylark.com", DOMAIN), null);
-  assert.equal(parseRecipient("trips+abcdefghjk@in.airbourne.voylark.com.evil.com", DOMAIN), null);
+  assert.equal(parseRecipient("trips+abcdefghjk@flightnudge.com", DOMAIN), null);
+  assert.equal(parseRecipient("trips+abcdefghjk@out.flightnudge.com", DOMAIN), null);
+  assert.equal(parseRecipient("trips+abcdefghjk@evil-in.flightnudge.com", DOMAIN), null);
+  assert.equal(parseRecipient("trips+abcdefghjk@in.flightnudge.com.evil.com", DOMAIN), null);
 });
 
 test("recipient: no tag, other local part or empty tag is unknown", () => {
@@ -206,7 +206,7 @@ test("default caps: three 2 MB PDFs never exceed 6,000,000 JSON bytes", () => {
 
 test("payload has exactly the C.4 keys", () => {
   const p = buildPayload({
-    to: "Trips+ABCDEFGHJK@in.airbourne.voylark.com",
+    to: "Trips+ABCDEFGHJK@in.flightnudge.com",
     token: "abcdefghjk",
     envelopeFrom: " someone@example.com ",
     email: {

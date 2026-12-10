@@ -187,7 +187,7 @@ function fakeFetch(handler: (ids: string[]) => Response | Promise<Response>) {
 
 const fixtureFor = (ids: string[]) => FIXTURE.filter((m) => ids.includes(m.icaoId));
 
-Deno.test("refresh: one request per 30 ICAO codes, User-Agent Airbourne/1.0, newest report per station", async () => {
+Deno.test("refresh: one request per 30 ICAO codes, User-Agent FlightNudge/1.0, newest report per station", async () => {
   // 8 fixture stations + 57 more = 65 targets → 3 batches (30, 30, 5)
   const targets: WeatherTarget[] = Object.entries(IATA).map(([icao, iata]) => ({ iata, icao }));
   for (let i = 0; i < 57; i++) targets.push({ iata: `X${String(i).padStart(2, "0")}`, icao: `ZZ${String(i).padStart(2, "0")}` });

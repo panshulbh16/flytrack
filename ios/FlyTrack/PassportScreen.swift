@@ -229,7 +229,7 @@ struct ShareCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(verbatim: "AIRBOURNE")
+                Text(verbatim: "FLIGHTNUDGE")
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(palette.ink)
                 Spacer()
@@ -275,7 +275,7 @@ struct ShareCardView: View {
             Spacer().frame(height: 10)
             Rectangle().fill(palette.hairline).frame(height: 1)
             Spacer().frame(height: 8)
-            Text(String(localized: "Tracked with Airbourne"))
+            Text(String(localized: "Tracked with FlightNudge"))
                 .font(.system(size: 8.5))
                 .foregroundStyle(palette.muted)
         }
@@ -378,18 +378,18 @@ func renderShareCard(_ model: YearInReviewCardModel, palette: CardPalette) -> UI
     return renderer.uiImage
 }
 
-/// "My Air Time on Airbourne: 53 flights, 196,901 km." (docs/AIR_TIME_SPEC.md 2.9), for every Air Time share image.
+/// "My Air Time on FlightNudge: 53 flights, 196,901 km." (docs/AIR_TIME_SPEC.md 2.9), for every Air Time share image.
 func airTimeShareText(flights: Int, distanceKm: Int) -> String {
-    String(localized: "My Air Time on Airbourne: \(flights.formatted()) flights, \(distanceKm.formatted()) km.")
+    String(localized: "My Air Time on FlightNudge: \(flights.formatted()) flights, \(distanceKm.formatted()) km.")
 }
 
 private func shareText(_ model: YearInReviewCardModel) -> String {
     let flights = model.flights.formatted()
     let km = model.distanceKm.formatted()
     switch model.scope {
-    case .year: return String(localized: "My \(String(model.year)) in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
+    case .year: return String(localized: "My \(String(model.year)) in the air: \(flights) flights, \(km) km. Tracked with FlightNudge.")
     case .all: return airTimeShareText(flights: model.flights, distanceKm: model.distanceKm)
-    case .last12: return String(localized: "My last 12 months in the air: \(flights) flights, \(km) km. Tracked with Airbourne.")
+    case .last12: return String(localized: "My last 12 months in the air: \(flights) flights, \(km) km. Tracked with FlightNudge.")
     }
 }
 

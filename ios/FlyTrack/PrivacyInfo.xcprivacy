@@ -85,7 +85,7 @@
 			<array>
 				<!-- The app's own settings. -->
 				<string>CA92.1</string>
-				<!-- The App Group defaults shared with the widget and the watch (group.com.voylark.airbourne). -->
+				<!-- The App Group defaults shared with the widget and the watch (group.com.flightnudge.app). -->
 				<string>1C8F.1</string>
 			</array>
 		</dict>

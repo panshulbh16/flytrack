@@ -6,7 +6,7 @@ package app.flytrack.feature.settings
 
 /** "Alerts & notifications" row. */
 sealed interface AlertsSummary {
-    /** The phone blocks Airbourne's notifications. */
+    /** The phone blocks FlightNudge's notifications. */
     data object Off : AlertsSummary
 
     /** [enabled] of [total] alert switches on; [quiet] = (from, until) when quiet hours are set. */

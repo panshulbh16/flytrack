@@ -121,11 +121,11 @@ Deno.test("ics: a full calendar is well formed", () => {
   assertEquals(content[content.length - 1], "END:VCALENDAR");
   assertEquals(prop(ics, "VERSION"), ["2.0"]);
   assertEquals(prop(ics, "PRODID").length, 1);
-  assertEquals(prop(ics, "X-WR-CALNAME"), ["Airbourne flights"]);
+  assertEquals(prop(ics, "X-WR-CALNAME"), ["FlightNudge flights"]);
   assert(content.includes("REFRESH-INTERVAL;VALUE=DURATION:PT1H"));
   assertEquals(content.filter((l) => l === "BEGIN:VEVENT").length, 1);
   assertEquals(content.filter((l) => l === "END:VEVENT").length, 1);
-  assertEquals(prop(ics, "UID"), ["1b2c3d4e-0000-4000-8000-000000000001@airbourne.voylark.com"]);
+  assertEquals(prop(ics, "UID"), ["1b2c3d4e-0000-4000-8000-000000000001@flightnudge.com"]);
   assertEquals(prop(ics, "DTSTAMP"), ["20261126T100000Z"]);
   assertEquals(prop(ics, "DTSTART"), ["20261203T001500Z"]);
   assertEquals(prop(ics, "DTEND"), ["20261203T023000Z"]);
@@ -137,7 +137,7 @@ Deno.test("ics: a full calendar is well formed", () => {
   assertEquals(
     desc,
     "IndiGo 6E 2341\\, DEL to BOM\\nStatus: Scheduled\\nGate: 42B\\nBelt: 5\\nLast updated: 26 Nov\\, 13:05 IST\\n" +
-      "Live updates in the Airbourne app.",
+      "Live updates in the FlightNudge app.",
   );
   // every VEVENT property the RFC requires (UID, DTSTAMP) and nothing personal
   assert(!ics.includes("PNR") && !ics.includes("seat"));
@@ -187,7 +187,7 @@ Deno.test("ics: best known times, delays, cancellations and missing data", () =>
   assertEquals(prop(ics, "LOCATION")[1], "DEL", "the IATA code stands in for an unknown name");
   assertEquals(
     prop(ics, "DESCRIPTION")[1],
-    "6E 2341\\, DEL to BOM\\nStatus: Scheduled\\nLive updates in the Airbourne app.",
+    "6E 2341\\, DEL to BOM\\nStatus: Scheduled\\nLive updates in the FlightNudge app.",
   );
   assertEquals(prop(ics, "LAST-MODIFIED").length, 1);
 
@@ -253,7 +253,7 @@ Deno.test("calendar-feed: serves text/calendar for a valid token", async () => {
   assertEquals(r.headers.get("content-type"), "text/calendar; charset=utf-8");
   const body = await r.text();
   assert(body.startsWith("BEGIN:VCALENDAR\r\n"));
-  assertStringIncludes(body, "UID:1b2c3d4e-0000-4000-8000-000000000001@airbourne.voylark.com");
+  assertStringIncludes(body, "UID:1b2c3d4e-0000-4000-8000-000000000001@flightnudge.com");
 
   const head = await handleCalendarFeed(new Request(`https://x/calendar-feed?t=${TOKEN}`, { method: "HEAD" }), d);
   assertEquals(head.status, 200);

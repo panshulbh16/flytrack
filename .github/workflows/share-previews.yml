@@ -1,0 +1,31 @@
+name: Public flight share previews
+on:
+  pull_request:
+    paths:
+      - 'web/share/**'
+      - 'scripts/render-share-previews.cjs'
+      - '.github/workflows/share-previews.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install screenshot dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/share-tools" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/share-tools/node_modules/.bin/playwright" install chromium --with-deps
+      - name: Render the three sample flight pages
+        run: NODE_PATH="$RUNNER_TEMP/share-tools/node_modules" PREVIEW_OUTPUT="$RUNNER_TEMP/share-previews" node scripts/render-share-previews.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flightnudge-share-previews
+          path: ${{ runner.temp }}/share-previews/*.png
+          if-no-files-found: error
+          retention-days: 7

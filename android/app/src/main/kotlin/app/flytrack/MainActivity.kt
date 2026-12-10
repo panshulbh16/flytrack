@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Only a fresh start handles the launch intent; after rotation it was already handled.
         if (savedInstanceState == null) {
-            // P4: airbourne://tripit/... back from the TripIt Custom Tab; FlyTrackNavHost opens Settings for it.
+            // P4: flightnudge://tripit/... back from the TripIt Custom Tab; FlyTrackNavHost opens Settings for it.
             TripItDeepLinks.offer(intent.dataString)
             noteLaunch(intent)
             viewModel.onIntent(intent.toIncomingIntent())

@@ -1,6 +1,6 @@
-# Airbourne Pro tiers: free vs Pro (owner-approved split)
+# FlightNudge Pro tiers: free vs Pro (owner-approved split)
 
-> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** Airbourne is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
+> **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",
 `docs/P3_CONTRACTS.md`, migration 21). Nothing here is live yet.

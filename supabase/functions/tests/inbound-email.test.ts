@@ -114,14 +114,14 @@ Deno.test("email: long text is focused on flights and PNRs within the limit", ()
 });
 
 Deno.test("email: recipients, sender domain, hash, size", async () => {
-  assertEquals(extractInboxToken(`trips+${TOKEN}@in.airbourne.voylark.com`), TOKEN);
-  assertEquals(extractInboxToken(`"Airbourne" <trips+${TOKEN.toUpperCase()}@in.airbourne.voylark.com>, me@example.com`), TOKEN);
-  assertEquals(extractInboxToken(`other@x.com, trips+${TOKEN}@in.airbourne.voylark.com`), TOKEN);
-  assertEquals(extractInboxToken(`TRIPS+${TOKEN.toUpperCase()}@IN.AIRBOURNE.VOYLARK.COM`), TOKEN, "upper-cased by a mail system");
+  assertEquals(extractInboxToken(`trips+${TOKEN}@in.flightnudge.com`), TOKEN);
+  assertEquals(extractInboxToken(`"FlightNudge" <trips+${TOKEN.toUpperCase()}@in.flightnudge.com>, me@example.com`), TOKEN);
+  assertEquals(extractInboxToken(`other@x.com, trips+${TOKEN}@in.flightnudge.com`), TOKEN);
+  assertEquals(extractInboxToken(`TRIPS+${TOKEN.toUpperCase()}@IN.FLIGHTNUDGE.COM`), TOKEN, "upper-cased by a mail system");
   assertEquals(extractInboxToken(`trips+${TOKEN}@in.heygate.app`), TOKEN, "pre-rename address still parses");
-  assertEquals(extractInboxToken("trips+abcdefghil@in.airbourne.voylark.com"), null, "i and l are not in the alphabet");
-  assertEquals(extractInboxToken("trips@in.airbourne.voylark.com"), null);
-  assertEquals(extractInboxToken(`trips+${TOKEN}x@in.airbourne.voylark.com`), null, "11 characters");
+  assertEquals(extractInboxToken("trips+abcdefghil@in.flightnudge.com"), null, "i and l are not in the alphabet");
+  assertEquals(extractInboxToken("trips@in.flightnudge.com"), null);
+  assertEquals(extractInboxToken(`trips+${TOKEN}x@in.flightnudge.com`), null, "11 characters");
 
   assertEquals(fromDomain("IndiGo <NoReply@GoIndigo.in>"), "goindigo.in");
   assertEquals(fromDomain("eticket@airindia.com"), "airindia.com");
@@ -219,7 +219,7 @@ Deno.test("email: the parser text has the subject, the body and PDF text, within
   let b64 = "";
   for (const b of pdf) b64 += String.fromCharCode(b);
   const email = parseInboundEmail({
-    to: `trips+${TOKEN}@in.airbourne.voylark.com`,
+    to: `trips+${TOKEN}@in.flightnudge.com`,
     subject: "Fwd: Your IndiGo booking Q7XK2M",
     text: "See attached.",
     attachments: [
@@ -372,7 +372,7 @@ function post(body: unknown, secret: string | null = SECRET, headers: Record<str
 }
 
 const EMAIL = {
-  to: `trips+${TOKEN}@in.airbourne.voylark.com`,
+  to: `trips+${TOKEN}@in.flightnudge.com`,
   from: "IndiGo <noreply@goindigo.in>",
   subject: "Your IndiGo Itinerary - Q7XK2M",
   text: "",
@@ -399,10 +399,10 @@ Deno.test("inbound-email: malformed bodies are 400", async () => {
 
 Deno.test("inbound-email: an unknown recipient is ignored without a record", async () => {
   const h = harness();
-  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+zzzzzzzzzz@in.airbourne.voylark.com" }), h.deps);
+  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+zzzzzzzzzz@in.flightnudge.com" }), h.deps);
   assertEquals(r.status, 200);
   assertEquals((await r.json()).status, "ignored");
-  const r2 = await handleInboundEmail(post({ ...EMAIL, to: "hello@in.airbourne.voylark.com" }), h.deps);
+  const r2 = await handleInboundEmail(post({ ...EMAIL, to: "hello@in.flightnudge.com" }), h.deps);
   assertEquals((await r2.json()).status, "ignored");
   assertEquals(h.records.length, 0);
   assertEquals(h.parsed.length, 0);
@@ -410,7 +410,7 @@ Deno.test("inbound-email: an unknown recipient is ignored without a record", asy
 
 Deno.test("inbound-email: free users are recorded as not_pro and never parsed", async () => {
   const h = harness();
-  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+freeuser22@in.airbourne.voylark.com" }), h.deps);
+  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+freeuser22@in.flightnudge.com" }), h.deps);
   assertEquals(r.status, 200);
   assertEquals((await r.json()).status, "not_pro");
   assertEquals(h.parsed.length, 0);
@@ -607,7 +607,7 @@ Deno.test("inbound-email: IndiGo, MakeMyTrip and Air India emails end to end", a
       },
     });
     const r = await handleInboundEmail(
-      post({ to: `trips+${TOKEN}@in.airbourne.voylark.com`, text: "", html: "", ...c.email }),
+      post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
       h.deps,
     );
     const out = await r.json();
@@ -623,7 +623,7 @@ Deno.test("inbound-email: IndiGo, MakeMyTrip and Air India emails end to end", a
 
     // the same email again: nothing new, no second push
     const again = await handleInboundEmail(
-      post({ to: `trips+${TOKEN}@in.airbourne.voylark.com`, text: "", html: "", ...c.email }),
+      post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
       h.deps,
     );
     assertEquals((await again.json()).flights_added, 0, c.name);
@@ -684,7 +684,7 @@ Deno.test("postmark: the inbox token comes from MailboxHash, else the +tag of Or
   assertEquals(postmarkToken(POSTMARK_MMT_AUTOFORWARD), POSTMARK_TOKEN, "+tag of OriginalRecipient, lowercased");
   const addr = `${POSTMARK_HASH}+${POSTMARK_TOKEN}@inbound.postmarkapp.com`;
   assertEquals(
-    postmarkToken({ MailboxHash: "", OriginalRecipient: "", To: `Airbourne <${addr}>` }),
+    postmarkToken({ MailboxHash: "", OriginalRecipient: "", To: `FlightNudge <${addr}>` }),
     POSTMARK_TOKEN,
     "To",
   );
@@ -703,7 +703,7 @@ Deno.test("postmark: the inbox token comes from MailboxHash, else the +tag of Or
   assertEquals(postmarkToken({}), null);
   // the generic extractor: trips+ first, then any +tag
   assertEquals(extractInboxToken(addr), POSTMARK_TOKEN);
-  assertEquals(extractInboxToken(`a+zzzzzzzzzz@x.com, trips+${POSTMARK_TOKEN}@in.airbourne.voylark.com`), POSTMARK_TOKEN);
+  assertEquals(extractInboxToken(`a+zzzzzzzzzz@x.com, trips+${POSTMARK_TOKEN}@in.flightnudge.com`), POSTMARK_TOKEN);
   assertEquals(extractInboxToken("me+travel2026@gmail.com"), null, "0 is not in the token alphabet");
 });
 

@@ -18,9 +18,10 @@ skip_nonce_check = false
 
 [auth.external.apple]
 enabled = true
-# Native Sign in with Apple on iOS sends an ID token whose audience is the bundle id. Add the Services ID here
-# (comma separated) only if web sign-in is added later.
-client_id = "com.voylark.airbourne"
+# Native Sign in with Apple on iOS sends an ID token whose audience is the bundle id: com.flightnudge.ios, and
+# app.heygate.flytrack for the pre-rename build still installed on the owner's phone (keep it until that build is
+# gone). Add the Services ID here (comma separated) only if web sign-in is added later.
+client_id = "com.flightnudge.ios,app.heygate.flytrack"
 # Only needed for the web OAuth flow (not used in v1): native sign-in sends an ID token and needs no secret.
 secret = "env(APPLE_SIGNIN_SECRET)"
 

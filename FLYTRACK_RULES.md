@@ -1,4 +1,4 @@
-# Airbourne (code name FlyTrack) — Project Rules & Notes (for any AI assistant: Claude, ChatGPT, Grok Bot, Cursor)
+# FlightNudge (code name FlyTrack) — Project Rules & Notes (for any AI assistant: Claude, ChatGPT, Grok Bot, Cursor)
 
 Repo: github.com/panshulbh16/flytrack (private). Owner: Panshul Bharadwaj.
 Last updated: 1 Dec 2026.
@@ -15,7 +15,7 @@ Last updated: 1 Dec 2026.
 4. **Backend:** Supabase — server-side polling of flights (deduped per unique flight, adaptive
    cadence) and push alerts for delay, gate and cancellation.
 5. **Built so far:** flight add, flight list, flight card and detail screens, settings, push
-   notifications, ticket import (Android). iOS app (Airbourne) also built by Cursor.
+   notifications, ticket import (Android). iOS app (FlightNudge) also built by Cursor.
 6. **Remaining:** home-screen widget, live (ongoing) notification, offline/airplane-mode estimate,
    map, payments. App NOT yet tested on a real device.
 7. **User-facing language:** English only for now (owner decision 1 Dec 2026). No Hindi or Hinglish in the

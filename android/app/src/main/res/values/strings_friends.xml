@@ -17,8 +17,8 @@
     <string name="friends_action_copy_code">Copy code</string>
     <string name="friends_action_enter_code">Have a code? Enter it</string>
     <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". -->
-    <string name="friends_invite_text_english">Follow my flights on Airbourne. Open Family flights and enter my invite code: %1$s</string>
-    <string name="friends_invite_subject">See my flights on Airbourne</string>
+    <string name="friends_invite_text_english">Follow my flights on FlightNudge. Open Family flights and enter my invite code: %1$s</string>
+    <string name="friends_invite_subject">See my flights on FlightNudge</string>
     <string name="friends_invite_chooser">Invite someone</string>
 
     <string name="friends_section_list">Your connections</string>

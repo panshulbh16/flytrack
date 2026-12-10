@@ -9,8 +9,9 @@ Rules for the whole runbook:
   or `android/local.properties` (the last two are gitignored). This file names secrets; it never holds a value.
 - **Keep every downloaded key file.** Apple lets you download a `.p8` key **once**. Store each key file and each
   password in your password manager, and keep an offline copy of the Android upload keystore.
-- Ids used everywhere: bundle id / package `com.voylark.airbourne`, App Group `group.com.voylark.airbourne`,
-  URL scheme `airbourne://`, site `https://airbourne.voylark.com`.
+- Ids used everywhere: iOS bundle id `com.flightnudge.ios` (Apple reports `com.flightnudge.app` unavailable),
+  Android package `com.flightnudge.app`, App Group `group.com.flightnudge.app`,
+  URL scheme `flightnudge://`, site `https://flightnudge.com`.
 
 Suggested order: **(b) first steps → (g) Path 1 on your current phone build** (protects your lifetime Pro before
 anything else changes), then (a), (c), (d), the rest of (b), (f), and (e) for Android.
@@ -28,33 +29,33 @@ Prerequisite: the paid Apple Developer Program membership is active (developer.a
 ### a1. App ID capabilities
 
 1. developer.apple.com → **Account → Certificates, Identifiers & Profiles → Identifiers**.
-2. If `com.voylark.airbourne` is not listed yet, build once from Xcode with the paid team selected (automatic
-   signing registers every id), or click **+ → App IDs → App** → Bundle ID "Explicit" `com.voylark.airbourne`.
+2. If `com.flightnudge.ios` is not listed yet, build once from Xcode with the paid team selected (automatic
+   signing registers every id), or click **+ → App IDs → App** → Bundle ID "Explicit" `com.flightnudge.ios`.
    If Xcode says the id "is not available", stop: the free personal team may hold it (see `docs/SPRINT_PLAN.md`).
-3. Click `com.voylark.airbourne` → **Capabilities** tab, tick:
+3. Click `com.flightnudge.ios` → **Capabilities** tab, tick:
    - **Sign In with Apple** → Edit → "Enable as a primary App ID" → Save.
    - **Push Notifications** (no certificate needed; we use a key, a3).
-   - **App Groups** → Edit → tick `group.com.voylark.airbourne` (create it under Identifiers → + → App Groups if
+   - **App Groups** → Edit → tick `group.com.flightnudge.app` (create it under Identifiers → + → App Groups if
      it is missing) → Continue → Save.
 4. **Save**, confirm the "modify capabilities" dialog.
-5. For each extension and watch id that Xcode registered — `com.voylark.airbourne.share`, `.activity`,
+5. For each extension and watch id that Xcode registered — `com.flightnudge.ios.share`, `.activity`,
    `.widget`, `.watchkitapp`, `.watchkitapp.complication` — open it and tick **App Groups** →
-   `group.com.voylark.airbourne`. (Only the main app gets Sign In with Apple and Push.)
+   `group.com.flightnudge.app`. (Only the main app gets Sign In with Apple and Push.)
 
-Check: Identifiers → `com.voylark.airbourne` shows Sign In with Apple, Push Notifications and App Groups enabled.
+Check: Identifiers → `com.flightnudge.ios` shows Sign In with Apple, Push Notifications and App Groups enabled.
 
 ### a2. Sign in with Apple key (for token revocation on account deletion)
 
 1. Certificates, Identifiers & Profiles → **Keys → +**.
-2. Key name `Airbourne Sign in with Apple`, tick **Sign in with Apple** → **Configure** → Primary App ID
-   `com.voylark.airbourne` → Save → Continue → **Register**.
+2. Key name `FlightNudge Sign in with Apple`, tick **Sign in with Apple** → **Configure** → Primary App ID
+   `com.flightnudge.ios` → Save → Continue → **Register**.
 3. **Download** the `AuthKey_XXXXXXXXXX.p8` (only once). Note the **Key ID** (10 characters).
 4. Supabase Dashboard → your project → **Edge Functions → Secrets** (or the CLI line below), add:
    - `APPLE_TEAM_ID` = your Team ID
    - `APPLE_KEY_ID` = the Key ID from step 3
    - `APPLE_SIGNIN_PRIVATE_KEY` = the whole contents of the `.p8` file, including the `-----BEGIN PRIVATE KEY-----`
      and `-----END PRIVATE KEY-----` lines (real newlines or `\n` both work)
-   - `APPLE_BUNDLE_ID` = `com.voylark.airbourne` (optional; that is the default)
+   - `APPLE_BUNDLE_ID` = `com.flightnudge.ios` (optional; that is the default)
    - `APPLE_TOKEN_KEY` = a new random value: run `openssl rand -hex 32` in Terminal and paste the 64 characters.
      It encrypts the stored Apple tokens. **Required**: without it `apple-token` stores nothing (503
      `token_key_missing`), so no Apple token can be revoked when the account is deleted. **Never change it
@@ -77,7 +78,7 @@ Check: after your first Apple sign-in on the new build, in the Supabase SQL edit
 
 ### a3. APNs key (push)
 
-1. Certificates, Identifiers & Profiles → **Keys → +** → name `Airbourne APNs` → tick **Apple Push
+1. Certificates, Identifiers & Profiles → **Keys → +** → name `FlightNudge APNs` → tick **Apple Push
    Notifications service (APNs)** → Configure → Environment "Sandbox & Production" → Save → Continue → Register.
 2. **Download** the `.p8` and note its **Key ID**. It is uploaded to Firebase in (c) step c3 (Firebase sends iOS
    pushes for us). It is not a Supabase or GitHub secret.
@@ -85,16 +86,16 @@ Check: after your first Apple sign-in on the new build, in the Supabase SQL edit
 ### a4. App Store Connect app record
 
 1. appstoreconnect.apple.com → **Apps → + → New App**.
-2. Platforms **iOS**; Name **Airbourne: Flight Tracker**; Primary language **English (U.S.)** (or UK; English
-   only); Bundle ID `com.voylark.airbourne`; SKU `airbourne-ios` (any text you like, never shown);
+2. Platforms **iOS**; Name **FlightNudge: Flight Tracker**; Primary language **English (U.S.)** (or UK; English
+   only); Bundle ID `com.flightnudge.ios`; SKU `flightnudge-ios` (any text you like, never shown);
    User Access **Full Access** → **Create**.
-3. App Information → Category **Travel**. Privacy policy URL `https://airbourne.voylark.com/privacy/`.
+3. App Information → Category **Travel**. Privacy policy URL `https://flightnudge.com/privacy/`.
 
 ### a5. App Store Connect API key (for the upload script and CI)
 
 1. App Store Connect → **Users and Access → Integrations → App Store Connect API → Team Keys** (click
    "Request Access" first if it asks).
-2. **+** (Generate API Key) → name `Airbourne CI` → Access **Admin** (needed so Xcode can create the
+2. **+** (Generate API Key) → name `FlightNudge CI` → Access **Admin** (needed so Xcode can create the
    distribution certificate and profiles in the cloud) → Generate.
 3. **Download API Key** (once) → `AuthKey_YYYYYYYYYY.p8`. Note the **Key ID** and, at the top of the page, the
    **Issuer ID** (a UUID).
@@ -122,7 +123,7 @@ latest + 1. The version comes from `ios/Config/Shared.xcconfig`.
 2. **Internal Testing → +** → group `Owner` → add yourself (your App Store Connect user) → enable automatic
    distribution. Install **TestFlight** on the iPhone and accept the invite.
 3. For friends (Sprint 2): **External Testing → +** → group `Friends` → add the build → fill **Test
-   Information**: beta app description (two lines on what to test), feedback email (`hello@voylark.com`),
+   Information**: beta app description (two lines on what to test), feedback email (`hello@flightnudge.com`),
    privacy policy URL, and "Sign-in required: **No**" (the app starts as a guest) → **Submit for Review**
    (Beta App Review, usually about a day). Then add testers by email or turn on a public link.
 
@@ -153,14 +154,14 @@ Dashboard: supabase.com/dashboard → your project.
    - **Allow anonymous sign-ins**: on (already on).
    - **Allow manual linking**: **on**. Without it every "Save your account" fails with "Signing in isn't set up
      in this build".
-2. **Apple** → Enable → **Client IDs** = `com.voylark.airbourne` → leave "Secret Key (for OAuth)" empty (native
+2. **Apple** → Enable → **Client IDs** = `com.flightnudge.ios,app.heygate.flytrack` (drop the old id once the pre-rename build is gone) → leave "Secret Key (for OAuth)" empty (native
    sign-in sends an ID token; the secret is only for a web flow we do not use) → Save.
 3. **Google** → Enable →
    - **Client IDs** = the **Web** client id, then a comma, then the **iOS** client id (both from (d)).
    - **Client Secret (for OAuth)** = the Web client's secret (from (d) d2).
    - **Skip nonce checks**: on (Google Sign-In on iOS does not expose its nonce).
    - Save.
-4. **Authentication → URL Configuration → Redirect URLs → Add URL** `airbourne://auth-callback` (reserved for
+4. **Authentication → URL Configuration → Redirect URLs → Add URL** `flightnudge://auth-callback` (reserved for
    later; native sign-in uses no redirect). Site URL can stay as it is.
 5. **Authentication → Rate Limits**: keep "anonymous sign-ins per hour per IP" at the default (30) or lower.
 
@@ -203,15 +204,15 @@ Use one Firebase project for both apps, in the **same Google Cloud project** as 
 
 1. console.firebase.google.com → **Add project** (or open the existing one) → Google Analytics **off** (not
    needed).
-2. **c1. iOS app:** Project Overview → **Add app → iOS** → bundle id `com.voylark.airbourne`, nickname
-   `Airbourne iOS` → Register → **Download `GoogleService-Info.plist`** → put it in `ios/FlyTrack/` on your Mac
+2. **c1. iOS app:** Project Overview → **Add app → iOS** → bundle id `com.flightnudge.ios`, nickname
+   `FlightNudge iOS` → Register → **Download `GoogleService-Info.plist`** → put it in `ios/FlyTrack/` on your Mac
    (gitignored) → skip the SDK steps (already in the code) → Continue to console.
 3. **c3. APNs:** Project settings (gear) → **Cloud Messaging → Apple app configuration → APNs Authentication
    Key → Upload** → the APNs `.p8` from (a) a3, its Key ID, your Team ID → Upload.
-4. **c2. Android app:** Project Overview → **Add app → Android** → package `com.voylark.airbourne`, nickname
-   `Airbourne Android`, debug signing SHA-1 (from (d) d4) → Register → **Download `google-services.json`** → put
+4. **c2. Android app:** Project Overview → **Add app → Android** → package `com.flightnudge.app`, nickname
+   `FlightNudge Android`, debug signing SHA-1 (from (d) d4) → Register → **Download `google-services.json`** → put
    it in `android/app/` (gitignored). Later add the upload key and Play app signing SHA-1s too: Project settings
-   → Your apps → Airbourne Android → **Add fingerprint**.
+   → Your apps → FlightNudge Android → **Add fingerprint**.
 5. **c5. Server key for sending pushes:** Project settings → **Service accounts → Generate new private key** →
    JSON file. Then:
 
@@ -234,23 +235,23 @@ console.cloud.google.com → pick the project Firebase created (top bar project 
 
 1. **d1. Consent screen:** **APIs & Services → OAuth consent screen** (newer UI: Google Auth Platform →
    Branding / Audience / Data access):
-   - User type **External**; App name **Airbourne**; support email `hello@voylark.com`; app logo optional.
-   - App domain: home page `https://airbourne.voylark.com`, privacy policy `https://airbourne.voylark.com/privacy/`.
-   - Authorized domain `voylark.com`; developer contact `hello@voylark.com`.
+   - User type **External**; App name **FlightNudge**; support email `hello@flightnudge.com`; app logo optional.
+   - App domain: home page `https://flightnudge.com`, privacy policy `https://flightnudge.com/privacy/`.
+   - Authorized domain `flightnudge.com`; developer contact `hello@flightnudge.com`.
    - Scopes (Data access): only `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`. (The Gmail
      import scope is separate and off in release builds.)
    - Audience: **Publish app** (In production). With only these basic scopes no Google verification is needed.
 2. **d2. Web client** (Supabase checks tokens against it; Android asks for tokens for it):
    **APIs & Services → Credentials → + Create credentials → OAuth client ID** → Application type **Web
-   application** → name `Airbourne web (Supabase)` → no origins or redirect URIs needed → Create. Copy the
+   application** → name `FlightNudge web (Supabase)` → no origins or redirect URIs needed → Create. Copy the
    **Client ID** → `GOOGLE_WEB_CLIENT_ID` (Android `local.properties`, iOS `Secrets.xcconfig`, GitHub secret) and
    into Supabase (b1 step 3). Copy the **Client secret** → Supabase Google provider only.
-3. **d3. iOS client:** Create credentials → OAuth client ID → **iOS** → bundle id `com.voylark.airbourne`, Team ID
+3. **d3. iOS client:** Create credentials → OAuth client ID → **iOS** → bundle id `com.flightnudge.ios`, Team ID
    → Create. Copy the **Client ID** → `GOOGLE_IOS_CLIENT_ID` in `ios/Config/Secrets.xcconfig` and GitHub; its
    reversed form (shown as "iOS URL scheme", like `com.googleusercontent.apps.123-abc`) →
    `REVERSED_GOOGLE_CLIENT_ID` in `Secrets.xcconfig` (the workflow computes it by itself). Add the client id to
    Supabase (b1 step 3, after the web id).
-4. **d4. Android clients** (one per signing key, all package `com.voylark.airbourne`): Create credentials →
+4. **d4. Android clients** (one per signing key, all package `com.flightnudge.app`): Create credentials →
    OAuth client ID → **Android** → package name → SHA-1 → Create. Do this three times:
    - **Debug key** (your Android Studio builds):
      `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
@@ -267,7 +268,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
 
 ## (e) Google Play Console (Android)
 
-1. **e1. Create the app:** play.google.com/console → **Create app** → name **Airbourne: Flight Tracker**,
+1. **e1. Create the app:** play.google.com/console → **Create app** → name **FlightNudge: Flight Tracker**,
    default language **English (United States)**, App, Free, accept the declarations → Create.
 2. **e2. Upload key** (on your Mac, outside the repo, once):
 
@@ -296,7 +297,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
    copy the **opt-in link** and open it on your phone. (Sprint 2: a **Closed testing** track with 12 or more
    testers for 14 days is required before production.)
 6. **e6. App content** (Policy → App content; each item → Start → fill → Save):
-   - **Privacy policy:** `https://airbourne.voylark.com/privacy/`.
+   - **Privacy policy:** `https://flightnudge.com/privacy/`.
    - **App access:** "All functionality is available without special access" (the app starts as a guest).
    - **Ads:** No ads.
    - **Content rating:** questionnaire → category "Utility, productivity, communication or other" → all No.
@@ -305,7 +306,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
      - Collects data: **Yes**. Shared with third parties: **No** (processors such as Supabase, Firebase and
        RevenueCat act for us and do not count as sharing). Encrypted in transit: **Yes**. Users can request
        deletion: **Yes**, and in-app deletion exists.
-     - **Account deletion URL:** `https://airbourne.voylark.com/delete-account/`.
+     - **Account deletion URL:** `https://flightnudge.com/delete-account/`.
      - Data types, each "Collected" (not shared), purpose **App functionality**, plus **Account management**
        for the first two:
        Personal info → **Email address** (optional: only when an account is saved with Google or Gmail import);
@@ -320,7 +321,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
    2. Open it → **Keys → Add key → Create new key → JSON** → download.
    3. Play Console (account level, not the app) → **Users and permissions → Invite new users** → email = the
       service account's email (`play-uploader@<project>.iam.gserviceaccount.com`) → **App permissions → Add
-      app** → Airbourne → tick **Release to testing tracks** (and "Release apps to production" only if you want CI
+      app** → FlightNudge → tick **Release to testing tracks** (and "Release apps to production" only if you want CI
       to do that later) → Apply → **Invite user**. (Older consoles: Setup → API access → link the Cloud project
       → grant access to the service account.)
    4. GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` = the whole JSON file contents. Delete the downloaded file.
@@ -352,7 +353,7 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
 
 Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend deploy),
-`DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.voylark.airbourne`),
+`DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),
 `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`, `REVENUECAT_ANDROID_KEY`.
 
 ### Supabase function secrets (Dashboard → **Edge Functions → Secrets**, or `supabase secrets set`)
@@ -362,7 +363,7 @@ Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF`
 | `APPLE_TEAM_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Team ID (a) |
 | `APPLE_KEY_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Sign in with Apple key id (a2) |
 | `APPLE_SIGNIN_PRIVATE_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | contents of that key's `.p8` (a2) |
-| `APPLE_BUNDLE_ID` | same (optional) | `com.voylark.airbourne` (the default) |
+| `APPLE_BUNDLE_ID` | same (optional) | `com.flightnudge.ios` (the default) |
 | `APPLE_SERVICES_ID` | same (optional) | only if web Sign in with Apple is added later |
 | `APPLE_TOKEN_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | **required**: `openssl rand -hex 32`, set once, never changed (a2) |
 | `FCM_SERVICE_ACCOUNT_JSON` | push functions | Firebase service account JSON (c5); then unset `PUSH_DRY_RUN` |
@@ -402,8 +403,8 @@ The free team cannot use Sign in with Apple, but it can use Google sign-in.
    with the free team: it carries the Sign in with Apple entitlement, which a personal team cannot sign, and Xcode
    stops with a signing error. To get the old code next to the new one:
    `git log --oneline -- ios/FlyTrack/FlyTrack.entitlements` → take the commit **before** the one that added
-   Sign in with Apple → `git worktree add ../airbourne-free <that commit>` → copy your `ios/Config/Secrets.xcconfig`
-   into `../airbourne-free/ios/Config/` → `cd ../airbourne-free/ios && xcodegen` → open and run.
+   Sign in with Apple → `git worktree add ../flightnudge-free <that commit>` → copy your `ios/Config/Secrets.xcconfig`
+   into `../flightnudge-free/ios/Config/` → `cd ../flightnudge-free/ios && xcodegen` → open and run.
 4. In the app: **Settings → Account & plan → "Continue with Google"** (on older builds "Link Google account") →
    pick your Google account. The account line should now show your Google email, and the Account ID is
    **unchanged**. If it says the Google account is already used, stop and use Path 2.
@@ -462,4 +463,4 @@ If anything looks wrong at step 4, answering anything but `yes` (psql) changes n
    shows `done` and `1`.
 4. Delete a test account that was saved with Apple: deletion succeeds, the Supabase function logs for
    `delete-account` show "Apple token revoked", and on the iPhone Settings → [your name] → Sign-In & Security →
-   Sign in with Apple no longer lists Airbourne.
+   Sign in with Apple no longer lists FlightNudge.

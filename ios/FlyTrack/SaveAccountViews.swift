@@ -12,7 +12,7 @@ func saveAccountText(_ message: SaveAccountMessage) -> String {
     case .notConfigured: String(localized: "Signing in isn't set up in this build.")
     case .offline: String(localized: "You're offline. Connect and try again.")
     case .failed: String(localized: "Couldn't save your account. Please try again.")
-    case .identityInUse: String(localized: "That account is already saved on Airbourne. Sign out first to switch to it.")
+    case .identityInUse: String(localized: "That account is already saved on FlightNudge. Sign out first to switch to it.")
     case .mergeLater: String(localized: "You can bring them over later in Settings → Account & plan.")
     case .merged(let summary):
         summary.addressChanged

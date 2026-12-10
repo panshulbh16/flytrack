@@ -51,7 +51,7 @@ public enum AuthResult: Sendable, Equatable {
     case success
     case offline
     case notConfigured
-    /// The Apple or Google identity already belongs to another Airbourne account.
+    /// The Apple or Google identity already belongs to another FlightNudge account.
     case identityInUse
     case failed(String?)
 

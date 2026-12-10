@@ -101,7 +101,7 @@ sealed interface AuthResult {
 
     data object NotConfigured : AuthResult
 
-    /** link only: this Google (or Apple) identity already belongs to another Airbourne user. */
+    /** link only: this Google (or Apple) identity already belongs to another FlightNudge user. */
     data object IdentityInUse : AuthResult
 
     data class Failed(val message: String? = null) : AuthResult

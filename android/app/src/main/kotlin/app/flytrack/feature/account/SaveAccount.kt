@@ -34,7 +34,7 @@ import kotlin.time.Duration.Companion.minutes
 
 // "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md A.2, A.3.3, A.4). A guest links Google to the CURRENT
 // anonymous user (same user id, so flights, Pro and Air Time stay). When that Google account already owns another
-// Airbourne user, the guest first mints a merge ticket with its own session (the ownership proof), then the phone
+// FlightNudge user, the guest first mints a merge ticket with its own session (the ownership proof), then the phone
 // signs in to the existing account and offers to bring the guest's flights over. The server does the moving.
 
 // ---- wire-free types ----------------------------------------------------------------------------------------

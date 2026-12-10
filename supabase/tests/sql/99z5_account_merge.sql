@@ -84,7 +84,7 @@ insert into public.tripit_segments (user_id, segment_key, flight_id, outcome)
 values ('00000000-0000-0000-0000-0000000046a1', '6E4601:2026-12-05:DEL', '46464646-0000-0000-0000-000000000001', 'added');
 insert into public.gift_attempts (user_id) values ('00000000-0000-0000-0000-0000000046a1');
 insert into public.gift_codes (code, purchaser_id, product_id, days, store_transaction_id)
-values ('Z5AA-BBBB-CCCC', '00000000-0000-0000-0000-0000000046a1', 'airbourne_gift_year', 365, 'z5-tx-1');
+values ('Z5AA-BBBB-CCCC', '00000000-0000-0000-0000-0000000046a1', 'flightnudge_gift_year', 365, 'z5-tx-1');
 insert into public.push_log (device_id, user_id, kind, status) values
   ('46dddddd-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000046a1', 'alert', 'sent');
 insert into public.provider_calls (provider, endpoint, status_code, units, user_id, budget_class) values
@@ -92,7 +92,7 @@ insert into public.provider_calls (provider, endpoint, status_code, units, user_
 insert into public.ticket_parse_usage (user_id, day, uses) values ('00000000-0000-0000-0000-0000000046a1', current_date, 2);
 insert into public.search_quota_usage (user_id, day, uses) values ('00000000-0000-0000-0000-0000000046a1', current_date, 4);
 insert into public.billing_events (id, type, app_user_id, product_id, payload, processed_at) values
-  ('z5-evt-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-0000000046a1', 'airbourne_pro_yearly',
+  ('z5-evt-1', 'INITIAL_PURCHASE', '00000000-0000-0000-0000-0000000046a1', 'flightnudge_pro_yearly',
    '{"app_user_id":"00000000-0000-0000-0000-0000000046a1","aliases":["00000000-0000-0000-0000-0000000046a1"]}', now());
 
 -- error text of a statement, or 'ok'

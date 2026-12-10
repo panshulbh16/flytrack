@@ -96,12 +96,12 @@ final class LiveAccountMerge: AccountMergeGateway {
 
 // MARK: - ticket store
 
-/// The merge ticket in `UserDefaults.standard`, key `airbourne.pendingGuestMerge`, JSON with ISO-8601 dates.
+/// The merge ticket in `UserDefaults.standard`, key `flightnudge.pendingGuestMerge`, JSON with ISO-8601 dates.
 /// `LocalCache.wipeUserData`, the `onUserDataWiped` hook and `DeviceSettings.clearUserPreferences()` remove only their
 /// own keys, so a switch of users keeps the ticket; sign-out and account deletion clear it explicitly.
 @MainActor
 final class UserDefaultsPendingMergeStore: PendingMergeStore {
-    static let key = "airbourne.pendingGuestMerge"
+    static let key = "flightnudge.pendingGuestMerge"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }

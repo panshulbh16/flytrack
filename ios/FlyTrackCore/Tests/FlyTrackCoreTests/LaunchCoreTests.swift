@@ -434,7 +434,7 @@ final class DeleteAccountModelTests: XCTestCase {
 // MARK: - C. forwarding
 
 private let forwardingStatusJSON = #"""
-{ "address": "trips+abcdefghjk@in.airbourne.voylark.com",
+{ "address": "trips+abcdefghjk@in.flightnudge.com",
   "is_pro": true,
   "confirmation": { "id": 12, "provider": "gmail", "code": "123456789",
                     "link": "https://mail-settings.google.com/mail/vf-%5BANGjdJ_example%5D-abc", "account": "as•••@gmail.com",
@@ -482,7 +482,7 @@ final class ForwardingRulesTests: XCTestCase {
 
     func testParsesTheStatusWithAConfirmation() throws {
         let status = try XCTUnwrap(parseForwardingStatus(Data(forwardingStatusJSON.utf8)))
-        XCTAssertEqual(status.address, "trips+abcdefghjk@in.airbourne.voylark.com")
+        XCTAssertEqual(status.address, "trips+abcdefghjk@in.flightnudge.com")
         XCTAssertTrue(status.detailsAvailable)
         let confirmation = try XCTUnwrap(status.confirmation)
         XCTAssertEqual(confirmation.id, 12)
@@ -502,19 +502,19 @@ final class ForwardingRulesTests: XCTestCase {
     }
 
     func testParsesTheStatusWithoutAConfirmation() throws {
-        let json = #"{"address":"trips+abcdefghjk@in.airbourne.voylark.com","is_pro":false,"confirmation":null,"imports":[]}"#
+        let json = #"{"address":"trips+abcdefghjk@in.flightnudge.com","is_pro":false,"confirmation":null,"imports":[]}"#
         let status = try XCTUnwrap(parseForwardingStatus(Data(json.utf8)))
         XCTAssertNil(status.confirmation)
         XCTAssertEqual(status.imports, [])
         // Missing keys read the same way.
-        let bare = try XCTUnwrap(parseForwardingStatus(Data(#"{"address":"trips+abcdefghjk@in.airbourne.voylark.com"}"#.utf8)))
+        let bare = try XCTUnwrap(parseForwardingStatus(Data(#"{"address":"trips+abcdefghjk@in.flightnudge.com"}"#.utf8)))
         XCTAssertNil(bare.confirmation)
         XCTAssertEqual(bare.imports, [])
     }
 
     func testUnreadablePartsAreLeftOut() throws {
         let json = #"""
-        { "address": "trips+abcdefghjk@in.airbourne.voylark.com",
+        { "address": "trips+abcdefghjk@in.flightnudge.com",
           "confirmation": { "id": 3, "code": "12ab", "link": "https://evil.example/mail/vf-abc", "account": "  " },
           "imports": [ { "id": 1, "status": "added", "flights_added": 1 }, { "status": "added" }, "junk", { "id": 2 },
                        { "id": 4, "status": "no_flights", "flights_added": -3 } ] }
@@ -528,19 +528,19 @@ final class ForwardingRulesTests: XCTestCase {
         XCTAssertEqual(status.imports[1].flightsAdded, 0)
 
         // A confirmation without an id or a link is dropped; the rest still reads.
-        let noLink = #"{"address":"trips+abcdefghjk@in.airbourne.voylark.com","confirmation":{"id":3,"code":"123456"}}"#
+        let noLink = #"{"address":"trips+abcdefghjk@in.flightnudge.com","confirmation":{"id":3,"code":"123456"}}"#
         XCTAssertNil(try XCTUnwrap(parseForwardingStatus(Data(noLink.utf8))).confirmation)
 
         // No usable address: nothing to show.
         XCTAssertNil(parseForwardingStatus(Data(#"{"address":"not an address","imports":[]}"#.utf8)))
         XCTAssertNil(parseForwardingStatus(Data(#"{"imports":[]}"#.utf8)))
-        XCTAssertNil(parseForwardingStatus(Data(#""trips+abcdefghjk@in.airbourne.voylark.com""#.utf8)))
+        XCTAssertNil(parseForwardingStatus(Data(#""trips+abcdefghjk@in.flightnudge.com""#.utf8)))
         XCTAssertNil(parseForwardingStatus(Data("null".utf8)))
     }
 
     func testAtMostTenRecentImports() throws {
         let rows = (1...14).map { #"{"id":\#($0),"status":"no_flights","flights_added":0}"# }.joined(separator: ",")
-        let json = #"{"address":"trips+abcdefghjk@in.airbourne.voylark.com","imports":[\#(rows)]}"#
+        let json = #"{"address":"trips+abcdefghjk@in.flightnudge.com","imports":[\#(rows)]}"#
         let status = try XCTUnwrap(parseForwardingStatus(Data(json.utf8)))
         XCTAssertEqual(status.imports.map(\.id), Array(1...10))
         XCTAssertEqual(forwardingMaxRecentImports, 10)
@@ -557,7 +557,7 @@ final class ForwardingRulesTests: XCTestCase {
     }
 
     func testLoadMapping() {
-        let status = ForwardingStatus(address: "trips+abcdefghjk@in.airbourne.voylark.com")
+        let status = ForwardingStatus(address: "trips+abcdefghjk@in.flightnudge.com")
         XCTAssertEqual(forwardingLoad(.ok(status)), .ready(status))
         XCTAssertEqual(forwardingLoad(.offline), .offline)
         XCTAssertEqual(forwardingLoad(.notConfigured), .notConfigured)
@@ -586,7 +586,7 @@ private final class FakeForwardingSource: ForwardingStatusSource {
 
 @MainActor
 final class ForwardingModelTests: XCTestCase {
-    private let address = "trips+abcdefghjk@in.airbourne.voylark.com"
+    private let address = "trips+abcdefghjk@in.flightnudge.com"
 
     private func status(confirmation: Bool) -> ForwardingStatus {
         ForwardingStatus(
@@ -895,7 +895,7 @@ final class LaunchCoreWordingTests: XCTestCase {
             "Flight lookups are paused", "We can't look up flights right now. Please try again in a little while.",
             "We couldn't check the rest right now. Try again later.", "Live updates are slower than usual right now.",
             "Live updates are paused for now. Times may be out of date.",
-            "Delete account", "This deletes your Airbourne account and everything in it. It can't be undone.",
+            "Delete account", "This deletes your FlightNudge account and everything in it. It can't be undone.",
             "What is deleted", "Your flights, your flight log and your Air Time numbers",
             "Your friends, family sharing and share links", "Your forwarding address, calendar link and TripIt connection",
             "Your alert settings and notifications on all your phones",
@@ -908,13 +908,13 @@ final class LaunchCoreWordingTests: XCTestCase {
             "Couldn't delete your account. Please try again.",
             "Share address", "Forward automatically from Gmail",
             "On a computer, open Gmail settings and choose \"Forwarding and POP/IMAP\".",
-            "Choose \"Add a forwarding address\" and paste your Airbourne address.",
-            "Gmail sends a confirmation to Airbourne. Come back to this screen and tap Confirm in Gmail.",
+            "Choose \"Add a forwarding address\" and paste your FlightNudge address.",
+            "Gmail sends a confirmation to FlightNudge. Come back to this screen and tap Confirm in Gmail.",
             "In Gmail, create a filter for your booking emails, for example mail with \"itinerary\" or \"e-ticket\" in the subject.",
-            "In the filter, choose \"Forward it to\" and pick your Airbourne address.",
+            "In the filter, choose \"Forward it to\" and pick your FlightNudge address.",
             "Gmail is waiting for you to confirm",
             "Gmail wants to forward mail from %@. Open the link to confirm, or enter this code in Gmail settings.",
-            "Gmail wants to forward mail to Airbourne. Open the link to confirm, or enter this code in Gmail settings.",
+            "Gmail wants to forward mail to FlightNudge. Open the link to confirm, or enter this code in Gmail settings.",
             "Confirmation code", "Confirm in Gmail", "Copy code", "Code copied", "I've confirmed", "Recent imports",
             "Nothing forwarded yet.", "%lld flights added", "Already in your flights", "No flights found in this email",
             "Arrived while you weren't on Pro", "Flight limit reached", "The email was too large",
@@ -922,7 +922,7 @@ final class LaunchCoreWordingTests: XCTestCase {
             "Open a booking confirmation from your airline or travel site in your email app.",
             "Show compact rows", "Show larger rows", "Share route map", "Share delay report",
             "of my flights arrived late", "%@ lost to delays", "Longest delay: %@ · %@",
-            "My delay report on Airbourne: %lld%% of my flights arrived late, %@ lost.",
+            "My delay report on FlightNudge: %lld%% of my flights arrived late, %@ lost.",
             "Open globe", "Globe with your routes: %lld routes between %lld airports",
             "The numbers are in the sheet below", "Flat map", "Globe", "%@ · %@ · %@", "Close",
         ] {

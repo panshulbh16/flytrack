@@ -27,7 +27,7 @@ const SECRET = "test-secret-do-not-use";
 const NOW = new Date("2026-12-02T10:00:00Z");
 const TS = String(Math.floor(NOW.getTime() / 1000));
 const TOKEN = "abcdefghjk";
-const TO = `trips+${TOKEN}@in.airbourne.voylark.com`;
+const TO = `trips+${TOKEN}@in.flightnudge.com`;
 const PRO: InboundUser = { userId: "user-pro", isPro: true, alertLanguage: null };
 const FREE: InboundUser = { userId: "user-free", isPro: false, alertLanguage: null };
 const INDIGO = BOOKING_FIXTURES.find((f) => f.name === "indigo-oneway")!;
@@ -120,19 +120,19 @@ function workerBody(over: Record<string, unknown> = {}) {
 // ---------- signature ----------
 
 Deno.test("signature: the shared test vector", async () => {
-  const body = '{"v":1,"to":"trips+abcdefghjk@in.airbourne.voylark.com"}';
+  const body = '{"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"}';
   assertEquals(
     await signInbound("test-secret-do-not-use", "1796212800", body),
-    "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac",
+    "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14",
   );
   // bytes and string give the same result
   assertEquals(
     await signInbound("test-secret-do-not-use", "1796212800", new TextEncoder().encode(body)),
-    "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac",
+    "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14",
   );
   const headers = new Headers({
     "x-inbound-timestamp": "1796212800",
-    "x-inbound-signature": "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac",
+    "x-inbound-signature": "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14",
   });
   const at = (offset: number) => new Date((1796212800 + offset) * 1000);
   const bytes = new TextEncoder().encode(body);
@@ -144,12 +144,12 @@ Deno.test("signature: the shared test vector", async () => {
   assertFalse(await verifyInboundSignature(headers, bytes, "another-secret", at(0)));
   assertFalse(await verifyInboundSignature(headers, new TextEncoder().encode(body + " "), "test-secret-do-not-use", at(0)));
   assertFalse(await verifyInboundSignature(headers, bytes, "", at(0)));
-  for (const bad of ["", "v1=", "v2=ddb8", "ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac", "v1=DDB8D46DA37D0B4DED2F8108CE2A8C3473AF3805DFB12A1F28546A2A3E8803AC"]) {
+  for (const bad of ["", "v1=", "v2=0cfb", "0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14", "v1=0CFB196027B6F6912D91EEF8519B1887344D9002D0210FC6CD3D4CDC23795F14"]) {
     const h = new Headers({ "x-inbound-timestamp": "1796212800", "x-inbound-signature": bad });
     assertFalse(await verifyInboundSignature(h, bytes, "test-secret-do-not-use", at(0)), bad);
   }
   for (const badTs of ["", "abc", "1796212800.5", "-1796212800"]) {
-    const h = new Headers({ "x-inbound-timestamp": badTs, "x-inbound-signature": "v1=ddb8d46da37d0b4ded2f8108ce2a8c3473af3805dfb12a1f28546a2a3e8803ac" });
+    const h = new Headers({ "x-inbound-timestamp": badTs, "x-inbound-signature": "v1=0cfb196027b6f6912d91eef8519b1887344d9002d0210fc6cd3d4cdc23795f14" });
     assertFalse(await verifyInboundSignature(h, bytes, "test-secret-do-not-use", at(0)), badTs);
   }
 });
@@ -250,7 +250,7 @@ Deno.test("inbound-email: token from the worker's field or the +tag; unknown rec
   const h2 = harness();
   assertEquals((await (await handleInboundEmail(await signed(workerBody({ token: "NOT A TOKEN" })), h2.deps)).json()).status, "added");
   const h3 = harness();
-  const r = await handleInboundEmail(await signed(workerBody({ to: "trips+zzzzzzzzzz@in.airbourne.voylark.com", token: "zzzzzzzzzz" })), h3.deps);
+  const r = await handleInboundEmail(await signed(workerBody({ to: "trips+zzzzzzzzzz@in.flightnudge.com", token: "zzzzzzzzzz" })), h3.deps);
   assertEquals(await r.json(), { ok: true, status: "ignored", reason: "unknown_recipient" });
   assertEquals(h3.records.length, 0);
 });
@@ -291,7 +291,7 @@ Deno.test("inbound-email: the same Message-ID twice is a duplicate; nothing is r
   const other = await handleInboundEmail(await signed(workerBody({ message_id: "<CAF-0002@mail.example.com>" })), h.deps);
   assertEquals((await other.json()).status, "added");
   // the same id for another user is that user's own message
-  const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.airbourne.voylark.com", token: "freeuser22" })), h.deps);
+  const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), h.deps);
   assertEquals((await free.json()).status, "not_pro");
 
   // without a Message-ID: from + subject + date
@@ -347,7 +347,7 @@ function gmailBody(over: Record<string, unknown> = {}) {
 Deno.test("inbound-email: a Gmail confirmation is stored before the Pro gate, also for a free user", async () => {
   for (const [token, user] of [[TOKEN, PRO], ["freeuser22", FREE]] as const) {
     const h = harness();
-    const res = await handleInboundEmail(await signed(gmailBody({ to: `trips+${token}@in.airbourne.voylark.com`, token })), h.deps);
+    const res = await handleInboundEmail(await signed(gmailBody({ to: `trips+${token}@in.flightnudge.com`, token })), h.deps);
     assertEquals(await res.json(), { ok: true, status: "confirmation" });
     assertEquals(h.confirmations, [{ userId: user.userId, c: GMAIL.expect }]);
     assertEquals(h.records.length, 1);
@@ -370,7 +370,7 @@ Deno.test("inbound-email: a confirmation whose link is on another host is not st
 
   // the right link from the wrong sender is not a confirmation either; a free user gets not_pro
   const f = harness();
-  const spoof = await handleInboundEmail(await signed(gmailBody({ from: "Gmail Team <someone@example.com>", to: "trips+freeuser22@in.airbourne.voylark.com", token: "freeuser22" })), f.deps);
+  const spoof = await handleInboundEmail(await signed(gmailBody({ from: "Gmail Team <someone@example.com>", to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), f.deps);
   assertEquals((await spoof.json()).status, "not_pro");
   assertEquals(f.confirmations, []);
 
@@ -393,7 +393,7 @@ Deno.test("inbound-email: provider_budget from the search is recorded as search_
 
 Deno.test("inbound-email: free users are not_pro; with no key and nothing found the email is no_flights", async () => {
   const h = harness();
-  const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.airbourne.voylark.com", token: "freeuser22" })), h.deps);
+  const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), h.deps);
   assertEquals(await free.json(), { ok: true, status: "not_pro", flights_added: 0 });
   assertEquals(h.searches.length, 0);
   const news = BOOKING_FIXTURES.find((f) => f.name === "newsletter-no-flight")!;

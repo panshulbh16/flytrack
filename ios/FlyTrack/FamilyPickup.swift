@@ -180,7 +180,7 @@ struct FamilyPickupScreen: View {
                 Text(notice).font(FlyFont.text(.footnote))
             }
         } header: { Label("Airport pickup", systemImage: "car") }
-          footer: { Text("Times are local to this device. The leave time updates when Airbourne receives a new arrival time.") }
+          footer: { Text("Times are local to this device. The leave time updates when FlightNudge receives a new arrival time.") }
         .listRowBackground(FlyColor.paperRaised)
     }
 
@@ -252,7 +252,7 @@ struct FamilyPickupScreen: View {
             let drive = try await MKDirections(request: request).calculateETA().expectedTravelTime
             guard !Task.isCancelled, shell.pickupOwner == key.owner else { return }
             guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
-                message = "Enable Airbourne notifications in Settings to get a pickup reminder."
+                message = "Enable FlightNudge notifications in Settings to get a pickup reminder."
                 return
             }
             await load()

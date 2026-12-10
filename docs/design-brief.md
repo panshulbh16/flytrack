@@ -1,8 +1,8 @@
 # UI design brief — match HeyTurbulence
 
 Source: built CSS/JS of github.com/panshulbh16/heyturbulence-site (heyturbulence.com). Read from code, not screenshots.
-Airbourne and HeyTurbulence should look like one family: same paper, forest-green ink, terracotta accent and fonts.
-Airbourne tried "Aubergine and platinum" and then "Midnight navy and platinum" and came back to this palette at the user's request.
+FlightNudge and HeyTurbulence should look like one family: same paper, forest-green ink, terracotta accent and fonts.
+FlightNudge tried "Aubergine and platinum" and then "Midnight navy and platinum" and came back to this palette at the user's request.
 Code: iOS `ios/FlyTrack/Theme.swift` (`FlyColor`, each token adapts to light/dark), Android `ui/theme/Color.kt`.
 Screenshots in `docs/screenshots/` still show the earlier aubergine palette; retake them.
 

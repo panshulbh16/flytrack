@@ -541,7 +541,7 @@ private fun EmailForwardingPreview() {
     FlyTrackTheme {
         EmailForwardingScreen(
             ForwardingUiState.Ready(
-                address = "trips+ab3kq7mz2x@in.airbourne.voylark.com",
+                address = "trips+ab3kq7mz2x@in.flightnudge.com",
                 confirmation = ForwardingConfirmation(12, "123456789", "https://mail-settings.google.com/mail/vf-example", "as•••@gmail.com"),
                 imports = listOf(
                     ForwardingImport(88, Instant.parse("2026-12-05T09:00:11Z"), "example.com", "added", 2, null),

@@ -4,7 +4,7 @@
     <string name="calendar_action_add">Add to calendar</string>
     <!-- Event location: %1$s airport name, %2$s terminal, e.g. "Indira Gandhi International Airport, Terminal 1". -->
     <string name="calendar_location_terminal">%1$s, Terminal %2$s</string>
-    <string name="calendar_event_description">Tracked with Airbourne. Open the app for live gate, delay and baggage belt updates.</string>
+    <string name="calendar_event_description">Tracked with FlightNudge. Open the app for live gate, delay and baggage belt updates.</string>
     <string name="calendar_no_app">No calendar app or browser on this phone.</string>
 
     <string name="calendar_section">Calendar</string>
@@ -13,7 +13,7 @@
     <string name="calendar_action_copy">Copy link</string>
     <string name="calendar_action_share">Share link</string>
     <string name="calendar_apple_hint">For Apple Calendar or Outlook, copy the link and add it as a subscribed calendar. Keep it private: anyone with it can see your flights.</string>
-    <string name="calendar_feed_label">Airbourne calendar link</string>
+    <string name="calendar_feed_label">FlightNudge calendar link</string>
     <string name="calendar_share_title">Calendar link</string>
     <string name="calendar_copied">Link copied</string>
     <string name="calendar_action_rotate">Reset link</string>

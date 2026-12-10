@@ -1,12 +1,12 @@
-# Airbourne email worker (docs/LAUNCH_CORE_SPEC.md C.3). Deploy steps: README.md.
-name = "airbourne-email"
+# FlightNudge email worker (docs/LAUNCH_CORE_SPEC.md C.3). Deploy steps: README.md.
+name = "flightnudge-email"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# No routes: mail reaches the worker through Email Routing (catch-all of in.airbourne.voylark.com).
+# No routes: mail reaches the worker through Email Routing (catch-all of in.flightnudge.com).
 workers_dev = false
 
 [vars]
-INBOUND_DOMAIN = "in.airbourne.voylark.com"
+INBOUND_DOMAIN = "in.flightnudge.com"
 # The owner replaces <project-ref> with the Supabase project reference before deploying. While the
 # placeholder is here the worker refuses mail with "Temporary problem" instead of losing it.
 INBOUND_URL = "https://<project-ref>.supabase.co/functions/v1/inbound-email"
