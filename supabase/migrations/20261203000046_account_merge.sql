@@ -86,6 +86,10 @@ begin
      or not coalesce((v_claims ->> 'is_anonymous')::boolean, true) then
     raise exception 'not_a_guest' using errcode = 'P0001';
   end if;
+  -- this guest's data already went to an account (merge-guest is still deleting it): nothing left to mint for
+  if exists (select 1 from public.account_merges m where m.guest_id = v_guest and m.status = 'data_moved') then
+    raise exception 'not_a_guest' using errcode = 'P0001', detail = 'merge in progress';
+  end if;
 
   v_ticket := public.new_share_token();
   insert into public.guest_merge_tickets as t (ticket_hash, guest_id, created_at, expires_at)
@@ -243,6 +247,9 @@ begin
                                         where uf.user_id = p_into and uf.flight_id = g.trial_flight_id))),
          display_name = coalesce(p.display_name, g.display_name)
    where p.id = p_into;
+  -- the plan went to the target (or was not better): it never stays on the guest, so a second merge of the same
+  -- guest (before merge-guest deletes it) cannot hand the same Pro to another account
+  update public.profiles set plan = 'free', pro_until = null where id = p_from and plan <> 'free';
 
   -- 14. store events follow the user (family_owner_eligible and the trip-pass lookups read them). Payloads
   -- that name the guest (RevenueCat aliases, transfers) are rewritten too: delete_user_data(guest) would
@@ -425,10 +432,16 @@ begin
   select * into v_merge from public.account_merges where ticket_hash = v_hash;
   if found then
     if v_merge.target_id <> p_target then raise exception 'ticket_not_found' using errcode = 'P0001'; end if;
+    -- a retry deletes guest_id: never once that user has linked an identity since its data moved
+    -- (a guest already deleted by an earlier attempt is fine: the retry only finishes the cleanup)
+    if v_merge.status = 'data_moved' and exists (select 1 from auth.users u where u.id = v_merge.guest_id)
+       and not public.merge_user_is_guest(v_merge.guest_id) then
+      raise exception 'guest_not_anonymous' using errcode = 'P0001';
+    end if;
     return v_merge.result || jsonb_build_object('status', v_merge.status, 'replay', true, 'guest_id', v_merge.guest_id);
   end if;
 
-  select * into v_ticket from public.guest_merge_tickets where ticket_hash = v_hash;
+  select * into v_ticket from public.guest_merge_tickets where ticket_hash = v_hash for update;
   if not found or v_ticket.expires_at <= now() then
     raise exception 'ticket_not_found' using errcode = 'P0001';
   end if;
@@ -445,6 +458,10 @@ begin
   -- the target's tracking-limit lock (same key as enforce_tracking_limit), then both profiles
   perform pg_advisory_xact_lock(hashtextextended('tracking_limit:' || p_target::text, 0));
   perform 1 from public.profiles where id in (v_ticket.guest_id, p_target) order by id for update;
+  -- read after the guest's profile lock: a concurrent merge of the same guest (another ticket) has committed
+  if exists (select 1 from public.account_merges m where m.guest_id = v_ticket.guest_id and m.status = 'data_moved') then
+    raise exception 'ticket_not_found' using errcode = 'P0001';
+  end if;
 
   v_result := public.merge_user_data(v_ticket.guest_id, p_target);
 

@@ -292,12 +292,46 @@ begin
   assert (select count(*) from public.user_flights where user_id = '00000000-0000-0000-0000-0000000046b1') = 3, 'nothing changed';
   assert public.test_z5_err(format('select public.merge_guest_into_account(%L, %L)', tkt,
     '00000000-0000-0000-0000-0000000046e1')) like '%ticket_not_found%', 'X cannot use T''s ticket';
+  -- the guest's Pro went to T and is gone from G: a second merge could not hand it to anyone else
+  assert (select plan = 'free' and pro_until is null from public.profiles where id = '00000000-0000-0000-0000-0000000046a1'),
+    'the plan does not stay on the guest';
 end $$;
 reset role;
+
+-- ---------- G still has its session until merge-guest deletes it: no second ticket, no second merge ----------
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000046a1","is_anonymous":true,"role":"authenticated"}', false);
+do $$
+begin
+  assert public.test_z5_err('select public.begin_guest_merge()') like '%not_a_guest%', 'no new ticket while data_moved';
+end $$;
+select set_config('request.jwt.claims', '{}', false);
+reset role;
+-- a second ticket minted before the first redeem (simulated) is refused once the guest's data moved
+insert into public.guest_merge_tickets (ticket_hash, guest_id, created_at, expires_at)
+values (public.merge_ticket_hash(repeat('Q', 43)), '00000000-0000-0000-0000-0000000046a1', now(), now() + interval '1 day');
+set role service_role;
+do $$
+begin
+  assert public.test_z5_err(format('select public.merge_guest_into_account(%L, %L)', repeat('Q', 43),
+    '00000000-0000-0000-0000-0000000046e1')) like '%ticket_not_found%', 'second merge of the same guest refused';
+  assert (select plan from public.profiles where id = '00000000-0000-0000-0000-0000000046e1') = 'free', 'X got no Pro';
+end $$;
+reset role;
+delete from public.guest_merge_tickets where ticket_hash = public.merge_ticket_hash(repeat('Q', 43));
 
 -- ---------- what merge-guest does next: delete G's data, the auth user, finish ----------
 select public.delete_user_data('00000000-0000-0000-0000-0000000046a1', 'ios', true);
 delete from auth.users where id = '00000000-0000-0000-0000-0000000046a1';
+-- finish failed after the auth delete: a retry still gets data_moved and the guest id, so it can finish
+set role service_role;
+do $$
+declare r jsonb;
+begin
+  r := public.merge_guest_into_account(current_setting('z5.begin2')::jsonb ->> 'ticket', '00000000-0000-0000-0000-0000000046b1');
+  assert r ->> 'status' = 'data_moved' and r ->> 'guest_id' = '00000000-0000-0000-0000-0000000046a1', format('retry: %s', r);
+end $$;
+reset role;
 set role service_role;
 select public.finish_guest_merge(current_setting('z5.begin2')::jsonb ->> 'ticket', '00000000-0000-0000-0000-0000000046b1');
 reset role;
@@ -386,6 +420,15 @@ declare r jsonb;
 begin
   r := public.merge_guest_into_account(current_setting('z5.g3'), '00000000-0000-0000-0000-0000000046a4');
   assert r ->> 'status' = 'data_moved' and r ->> 'guest_id' = '00000000-0000-0000-0000-0000000046a3', format('linked target: %s', r);
+end $$;
+-- the guest links Apple before merge-guest deleted it: a retry must not hand it back for deletion
+reset role;
+insert into auth.identities values ('00000000-0000-0000-0000-0000000046a3', 'apple');
+set local role service_role;
+do $$
+begin
+  assert public.test_z5_err(format('select public.merge_guest_into_account(%L, %L)', current_setting('z5.g3'),
+    '00000000-0000-0000-0000-0000000046a4')) like '%guest_not_anonymous%', 'retry after the guest was saved';
 end $$;
 rollback;
 
