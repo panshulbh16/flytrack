@@ -50,6 +50,9 @@ final class FakeMerges: AccountMergeGateway {
     }
 }
 
+/// What a caller's sign-in step throws (phone: a wrong code).
+private struct SignInStepError: Error {}
+
 /// What the model's after-switch and after-merge hooks saw (a reference, so the hooks need not capture a `var`).
 @MainActor
 private final class MergeHooks {
@@ -281,6 +284,226 @@ final class SaveAccountModelTests: XCTestCase {
         XCTAssertEqual(auth.signedIn, [appleCredential])
         XCTAssertEqual(merges.appleCodes, ["apple-code"])
         XCTAssertEqual(merges.events, ["begin", "apple-code"])
+    }
+
+    // MARK: existing account through the caller's sign-in step (phone)
+
+    func testStepSwitchMintsAsTheGuestBeforeTheStepAndOffersTheFlights() async throws {
+        let model = makeModel()
+        let hooks = MergeHooks()
+        model.afterSwitch = { hooks.switched += 1 }
+        var order: [String] = []
+        model.onChange = { state in
+            if state.phase == .preparingSwitch { order.append("preparing") }
+            if state.phase == .switching { order.append("switching") }
+        }
+        var ticketDuringStep: PendingMerge?
+        let signedIn = try await model.switchToExistingAccount {
+            ticketDuringStep = self.store.saved
+            self.merges.events.append("verify")
+        }
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(order, ["preparing", "switching"])
+        XCTAssertEqual(merges.events, ["begin", "verify"], "minted before the code is verified, no merge before yes")
+        XCTAssertEqual(ticketDuringStep, samplePending(), "the ticket is stored before the users switch")
+        XCTAssertEqual(model.state.phase, .offerMerge(samplePending()))
+        XCTAssertEqual(store.saved, samplePending())
+        XCTAssertEqual(hooks.switched, 1)
+        XCTAssertTrue(auth.signedIn.isEmpty, "the provider sign-in is not used")
+        XCTAssertTrue(merges.appleCodes.isEmpty)
+        model.notNow()
+        XCTAssertEqual(model.state.message, .mergeLater)
+        XCTAssertEqual(store.saved, samplePending(), "Not now keeps the ticket for Settings")
+    }
+
+    func testStepSwitchMergesAnEmptyGuestSilently() async throws {
+        merges.beginAnswer = .ticket(samplePending(hasData: false, flights: 0))
+        let model = makeModel()
+        let hooks = MergeHooks()
+        model.afterSwitch = { hooks.switched += 1 }
+        model.afterMerge = { hooks.merged.append($0) }
+        let signedIn = try await model.switchToExistingAccount { self.merges.events.append("verify") }
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(merges.events, ["begin", "verify", "merge:43"])
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.message, "a silent merge shows nothing")
+        XCTAssertNil(store.saved)
+        XCTAssertNil(model.state.pendingMerge)
+        XCTAssertEqual(hooks.switched, 1)
+        XCTAssertEqual(hooks.merged.count, 1)
+    }
+
+    func testStepFailureDropsTheTicketAndRethrows() async {
+        let model = makeModel()
+        let hooks = MergeHooks()
+        model.afterSwitch = { hooks.switched += 1 }
+        do {
+            try await model.switchToExistingAccount { throw SignInStepError() }
+            XCTFail("the step's own error reaches the caller")
+        } catch {
+            XCTAssertTrue(error is SignInStepError)
+        }
+        XCTAssertEqual(store.saves, 1)
+        XCTAssertNil(store.saved)
+        XCTAssertGreaterThanOrEqual(store.clears, 1)
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.message, "the caller shows the step's error")
+        XCTAssertNil(model.state.pendingMerge)
+        XCTAssertEqual(merges.events, ["begin"])
+        XCTAssertEqual(hooks.switched, 0)
+        // A second try (a new code) mints a new ticket.
+        let signedIn = try? await model.switchToExistingAccount {}
+        XCTAssertEqual(signedIn, true)
+        XCTAssertEqual(merges.events, ["begin", "begin"])
+        XCTAssertEqual(model.state.phase, .offerMerge(samplePending()))
+    }
+
+    /// No guest session (fresh install, after sign-out): a plain sign-in, the Apple code stored, nothing merged.
+    func testSignInWithoutGuestStoresTheAppleCode() async {
+        auth.current = .signedOut
+        let model = makeModel()
+        let credential = ProviderCredential(provider: .apple, idToken: "id", nonce: "n", authorizationCode: "apple-code")
+        let result = await model.signInWithoutGuest(credential)
+        XCTAssertEqual(result, .success)
+        XCTAssertEqual(auth.signedIn, [credential])
+        XCTAssertTrue(auth.linked.isEmpty)
+        XCTAssertEqual(merges.appleCodes, ["apple-code"])
+        XCTAssertFalse(merges.events.contains("begin"), "no ticket without a guest")
+        XCTAssertEqual(store.saves, 0)
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.message)
+    }
+
+    func testSignInWithoutGuestFailureStoresNothing() async {
+        auth.current = .signedOut
+        auth.signInResult = .offline
+        let model = makeModel()
+        let credential = ProviderCredential(provider: .apple, idToken: "id", nonce: "n", authorizationCode: "apple-code")
+        let result = await model.signInWithoutGuest(credential)
+        XCTAssertEqual(result, .offline)
+        XCTAssertTrue(merges.appleCodes.isEmpty)
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.message)
+    }
+
+    func testSignInWithoutGuestWhileBusyDoesNothing() async {
+        let model = makeModel()
+        XCTAssertTrue(model.begin(.google))
+        let credential = ProviderCredential(provider: .google, idToken: "id", nonce: nil, authorizationCode: nil)
+        let result = await model.signInWithoutGuest(credential)
+        XCTAssertEqual(result, .failed(nil))
+        XCTAssertTrue(auth.signedIn.isEmpty)
+        XCTAssertEqual(model.state.phase, .authorizing(.google))
+    }
+
+    func testStepSwitchWithoutAGuestOnlySignsIn() async throws {
+        // The server says the caller is not a guest, there is no session, or the session is not anonymous.
+        let sessions: [(SessionState, BeginMergeAnswer, [String])] = [
+            (.signedIn(userId: "u", isAnonymous: true, email: nil), .notGuest, ["begin", "verify"]),
+            (.signedOut, .ticket(samplePending()), ["verify"]),
+            (.signedIn(userId: "u", isAnonymous: false, email: "a@example.com"), .ticket(samplePending()), ["verify"]),
+        ]
+        for (session, answer, events) in sessions {
+            auth = FakeAuth()
+            auth.current = session
+            merges = FakeMerges()
+            merges.beginAnswer = answer
+            store = MemoryPendingMerges()
+            let model = makeModel()
+            let hooks = MergeHooks()
+            model.afterSwitch = { hooks.switched += 1 }
+            let signedIn = try await model.switchToExistingAccount { self.merges.events.append("verify") }
+            XCTAssertTrue(signedIn)
+            XCTAssertEqual(merges.events, events)
+            XCTAssertEqual(store.saves, 0)
+            XCTAssertNil(store.saved)
+            XCTAssertEqual(model.state.phase, .idle)
+            XCTAssertNil(model.state.message)
+            XCTAssertEqual(hooks.switched, 0, "nothing to merge: the caller refreshes")
+        }
+    }
+
+    /// An expired guest access token reads as signed out: the session is refreshed and the ticket still minted first.
+    func testStepSwitchRefreshesAnExpiredGuestSessionBeforeChoosing() async throws {
+        auth.current = .signedOut
+        auth.sessionAfterRefresh = .signedIn(userId: "user-1", isAnonymous: true, email: nil)
+        auth.ensureSignedInResult = .failed("Sign in to continue.")  // LiveAuthRepository's answer for a guest
+        let model = makeModel()
+        var ticketDuringStep: PendingMerge?
+        let signedIn = try await model.switchToExistingAccount {
+            ticketDuringStep = self.store.saved
+            self.merges.events.append("verify")
+        }
+        XCTAssertTrue(signedIn)
+        XCTAssertEqual(auth.ensureSignedInCalls, 1)
+        XCTAssertEqual(merges.events, ["begin", "verify"])
+        XCTAssertEqual(ticketDuringStep, samplePending(), "the ticket is stored before the users switch")
+        XCTAssertEqual(model.state.phase, .offerMerge(samplePending()))
+    }
+
+    /// The stored session could not be refreshed offline: it may still be the guest, so the code is not verified.
+    func testStepSwitchDoesNotSignInWhenTheRefreshIsOffline() async throws {
+        auth.current = .signedOut
+        auth.ensureSignedInResult = .offline
+        let model = makeModel()
+        var stepRan = false
+        let signedIn = try await model.switchToExistingAccount { stepRan = true }
+        XCTAssertFalse(signedIn)
+        XCTAssertFalse(stepRan, "still the guest")
+        XCTAssertEqual(merges.events, [])
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertEqual(model.state.message, .offline)
+        XCTAssertNil(store.saved)
+    }
+
+    func testStepSwitchDoesNotRefreshALiveSession() async throws {
+        let model = makeModel()
+        _ = try await model.switchToExistingAccount {}
+        XCTAssertEqual(auth.ensureSignedInCalls, 0)
+    }
+
+    func testStepFailureWithoutAGuestRethrows() async {
+        auth.current = .signedOut
+        let model = makeModel()
+        do {
+            try await model.switchToExistingAccount { throw SignInStepError() }
+            XCTFail("the step's own error reaches the caller")
+        } catch {
+            XCTAssertTrue(error is SignInStepError)
+        }
+        XCTAssertEqual(model.state.phase, .idle)
+        XCTAssertNil(model.state.message)
+        XCTAssertEqual(merges.events, [])
+    }
+
+    /// Like the Apple / Google switch: no ticket, no sign-in. The user stays the guest and loses nothing.
+    func testStepSwitchWhenTheTicketCannotBeMintedNeverRunsTheStep() async throws {
+        for (answer, message) in [(BeginMergeAnswer.offline, SaveAccountMessage.offline), (.failed, .failed)] {
+            auth = FakeAuth()
+            merges = FakeMerges()
+            merges.beginAnswer = answer
+            store = MemoryPendingMerges()
+            let model = makeModel()
+            var stepRan = false
+            let signedIn = try await model.switchToExistingAccount { stepRan = true }
+            XCTAssertFalse(signedIn)
+            XCTAssertFalse(stepRan, "still the guest")
+            XCTAssertEqual(merges.events, ["begin"])
+            XCTAssertEqual(model.state.phase, .idle)
+            XCTAssertEqual(model.state.message, message)
+            XCTAssertNil(store.saved)
+        }
+    }
+
+    func testStepSwitchWhileBusyDoesNothing() async throws {
+        let model = makeModel()
+        model.begin(.apple)
+        var stepRan = false
+        let signedIn = try await model.switchToExistingAccount { stepRan = true }
+        XCTAssertFalse(signedIn)
+        XCTAssertFalse(stepRan)
+        XCTAssertEqual(merges.events, [])
+        XCTAssertEqual(model.state.phase, .authorizing(.apple))
     }
 
     // MARK: offer

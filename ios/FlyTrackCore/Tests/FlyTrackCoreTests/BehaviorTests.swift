@@ -428,8 +428,17 @@ final class FakeAuth: AuthRepository {
     var signOutResult: AuthResult = .success
     /// The session after `signOut()` (nil: unchanged). Like LiveAuthRepository, the phone ends on a new guest.
     var sessionAfterSignOut: SessionState? = .signedIn(userId: "guest-after-sign-out", isAnonymous: true, email: nil)
+    /// What `ensureSignedIn()` answers, and the session after it (nil: unchanged). Like LiveAuthRepository, it refreshes
+    /// a stored session whose access token expired (`session()` reads that as signed out).
+    var ensureSignedInResult: AuthResult = .success
+    var sessionAfterRefresh: SessionState?
+    var ensureSignedInCalls = 0
     func session() async -> SessionState { current }
-    func ensureSignedIn() async -> AuthResult { .success }
+    func ensureSignedIn() async -> AuthResult {
+        ensureSignedInCalls += 1
+        if let next = sessionAfterRefresh { current = next }
+        return ensureSignedInResult
+    }
     func link(_ credential: ProviderCredential) async -> AuthResult {
         linked.append(credential)
         return linkResult
