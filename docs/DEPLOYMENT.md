@@ -89,9 +89,9 @@ Secrets are set under Dashboard → Edge Functions → Secrets, or with:
 supabase secrets set --project-ref ovilmvrxgqdaapafqqix NAME=value
 ```
 
-## FlightNudge rename (migration 48)
+## FlightNudge rename (migration 50)
 
-Apply `20261210000048_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
+Apply `20261210000050_rebrand_flightnudge` with `supabase db push` **before** `supabase functions deploy`. It moves the
 forwarding domain from `in.airbourne.voylark.com` to `in.flightnudge.com`, the product ids from `airbourne_*` to
 `flightnudge_*`, and `gift_codes_product_id_check` to the `flightnudge_gift_*` ids. The new billing code creates
 `flightnudge_gift_*` codes, which migration 39's CHECK rejects. Older `airbourne_*` and `heygate_*` purchases still count.

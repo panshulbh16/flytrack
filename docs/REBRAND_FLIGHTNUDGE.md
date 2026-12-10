@@ -2,7 +2,7 @@
 
 > **Historical plan.** This was written for the HeyGate -> Airbourne rename (migration
 > `20261202000039_rebrand_airbourne`, which on live writes `in.airbourne.voylark.com` and `airbourne_*` ids). The
-> Airbourne -> FlightNudge move (2026-12-10) is migration `20261210000048_rebrand_flightnudge`.
+> Airbourne -> FlightNudge move (2026-12-10) is migration `20261210000050_rebrand_flightnudge`.
 
 > **English only since 2026-12-01: Hindi/Hinglish removed; ignore Hindi columns below.** FlightNudge is a worldwide flight tracker (no "India-first" positioning); alerts and app text are English. See `supabase/migrations/20261202000041_english_only.sql`.
 
