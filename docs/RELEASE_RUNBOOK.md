@@ -56,7 +56,9 @@ Check: Identifiers → `com.flightnudge.app` shows Sign In with Apple, Push Noti
      and `-----END PRIVATE KEY-----` lines (real newlines or `\n` both work)
    - `APPLE_BUNDLE_ID` = `com.flightnudge.app` (optional; that is the default)
    - `APPLE_TOKEN_KEY` = a new random value: run `openssl rand -hex 32` in Terminal and paste the 64 characters.
-     It encrypts the stored Apple tokens. **Never change it later** (stored tokens could not be read any more).
+     It encrypts the stored Apple tokens. **Required**: without it `apple-token` stores nothing (503
+     `token_key_missing`), so no Apple token can be revoked when the account is deleted. **Never change it
+     later** (stored tokens could not be read any more; queued revocations wait while it is missing).
 
    CLI alternative (from the repo root):
 
@@ -65,9 +67,10 @@ Check: Identifiers → `com.flightnudge.app` shows Sign In with Apple, Push Noti
      APPLE_TOKEN_KEY="$(openssl rand -hex 32)" APPLE_SIGNIN_PRIVATE_KEY="$(cat ~/Downloads/AuthKey_XXXXXXXXXX.p8)"
    ```
 
-Until these are set, the app still works: the `apple-token` function answers "not configured" and account
-deletion logs "Apple token not revoked, Sign in with Apple key not configured". **Set them before external
-testers sign in with Apple**, otherwise their tokens are never stored and cannot be revoked later.
+Until these are set, the app still works: the `apple-token` function answers "not configured" (or 503
+`token_key_missing` without `APPLE_TOKEN_KEY`) and account deletion queues the token for `apple-revoke-retry`.
+**Set them before external testers sign in with Apple**, otherwise their tokens are never stored and cannot be
+revoked later.
 
 Check: after your first Apple sign-in on the new build, in the Supabase SQL editor
 `select user_id, client_id, left(refresh_token, 3) from public.apple_credentials;` shows one row starting `v1:`.
@@ -169,9 +172,13 @@ Order matters: migrations first, then functions.
 supabase db push --project-ref <project-ref>
 # applies, in order, everything not yet live:
 #   20261203000043_provider_budget, 044_account_deletion (if not yet), 045_email_forwarding,
-#   20261203000046_account_merge, 20261203000047_apple_tokens
+#   20261203000046_account_merge, 20261203000047_apple_tokens,
+#   20261210000048_account_merge_fixes (merge fixes; guard trigger on user_flights and logbook_legs),
+#   20261210000049_apple_revocation_retry (table apple_revocations, a trigger on apple_credentials, and the
+#   hourly pg_cron job flytrack-apple-revoke-retry; it uses the Vault secrets project_url and cron_secret)
 supabase functions deploy --remote=<project-ref> --use-api
-# includes the new merge-guest and apple-token, and the updated delete-account
+# includes the new merge-guest, apple-token and apple-revoke-retry (Verify JWT off: it checks
+# x-cron-secret), and the updated delete-account
 ```
 
 Then set the secrets of (a) a2 (and `FCM_SERVICE_ACCOUNT_JSON` from (c) c5).
@@ -181,9 +188,12 @@ Check, in the SQL editor:
 ```sql
 select count(*) from public.guest_merge_tickets;   -- 0, the table exists
 select count(*) from public.apple_credentials;     -- 0, the table exists
+select count(*) from public.apple_revocations;     -- 0, the table exists
+select jobname from cron.job where jobname = 'flytrack-apple-revoke-retry';   -- one row
 ```
 
-and Edge Functions lists `merge-guest` and `apple-token` with "Verify JWT" on.
+and Edge Functions lists `merge-guest` and `apple-token` with "Verify JWT" on, and `apple-revoke-retry` with
+"Verify JWT" off.
 
 ---
 
@@ -349,12 +359,12 @@ Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF`
 
 | Secret | Used by | Value |
 |---|---|---|
-| `APPLE_TEAM_ID` | `apple-token`, `delete-account` | Team ID (a) |
-| `APPLE_KEY_ID` | `apple-token`, `delete-account` | Sign in with Apple key id (a2) |
-| `APPLE_SIGNIN_PRIVATE_KEY` | `apple-token`, `delete-account` | contents of that key's `.p8` (a2) |
+| `APPLE_TEAM_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Team ID (a) |
+| `APPLE_KEY_ID` | `apple-token`, `delete-account`, `apple-revoke-retry` | Sign in with Apple key id (a2) |
+| `APPLE_SIGNIN_PRIVATE_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | contents of that key's `.p8` (a2) |
 | `APPLE_BUNDLE_ID` | same (optional) | `com.flightnudge.app` (the default) |
 | `APPLE_SERVICES_ID` | same (optional) | only if web Sign in with Apple is added later |
-| `APPLE_TOKEN_KEY` | `apple-token`, `delete-account` | `openssl rand -hex 32`, set once, never changed (a2) |
+| `APPLE_TOKEN_KEY` | `apple-token`, `delete-account`, `apple-revoke-retry` | **required**: `openssl rand -hex 32`, set once, never changed (a2) |
 | `FCM_SERVICE_ACCOUNT_JSON` | push functions | Firebase service account JSON (c5); then unset `PUSH_DRY_RUN` |
 
 ### Local files (gitignored)
@@ -382,7 +392,7 @@ note). Keep this note until the end.
 The free team cannot use Sign in with Apple, but it can use Google sign-in.
 
 1. Do (d) d1 to d3 (consent screen, Web and iOS clients) and (b) b1 (manual linking on, Google provider with
-   both client ids). (b) b2 (migrations 46 and 47, functions `merge-guest` and `apple-token`) must be live
+   both client ids). (b) b2 (migrations 46 to 49, functions `merge-guest` and `apple-token`) must be live
    before step 6.
 2. In `ios/Config/Secrets.xcconfig` fill `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`,
    `REVERSED_GOOGLE_CLIENT_ID`, and **keep `DEVELOPMENT_TEAM` = your free personal team**.

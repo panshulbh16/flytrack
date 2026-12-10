@@ -179,34 +179,39 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
    confirmation card appears in the app (`select public.my_forwarding_status()` as that user).
 7. Limits: 30 emails per user and UTC day, 8 flights per email, a repeated Message-ID within 7 days is ignored.
 
-## Accounts: save, merge, Sign in with Apple tokens (migrations 46 and 47)
+## Accounts: save, merge, Sign in with Apple tokens (migrations 46 to 49)
 
 Contract: `docs/ACCOUNTS_RELEASE_SPEC.md` A. Owner steps with where-to-click: `docs/RELEASE_RUNBOOK.md` (a), (b), (g).
 Migrations 43 and 45 must be applied first (they are merged but were not live when this was written).
 
 ```bash
-supabase db push --project-ref ovilmvrxgqdaapafqqix     # …046_account_merge, …047_apple_tokens (after 43 to 45)
-supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-guest and apple-token; delete-account changed
+supabase db push --project-ref ovilmvrxgqdaapafqqix     # …046 to …049 (after 43 to 45)
+supabase functions deploy --remote=ovilmvrxgqdaapafqqix --use-api   # new merge-guest, apple-token, apple-revoke-retry; delete-account changed
 ```
 
 | What | Detail |
 |---|---|
 | Migration 46 `account_merge` | Tables `guest_merge_tickets`, `account_merges` (service role only). `begin_guest_merge()` (authenticated: the GUEST mints a single-use ticket with its own session, 7 days), `merge_guest_into_account(ticket, target)`, `finish_guest_merge(ticket, target)`, `admin_merge_accounts(from, into)` (service role only), `merge_user_data` (internal). |
 | Migration 47 `apple_tokens` | Table `apple_credentials` (service role only, cascades with the user). |
+| Migration 48 `account_merge_fixes` | Replaces `merge_user_data`, `merge_guest_into_account`, `admin_merge_accounts` (store events of other users are no longer rewritten; a working TripIt connection beats a pending one; both users' locks are taken). New internal `merge_lock_accounts`, and BEFORE INSERT trigger `merge_guard_guest_write` on `user_flights` and `logbook_legs`: waits for a running merge and refuses (`account_merged`) a guest's insert after its data moved. |
+| Migration 49 `apple_revocation_retry` | Table `apple_revocations` (service role only, no foreign key: survives the user). A trigger on `apple_credentials` queues every token deleted without having been revoked (any auth delete). `apple_credential_revoked(user, token)`, `claim_apple_revocations(limit)` (service role). pg_cron job `flytrack-apple-revoke-retry`, hourly at :23, calls the function below through Vault `project_url` / `cron_secret` (only when a row is due). |
 | Function `merge-guest` | `verify_jwt = true`. Called by the app as the signed-in account with the ticket; moves the guest's data, deletes the guest, never logs ids. |
-| Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Apple secrets are missing, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
-| Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account; logs a notice and carries on when the secrets are missing. |
-| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.flightnudge.app`; `[functions.merge-guest]`, `[functions.apple-token]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
+| Function `apple-token` | `verify_jwt = true`. Stores the caller's Apple refresh token (always encrypted with `APPLE_TOKEN_KEY`). Answers `stored: false` while the Sign in with Apple key is missing, 503 `token_key_missing` while `APPLE_TOKEN_KEY` is missing (nothing stored: the key is required), 409 `apple_unverified` when the account's Apple ID is unknown or Apple returns none, and 400 `apple_mismatch` (token revoked at once, nothing stored) when the code belongs to a different Apple ID than the account's Apple identity. |
+| Function `delete-account` | Now revokes the Apple refresh token before deleting an Apple-linked account. When it cannot (secrets missing, Apple down), the auth delete's cascade queues the token in `apple_revocations` and the deletion carries on. |
+| Function `apple-revoke-retry` | `verify_jwt = false`, protected by `x-cron-secret` (= `CRON_SECRET`). Retries the queued revocations with a backoff; gives up (logged) after 8 failed attempts or 30 days. A missing Sign in with Apple key or `APPLE_TOKEN_KEY` is not counted as an attempt. |
+| `config.toml` | `[auth] enable_manual_linking = true`; `[auth.external.apple]` with client id `com.flightnudge.app`; `[functions.merge-guest]`, `[functions.apple-token]`, `[functions.apple-revoke-retry]`. Auth settings are **not** pushed by a deploy: set them in Dashboard → Authentication (runbook (b)). |
 
 New function secrets (names only): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (the `.p8`
 contents), `APPLE_BUNDLE_ID` (optional, default `com.flightnudge.app`), `APPLE_SERVICES_ID` (optional, web only),
-`APPLE_TOKEN_KEY` (`openssl rand -hex 32`, set once, never changed).
+`APPLE_TOKEN_KEY` (required; `openssl rand -hex 32`, set once, never changed; also read by `apple-revoke-retry`).
 
 Support: to merge two accounts by hand (for example the owner's signing-team switch), run
 `scripts/admin-merge-accounts.sql` with psql (`-v from=<guest id> -v into=<account id>`); it asks before it commits (type `yes`; anything else rolls back).
 
-Check after deploy: `select count(*) from public.guest_merge_tickets;` and `select count(*) from public.apple_credentials;`
-both answer 0; then the final checks at the end of the runbook.
+Check after deploy: `select count(*) from public.guest_merge_tickets;`, `select count(*) from public.apple_credentials;`
+and `select count(*) from public.apple_revocations;` answer 0, and
+`select jobname from cron.job where jobname = 'flytrack-apple-revoke-retry';` answers one row; then the final checks
+at the end of the runbook.
 
 ### Tests
 
