@@ -44,6 +44,11 @@ class FakeAuthRepository(
 
     /** Returned by every command while non-null; otherwise the command succeeds. */
     var nextResult: AuthResult? = null
+
+    /** Overrides [nextResult] for [linkGoogle] / [signInWithGoogle] only (the save-account flow calls both). */
+    var linkResult: AuthResult? = null
+    var signInResult: AuthResult? = null
+    val signedInIdTokens = mutableListOf<String>()
     var ensureSignedInCalls = 0
     val linkedIdTokens = mutableListOf<String>()
     var signOutCalls = 0
@@ -83,16 +88,17 @@ class FakeAuthRepository(
 
     override suspend fun linkGoogle(idToken: String, nonce: String?): AuthResult {
         linkedIdTokens += idToken
-        nextResult?.let { return it }
+        (linkResult ?: nextResult)?.let { return it }
         val current = _session.value as? SessionState.SignedIn ?: return AuthResult.Failed("not signed in")
-        _session.value = current.copy(isAnonymous = false, email = "user@example.com")
+        _session.value = current.copy(isAnonymous = false, email = "user@example.com", providers = setOf("google"))
         return AuthResult.Success
     }
 
     override suspend fun signInWithGoogle(idToken: String, nonce: String?): AuthResult {
         linkedIdTokens += idToken
-        nextResult?.let { return it }
-        _session.value = SessionState.SignedIn("google-user", isAnonymous = false, email = "user@example.com")
+        signedInIdTokens += idToken
+        (signInResult ?: nextResult)?.let { return it }
+        _session.value = SessionState.SignedIn("google-user", isAnonymous = false, email = "user@example.com", providers = setOf("google"))
         return AuthResult.Success
     }
 
@@ -343,12 +349,20 @@ class FakeSettingsStore(
         density.value = value
     }
 
+    val saveCardDismissedAt = MutableStateFlow<Long?>(null)
+    override val saveCardDismissedAtMillis: Flow<Long?> = saveCardDismissedAt
+
+    override suspend fun setSaveCardDismissedAtMillis(value: Long?) {
+        saveCardDismissedAt.value = value
+    }
+
     var clearUserPreferencesCalls = 0
 
     override suspend fun clearUserPreferences() {
         clearUserPreferencesCalls++
         consent.value = false
         density.value = null
+        saveCardDismissedAt.value = null
     }
 
     val tourSeen = MutableStateFlow(false)

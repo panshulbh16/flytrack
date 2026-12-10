@@ -146,7 +146,7 @@ final class P4Functions {
     private func accessToken() async -> Token {
         guard let client = stack.client else { return .failure(.notConfigured) }
         switch await auth.ensureSignedIn() {
-        case .success, .googleAccountInUse: break
+        case .success, .identityInUse: break
         case .notConfigured: return .failure(.notConfigured)
         case .offline: return .failure(.offline)
         case .failed: return .failure(.failed)
@@ -169,7 +169,7 @@ final class P4Functions {
     private func call(_ name: String, method: String, query: [URLQueryItem], body: Data = Data("{}".utf8)) async -> Answer {
         guard let client = stack.client, let base = AppConfig.supabaseURL, let key = AppConfig.anonKey else { return .notConfigured }
         switch await auth.ensureSignedIn() {
-        case .success, .googleAccountInUse: break
+        case .success, .identityInUse: break
         case .notConfigured: return .notConfigured
         case .offline: return .offline
         case .failed: return .failed

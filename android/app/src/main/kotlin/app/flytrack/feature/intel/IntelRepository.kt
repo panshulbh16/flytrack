@@ -135,7 +135,7 @@ class SupabaseIntelRepository @Inject constructor(
     /** Signs in when needed and turns every failure into an [IntelResult]. Never throws (cancellation aside). */
     private suspend fun <T> call(block: suspend () -> T): IntelResult<T> = withContext(io) {
         when (val signedIn = auth.ensureSignedIn()) {
-            AuthResult.Success, AuthResult.GoogleAccountInUse -> Unit
+            AuthResult.Success, AuthResult.IdentityInUse -> Unit
             AuthResult.NotConfigured -> return@withContext IntelResult.NotConfigured
             AuthResult.Offline -> return@withContext IntelResult.Offline
             is AuthResult.Failed -> return@withContext IntelResult.Failed(signedIn.message)

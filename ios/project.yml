@@ -8,6 +8,8 @@ options:
   developmentLanguage: en
   xcodeVersion: "27.2"
   projectFormat: xcode27_0
+# MARKETING_VERSION and CURRENT_PROJECT_VERSION live in Config/Shared.xcconfig, never in a target (a target setting
+# would override the xcconfig and the command-line values ios/scripts/testflight.sh passes to every target).
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -38,6 +40,18 @@ packages:
     url: https://github.com/RevenueCat/purchases-ios-spm.git
     exactVersion: 5.102.3
 targets:
+  FlyTrackUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - FlyTrackUITests
+    dependencies:
+      - target: FlyTrack
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.voylark.airbourne.UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: FlyTrack
   FlyTrack:
     type: application
     platform: iOS
@@ -84,8 +98,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID)
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Airbourne
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -97,6 +109,7 @@ targets:
       path: FlyTrack/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
+        UIAppFonts: [Inter.ttf]
         # English only. Strings: Localizable.xcstrings; Info.plist text: FlyTrack/en.lproj/InfoPlist.strings.
         CFBundleLocalizations:
           - en
@@ -107,7 +120,7 @@ targets:
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
         NSCalendarsFullAccessUsageDescription: Airbourne looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: Airbourne uses your approximate location only while the radar screen is open, to show the planes near you. It is never stored.
+        NSLocationWhenInUseUsageDescription: Airbourne uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification
@@ -136,7 +149,12 @@ targets:
     entitlements:
       path: FlyTrack/FlyTrack.entitlements
       properties:
-        aps-environment: development
+        # development in Debug, production in Release (Config/Shared.xcconfig). Unsigned simulator builds
+        # (CODE_SIGNING_ALLOWED=NO, the PR CI) ignore entitlements, so none of these break them.
+        aps-environment: $(APS_ENVIRONMENT)
+        # "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md B.2). Needs a paid team; see docs/RELEASE_RUNBOOK.md (g).
+        com.apple.developer.applesignin:
+          - Default
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups:
           # One group for the share-extension inbox and the widget / watch snapshot (WidgetContract.appGroup).
@@ -154,8 +172,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).share
         PRODUCT_MODULE_NAME: ShareExtension
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: ShareExtension/Share.entitlements
         SKIP_INSTALL: YES
@@ -189,8 +205,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).activity
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         SKIP_INSTALL: YES
     info:
@@ -213,14 +227,13 @@ targets:
           - Info.plist
           - FlyTrackWidget.entitlements
       - path: FlyTrack/Theme.swift
+      - path: FlyTrack/Resources/Fonts
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).widget
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrackWidget/FlyTrackWidget.entitlements
         SKIP_INSTALL: YES
@@ -228,6 +241,7 @@ targets:
       path: FlyTrackWidget/Info.plist
       properties:
         CFBundleDisplayName: Airbourne
+        UIAppFonts: [Inter.ttf]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations:
@@ -260,8 +274,6 @@ targets:
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "26.0"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Airbourne
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
@@ -302,8 +314,6 @@ targets:
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "26.0"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatchComplication/FlyTrackWatchComplication.entitlements
         SKIP_INSTALL: YES
@@ -339,6 +349,7 @@ schemes:
       config: Debug
       targets:
         - package: FlyTrackCore/FlyTrackCoreTests
+        - FlyTrackUITests
     archive:
       config: Release
   # P3 B9: run the watch app on a paired watch simulator.

@@ -73,12 +73,15 @@ extension AppShell {
     /// After the account was deleted and the sign-out wipe ran: what sign-out leaves behind, then My flights.
     func finishAccountDeletion() async {
         settings.clearUserPreferences()
+        // A merge ticket of this phone's old guest means nothing to the next user (A.3.4).
+        saveAccount.forgetPendingMerge()
         providerStatus.reset()
         await cancelAllLeaveReminders()
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
         center.removeAllDeliveredNotifications()
         session = await auth.session()
+        await saveAccount.refreshAccount()
         await pro.identifyAndReload()
         await publishWidgets()
         // Every stack back to its root, on My flights.

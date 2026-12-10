@@ -35,7 +35,7 @@ final class LiveAuthRepository: AuthRepository {
 
     func session() async -> SessionState {
         guard let client = stack.client else { return .notConfigured }
-        guard let session = client.auth.currentSession else { return .signedOut }
+        guard let session = client.auth.currentSession, !session.isExpired else { return .signedOut }
         return .signedIn(
             userId: session.user.id.uuidString.lowercased(),
             isAnonymous: session.user.isAnonymous,
@@ -45,21 +45,10 @@ final class LiveAuthRepository: AuthRepository {
 
     func ensureSignedIn() async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
-        if client.auth.currentSession != nil {
-            do {
-                _ = try await client.auth.session
-                return .success
-            } catch is URLError {
-                return .offline
-            } catch is AuthError {
-                // A stored session that the server no longer accepts falls through to a new anonymous user.
-            } catch {
-                return .failed(error.localizedDescription)
-            }
-        }
+        guard client.auth.currentSession != nil else { return .failed("Sign in to continue.") }
         do {
-            _ = try await client.auth.signInAnonymously()
-            return .success
+            let session = try await client.auth.session
+            return session.user.isAnonymous ? .failed("Sign in to continue.") : .success
         } catch is URLError {
             return .offline
         } catch {
@@ -67,27 +56,123 @@ final class LiveAuthRepository: AuthRepository {
         }
     }
 
-    func linkGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        await google(idToken: idToken, nonce: nonce, link: true)
+    /// docs/ACCOUNTS_RELEASE_SPEC.md A.3.1: links the identity to the current user (same user id). Never wipes.
+    func link(_ credential: ProviderCredential) async -> AuthResult {
+        await idToken(credential, link: true)
     }
 
-    func signInWithGoogle(idToken: String, nonce: String?) async -> AuthResult {
-        let result = await google(idToken: idToken, nonce: nonce, link: false)
+    /// Signs in as the owner of the identity: another user's data follows, so the local user data is wiped.
+    func signIn(_ credential: ProviderCredential) async -> AuthResult {
+        let result = await idToken(credential, link: false)
         if result.isSuccess { await wipeUserData() }
         return result
     }
 
+    func linkedProviders() async -> Set<LinkProvider> {
+        guard let client = stack.client else { return [] }
+        return linkProviders(client.auth.currentSession?.user.identities?.map(\.provider) ?? [])
+    }
+
+    struct PhoneChallenge {
+        let number: String
+        let guestID: UUID?
+    }
+
+    enum PhoneError: LocalizedError {
+        case unavailable, numberInUse, invalidCode, rateLimited, offline, sendFailed, verificationFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .unavailable: "Phone sign-in is unavailable. Continue with Apple or Google."
+            case .numberInUse: "This number belongs to an existing Airbourne account."
+            case .invalidCode: "That code is incorrect or expired. Try again or request a new one."
+            case .rateLimited: "Too many attempts. Wait a minute before trying again."
+            case .offline: "Check your internet connection and try again."
+            case .sendFailed: "We couldn’t send a code. Check your number and try again."
+            case .verificationFailed: "We couldn’t verify your number. Please try again."
+            }
+        }
+
+        init(_ error: Error, verifying: Bool) {
+            if error is URLError { self = .offline; return }
+            guard let authError = error as? AuthError, case .api(_, let code, _, let response) = authError else {
+                self = verifying ? .verificationFailed : .sendFailed
+                return
+            }
+            switch code {
+            case .phoneProviderDisabled, .providerDisabled: self = .unavailable
+            case .phoneExists, .userAlreadyExists, .identityAlreadyExists: self = .numberInUse
+            case .otpExpired: self = .invalidCode
+            default:
+                if response.statusCode == 429 { self = .rateLimited }
+                else if verifying && response.statusCode == 403 { self = .invalidCode }
+                else { self = verifying ? .verificationFailed : .sendFailed }
+            }
+        }
+    }
+
+    // This is the project's public settings endpoint. A network failure leaves availability
+    // unknown so a subsequent user-initiated send can still succeed.
+    func phoneProviderEnabled() async -> Bool? {
+        guard let url = AppConfig.supabaseURL, let key = AppConfig.anonKey else { return false }
+        var request = URLRequest(url: url.appendingPathComponent("auth/v1/settings"))
+        request.setValue(key, forHTTPHeaderField: "apikey")
+        request.timeoutInterval = 5
+        struct Settings: Decodable {
+            struct External: Decodable { let phone: Bool }
+            let external: External
+        }
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(Settings.self, from: data).external.phone
+    }
+
+    func sendPhoneCode(to number: String, useExistingAccount: Bool) async throws -> PhoneChallenge {
+        guard let client = stack.client else { throw PhoneError.unavailable }
+        let user = client.auth.currentSession?.user
+        let guestID = user?.isAnonymous == true && !useExistingAccount ? user?.id : nil
+        do {
+            if guestID != nil {
+                _ = try await client.auth.update(user: UserAttributes(phone: number))
+            } else {
+                try await client.auth.signInWithOTP(phone: number, shouldCreateUser: !useExistingAccount)
+            }
+            return PhoneChallenge(number: number, guestID: guestID)
+        } catch { throw PhoneError(error, verifying: false) }
+    }
+
+    func verifyPhoneCode(_ code: String, for challenge: PhoneChallenge) async throws {
+        guard let client = stack.client else { throw PhoneError.unavailable }
+        if let guestID = challenge.guestID, guestID != client.auth.currentSession?.user.id {
+            throw PhoneError.verificationFailed
+        }
+        let result: AuthResponse
+        do {
+            result = try await client.auth.verifyOTP(phone: challenge.number, token: code,
+                                                     type: challenge.guestID == nil ? .sms : .phoneChange)
+        } catch { throw PhoneError(error, verifying: true) }
+        guard let session = result.session, !session.user.isAnonymous else { throw PhoneError.verificationFailed }
+        if session.user.id != challenge.guestID { await wipeUserData() }
+    }
+
     func signOut() async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
+        var failure: AuthResult?
         do {
             try await client.auth.signOut()
             await wipeUserData()
-            return await ensureSignedIn()
+            return .success
         } catch is URLError {
-            return .offline
+            failure = .offline
         } catch {
-            return .failed(error.localizedDescription)
+            failure = .failed(error.localizedDescription)
         }
+        // supabase-swift 2.55.7 removes the local session BEFORE it calls the server, so an offline or failed server
+        // call still takes the phone off the account. Then the old account's cached flights must go too, or the next
+        // guest would show (and sync) them.
+        if let failure, client.auth.currentSession != nil { return failure }
+        await wipeUserData()
+        return await ensureSignedIn()
     }
 
     /// Account deletion (docs/LAUNCH_CORE_SPEC.md B.5): asks the server whether the stored session can still be
@@ -127,12 +212,17 @@ final class LiveAuthRepository: AuthRepository {
         // user's token is not an error for it; any other failure here must not stop the wipe.
         try? await client.auth.signOut(scope: .local)
         await wipeUserData()
-        return await ensureSignedIn()
+        return .success
     }
 
-    private func google(idToken: String, nonce: String?, link: Bool) async -> AuthResult {
+    private func idToken(_ credential: ProviderCredential, link: Bool) async -> AuthResult {
         guard let client = stack.client else { return .notConfigured }
-        let credentials = OpenIDConnectCredentials(provider: .google, idToken: idToken, nonce: nonce)
+        let credentials: OpenIDConnectCredentials
+        switch credential.provider {
+        case .apple: credentials = OpenIDConnectCredentials(provider: .apple, idToken: credential.idToken, nonce: credential.nonce)
+        case .google: credentials = OpenIDConnectCredentials(provider: .google, idToken: credential.idToken,
+                                                             accessToken: credential.accessToken, nonce: credential.nonce)
+        }
         do {
             if link {
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)
@@ -141,8 +231,10 @@ final class LiveAuthRepository: AuthRepository {
             }
             return .success
         } catch let error as AuthError {
-            if case .api(_, let code, _, _) = error, code == .identityAlreadyExists {
-                return .googleAccountInUse
+            if case .api(_, let code, _, _) = error {
+                if code == .identityAlreadyExists { return .identityInUse }
+                // Manual linking is switched off in the Supabase dashboard: saving is not set up on the server.
+                if code == .manualLinkingDisabled { return .notConfigured }
             }
             return .failed(error.localizedDescription)
         } catch is URLError {
@@ -483,7 +575,7 @@ final class LiveFlightSharing: FlightSharing {
         case .success: break
         case .offline: return .offline
         case .notConfigured: return .notConfigured
-        case .googleAccountInUse, .failed: return .failed("sign-in")
+        case .identityInUse, .failed: return .failed("sign-in")
         }
         guard let client = stack.client else { return .notConfigured }
         do {

@@ -1,4 +1,4 @@
-// Airbourne public share page. Reads the token from location.hash (never sent to the page's host),
+// FlightNudge public share page. Reads the token from location.hash (never sent to the page's host),
 // fetches {SUPABASE_URL}/functions/v1/shared-flight?t=<token> every REFRESH_SECONDS and draws the
 // route on HeyTurbulence's globe. No build step: d3-geo, d3-array and topojson-client are vendored
 // UMD builds (globals `d3`, `topojson`), loaded before this module.
@@ -303,7 +303,7 @@ function ago(iso, now) {
 
 function render(f, now = new Date()) {
   const flightNo = `${f.carrier} ${f.number}`;
-  document.title = `${flightNo} ${f.dep.iata}→${f.arr.iata} · Airbourne`;
+  document.title = `${flightNo} ${f.dep.iata}→${f.arr.iata} · FlightNudge`;
   setText("airline", f.airline ?? "");
   setText("title", flightNo);
   setText("route", `${f.dep.city || f.dep.iata} → ${f.arr.city || f.arr.iata}`);
@@ -354,12 +354,14 @@ function render(f, now = new Date()) {
 }
 
 function boot() {
-  const cfg = globalThis.HEYGATE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   const every = Math.max(30, Number(cfg.REFRESH_SECONDS) || 60) * 1000;
   let token = tokenFromHash(location.hash);
   let last = null;
   let timer = null;
+  let latestRequest = 0;
+  const defaultTitle = document.title;
 
   if (!base || base.includes("YOUR-PROJECT-REF")) {
     showError("Not set up yet", "This page needs SUPABASE_URL in config.js.", false);
@@ -368,6 +370,7 @@ function boot() {
   loadLand().then(() => last && drawGlobe(el("globe"), last)).catch(() => {});
 
   async function refresh() {
+    const request = ++latestRequest;
     clearTimeout(timer);
     if (!token) {
       showError("No flight in this link", "Ask for the link again: it ends with # and a long code.", false);
@@ -378,17 +381,21 @@ function boot() {
       const res = await fetch(`${base}/functions/v1/shared-flight?t=${encodeURIComponent(token)}`, {
         headers, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
       });
+      if (request !== latestRequest) return;
       if (res.status === 404) {
         last = null;
+        document.title = defaultTitle;
         showError("This link isn't working", "It may have expired or been turned off by the person who shared it.", false);
         return; // nothing will change for this token
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json();
+      if (request !== latestRequest) return;
       last = body.flight;
       render(last);
     } catch {
-      if (!last) showError("Can't reach Airbourne right now", "Check your connection. We'll keep trying.", true);
+      if (request !== latestRequest) return;
+      if (!last) showError("Can't reach FlightNudge right now", "Check your connection. We'll keep trying.", true);
       else setText("meta", "Couldn't refresh. Showing the last update; trying again soon.");
     }
     if (document.visibilityState !== "hidden") timer = setTimeout(refresh, every);
@@ -398,6 +405,7 @@ function boot() {
   addEventListener("hashchange", () => {
     token = tokenFromHash(location.hash);
     last = null;
+    document.title = defaultTitle;
     show("loading");
     refresh();
   });

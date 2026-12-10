@@ -63,7 +63,7 @@ struct PaywallScreen: View {
                     String(localized: "Your flight on the Lock Screen, from check-in to the baggage belt."))
             benefit("chart.line.uptrend.xyaxis", String(localized: "Delay predictions"),
                     String(localized: "How late your flight is likely to be, and when you will really land."))
-            benefit("person.3", String(localized: "Family sharing"),
+            benefit("person.3", String(localized: "Pro family plan"),
                     String(localized: "On a yearly plan, share Pro with up to five family members."))
             benefit("ellipsis.circle", String(localized: "And more"),
                     String(localized: "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import."))

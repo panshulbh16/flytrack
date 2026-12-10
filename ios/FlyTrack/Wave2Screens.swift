@@ -1,3 +1,5 @@
+import MapKit
+import UserNotifications
 import EventKit
 import EventKitUI
 import FlyTrackCore
@@ -67,7 +69,7 @@ struct AddToCalendarRow: View {
     }
 }
 
-/// "Friends can see this flight" with its explanation as the footnote, for the "Your trip" card.
+/// "Share with family" with its explanation as the footnote, for the "Your trip" card.
 struct FriendsCanSeeRow: View {
     var store: FlightExtrasStore
 
@@ -78,7 +80,7 @@ struct FriendsCanSeeRow: View {
                     get: { share },
                     set: { value in Task { await store.setShare(value) } }
                 )) {
-                    Label(String(localized: "Friends can see this flight"), systemImage: "person.2")
+                    Label(String(localized: "Share with family"), systemImage: "person.2")
                         .font(FlyFont.sans(16, relativeTo: .body))
                 }
                 .tint(FlyColor.primary)
@@ -86,7 +88,8 @@ struct FriendsCanSeeRow: View {
                 .hitTarget()
                 Text(store.share.failed
                      ? String(localized: "That didn't save. Try again.")
-                     : String(localized: "Friends get an alert when it takes off and lands."))
+                     : (share ? String(localized: "Your connections can see this flight and choose to get alerts.")
+                              : String(localized: "This flight is hidden from your connections.")))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(store.share.failed ? FlyColor.cancelled : FlyColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -528,16 +531,22 @@ struct ForwardingScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(String(localized: "Your forwarding address, \(address)"))
             HStack(spacing: 12) {
-                Button(copied ? String(localized: "Copied") : String(localized: "Copy address")) {
+                Button {
                     UIPasteboard.general.string = address
                     copied = true
+                } label: {
+                    Label(copied ? String(localized: "Copied") : String(localized: "Copy address"),
+                          systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .labelStyle(.iconOnly)
+                        .hitTarget()
                 }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(FlyColor.paper)
-                .hitTarget()
-                Button(String(localized: "Share address")) { shareText = ShareText(text: address) }
-                    .buttonStyle(.bordered)
-                    .hitTarget()
+                .buttonStyle(.borderless)
+                Button { shareText = ShareText(text: address) } label: {
+                    Label("Share address", systemImage: "square.and.arrow.up")
+                        .labelStyle(.iconOnly)
+                        .hitTarget()
+                }
+                .buttonStyle(.borderless)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -812,12 +821,98 @@ struct ImportByEmailRow: View {
     }
 }
 
-/// Settings → Friends & privacy: "Friends".
+/// Settings → Friends & privacy: "Family flights".
 struct FriendsSettingsRow: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
-        Button(String(localized: "Friends"), systemImage: "person.2") { shell.path.append(Route.friends) }
+        Button(String(localized: "Family flights"), systemImage: "person.2") { shell.path.append(Route.friends) }
             .hitTarget()
+    }
+}
+
+struct AirportCabRow: View {
+    @ObservedObject var shell: AppShell
+    let id: String
+    @State private var scheduled = false
+    @State private var busy = false
+    @State private var message: String?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Airport cab").font(FlyFont.text(.headline))
+            Button(scheduled ? "Cancel cab reminder" : "Remind me to book a cab", systemImage: "bell") {
+                if scheduled {
+                    Task {
+                        await AirportCab.cancel(id)
+                        scheduled = false
+                        message = nil
+                    }
+                } else { Task { await enable() } }
+            }
+            .disabled(busy)
+            if busy { ProgressView("Estimating your drive…") }
+            if let message { Text(message).font(FlyFont.text(.footnote)) }
+            Button("Open Uber", systemImage: "arrow.up.right") {
+                Task {
+                    guard let flight = await shell.flights.trackedFlight(flightId: id)?.flight else {
+                        message = "Airport location is unavailable."
+                        return
+                    }
+                    await shell.openCab(for: flight)
+                }
+            }
+        }
+        .buttonStyle(.borderless)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .flyCard(padding: 16)
+        .task(id: id) {
+            let request = await AirportCab.pending(id)
+            scheduled = request != nil
+            message = nil
+            if let info = request?.content.userInfo,
+               let departure = info["departure"] as? Double,
+               let drive = info["drive"] as? Double {
+                let time = airportCabReminderTime(departure: Date(timeIntervalSince1970: departure), driveSeconds: drive)
+                message = "Reminder set for \(time.formatted(date: .abbreviated, time: .shortened))."
+            }
+        }
+    }
+
+    private func enable() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        guard let flight = await shell.flights.trackedFlight(flightId: id)?.flight,
+              let airport = flight.depAirport, airportUberURL(airport) != nil else {
+            message = "Airport location is unavailable."
+            return
+        }
+        guard case .located(let fix) = await shell.p4.location.requestCoarseLocation() else {
+            message = "Allow location access while using Airbourne to estimate the drive."
+            return
+        }
+        let request = MKDirections.Request()
+        request.transportType = .automobile
+        request.source = MKMapItem(location: CLLocation(latitude: fix.lat, longitude: fix.lon), address: nil)
+        let dropoff = await AirportCab.terminalDropoff(flight) ?? GeoPoint(lat: airport.lat, lon: airport.lon)
+        request.destination = MKMapItem(location: CLLocation(latitude: dropoff.lat, longitude: dropoff.lon), address: nil)
+        if let departure = flight.bestDeparture, departure.timeIntervalSinceNow > 3 * 3600 {
+            request.arrivalDate = departure.addingTimeInterval(-3 * 3600)
+        }
+        do {
+            let eta = try await MKDirections(request: request).calculateETA()
+            guard try await AirportCab.center.requestAuthorization(options: [.alert, .sound]) else {
+                message = "Enable Airbourne notifications in Settings for the cab reminder."
+                return
+            }
+            guard shell.hasAccount, let current = await shell.flights.trackedFlight(flightId: id)?.flight else { return }
+            let time = try await AirportCab.schedule(current, drive: eta.expectedTravelTime)
+            scheduled = time.timeIntervalSinceNow > 1
+            message = "Estimated drive: \(Int(ceil(eta.expectedTravelTime / 60))) min. Reminder: \(time.formatted(date: .abbreviated, time: .shortened))."
+        } catch {
+            message = "Couldn’t set a reminder. Check your connection and try again."
+        }
     }
 }

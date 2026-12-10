@@ -1,0 +1,87 @@
+name: iOS TestFlight
+on:
+  workflow_dispatch:
+  push:
+    tags: ['ios-v*']
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check TestFlight secrets
+        id: check
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          missing=""
+          for k in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 SUPABASE_ANON_KEY DEVELOPMENT_TEAM SUPABASE_URL; do
+            if [ -z "${!k}" ]; then missing="$missing $k"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::TestFlight upload skipped, not configured:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  test:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test Swift core
+        working-directory: ios/FlyTrackCore
+        run: swift test
+
+  testflight:
+    needs: test
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      # fastlane and xcpretty break on non-UTF-8 locales, which launchd-started runners can have.
+      LC_ALL: en_US.UTF-8
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
+      DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+      FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID || 'com.voylark.airbourne' }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+      GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+      SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write Config/Secrets.xcconfig
+        working-directory: ios
+        run: |
+          # Blank values are left out so Shared.xcconfig defaults apply. "//" starts an xcconfig comment, so URLs get /$()/.
+          s="/\$()/"
+          for k in DEVELOPMENT_TEAM FLYTRACK_BUNDLE_ID SUPABASE_URL SUPABASE_ANON_KEY GOOGLE_IOS_CLIENT_ID GOOGLE_WEB_CLIENT_ID REVENUECAT_IOS_KEY SHARE_BASE_URL; do
+            v="${!k}"
+            if [ -n "$v" ]; then printf '%s = %s\n' "$k" "${v//\/\//$s}"; fi
+          done > Config/Secrets.xcconfig
+          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
+            echo "REVERSED_GOOGLE_CLIENT_ID = com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}" >> Config/Secrets.xcconfig
+          fi
+      - name: Build and upload to TestFlight
+        working-directory: ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          command -v fastlane || brew install fastlane
+          xcodegen generate
+          fastlane beta

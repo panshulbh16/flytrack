@@ -154,10 +154,10 @@ export function localStamp(iso: string, tz: string | null): string {
       timeZoneName: "shortOffset",
     }).formatToParts(t);
     const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-    const offset = get("timeZoneName"); // "GMT+5:30", "GMT"
+    const offset = get("timeZoneName"); // "GMT+5:30", "GMT", or "GMT+0" on newer ICU
     const label = zone === "Asia/Kolkata" || zone === "Asia/Calcutta"
       ? "IST"
-      : offset.replace(/^GMT$/, "UTC").replace(/^GMT/, "UTC");
+      : offset.replace(/^GMT([+-]0(:00)?)?$/, "UTC").replace(/^GMT/, "UTC");
     return `${get("day")} ${get("month")}, ${get("hour")}:${get("minute")} ${label}`;
   };
   try {

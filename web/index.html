@@ -3,25 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Airbourne: Live Flight Tracker · by Voylark</title>
-  <meta name="description" content="Airbourne is a live flight tracker for iPhone and Android. Instant alerts for delays, gate changes, cancellations and your baggage belt. Coming soon to the App Store and Google Play.">
+  <title>FlightNudge: Live Flight Tracker</title>
+  <meta name="description" content="FlightNudge is a live flight tracker for iPhone and Android. Instant alerts for delays, gate changes, cancellations and your baggage belt. Coming soon to the App Store and Google Play.">
   <meta name="theme-color" content="#F7F4EE" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0E1117" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <link rel="canonical" href="https://airbourne.voylark.com/">
+  <link rel="canonical" href="https://flightnudge.com/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Airbourne">
-  <meta property="og:title" content="Airbourne: Live Flight Tracker">
+  <meta property="og:site_name" content="FlightNudge">
+  <meta property="og:title" content="FlightNudge: Live Flight Tracker">
   <meta property="og:description" content="Delays, gate changes and your baggage belt, the moment they change. Coming soon to iPhone and Android.">
-  <meta property="og:url" content="https://airbourne.voylark.com/">
+  <meta property="og:url" content="https://flightnudge.com/">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
   <link rel="stylesheet" href="assets/site.css">
+  <link rel="stylesheet" href="assets/landing.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -44,75 +45,41 @@
 
   <header class="site-header">
     <div class="wrap">
-      <a class="brand" href="./" aria-label="Airbourne home">
+      <a class="brand" href="./" aria-label="FlightNudge home">
         <img src="assets/icon.svg" alt="" width="28" height="28">
-        <span>Airbourne <span class="by">by Voylark</span></span>
+        <span>FlightNudge</span>
       </a>
       <nav class="nav" aria-label="Main">
-        <a class="hide-sm" href="#alerts">Features</a>
+        <a class="hide-sm" href="#flight-guide">Flight guide</a>
         <a class="hide-sm" href="#pricing">Pricing</a>
         <a class="hide-sm" href="#faq">FAQ</a>
-        <a class="btn btn-primary btn-sm" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Early access</a>
+        <a class="btn btn-primary btn-sm" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Early access</a>
       </nav>
     </div>
   </header>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="wrap split">
-        <div class="stack">
-          <p class="eyebrow">Live flight tracker</p>
-          <h1 class="display" id="hero-title">Every gate, delay and belt. <em>The moment it changes.</em></h1>
-          <p class="lede">Airbourne follows your flight so you don't have to refresh the airline app. Instant alerts on iPhone and Android, wherever you fly.</p>
-          <div class="hero-ctas">
-            <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access</a>
-            <a class="btn btn-ghost" href="#belt">See it land</a>
-          </div>
-          <div class="badges" role="group" aria-label="Availability">
-            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
-            <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>Google Play</strong></span></span>
-          </div>
-          <p class="hero-note">Launching early 2027. Your first flight gets Pro, free.</p>
+    <section class="route-hero" aria-labelledby="hero-title">
+      <div class="wrap route-layout">
+        <div class="route-copy">
+          <h1 id="hero-title">From your door<br>to <em>touchdown.</em></h1>
+          <p>Know when to leave, what to expect in the air, and when to tell family you’ve landed.</p>
+          <a class="btn btn-primary" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Get early access ↗</a>
+          <a class="route-text" href="#flight-guide">Explore the flight guide ↓</a>
         </div>
-
-        <div class="stage">
-          <div class="phone float" role="img" aria-label="Airbourne app showing flight 6E 2341 from Delhi to Mumbai, boarding at gate 42B, with a timeline of check-in, boarding, departure and landing.">
-            <div class="screen" aria-hidden="true">
-              <div class="island"></div>
-              <div class="statusbar"><span>05:42</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
-              <p class="app-title">My flights</p>
-              <div class="card">
-                <p class="kicker">Departs in 28 min</p>
-                <p class="route-title">Delhi to Mumbai</p>
-                <p class="sub">6E 2341 · IndiGo · Tue, 15 Dec</p>
-                <p class="mt-s"><span class="pill tone-dusk pulse">Boarding · Gate 42B</span></p>
-                <div class="times">
-                  <div><p class="code">DEL</p><p class="t">06:10</p></div>
-                  <div class="mid"><span>2h 10m</span></div>
-                  <div class="right"><p class="code">BOM</p><p class="t">08:20</p></div>
-                </div>
-                <div class="chips"><span class="chip">T1</span><span class="chip">Gate 42B</span><span class="chip">Seat 14C</span></div>
-                <ol class="timeline">
-                  <li class="done"><span>Check-in closed</span><span>05:10</span></li>
-                  <li class="now"><span>Boarding</span><span>05:40</span></li>
-                  <li><span>Departs</span><span>06:10</span></li>
-                  <li><span>Lands · belt shown here</span><span>08:20</span></li>
-                </ol>
-              </div>
-              <div class="card mini">
-                <div><p class="rt">BLR → LKO</p><p class="sub">6E 6182 · Sat, 19 Dec</p></div>
-                <span class="pill tone-amber">Fog watch</span>
-              </div>
-              <div class="card mini">
-                <div><p class="rt">BOM → DEL</p><p class="sub">AI 2652 · Sun, 20 Dec</p></div>
-                <span class="pill tone-sage">On time</span>
-              </div>
-              <div class="screen-foot"><span class="fab">+ Add flight</span></div>
-              <div class="home-ind"></div>
-            </div>
-          </div>
-        </div>
+        <figure class="route-board">
+          <figcaption><span>FlightNudge / Flight guide</span><small>Sample flight</small></figcaption>
+          <img src="assets/blr-pnq.svg" width="580" height="330" alt="Flight path northwest from Bengaluru to Pune">
+          <div class="route-pair"><div><small>Departure</small><strong>Bengaluru</strong></div><span aria-hidden="true">→</span><div><small>Arrival</small><strong>Pune</strong></div></div>
+        </figure>
+      </div>
+    </section>
+    <section class="flight-guide wrap" id="flight-guide" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">Along the route</h2>
+      <div class="guide-grid">
+        <details open><summary>Airport cab</summary><p>Set a reminder using your drive time. Check the departure terminal before choosing your Uber.</p></details>
+        <details open><summary>Ride forecast</summary><p>Look up your flight or enter both airports to explore the turbulence outlook.</p><a href="https://heyturbulence.com/#turbulence">Open HeyTurbulence ↗</a></details>
+        <details open><summary>Family flights</summary><p>Share a flight with someone meeting you at arrivals so they can follow its progress.</p><a href="#friends">Explore family tracking ↓</a></details>
       </div>
     </section>
 
@@ -122,7 +89,7 @@
         <div>
           <p class="eyebrow">The landing moment</p>
           <h2 class="h2 mt-m" id="belt-title">Wheels down. Belt 7. Before the seatbelt sign is off.</h2>
-          <p class="lede mt-l">The moment you land, Airbourne puts your baggage belt on screen, big enough to read while you walk to it. No hunting for the arrivals board.</p>
+          <p class="lede mt-l">The moment you land, FlightNudge puts your baggage belt on screen, big enough to read while you walk to it. No hunting for the arrivals board.</p>
           <div class="belt-points">
             <div><span class="n">01</span><p><strong>Belt first.</strong> <span class="muted">The belt number is the biggest thing on screen after landing, with terminal and arrival time underneath.</span></p></div>
             <div><span class="n">02</span><p><strong>Family told.</strong> <span class="muted">People you share with get “Mom has landed” style updates without you typing a word.</span></p></div>
@@ -130,13 +97,13 @@
           </div>
         </div>
         <div class="stage">
-          <div class="phone" role="img" aria-label="Airbourne after landing: flight 6E 2341 landed in Mumbai, baggage on belt 7, terminal 2, arrived 08:14, six minutes early.">
+          <div class="phone" role="img" aria-label="FlightNudge after landing: flight 6E 2341 landed in Mumbai, baggage on belt 7, terminal 2, arrived 08:14, six minutes early.">
             <div class="screen landed" aria-hidden="true">
               <div class="island"></div>
               <div class="statusbar"><span>08:15</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
               <div class="notif">
                 <span class="ic"><svg><use href="#i-bag"/></svg></span>
-                <div><b>Airbourne <span>now</span></b><p>Landed in Mumbai. Bags on belt 7.</p></div>
+                <div><b>FlightNudge <span>now</span></b><p>Landed in Mumbai. Bags on belt 7.</p></div>
               </div>
               <div class="belt-hero">
                 <p class="kicker">6E 2341 · DEL → BOM</p>
@@ -170,7 +137,7 @@
         <div class="section-head">
           <p class="eyebrow">Instant alerts</p>
           <h2 class="h2" id="alerts-title">The changes that matter, as they happen.</h2>
-          <p class="lede">Airbourne watches your flight on our servers and pushes to your phone, even when the app is closed and the screen is off.</p>
+          <p class="lede">FlightNudge watches your flight on our servers and pushes to your phone, even when the app is closed and the screen is off.</p>
         </div>
         <div class="alerts">
           <article class="alert-card">
@@ -224,11 +191,11 @@
             <p class="lede">No typing flight numbers. Bring them in from wherever your booking already lives.</p>
           </div>
           <ul class="ways">
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><div><h3>Ticket PDF or screenshot</h3><p>Pick the e-ticket or a screenshot of it. Airbourne reads the flights out.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><div><h3>Ticket PDF or screenshot</h3><p>Pick the e-ticket or a screenshot of it. FlightNudge reads the flights out.</p></div></li>
             <li><span class="ic"><svg aria-hidden="true"><use href="#i-scan"/></svg></span><div><h3>Boarding pass scan</h3><p>Point the camera at the barcode on a paper or phone boarding pass.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-share"/></svg></span><div><h3>Share sheet</h3><p>Share a booking from your mail or airline app straight to Airbourne.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-share"/></svg></span><div><h3>Share sheet</h3><p>Share a booking from your mail or airline app straight to FlightNudge.</p></div></li>
             <li><span class="ic"><svg aria-hidden="true"><use href="#i-cal"/></svg></span><div><h3>Calendar import</h3><p>“Find my flights” spots flights in your calendar. The event text stays on your phone.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-mail"/></svg></span><div><h3>Booking emails <span class="pill tone-dusk inline">Pro</span></h3><p>Forward confirmations to your private Airbourne address and they appear on their own.</p></div></li>
+            <li><span class="ic"><svg aria-hidden="true"><use href="#i-mail"/></svg></span><div><h3>Booking emails <span class="pill tone-dusk inline">Pro</span></h3><p>Forward confirmations to your private FlightNudge address and they appear on their own.</p></div></li>
           </ul>
         </div>
         <div class="finder" role="img" aria-label="Find my flights: three flights found in the calendar, one already added, two ready to add.">
@@ -251,7 +218,7 @@
         <div class="section-head">
           <p class="eyebrow">Made for real trips</p>
           <h2 class="h2" id="trips-title">The small things that save a trip.</h2>
-          <p class="lede">Winter fog, check-in windows and someone waiting at arrivals. Airbourne keeps an eye on all of it.</p>
+          <p class="lede">Winter fog, check-in windows and someone waiting at arrivals. FlightNudge keeps an eye on all of it.</p>
         </div>
         <div class="trio">
           <article class="feature">
@@ -286,14 +253,14 @@
           <p class="lede mt-l">Send a live link on WhatsApp. It opens in any browser, no app or sign-up needed, and shows the status, gate, belt and where the plane is.</p>
           <ul class="list-check">
             <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>One link, always current.</strong> Delays and gate changes show up on the shared page by themselves.</span></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Follow friends.</strong> Add family on Airbourne and get told when they take off and land.</span></li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Follow friends.</strong> Add family on FlightNudge and get told when they take off and land.</span></li>
             <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Nothing private.</strong> Shared pages never show your PNR or seat, and you can turn a link off any time.</span></li>
           </ul>
         </div>
         <div class="share-demo" role="img" aria-label="A chat where a flight link is shared and a reply says the flight has landed.">
           <div class="bubble me" aria-hidden="true">
             <p>Track my flight live ✈︎</p>
-            <div class="link-card"><b>6E 2341 · Delhi → Mumbai</b><span>airbourne.voylark.com/f/#…</span></div>
+            <div class="link-card"><b>6E 2341 · Delhi → Mumbai</b><span>flightnudge.com/f/#…</span></div>
           </div>
           <div class="bubble" aria-hidden="true">
             <span class="who">Mom</span>
@@ -301,7 +268,7 @@
           </div>
           <div class="notif narrow" aria-hidden="true">
             <span class="ic"><svg><use href="#i-plane"/></svg></span>
-            <div><b>Airbourne <span>now</span></b><p>Riya has landed in Mumbai. Belt 7.</p></div>
+            <div><b>FlightNudge <span>now</span></b><p>Riya has landed in Mumbai. Belt 7.</p></div>
           </div>
         </div>
       </div>
@@ -392,12 +359,12 @@
         <div class="section-head">
           <p class="eyebrow">FAQ</p>
           <h2 class="h2" id="faq-title">Questions, answered.</h2>
-          <p class="lede">Anything else? Write to <a href="mailto:hello@voylark.com">hello@voylark.com</a>. A real person reads every email.</p>
+          <p class="lede">Anything else? Write to <a href="mailto:hello@flightnudge.com">hello@flightnudge.com</a>. A real person reads every email.</p>
         </div>
         <div class="faq">
           <details>
-            <summary>When can I download Airbourne?</summary>
-            <div class="a"><p>Airbourne is coming to the App Store and Google Play in early 2027. <a href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Email us for early access</a> and we'll let you know the day it's out.</p></div>
+            <summary>When can I download FlightNudge?</summary>
+            <div class="a"><p>FlightNudge is coming to the App Store and Google Play in early 2027. <a href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Email us for early access</a> and we'll let you know the day it's out.</p></div>
           </details>
           <details>
             <summary>Do I need to make an account?</summary>
@@ -405,15 +372,15 @@
           </details>
           <details>
             <summary>Will alerts arrive when my phone is locked?</summary>
-            <div class="a"><p>Yes. Your flight is watched on our servers, and alerts are pushed to your phone, so they arrive even when the app is closed. On some Android phones (Xiaomi, Oppo, Vivo, Samsung and others) you may need to allow Airbourne in battery settings. <a href="support/#notifications">Here's how.</a></p></div>
+            <div class="a"><p>Yes. Your flight is watched on our servers, and alerts are pushed to your phone, so they arrive even when the app is closed. On some Android phones (Xiaomi, Oppo, Vivo, Samsung and others) you may need to allow FlightNudge in battery settings. <a href="support/#notifications">Here's how.</a></p></div>
           </details>
           <details>
             <summary>Where does the flight data come from?</summary>
-            <div class="a"><p>From commercial aviation data providers, the same kind of feeds airports and travel apps use. Airbourne always shows when a flight was last updated. Airlines have the final word, so check the airport screens and announcements too.</p></div>
+            <div class="a"><p>From commercial aviation data providers, the same kind of feeds airports and travel apps use. FlightNudge always shows when a flight was last updated. Airlines have the final word, so check the airport screens and announcements too.</p></div>
           </details>
           <details>
-            <summary>Does Airbourne read my calendar or email?</summary>
-            <div class="a"><p>Only if you ask it to. “Find my flights” reads your calendar on your phone, and the event text never leaves it; only flight numbers and dates are used to look up status. Email import works only with booking emails you forward to your private Airbourne address.</p></div>
+            <summary>Does FlightNudge read my calendar or email?</summary>
+            <div class="a"><p>Only if you ask it to. “Find my flights” reads your calendar on your phone, and the event text never leaves it; only flight numbers and dates are used to look up status. Email import works only with booking emails you forward to your private FlightNudge address.</p></div>
           </details>
           <details>
             <summary>What is a Trip Pass?</summary>
@@ -425,7 +392,7 @@
           </details>
           <details>
             <summary>How do I delete my data?</summary>
-            <div class="a"><p>Email <a href="mailto:hello@voylark.com?subject=Delete%20my%20Airbourne%20data">hello@voylark.com</a> and we'll delete it. The <a href="privacy/">privacy policy</a> has the details.</p></div>
+            <div class="a"><p>Email <a href="mailto:hello@flightnudge.com?subject=Delete%20my%20FlightNudge%20data">hello@flightnudge.com</a> and we'll delete it. The <a href="privacy/">privacy policy</a> has the details.</p></div>
           </details>
         </div>
       </div>
@@ -435,9 +402,9 @@
     <section class="section closing" aria-labelledby="closing-title">
       <div class="wrap stack">
         <h2 class="h2" id="closing-title">Your next flight, without the refresh.</h2>
-        <p class="lede">Be among the first to fly with Airbourne when it lands on the App Store and Google Play.</p>
+        <p class="lede">Be among the first to fly with FlightNudge when it lands on the App Store and Google Play.</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary" href="mailto:hello@voylark.com?subject=Airbourne%20early%20access">Get early access</a>
+          <a class="btn btn-primary" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Get early access</a>
         </div>
         <div class="badges" role="group" aria-label="Availability">
           <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
@@ -450,18 +417,18 @@
   <footer class="site-footer">
     <div class="wrap">
       <div class="row">
-        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>Airbourne <span class="by">by Voylark</span></span></a>
+        <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>FlightNudge</span></a>
         <nav aria-label="Footer">
           <a href="privacy/">Privacy</a>
           <a href="terms/">Terms</a>
           <a href="support/">Support</a>
           <a href="delete-account/">Delete account</a>
           <a href="airports/">Airport delays</a>
-          <a href="mailto:hello@voylark.com">hello@voylark.com</a>
+          <a href="mailto:hello@flightnudge.com">hello@flightnudge.com</a>
         </nav>
       </div>
       <div class="row">
-        <small>© 2026 Voylark</small>
+        <small>© 2026 HeySapien</small>
         <small>Flight data © respective providers; maps © OpenStreetMap contributors.</small>
       </div>
     </div>

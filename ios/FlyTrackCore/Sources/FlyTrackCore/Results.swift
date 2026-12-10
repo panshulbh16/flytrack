@@ -51,7 +51,8 @@ public enum AuthResult: Sendable, Equatable {
     case success
     case offline
     case notConfigured
-    case googleAccountInUse
+    /// The Apple or Google identity already belongs to another Airbourne account.
+    case identityInUse
     case failed(String?)
 
     public var isSuccess: Bool {

@@ -71,6 +71,12 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="airbourne" android:host="friend" />
+            </intent-filter>
             <!-- P4 TripIt: tripit-callback redirects to airbourne://tripit/callback?code=... (finished with tripit-complete), or
                  airbourne://tripit/failed?error=...; airbourne://tripit/connected is still handled for compatibility. -->
             <intent-filter>

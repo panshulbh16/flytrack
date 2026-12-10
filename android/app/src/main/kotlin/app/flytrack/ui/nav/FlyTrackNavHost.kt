@@ -424,7 +424,7 @@ fun FlyTrackNavHost(
                 composable<AcceptFriendInvite> { entry ->
                     AcceptFriendInviteRoute(
                         prefillCode = entry.toRoute<AcceptFriendInvite>().prefillCode,
-                        onDone = { navigator.back() },
+                        onDone = navigator::openFriendsTab,
                         onBack = { navigator.back() },
                     )
                 }

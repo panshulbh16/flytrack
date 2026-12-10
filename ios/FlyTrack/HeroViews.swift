@@ -12,9 +12,6 @@ import SwiftUI
 struct NextFlightCard: View {
     var next: NextFlight
     var open: () -> Void
-    /// The countdown / gate numeral: 64 pt bold, tabular, following Dynamic Type (docs/UI_FRIENDLY_PASS.md 1.1).
-    @ScaledMetric(relativeTo: .largeTitle) private var heroNumeralSize: CGFloat = 64
-
     var body: some View {
         let card = next.card
         Button(action: open) {
@@ -26,6 +23,7 @@ struct NextFlightCard: View {
                 }
             }
             .heroCard(tint: next.arrival.isActive ? .landed : card.tone)
+            .foregroundStyle(FlyColor.ink)
             .contentShape(.rect(cornerRadius: 20))
         }
         .buttonStyle(PressableCardStyle())
@@ -45,33 +43,18 @@ struct NextFlightCard: View {
                 if card.phase == .inAir { PulsingDot(size: 7) }
                 StatusPill(text: statusWord(card.statusWord), tone: card.tone)
             }
-            Text(verbatim: "\(card.depCity) → \(card.arrCity)")
-                .font(FlyFont.text(.title, weight: .bold))
-                .foregroundStyle(FlyColor.ink)
+            Text(verbatim: "\(card.depCode.isEmpty ? card.depCity : card.depCode) → \(card.arrCode.isEmpty ? card.arrCity : card.arrCode)")
+                .font(FlyFont.text(.largeTitle, weight: .bold))
+                .foregroundStyle(FlyColor.primary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-            FlyCaption(text: numeral.caption)
-                .accessibilityRemoveTraits(.isHeader)
-                .padding(.top, 16)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: numeral.value)
-                    .font(numeral.isWord ? FlyFont.text(.title, weight: .bold) : .system(size: heroNumeralSize, weight: .bold).monospacedDigit())
-                    .tracking(numeral.isWord ? 0 : -1.5)
-                    .foregroundStyle(FlyColor.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .rollingDigits(value: numeral.value)
-                if let unit = numeral.unit {
-                    Text(verbatim: unit)
-                        .font(FlyFont.text(.title2, weight: .semibold))
-                        .foregroundStyle(FlyColor.muted)
-                        .lineLimit(1)
-                }
-            }
-            RouteArc(progress: arcProgress(card), depCode: card.depCode, arrCode: card.arrCode)
-                .padding(.top, 14)
-            HeroTimesRow(card: card)
                 .padding(.top, 12)
+            HeroTimesRow(card: card)
+                .padding(.top, 8)
+            RouteArc(progress: arcProgress(card), depCode: card.depCode, arrCode: card.arrCode, showsCodes: false)
+                .padding(.vertical, 8)
+            Text(verbatim: [numeral.caption, numeral.value, numeral.unit].compactMap { $0 }.joined(separator: " "))
+                .font(FlyFont.text(.subheadline, weight: .medium))
+                .foregroundStyle(FlyColor.muted)
             HStack(alignment: .center, spacing: 8) {
                 if InfoChipRow.hasChips(card.info) { InfoChipRow(info: card.info) }
                 Spacer(minLength: 8)
@@ -130,7 +113,7 @@ private struct HeroTimesRow: View {
     private func time(_ model: FlightTimeModel?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(verbatim: model?.time ?? "--:--")
-                .numeralFont(30)
+                .numeralFont(26, weight: .medium)
                 .foregroundStyle(model == nil ? FlyColor.muted : FlyColor.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)

@@ -84,6 +84,21 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `family invite waits for navigation and delivers the next link while running`() = runTest {
+        val vm = viewModel()
+        fun open(code: String) = vm.onIntent(
+            IncomingIntent(action = "android.intent.action.VIEW", data = "airbourne://friend?code=$code"),
+        )
+        open("ABCD-2345")
+        vm.destinations.test {
+            assertEquals(ShellDestination.FamilyFlightInvite("ABCD2345"), awaitItem())
+            open("K7MNP2QR")
+            assertEquals(ShellDestination.FamilyFlightInvite("K7MNP2QR"), awaitItem())
+            expectNoEvents()
+        }
+    }
+
+    @Test
     fun `an intent received before the UI collects is not lost`() = runTest {
         val vm = viewModel()
         vm.onIntent(IncomingIntent(action = PushContract.ACTION_OPEN_FLIGHT, flightId = TestData.FLIGHT_ID))

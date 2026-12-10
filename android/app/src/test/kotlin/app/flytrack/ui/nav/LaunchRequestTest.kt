@@ -39,6 +39,26 @@ class LaunchRequestTest {
     }
 
     @Test
+    fun `iOS invites open the confirmation form with a normalized code`() {
+        val expected = LaunchRequest.OpenFamilyFlightInvite("ABCD2345")
+        for (link in listOf("airbourne://friend?code=ABCD2345", "airbourne://friend/abcd-2345")) {
+            assertEquals(expected, resolveLaunchRequest(IncomingIntent(action = ACTION_VIEW, data = link)))
+        }
+    }
+
+    @Test
+    fun `other links and invalid codes do not open the family flight form`() {
+        for (link in listOf(
+            "airbourne://family?code=ABCD2345", "airbourne://tripit/callback?code=ABCD2345",
+            "https://example.org/?code=ABCD2345", "airbourne://friend?code=BAD",
+            "airbourne://friend", "airbourne://friend?ref=x%26code=ABCD2345",
+        )) {
+            assertNull(resolveLaunchRequest(IncomingIntent(action = ACTION_VIEW, data = link)))
+        }
+        assertNull(resolveLaunchRequest(IncomingIntent(data = "airbourne://friend?code=ABCD2345")))
+    }
+
+    @Test
     fun `plain launch asks for nothing`() {
         assertNull(resolveLaunchRequest(IncomingIntent(action = "android.intent.action.MAIN")))
         assertNull(resolveLaunchRequest(IncomingIntent()))

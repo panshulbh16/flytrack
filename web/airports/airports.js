@@ -1,4 +1,4 @@
-// Airbourne public airport pages (docs/P3_CONTRACTS.md B8). Static, no build step.
+// FlightNudge public airport pages (docs/P3_CONTRACTS.md B8). Static, no build step.
 //   index.html          the metros, each with its live level
 //   airport.html#DEL    one airport: level, headline, weather, today's departures, a small globe
 // Data: GET {SUPABASE_URL}/functions/v1/airport-status?iata=DEL (public, no key, cached 5 min server-side).
@@ -56,7 +56,7 @@ export function formatCount(n) {
 export function todayTiles(today) {
   const t = today ?? {};
   return [
-    { label: "Departures today", value: formatCount(t.departures ?? 0), sub: "known to Airbourne" },
+    { label: "Departures today", value: formatCount(t.departures ?? 0), sub: "known to FlightNudge" },
     { label: "Departed", value: formatCount(t.departed ?? 0), sub: null },
     {
       label: "Left 15+ min late",
@@ -90,7 +90,7 @@ export function weatherLine(w) {
 // ---------- network ----------
 
 function config() {
-  const cfg = globalThis.HEYGATE_SHARE_CONFIG ?? {};
+  const cfg = globalThis.FLIGHTNUDGE_SHARE_CONFIG ?? globalThis.HEYGATE_SHARE_CONFIG ?? {};
   const base = String(cfg.SUPABASE_URL ?? "").replace(/\/+$/, "");
   return { base: base && !base.includes("YOUR-PROJECT-REF") ? base : null, key: cfg.SUPABASE_ANON_KEY || "" };
 }
@@ -229,7 +229,7 @@ function showState(which) {
 function renderAirport(s, coords) {
   const info = levelInfo(s.level);
   const city = s.city || s.iata;
-  document.title = `${city} airport (${s.iata}) delays today · Airbourne`;
+  document.title = `${city} airport (${s.iata}) delays today · FlightNudge`;
   el("title").textContent = `${city} ${s.iata}`;
   el("name").textContent = s.name ?? "";
   const status = el("level");
@@ -275,7 +275,7 @@ function bootAirport() {
     } catch (e) {
       el("error-title").textContent = String(e?.message) === "not_configured"
         ? "Not set up yet"
-        : "Can't reach Airbourne right now";
+        : "Can't reach FlightNudge right now";
       el("error-body").textContent = String(e?.message) === "not_configured"
         ? "This page needs SUPABASE_URL in ../share/config.js."
         : "Check your connection and try again.";
