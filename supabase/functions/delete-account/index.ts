@@ -75,8 +75,9 @@ function depsFromEnv(): DeleteAccountDeps {
       if (error) throw new Error("mark_account_deleted failed");
     },
 
-    // Sign in with Apple (App Store 5.1.1(v)): revoke the stored refresh token; skipped with a logged notice
-    // while APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY are not set.
+    // Sign in with Apple (App Store 5.1.1(v)): revoke the stored refresh token. When that cannot happen now
+    // (APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY or APPLE_TOKEN_KEY not set, Apple down) the row
+    // stays, the auth delete cascades it into apple_revocations (migration 49) and apple-revoke-retry retries.
     revokeIdentityTokens: appleRevoker({
       apple: appleConfig((n) => Deno.env.get(n)),
       cipher: appleCipher,
@@ -87,9 +88,9 @@ function depsFromEnv(): DeleteAccountDeps {
         if (error) throw new Error("apple_credentials read failed");
         return data ? { clientId: data.client_id as string, refreshToken: data.refresh_token as string } : null;
       },
-      async remove(userId) {
-        const { error } = await db().from("apple_credentials").delete().eq("user_id", userId);
-        if (error) throw new Error("apple_credentials delete failed");
+      async markRevoked(userId, storedToken) {
+        const { error } = await db().rpc("apple_credential_revoked", { p_user: userId, p_refresh_token: storedToken });
+        if (error) throw new Error("apple_credential_revoked failed");
       },
       log,
     }),

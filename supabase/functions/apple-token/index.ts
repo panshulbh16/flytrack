@@ -2,7 +2,9 @@
 // Called by the iOS app once, right after a successful Sign in with Apple link or sign-in. Exchanges the
 // one-time code for Apple's refresh token and stores it (encrypted with APPLE_TOKEN_KEY) so delete-account
 // can revoke it (docs/ACCOUNTS_RELEASE_SPEC.md A.7.3). Without the Sign in with Apple key it answers
-// 200 { stored: false, reason: "not_configured" } and logs a notice. Logic and tests: ../_shared/apple-signin.ts.
+// 200 { stored: false, reason: "not_configured" } and logs a notice; without APPLE_TOKEN_KEY it stores nothing
+// (503 token_key_missing); a code whose Apple ID is not one of the caller's Apple identities is refused
+// (400 apple_mismatch / 409 apple_unverified). Logic and tests: ../_shared/apple-signin.ts.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   appleConfig,

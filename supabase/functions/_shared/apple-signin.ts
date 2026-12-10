@@ -1,12 +1,14 @@
 // Sign in with Apple server side (docs/ACCOUNTS_RELEASE_SPEC.md A.7): store the user's Apple refresh token
 // after an Apple link / sign-in (Edge Function apple-token), and revoke it when the account is deleted
-// (delete-account), as App Store guideline 5.1.1(v) asks.
+// (delete-account), as App Store guideline 5.1.1(v) asks. A token that could not be revoked then is queued
+// by the database (migration 49, apple_revocations) and retried hourly (Edge Function apple-revoke-retry).
 //
 // Secrets (Supabase function secrets; every part is skipped with a logged notice while they are missing):
 //   APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_SIGNIN_PRIVATE_KEY (the .p8 contents, real newlines or "\n"),
 //   APPLE_BUNDLE_ID (default com.voylark.airbourne), APPLE_SERVICES_ID (optional, web sign-in only),
-//   APPLE_TOKEN_KEY (32 bytes hex/base64: AES-256-GCM for the stored token; without it the token is stored
-//   as given, in a service-role-only table).
+//   APPLE_TOKEN_KEY (32 bytes hex/base64: AES-256-GCM for the stored token; without it apple-token refuses
+//   to store anything: a token is never stored in plain text. Rows stored in plain text before that rule
+//   are still read and revoked as they are).
 // Never logs a token, a code, an Apple response body or an account id (only the sha256 user_ref).
 import { cors, json } from "./http.ts";
 import { userRef } from "./delete-account.ts";
@@ -218,9 +220,10 @@ export interface AppleTokenUser {
   id: string;
   providers: string[];
   /**
-   * The Apple user ids of the account's apple identities (appleSubjectsOf). When known, the code must belong
-   * to one of them: a code of another Apple ID is refused (its token is revoked at once), so an account can
-   * never hold, and on deletion revoke, someone else's Apple authorization.
+   * The Apple user ids of the account's apple identities (appleSubjectsOf). The code must belong to one of
+   * them, checked against the `sub` of the id_token Apple returns with the refresh token. Fails closed: no
+   * known subject, no `sub` from Apple, or another Apple ID → refused (a token already issued is revoked at
+   * once), so an account can never hold, and on deletion revoke, someone else's Apple authorization.
    */
   appleSubjects?: string[];
 }
@@ -231,14 +234,13 @@ export interface AppleTokenDeps {
   /** The Sign in with Apple key; null while the secrets are not set (→ 200 stored: false). */
   apple: AppleConfig | null;
   getUser(jwt: string): Promise<AppleTokenUser | null>;
+  /** APPLE_TOKEN_KEY; not `encrypted` (key missing or malformed) → 503 token_key_missing, nothing stored. */
   cipher: TokenCipher;
   fetch: FetchFn;
   /** Upsert apple_credentials (user_id, client_id, refresh_token as sealed). */
   store(userId: string, clientId: string, sealedToken: string): Promise<void>;
   log(msg: string, extra?: Record<string, unknown>): void;
 }
-
-let plainNoticeLogged = false;
 
 function bearer(header: string | null): string {
   return (header ?? "").replace(/^Bearer\s+/i, "").trim();
@@ -277,6 +279,17 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
     deps.log("apple-token: skipped, Sign in with Apple key not configured", { user_ref: ref });
     return json({ ok: true, stored: false, reason: "not_configured" });
   }
+  // Checked before the exchange, so no token is issued that could not be kept. The apps ignore the answer
+  // (iOS AccountMergeService.storeAppleCode swallows every error; Android never calls apple-token).
+  if (!deps.cipher.encrypted) {
+    deps.log("apple-token: refused, APPLE_TOKEN_KEY not set (a token is never stored unencrypted)", { user_ref: ref });
+    return json({ error: "token_key_missing" }, 503);
+  }
+  const known = user.appleSubjects ?? [];
+  if (!known.length) {
+    deps.log("apple-token: refused, the account's Apple ID is not known", { user_ref: ref });
+    return json({ error: "apple_unverified" }, 409);
+  }
 
   const clientId = deps.apple.clientIds[0];
   let refreshToken: string;
@@ -292,21 +305,17 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
     return json({ error: "apple_exchange_failed" }, 502);
   }
 
-  const known = user.appleSubjects ?? [];
-  if (known.length && subject !== null && !known.includes(subject)) {
-    // a code of another Apple ID: do not keep its token, and give it back to Apple
+  if (subject === null || !known.includes(subject)) {
+    // Apple sent no Apple ID, or a code of another Apple ID: do not keep its token, and give it back to Apple
     await revokeToken(deps.apple, clientId, refreshToken, deps.fetch).catch(() => {});
+    if (subject === null) {
+      deps.log("apple-token: refused, Apple returned no Apple ID to compare", { user_ref: ref });
+      return json({ error: "apple_unverified" }, 409);
+    }
     deps.log("apple-token: refused, the code belongs to another Apple ID", { user_ref: ref });
     return json({ error: "apple_mismatch" }, 400);
   }
-  if (subject === null || !known.length) {
-    deps.log("apple-token: Apple ID not compared", { user_ref: ref, id_token: subject !== null, known: known.length });
-  }
 
-  if (!deps.cipher.encrypted && !plainNoticeLogged) {
-    plainNoticeLogged = true;
-    deps.log("apple-token: APPLE_TOKEN_KEY not set, storing the token unencrypted (service-role-only table)");
-  }
   try {
     await deps.store(user.id, clientId, await deps.cipher.seal(refreshToken));
   } catch (e) {
@@ -321,6 +330,7 @@ export async function handleAppleToken(req: Request, deps: AppleTokenDeps): Prom
 
 export interface StoredAppleCredential {
   clientId: string;
+  /** As stored: "v1:" sealed, or plain text for a row written before APPLE_TOKEN_KEY was required. */
   refreshToken: string;
 }
 
@@ -328,34 +338,190 @@ export interface AppleRevokeDeps {
   apple: AppleConfig | null;
   /** The apple_credentials row of the user, or null. */
   load(userId: string): Promise<StoredAppleCredential | null>;
-  /** Deletes the apple_credentials row of the user. */
-  remove(userId: string): Promise<void>;
+  /**
+   * After Apple revoked it: deletes the row without queueing it (RPC apple_credential_revoked), only while it
+   * still holds `storedToken`. Any other way the row goes, the auth delete's cascade included, queues it.
+   */
+  markRevoked(userId: string, storedToken: string): Promise<void>;
   cipher: TokenCipher;
   fetch: FetchFn;
   log(msg: string, extra?: Record<string, unknown>): void;
 }
 
+/** A short, id-free reason for logs and apple_revocations.last_error. */
+function revokeError(e: unknown): string {
+  if (e instanceof AppleError) return e.status === null ? `${e.step}` : `${e.step}_${e.status}`;
+  return errName(e).slice(0, 40);
+}
+
 /**
- * delete-account's revokeIdentityTokens: for a user with an Apple identity, revoke the stored refresh token
- * at Apple and delete the row. Skips with a logged notice when the key is not configured or no token is
- * stored. Errors propagate (delete-account logs them and carries on: revocation never blocks a deletion).
+ * delete-account's revokeIdentityTokens: whenever the user has a stored token (whatever the current
+ * providers: a user who unlinked Apple keeps one), revoke it at Apple and delete the row as revoked.
+ * When it cannot be revoked now (key not configured, token unreadable without APPLE_TOKEN_KEY, Apple
+ * refused) it logs and leaves the row: the auth delete that follows cascades it into apple_revocations
+ * (migration 49), and apple-revoke-retry tries again later. Only database errors propagate (delete-account
+ * logs them and carries on; the cascade queues the token all the same).
  */
 export function appleRevoker(deps: AppleRevokeDeps): (user: { id: string; providers?: string[] }) => Promise<void> {
   return async (user) => {
-    if (!hasApple(user.providers)) return;
     const ref = await userRef(user.id);
-    if (!deps.apple) {
-      deps.log("delete-account: Apple token not revoked, Sign in with Apple key not configured", { user_ref: ref });
-      return;
-    }
     const row = await deps.load(user.id);
     if (!row) {
-      deps.log("delete-account: Apple identity without a stored token", { user_ref: ref });
+      if (hasApple(user.providers)) {
+        deps.log("delete-account: Apple identity without a stored token", { user_ref: ref });
+      }
       return;
     }
-    const token = await deps.cipher.open(row.refreshToken);
-    await revokeToken(deps.apple, row.clientId, token, deps.fetch);
-    await deps.remove(user.id);
+    if (!deps.apple) {
+      deps.log("delete-account: Apple token queued for retry, Sign in with Apple key not configured", {
+        user_ref: ref,
+      });
+      return;
+    }
+    let token: string;
+    try {
+      token = await deps.cipher.open(row.refreshToken);
+    } catch (e) {
+      deps.log("delete-account: Apple token queued for retry, stored token unreadable (APPLE_TOKEN_KEY?)", {
+        user_ref: ref,
+        error: errName(e),
+      });
+      return;
+    }
+    try {
+      await revokeToken(deps.apple, row.clientId, token, deps.fetch);
+    } catch (e) {
+      deps.log("delete-account: revoke failed, Apple token queued for retry", { user_ref: ref, error: revokeError(e) });
+      return;
+    }
+    await deps.markRevoked(user.id, row.refreshToken);
     deps.log("delete-account: Apple token revoked", { user_ref: ref });
   };
+}
+
+// ---------- retry of queued revocations (Edge Function apple-revoke-retry, hourly pg_cron) -----------------
+
+/** Attempts per queued token before it is given up (with the backoff below: about 3 days). */
+export const REVOKE_MAX_ATTEMPTS = 8;
+/** A queued token older than this is given up whatever its attempts (a key may be missing for weeks). */
+export const REVOKE_MAX_AGE_MS = 30 * 24 * 3600_000;
+const HOUR_MS = 3600_000;
+
+/** The delay before attempt n+1 after n failed attempts: 1 h, 2 h, 4 h ... capped at 24 h. */
+export function revokeBackoffMs(attempts: number): number {
+  return Math.min(24 * HOUR_MS, HOUR_MS * 2 ** Math.max(0, attempts - 1));
+}
+
+export interface QueuedRevocation {
+  id: number;
+  /** sha256 of the deleted account's id (the logs' user_ref), never the id. */
+  userRef: string;
+  clientId: string;
+  refreshToken: string;
+  attempts: number;
+  createdAt: Date;
+}
+
+export interface AppleRetryDeps {
+  apple: AppleConfig | null;
+  cipher: TokenCipher;
+  fetch: FetchFn;
+  /** RPC claim_apple_revocations: the due rows, leased. */
+  claim(limit: number): Promise<QueuedRevocation[]>;
+  /** Deletes the queue row (revoked, or given up). */
+  remove(id: number): Promise<void>;
+  /** Sets attempts, last_error and next_attempt_at. */
+  reschedule(id: number, attempts: number, error: string, nextAt: Date): Promise<void>;
+  now(): Date;
+  log(msg: string, extra?: Record<string, unknown>): void;
+}
+
+export interface AppleRetryStats {
+  claimed: number;
+  revoked: number;
+  retry: number;
+  gave_up: number;
+}
+
+/**
+ * One pass over the due queued revocations. Each is revoked (row deleted), or rescheduled with a backoff,
+ * or given up and deleted with a logged notice after REVOKE_MAX_ATTEMPTS failures or REVOKE_MAX_AGE_MS.
+ * Without the Sign in with Apple key nothing is tried and no attempt is counted (only the age limit applies).
+ * The same holds for a sealed ("v1:") token while APPLE_TOKEN_KEY is missing or malformed: that is a
+ * configuration gap like the other, so it must not use up the attempts (which run out in about 3 days).
+ * token_unreadable counts as an attempt only when a key is set and still cannot open the token.
+ * A database error on one row is logged and the pass goes on (the lease expires and the row comes back).
+ */
+export async function retryAppleRevocations(deps: AppleRetryDeps, limit = 20): Promise<AppleRetryStats> {
+  const stats: AppleRetryStats = { claimed: 0, revoked: 0, retry: 0, gave_up: 0 };
+  const rows = await deps.claim(limit);
+  stats.claimed = rows.length;
+  if (!deps.apple && rows.length) {
+    deps.log("apple-revoke-retry: Sign in with Apple key not configured, queued tokens wait", { due: rows.length });
+  }
+  const keyMissing = (row: QueuedRevocation) => !deps.cipher.encrypted && row.refreshToken.startsWith("v1:");
+  const sealedWaiting = deps.apple ? rows.filter(keyMissing).length : 0;
+  if (sealedWaiting) {
+    deps.log("apple-revoke-retry: APPLE_TOKEN_KEY not set, sealed queued tokens wait", { due: sealedWaiting });
+  }
+  for (const row of rows) {
+    const now = deps.now();
+    const ageMs = now.getTime() - row.createdAt.getTime();
+    const giveUp = async (attempts: number, error: string) => {
+      await deps.remove(row.id);
+      stats.gave_up++;
+      deps.log("apple-revoke-retry: gave up, Apple token not revoked", {
+        user_ref: row.userRef,
+        attempts,
+        age_days: Math.floor(ageMs / (24 * HOUR_MS)),
+        error,
+      });
+    };
+    try {
+      if (ageMs > REVOKE_MAX_AGE_MS) {
+        await giveUp(row.attempts, "too_old");
+        continue;
+      }
+      if (!deps.apple) {
+        // not an attempt: try again once the key is set
+        await deps.reschedule(row.id, row.attempts, "not_configured", new Date(now.getTime() + 6 * HOUR_MS));
+        stats.retry++;
+        continue;
+      }
+      if (keyMissing(row)) {
+        // not an attempt either: the token can be opened once the key is set again
+        await deps.reschedule(row.id, row.attempts, "token_key_missing", new Date(now.getTime() + 6 * HOUR_MS));
+        stats.retry++;
+        continue;
+      }
+      let error: string | null = null;
+      try {
+        const token = await deps.cipher.open(row.refreshToken);
+        try {
+          await revokeToken(deps.apple, row.clientId, token, deps.fetch);
+        } catch (e) {
+          error = revokeError(e);
+        }
+      } catch {
+        error = "token_unreadable";
+      }
+      if (error === null) {
+        await deps.remove(row.id);
+        stats.revoked++;
+        deps.log("apple-revoke-retry: Apple token revoked", { user_ref: row.userRef, attempts: row.attempts + 1 });
+        continue;
+      }
+      const attempts = row.attempts + 1;
+      if (attempts >= REVOKE_MAX_ATTEMPTS) {
+        await giveUp(attempts, error);
+        continue;
+      }
+      await deps.reschedule(row.id, attempts, error, new Date(now.getTime() + revokeBackoffMs(attempts)));
+      stats.retry++;
+      deps.log("apple-revoke-retry: revoke failed, retrying later", { user_ref: row.userRef, attempts, error });
+    } catch (e) {
+      deps.log("apple-revoke-retry: queue update failed", { user_ref: row.userRef, error: errName(e) });
+    }
+  }
+  return stats;
 }

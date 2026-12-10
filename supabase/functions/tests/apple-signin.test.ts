@@ -6,6 +6,7 @@ import {
   type AppleConfig,
   appleConfig,
   AppleError,
+  type AppleRetryDeps,
   appleRevoker,
   appleSubjectsOf,
   type AppleTokenDeps,
@@ -15,6 +16,11 @@ import {
   idTokenSubject,
   pemToDer,
   providersOf,
+  type QueuedRevocation,
+  retryAppleRevocations,
+  REVOKE_MAX_AGE_MS,
+  REVOKE_MAX_ATTEMPTS,
+  revokeBackoffMs,
   revokeToken,
 } from "../_shared/apple-signin.ts";
 import { parseTokenKey, tokenCipher } from "../_shared/tripit.ts";
@@ -24,6 +30,7 @@ const JWT = "header.payload.signature";
 const CODE = "c0de.apple.one.time";
 const REFRESH = "r.apple-refresh-token-xyz";
 const KEY_HEX = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+const SUB = "001234.abc.0901";
 
 function b64(bytes: Uint8Array): string {
   let s = "";
@@ -179,14 +186,14 @@ Deno.test("apple: providers of a supabase user come from identities and app_meta
 
 async function tokenDeps(over: Partial<AppleTokenDeps> = {}, providers = ["apple"]) {
   const { cfg } = await config();
-  const f = fakeFetch(200, { refresh_token: REFRESH });
+  const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken(SUB) });
   const stored: [string, string, string][] = [];
   const logs: string[] = [];
   const deps: AppleTokenDeps = {
     configured: true,
     apple: cfg,
-    getUser: (jwt) => Promise.resolve(jwt === JWT ? { id: USER_ID, providers } : null),
-    cipher: await tokenCipher(null),
+    getUser: (jwt) => Promise.resolve(jwt === JWT ? { id: USER_ID, providers, appleSubjects: [SUB] } : null),
+    cipher: await tokenCipher(parseTokenKey(KEY_HEX)),
     fetch: f.fn,
     store: (...a) => {
       stored.push(a);
@@ -246,10 +253,18 @@ Deno.test("apple-token: success stores an encrypted token when APPLE_TOKEN_KEY i
   assertClean(t.logs);
 });
 
-Deno.test("apple-token: without APPLE_TOKEN_KEY the token is stored as given, with a notice", async () => {
-  const t = await tokenDeps();
-  assertEquals((await handleAppleToken(post({ authorization_code: CODE }), t.deps)).status, 200);
-  assertEquals(t.stored[0][2], REFRESH);
+Deno.test("apple-token: without APPLE_TOKEN_KEY nothing is stored (never plain text) → 503, code not exchanged", async () => {
+  const t = await tokenDeps({ cipher: await tokenCipher(null) });
+  const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+  assertEquals([res.status, await res.json()], [503, { error: "token_key_missing" }]);
+  assertEquals(t.stored.length, 0);
+  assertEquals(t.sent.length, 0, "no token issued that could not be kept");
+  assert(t.logs.some((l) => l.startsWith("apple-token: refused, APPLE_TOKEN_KEY not set")));
+  // a malformed key counts as none
+  const m = await tokenDeps({ cipher: await tokenCipher(parseTokenKey("not-a-key")) });
+  assertEquals((await handleAppleToken(post({ authorization_code: CODE }), m.deps)).status, 503);
+  assertEquals(m.stored.length + m.sent.length, 0);
+  assertClean([...t.logs, ...m.logs]);
 });
 
 Deno.test("apple-token: Apple refuses → 502; store fails → 500; bad input / auth / method", async () => {
@@ -280,35 +295,96 @@ Deno.test("apple-token: Apple refuses → 502; store fails → 500; bad input / 
 
 // ---------- revoker ----------
 
-Deno.test("appleRevoker: non-Apple user → nothing; not configured → notice; no token → notice", async () => {
+Deno.test("appleRevoker: no row → nothing (notice only for an Apple user); not configured → row left, notice", async () => {
   const { cfg } = await config();
   const logs: string[] = [];
   const f = fakeFetch(200);
   let loads = 0;
+  const marked: string[] = [];
   const base = {
     apple: cfg,
     load: () => {
       loads++;
       return Promise.resolve(null);
     },
-    remove: () => Promise.resolve(),
-    cipher: await tokenCipher(null),
+    markRevoked: (_u: string, t: string) => {
+      marked.push(t);
+      return Promise.resolve();
+    },
+    cipher: await tokenCipher(parseTokenKey(KEY_HEX)),
     fetch: f.fn,
     log: (m: string, e?: Record<string, unknown>) => logs.push(m + " " + JSON.stringify(e ?? {})),
   };
   await appleRevoker(base)({ id: USER_ID, providers: ["google"] });
   await appleRevoker(base)({ id: USER_ID });
-  assertEquals([loads, logs.length, f.sent.length], [0, 0, 0]);
-
-  await appleRevoker({ ...base, apple: null })({ id: USER_ID, providers: ["apple"] });
-  assert(
-    logs.some((l) => l.startsWith("delete-account: Apple token not revoked, Sign in with Apple key not configured")),
-  );
-  assertEquals(loads, 0);
+  assertEquals([loads, logs.length, f.sent.length], [2, 0, 0]);
 
   await appleRevoker(base)({ id: USER_ID, providers: ["apple"] });
   assert(logs.some((l) => l.startsWith("delete-account: Apple identity without a stored token")));
-  assertEquals(f.sent.length, 0);
+
+  const row = { clientId: "com.voylark.airbourne", refreshToken: await base.cipher.seal(REFRESH) };
+  await appleRevoker({ ...base, apple: null, load: () => Promise.resolve(row) })({ id: USER_ID, providers: ["apple"] });
+  assert(
+    logs.some((l) =>
+      l.startsWith("delete-account: Apple token queued for retry, Sign in with Apple key not configured")
+    ),
+  );
+  assertEquals([f.sent.length, marked.length], [0, 0], "row left for the cascade to queue");
+  assertClean(logs);
+});
+
+Deno.test("appleRevoker: a stored token is revoked whatever the current providers (Apple unlinked)", async () => {
+  const { cfg } = await config();
+  const cipher = await tokenCipher(parseTokenKey(KEY_HEX));
+  const sealed = await cipher.seal(REFRESH);
+  for (const providers of [["google"], [], undefined]) {
+    const f = fakeFetch(200);
+    const marked: [string, string][] = [];
+    await appleRevoker({
+      apple: cfg,
+      cipher,
+      fetch: f.fn,
+      load: () => Promise.resolve({ clientId: "com.voylark.airbourne", refreshToken: sealed }),
+      markRevoked: (u, t) => {
+        marked.push([u, t]);
+        return Promise.resolve();
+      },
+      log: () => {},
+    })({ id: USER_ID, providers });
+    assertEquals(f.sent.map((x) => x.form.get("token")), [REFRESH], JSON.stringify(providers));
+    assertEquals(marked, [[USER_ID, sealed]]);
+  }
+});
+
+Deno.test("appleRevoker: APPLE_TOKEN_KEY gone → unreadable v1 token is a handled failure; a plain legacy row is revoked", async () => {
+  const { cfg } = await config();
+  const sealed = await (await tokenCipher(parseTokenKey(KEY_HEX))).seal(REFRESH);
+  const logs: string[] = [];
+  const f = fakeFetch(200);
+  const marked: string[] = [];
+  const deps = {
+    apple: cfg,
+    cipher: await tokenCipher(null),
+    fetch: f.fn,
+    load: () => Promise.resolve({ clientId: "com.voylark.airbourne", refreshToken: sealed }),
+    markRevoked: (_u: string, t: string) => {
+      marked.push(t);
+      return Promise.resolve();
+    },
+    log: (m: string, e?: Record<string, unknown>) => logs.push(m + " " + JSON.stringify(e ?? {})),
+  };
+  await appleRevoker(deps)({ id: USER_ID, providers: ["apple"] }); // resolves: no throw
+  assertEquals([f.sent.length, marked.length], [0, 0]);
+  assert(logs.some((l) => l.startsWith("delete-account: Apple token queued for retry, stored token unreadable")));
+
+  // a row stored in plain text before the key was required: revoked as it is, with or without the key
+  for (const cipher of [await tokenCipher(null), await tokenCipher(parseTokenKey(KEY_HEX))]) {
+    const g = fakeFetch(200);
+    const load = () => Promise.resolve({ clientId: "com.voylark.airbourne", refreshToken: "plain-r" });
+    await appleRevoker({ ...deps, cipher, fetch: g.fn, load })({ id: USER_ID });
+    assertEquals(g.sent.map((x) => x.form.get("token")), ["plain-r"]);
+  }
+  assertEquals(marked, ["plain-r", "plain-r"]);
   assertClean(logs);
 });
 
@@ -349,17 +425,177 @@ Deno.test("apple-token: a code of another Apple ID → 400 apple_mismatch, its t
   assertClean(t.logs);
 });
 
-Deno.test("apple-token: the account's own Apple ID, or an unknown one, is stored", async () => {
-  for (const known of [["001234.abc.0901"], [], undefined]) {
-    const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken("001234.abc.0901") });
+Deno.test("apple-token: the account's own Apple ID is stored", async () => {
+  const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken(SUB) });
+  const t = await tokenDeps({
+    fetch: f.fn,
+    getUser: () => Promise.resolve({ id: USER_ID, providers: ["apple"], appleSubjects: ["000000.old.0001", SUB] }),
+  });
+  const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+  assertEquals(res.status, 200);
+  assertEquals(t.stored.length, 1);
+  assertEquals(f.sent.length, 1);
+  assertClean(t.logs);
+});
+
+Deno.test("apple-token: fails closed when the account's Apple ID is unknown → 409, code not exchanged", async () => {
+  for (const known of [[], undefined]) {
+    const f = fakeFetch(200, { refresh_token: REFRESH, id_token: idToken(SUB) });
     const t = await tokenDeps({
       fetch: f.fn,
       getUser: () => Promise.resolve({ id: USER_ID, providers: ["apple"], appleSubjects: known }),
     });
     const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
-    assertEquals(res.status, 200, JSON.stringify(known));
-    assertEquals(t.stored.length, 1);
-    assertEquals(f.sent.length, 1);
+    assertEquals([res.status, await res.json()], [409, { error: "apple_unverified" }], JSON.stringify(known));
+    assertEquals([t.stored.length, f.sent.length], [0, 0]);
+    assert(t.logs.some((l) => l.startsWith("apple-token: refused, the account's Apple ID is not known")));
     assertClean(t.logs);
   }
+});
+
+Deno.test("apple-token: fails closed when Apple's id_token has no sub → 409, the issued token revoked, nothing stored", async () => {
+  for (const body of [{ refresh_token: REFRESH }, { refresh_token: REFRESH, id_token: "a.b.c" }]) {
+    const f = fakeFetch(200, body);
+    const t = await tokenDeps({ fetch: f.fn });
+    const res = await handleAppleToken(post({ authorization_code: CODE }), t.deps);
+    assertEquals([res.status, await res.json()], [409, { error: "apple_unverified" }]);
+    assertEquals(t.stored.length, 0);
+    assertEquals(f.sent.map((s) => s.url), [APPLE_TOKEN_URL, APPLE_REVOKE_URL]);
+    assertEquals(f.sent[1].form.get("token"), REFRESH);
+    assertClean(t.logs);
+  }
+});
+
+// ---------- retry of queued revocations ----------
+
+const NOW = new Date("2026-12-10T12:00:00Z");
+const REF = "a".repeat(64);
+
+async function retrySetup(rows: QueuedRevocation[], over: Partial<AppleRetryDeps> = {}, status = 200) {
+  const { cfg } = await config();
+  const f = fakeFetch(status);
+  const removed: number[] = [];
+  const rescheduled: [number, number, string, Date][] = [];
+  const logs: string[] = [];
+  const deps: AppleRetryDeps = {
+    apple: cfg,
+    cipher: await tokenCipher(parseTokenKey(KEY_HEX)),
+    fetch: f.fn,
+    claim: () => Promise.resolve(rows),
+    remove: (id) => {
+      removed.push(id);
+      return Promise.resolve();
+    },
+    reschedule: (...a) => {
+      rescheduled.push(a);
+      return Promise.resolve();
+    },
+    now: () => NOW,
+    log: (m, e) => logs.push(m + " " + JSON.stringify(e ?? {})),
+    ...over,
+  };
+  return { deps, sent: f.sent, removed, rescheduled, logs };
+}
+
+async function queued(id: number, attempts = 0, ageMs = 3600_000, token?: string): Promise<QueuedRevocation> {
+  return {
+    id,
+    userRef: REF,
+    clientId: "com.voylark.airbourne",
+    refreshToken: token ?? await (await tokenCipher(parseTokenKey(KEY_HEX))).seal(REFRESH),
+    attempts,
+    createdAt: new Date(NOW.getTime() - ageMs),
+  };
+}
+
+Deno.test("apple-revoke-retry: a queued token is revoked and its row deleted; plain legacy rows too", async () => {
+  const t = await retrySetup([await queued(1), await queued(2, 3, 3600_000, "plain-legacy")]);
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 2, revoked: 2, retry: 0, gave_up: 0 });
+  assertEquals(t.sent.map((s) => [s.url, s.form.get("token")]), [
+    [APPLE_REVOKE_URL, REFRESH],
+    [APPLE_REVOKE_URL, "plain-legacy"],
+  ]);
+  assertEquals(t.removed, [1, 2]);
+  assertEquals(t.rescheduled, []);
+  for (const l of t.logs) assert(!l.includes(REFRESH) && !l.includes("plain-legacy"), l);
+});
+
+Deno.test("apple-revoke-retry: a failure is rescheduled with a growing backoff; the last attempt gives up, logged", async () => {
+  assertEquals([1, 2, 3, 5, 6, 9].map((n) => revokeBackoffMs(n) / 3600_000), [1, 2, 4, 16, 24, 24]);
+  const t = await retrySetup(
+    [await queued(1, 0), await queued(2, 2), await queued(3, REVOKE_MAX_ATTEMPTS - 1)],
+    {},
+    503,
+  );
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 3, revoked: 0, retry: 2, gave_up: 1 });
+  assertEquals(t.rescheduled.map(([id, n, e, at]) => [id, n, e, at.getTime() - NOW.getTime()]), [
+    [1, 1, "revoke_503", 3600_000],
+    [2, 3, "revoke_503", 4 * 3600_000],
+  ]);
+  assertEquals(t.removed, [3]);
+  assert(
+    t.logs.some((l) =>
+      l.startsWith("apple-revoke-retry: gave up, Apple token not revoked") &&
+      l.includes(`"attempts":${REVOKE_MAX_ATTEMPTS}`) && l.includes(REF)
+    ),
+  );
+});
+
+Deno.test("apple-revoke-retry: a token older than the age limit is given up without a try", async () => {
+  const t = await retrySetup([await queued(7, 1, REVOKE_MAX_AGE_MS + 1)]);
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 1, revoked: 0, retry: 0, gave_up: 1 });
+  assertEquals([t.sent.length, t.removed], [0, [7]]);
+  assert(t.logs.some((l) => l.startsWith("apple-revoke-retry: gave up") && l.includes('"error":"too_old"')));
+});
+
+Deno.test("apple-revoke-retry: APPLE_TOKEN_KEY gone → sealed tokens wait, no attempt counted; plain rows still revoked", async () => {
+  // a row already at the last attempt is not given up either: only the age limit applies while the key is gone
+  const t = await retrySetup(
+    [
+      await queued(1),
+      await queued(2, REVOKE_MAX_ATTEMPTS - 1),
+      await queued(3, 0, 3600_000, "plain-legacy"),
+      await queued(4, 0, REVOKE_MAX_AGE_MS + 1),
+    ],
+    { cipher: await tokenCipher(null) },
+  );
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 4, revoked: 1, retry: 2, gave_up: 1 });
+  assertEquals(t.sent.map((s) => s.form.get("token")), ["plain-legacy"]);
+  assertEquals(t.rescheduled.map(([id, n, e, at]) => [id, n, e, at.getTime() - NOW.getTime()]), [
+    [1, 0, "token_key_missing", 6 * 3600_000],
+    [2, REVOKE_MAX_ATTEMPTS - 1, "token_key_missing", 6 * 3600_000],
+  ]);
+  assertEquals(t.removed, [3, 4]);
+  assertEquals(t.logs.filter((l) => l.startsWith("apple-revoke-retry: APPLE_TOKEN_KEY not set")).length, 1);
+});
+
+Deno.test("apple-revoke-retry: a key that cannot open the token (wrong or rotated) counts as a failed attempt", async () => {
+  const other = await tokenCipher(parseTokenKey("11".repeat(32)));
+  const t = await retrySetup([await queued(1), await queued(2, REVOKE_MAX_ATTEMPTS - 1)], { cipher: other });
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 2, revoked: 0, retry: 1, gave_up: 1 });
+  assertEquals(t.sent.length, 0);
+  assertEquals(t.rescheduled.map(([id, n, e]) => [id, n, e]), [[1, 1, "token_unreadable"]]);
+  assertEquals(t.removed, [2]);
+});
+
+Deno.test("apple-revoke-retry: without the Sign in with Apple key nothing is tried and no attempt is counted", async () => {
+  const t = await retrySetup([await queued(1, 2), await queued(2, 0, REVOKE_MAX_AGE_MS + 1)], { apple: null });
+  assertEquals(await retryAppleRevocations(t.deps), { claimed: 2, revoked: 0, retry: 1, gave_up: 1 });
+  assertEquals(t.sent.length, 0);
+  assertEquals(t.rescheduled.map(([id, n, e]) => [id, n, e]), [[1, 2, "not_configured"]]);
+  assertEquals(t.removed, [2], "the age limit still applies");
+  assert(t.logs.some((l) => l.startsWith("apple-revoke-retry: Sign in with Apple key not configured")));
+});
+
+Deno.test("apple-revoke-retry: a database error on one row is logged and the pass goes on; an empty queue is quiet", async () => {
+  let n = 0;
+  const t = await retrySetup([await queued(1), await queued(2)], {
+    remove: () => (n++ === 0 ? Promise.reject(new Error("db")) : Promise.resolve()),
+  });
+  const stats = await retryAppleRevocations(t.deps);
+  assertEquals([stats.claimed, stats.revoked], [2, 1]);
+  assert(t.logs.some((l) => l.startsWith("apple-revoke-retry: queue update failed")));
+  const e = await retrySetup([]);
+  assertEquals(await retryAppleRevocations(e.deps), { claimed: 0, revoked: 0, retry: 0, gave_up: 0 });
+  assertEquals(e.logs, []);
 });

@@ -100,3 +100,6 @@ verify_jwt = true # A.6: redeems a merge ticket the guest minted with its own se
 
 [functions.apple-token]
 verify_jwt = true # A.7.3: stores the caller's Sign in with Apple refresh token (for revocation on deletion); skips cleanly without APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY
+
+[functions.apple-revoke-retry]
+verify_jwt = false # protected by x-cron-secret (hourly pg_cron, migration 49): retries Apple token revocations delete-account could not finish
