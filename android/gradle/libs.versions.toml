@@ -46,6 +46,7 @@ roborazzi = "1.79.0"
 mockito = "5.24.0"
 
 [libraries]
+androidx-browser = { module = "androidx.browser:browser", version = "1.9.0" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

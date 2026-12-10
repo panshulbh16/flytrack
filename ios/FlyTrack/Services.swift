@@ -42,7 +42,7 @@ final class DeviceSettings: SettingsStore, DefaultAlertPreferences {
 /// Gmail import settings. On this phone only; `clearGmail()` removes them on disconnect or Airbourne sign-out.
 extension DeviceSettings: GmailSettingsStoring {
     private static let gmailKeys = [
-        "gmail_account_email", "gmail_auto_check", "gmail_last_check", "gmail_needs_reconnect", "gmail_last_app_open_check",
+        "gmail_account_email", "gmail_auto_check", "gmail_last_check", "gmail_last_check_v2", "gmail_needs_reconnect", "gmail_last_app_open_check",
     ]
 
     func gmailAccountEmail() async -> String? { defaults.string(forKey: "gmail_account_email") }
@@ -50,8 +50,8 @@ extension DeviceSettings: GmailSettingsStoring {
     /// On by default once Gmail is connected.
     func gmailAutoCheck() async -> Bool { defaults.object(forKey: "gmail_auto_check") as? Bool ?? true }
     func setGmailAutoCheck(_ enabled: Bool) async { defaults.set(enabled, forKey: "gmail_auto_check") }
-    func gmailLastCheck() async -> Int64? { (defaults.object(forKey: "gmail_last_check") as? NSNumber)?.int64Value }
-    func setGmailLastCheck(_ value: Int64?) async { defaults.set(value, forKey: "gmail_last_check") }
+    func gmailLastCheck() async -> Int64? { (defaults.object(forKey: "gmail_last_check_v2") as? NSNumber)?.int64Value }
+    func setGmailLastCheck(_ value: Int64?) async { defaults.set(value, forKey: "gmail_last_check_v2") }
     func gmailNeedsReconnect() async -> Bool { defaults.bool(forKey: "gmail_needs_reconnect") }
     func setGmailNeedsReconnect(_ value: Bool) async { defaults.set(value, forKey: "gmail_needs_reconnect") }
     func gmailLastAppOpenCheck() async -> Int64? {
@@ -186,7 +186,9 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushBridge()
     var onData: (([String: String]) -> Void)?
     var onFlight: ((String) -> Void)?
+    var onPickup: ((FamilyPickupKey) -> Void)?
     /// A check-in reminder tap: the airline's page, and the flight when known (P1 contract section 3).
+    var onCab: (@MainActor @Sendable (String) async -> Void)?
     var onCheckin: ((URL, String?) -> Void)?
     var onToken: ((String) -> Void)?
     /// Suggestion id, and true for Not now (dismiss) or false for Track and a tap on the body.
@@ -204,8 +206,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         let eventId = content.userInfo[PushContract.keyEventId] as? String
         let receivedAt = notification.date
         finishNotificationOnMain({ [self] in
-            if isGmail { return [] }
-            onDelivered?([(eventId: eventId, receivedAt: receivedAt)])
+            if !isGmail { onDelivered?([(eventId: eventId, receivedAt: receivedAt)]) }
             return isPassive ? [.list] : [.banner, .list, .sound]
         }, completion: completionHandler)
     }
@@ -216,12 +217,28 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     ) {
         let request = response.notification.request
         let category = request.content.categoryIdentifier
+        let identifier = request.identifier
+        let isRemote = request.trigger is UNPushNotificationTrigger
         let action = response.actionIdentifier
         let deliveredAt = response.notification.date
         let data = request.content.userInfo.reduce(into: [String: String]()) { result, item in
             if let key = item.key as? String, let value = item.value as? String { result[key] = value }
         }
+        // UIKit may snapshot the scene immediately when it receives this completion.
         finishNotificationOnMain({ [self] in
+            if category == FamilyPickupReminders.category {
+                guard !isRemote, action == UNNotificationDefaultActionIdentifier,
+                      let owner = data["owner"], let friend = data["friend"], let flight = data["flight"] else { return }
+                let key = FamilyPickupKey(owner: owner, friend: friend, flight: flight)
+                if identifier == key.identifier { onPickup?(key) }
+                return
+            }
+            if category == AirportCab.category {
+                guard !isRemote, let id = data["flight"], identifier == AirportCab.prefix + id else { return }
+                if action == AirportCab.action { Task { @MainActor in await self.onCab?(id) } }
+                else if action == UNNotificationDefaultActionIdentifier { onFlight?(id) }
+                return
+            }
             if category == GmailNotice.category {
                 guard let id = data[GmailNotice.keySuggestionId], GmailNotice.isValidSuggestionId(id) else { return }
                 onGmailSuggestion?(id, action == GmailNotice.actionNotNow)
@@ -388,12 +405,12 @@ enum GoogleConfig {
 
 enum GoogleLinker {
     @MainActor
-    static func token() async -> Result<(idToken: String, accessToken: String?), GoogleFailure> {
+    static func token(nonce: String? = nil) async -> Result<(idToken: String, accessToken: String?), GoogleFailure> {
         guard GoogleConfig.configure() else { return .failure(.notConfigured) }
         #if canImport(GoogleSignIn)
         guard let presenter = topController() else { return .failure(.failed) }
         return await withCheckedContinuation { continuation in
-            GIDSignIn.sharedInstance.signIn(withPresenting: presenter) { result, error in
+            GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: nil, additionalScopes: nil, nonce: nonce, claims: nil) { result, error in
                 if let error, (error as NSError).code == GIDSignInError.Code.canceled.rawValue {
                     continuation.resume(returning: .failure(.cancelled))
                     return

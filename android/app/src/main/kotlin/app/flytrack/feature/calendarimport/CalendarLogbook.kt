@@ -299,7 +299,7 @@ class SupabaseLogbookRepository @Inject constructor(
     private enum class Problem { OFFLINE, NOT_CONFIGURED, FAILED }
 
     private suspend fun signIn(): Problem? = when (auth.ensureSignedIn()) {
-        AuthResult.Success, AuthResult.GoogleAccountInUse -> null
+        AuthResult.Success, AuthResult.IdentityInUse -> null
         AuthResult.NotConfigured -> Problem.NOT_CONFIGURED
         AuthResult.Offline -> Problem.OFFLINE
         is AuthResult.Failed -> Problem.FAILED

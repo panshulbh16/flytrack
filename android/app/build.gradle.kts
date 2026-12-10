@@ -1,5 +1,16 @@
 import java.util.Properties
 
+// Release signing and version (docs/ACCOUNTS_RELEASE_SPEC.md C.2). Names only; values never go in git.
+// android/local.properties (gitignored) or environment variables (CI: .github/workflows/android-play-internal.yml),
+// local.properties first:
+//   ANDROID_KEYSTORE_PATH=/absolute/path/to/upload.jks   (without it :app:bundleRelease builds UNSIGNED)
+//   ANDROID_KEYSTORE_PASSWORD=...
+//   ANDROID_KEY_ALIAS=upload
+//   ANDROID_KEY_PASSWORD=...
+//   ANDROID_VERSION_CODE=42         (CI: the run number + 1; phone codes stay below 100001, see :wear)
+//   ANDROID_VERSION_NAME=0.1.0
+// plus the existing SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID, REVENUECAT_ANDROID_KEY.
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -22,6 +33,8 @@ val localProps = Properties().apply {
 fun secret(name: String): String = (localProps.getProperty(name) ?: System.getenv(name) ?: "").trim()
 fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+val releaseStore = secret("ANDROID_KEYSTORE_PATH")
+
 android {
     namespace = "app.flytrack"
     compileSdk {
@@ -32,8 +45,8 @@ android {
         applicationId = "com.voylark.airbourne"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = secret("ANDROID_VERSION_CODE").toIntOrNull() ?: 1
+        versionName = secret("ANDROID_VERSION_NAME").ifEmpty { "0.1.0" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "SUPABASE_URL", quoted(secret("SUPABASE_URL")))
@@ -43,6 +56,18 @@ android {
         buildConfigField("String", "SHARE_BASE_URL", quoted(secret("SHARE_BASE_URL").ifEmpty { "https://airbourne.voylark.com/f/" }))
         // RevenueCat public Android SDK key ("goog_..."). Blank disables billing: the paywall says "Pro coming soon".
         buildConfigField("String", "REVENUECAT_ANDROID_KEY", quoted(secret("REVENUECAT_ANDROID_KEY")))
+    }
+
+    // Upload-key signing only when the keystore is set. Otherwise release stays unsigned and debug uses the debug key.
+    signingConfigs {
+        if (releaseStore.isNotEmpty()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = secret("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = secret("ANDROID_KEY_ALIAS")
+                keyPassword = secret("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -55,6 +80,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseStore.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }
 
@@ -88,6 +114,7 @@ ksp {
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

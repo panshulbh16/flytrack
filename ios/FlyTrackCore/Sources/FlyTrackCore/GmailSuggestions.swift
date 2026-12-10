@@ -84,7 +84,7 @@ public enum GmailSuggestions {
 }
 
 extension GmailSuggestion {
-    /// Older imports sometimes stored the journey duration as the flight number.
+    /// Older imports could save the flight duration as a designator.
     var containsTicketDurationInsteadOfFlight: Bool {
         flight.range(of: ticketDurationPattern, options: .regularExpression) == flight.startIndex..<flight.endIndex
     }

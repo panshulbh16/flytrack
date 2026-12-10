@@ -76,7 +76,7 @@ fun AcceptFriendInviteScreen(
                     title = stringResource(R.string.friends_accept_done_title, friendName(accepted.displayName)),
                     message = stringResource(R.string.friends_accept_done_message),
                     icon = painterResource(R.drawable.ic_person),
-                    actionLabel = stringResource(R.string.action_done),
+                    actionLabel = stringResource(R.string.friends_view_flights),
                     onAction = onDone,
                 )
             }

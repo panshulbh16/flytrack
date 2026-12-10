@@ -22,6 +22,7 @@ import com.revenuecat.purchases.awaitLogIn
 import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
 import com.revenuecat.purchases.awaitRestore
+import com.revenuecat.purchases.awaitSyncPurchases
 import com.revenuecat.purchases.interfaces.UpdatedCustomerInfoListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -108,7 +109,7 @@ class RevenueCatBilling @Inject constructor(
             AuthResult.Success -> Unit
             AuthResult.Offline -> return PurchaseOutcome.Offline
             AuthResult.NotConfigured -> return PurchaseOutcome.NotAvailable
-            AuthResult.GoogleAccountInUse, is AuthResult.Failed -> return PurchaseOutcome.Failed("sign-in: $signedIn")
+            AuthResult.IdentityInUse, is AuthResult.Failed -> return PurchaseOutcome.Failed("sign-in: $signedIn")
         }
         val userId = auth.currentUserId ?: return PurchaseOutcome.Failed("no user")
         if (!ensureLoggedIn(userId)) return PurchaseOutcome.Failed("RevenueCat logIn failed")
@@ -132,7 +133,7 @@ class RevenueCatBilling @Inject constructor(
             AuthResult.Success -> Unit
             AuthResult.Offline -> return RestoreOutcome.Offline
             AuthResult.NotConfigured -> return RestoreOutcome.NotAvailable
-            AuthResult.GoogleAccountInUse, is AuthResult.Failed -> return RestoreOutcome.Failed("sign-in: $signedIn")
+            AuthResult.IdentityInUse, is AuthResult.Failed -> return RestoreOutcome.Failed("sign-in: $signedIn")
         }
         val userId = auth.currentUserId ?: return RestoreOutcome.Failed("no user")
         if (!ensureLoggedIn(userId)) return RestoreOutcome.Failed("RevenueCat logIn failed")
@@ -144,6 +145,18 @@ class RevenueCatBilling @Inject constructor(
             RestoreOutcome.Restored(hasPro)
         } catch (e: PurchasesException) {
             if (e.code.isNetwork()) RestoreOutcome.Offline else RestoreOutcome.Failed(e.message)
+        }
+    }
+
+    override suspend fun syncPurchases() {
+        if (!isReady()) return
+        val userId = auth.currentUserId ?: return
+        // Only for the signed-in Supabase user: a sync under a stale id would hand the purchases to the wrong user.
+        if (!ensureLoggedIn(userId)) return
+        try {
+            publish(Purchases.sharedInstance.awaitSyncPurchases(), userId)
+        } catch (e: PurchasesException) {
+            Log.w(TAG, "RevenueCat syncPurchases failed: ${e.code}")
         }
     }
 

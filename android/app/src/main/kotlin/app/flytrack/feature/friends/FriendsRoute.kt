@@ -106,7 +106,7 @@ private fun InviteShareEffect(request: InviteShareRequest?, onHandled: (InviteSh
         if (target == null) {
             copyText(context, copyLabel, code, R.string.friends_code_copied)
         } else {
-            val text = inviteMessage(english, code)
+            val text = inviteMessage(english, request.code)
             if (!shareFlightText(context, text, subject, chooserTitle, target)) {
                 Toast.makeText(context, R.string.share_message_no_app, Toast.LENGTH_LONG).show()
             }
@@ -327,9 +327,6 @@ private fun sinceText(since: Instant): String = FlightTimeFormat.fullDate(Flight
 /** The friend's name, or "Your friend" when they set none. */
 @Composable
 fun friendName(displayName: String?): String = displayName ?: stringResource(R.string.friends_name_fallback)
-
-/** The invite text. The template takes `%1$s` = the code ("ABCD-EFGH"). */
-fun inviteMessage(template: String, code: String): String = String.format(java.util.Locale.ROOT, template, code).trim()
 
 @Preview(showBackground = true, heightDp = 900)
 @Composable

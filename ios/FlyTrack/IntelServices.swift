@@ -77,6 +77,13 @@ final class WidgetPublisher {
     private let defaults = UserDefaults(suiteName: WidgetContract.appGroup)
     private var lastFlights: [WidgetFlight]?
 
+    func refreshBrandingIfNeeded() {
+        let key = "widget.airbourneBrandingRefreshed"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetContract.kind)
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
     func publish(flights: [Flight], now: Date) {
         guard let defaults else { return }
         let snapshot = widgetSnapshot(flights: flights, now: now)

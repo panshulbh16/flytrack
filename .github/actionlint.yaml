@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # The macOS runner the iOS jobs use.
+  labels:
+    - xcode-27

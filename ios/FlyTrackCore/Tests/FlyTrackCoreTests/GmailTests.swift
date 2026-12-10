@@ -151,6 +151,19 @@ final class GmailMessageTextTests: XCTestCase {
         XCTAssertEqual(ticket.pnr, "Q7K2LM")
     }
 
+    func testDurationDoesNotStealTheFlightRoute() {
+        let text = "6E - 331 | Economy\nSat, 12 Dec 2026\n2h 50m\nBLR → BEK"
+        let flights = parseTicketText(text, today: today).flights
+        XCTAssertEqual(flights.map(\.flight.display), ["6E 331"])
+        XCTAssertEqual(flights.first?.fromIata, "BLR")
+        XCTAssertEqual(flights.first?.toIata, "BEK")
+    }
+
+    func testTicketChosenWhenInvoiceIsFirst() throws {
+        let json = #"{"id":"booking","payload":{"mimeType":"multipart/mixed","parts":[{"mimeType":"application/pdf","filename":"BOOK_INVOICE","body":{"attachmentId":"invoice","size":800000}},{"mimeType":"application/pdf","filename":"E_TICKET","body":{"attachmentId":"ticket","size":1274421}}]}}"#
+        XCTAssertEqual(try decodeMessage(json).content().pdfAttachmentId, "ticket")
+    }
+
     func testPDFOnlyByFilename() throws {
         let content = try decodeMessage(pdfOnly()).content()
         XCTAssertEqual(content.text, "Please find your e-ticket attached.")
@@ -303,6 +316,14 @@ final class GmailSuggestionsTests: XCTestCase {
             GmailSuggestions.visible([later, past, dismissed, trackedElsewhere, added, todays], today: today, tracked: tracked),
             [todays, later]
         )
+    }
+
+    func testStoredDurationIsHiddenWithoutHidingRealFlightNumbers() {
+        let duration = suggestion("2H 50M", "2026-12-12")
+        let legitimate = suggestion("2H 501", "2026-12-12")
+        let trackedFlight = suggestion("6E 331", "2026-12-12")
+        let tracked = Set([TrackedKey(flightCompact: "6E331", date: trackedFlight.date)])
+        XCTAssertEqual(GmailSuggestions.visible([duration, legitimate, trackedFlight], today: today, tracked: tracked), [legitimate])
     }
 
     func testCleanupDeletesPastAndMarksTrackedPendingAdded() {

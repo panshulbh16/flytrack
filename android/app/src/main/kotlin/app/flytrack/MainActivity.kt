@@ -155,6 +155,7 @@ class MainActivity : ComponentActivity() {
         return IncomingIntent(
             action = action,
             mimeType = type,
+            data = dataString,
             flightId = getStringExtra(PushContract.KEY_FLIGHT_ID),
             text = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
             streamUris = streams.map(Uri::toString),
@@ -174,6 +175,10 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
             when (destination) {
                 is ShellDestination.Flight -> navigator.openFlight(destination.flightId)
                 ShellDestination.ImportTicket -> navigator.openImportTicket()
+                is ShellDestination.FamilyFlightInvite -> {
+                    navigator.openFriendsTab()
+                    navigator.openAcceptFriendInvite(destination.code)
+                }
                 is ShellDestination.AddFromGmail -> navigator.openAddFlightFromGmail(destination.suggestion)
             }
         }

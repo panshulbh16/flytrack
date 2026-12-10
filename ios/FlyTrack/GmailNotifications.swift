@@ -6,11 +6,15 @@ import UserNotifications
 /// Local notifications for new Gmail finds. Each notification's id is its suggestion id, so cancelling needs no lookup.
 enum GmailNotifications {
     /// Track opens the app; Not now runs in the background. Registered at launch, before any of these can be tapped.
-    static func registerCategory() {
+    @MainActor static func registerCategory() {
         let track = UNNotificationAction(identifier: GmailNotice.actionTrack, title: String(localized: "Track"), options: [.foreground])
         let notNow = UNNotificationAction(identifier: GmailNotice.actionNotNow, title: String(localized: "Not now"), options: [])
         let category = UNNotificationCategory(identifier: GmailNotice.category, actions: [track, notNow], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category])
+        UNUserNotificationCenter.current().setNotificationCategories([category, UNNotificationCategory(
+            identifier: AirportCab.category,
+            actions: [UNNotificationAction(identifier: AirportCab.action, title: "Open Uber", options: [.foreground, .authenticationRequired])],
+            intentIdentifiers: []
+        )])
     }
 
     /// One notification per new suggestion. Without notification permission `add` fails and only the card shows.

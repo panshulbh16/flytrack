@@ -88,7 +88,7 @@ struct FriendCompareScreen: View {
     }
 
     private func name(_ value: String?) -> String {
-        value ?? String(localized: "Your friend")
+        value ?? String(localized: "Your connection")
     }
 
     @ViewBuilder
@@ -102,7 +102,7 @@ struct FriendCompareScreen: View {
                     title: String(localized: "Can't compare Air Time"),
                     message: problemText(problem, friend: name(state.displayName)),
                     systemImage: "lock",
-                    actionTitle: String(localized: "Back to friends"),
+                    actionTitle: String(localized: "Back to family flights"),
                     action: { dismiss() }
                 )
             } else {
@@ -262,7 +262,7 @@ struct SharingSettingsSection: View {
             if let store {
                 Toggle(isOn: Binding(get: { store.state.flags.sharePassportWithFriends }, set: { on in Task { await store.model.setSharePassport(on) } })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Friends can compare Air Time with me"))
+                        Text(String(localized: "Let my connections compare Air Time"))
                         Text(String(localized: "Your totals only: flights, distance, airports, countries and top airlines."))
                             .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
                     }
@@ -273,7 +273,7 @@ struct SharingSettingsSection: View {
                     Text(flagsProblemText(problem)).foregroundStyle(FlyColor.cancelled)
                 }
             }
-            Button(String(localized: "Family sharing"), systemImage: "person.3") { shell.path.append(Route.family(nil)) }
+            Button(String(localized: "Pro family plan"), systemImage: "person.3") { shell.path.append(Route.family(nil)) }
                 .hitTarget()
         }
         .task {
@@ -312,7 +312,7 @@ struct FamilyScreen: View {
             .scrollContentBackground(.hidden)
             .refreshable { await store?.model.load() }
         }
-        .navigationTitle(String(localized: "Family sharing"))
+        .navigationTitle(String(localized: "Pro family plan"))
         .task {
             if store == nil {
                 let pro = shell.pro
@@ -482,7 +482,7 @@ struct FamilyScreen: View {
     }
 
     private func familyInviteMessage(_ code: String) -> String {
-        String(localized: "Join my Airbourne family to get Pro: open \(familyInviteLink(code: code)) or enter the code \(formatInviteCode(code)) in Settings → Family sharing.")
+        String(localized: "Join my Airbourne family to get Pro: open \(familyInviteLink(code: code)) or enter the code \(formatInviteCode(code)) in Settings → Pro family plan.")
     }
 
     private func familyProblemText(_ problem: FamilyProblem) -> String {
