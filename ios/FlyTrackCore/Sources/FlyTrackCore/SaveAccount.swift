@@ -330,6 +330,23 @@ public final class SaveAccountModel {
         publish()
     }
 
+    /// The login screen with no guest session underneath (a fresh install, or after sign-out: the app no longer
+    /// starts anonymous users): signs in as the identity's owner. Nothing local belongs to anyone, so nothing is
+    /// merged; an Apple sign-in's authorization code is still stored for revocation on deletion. The caller has
+    /// refreshed the stored session first, so an expired guest never gets here. `.failed(nil)` while another flow
+    /// is running.
+    @discardableResult
+    public func signInWithoutGuest(_ credential: ProviderCredential) async -> AuthResult {
+        guard state.phase == .idle else { return .failed(nil) }
+        state.message = nil
+        state.phase = .switching
+        publish()
+        let result = await auth.signIn(credential)
+        if result == .success { await storeAppleCode(credential) }
+        finish(nil)
+        return result
+    }
+
     /// The provider handed back a credential: link it to this guest, or switch to its account and offer the merge.
     public func credential(_ credential: ProviderCredential) async {
         guard case .authorizing(let provider) = state.phase, provider == credential.provider else { return }
@@ -349,6 +366,76 @@ public final class SaveAccountModel {
         case .failed:
             finish(.failed)
         }
+    }
+
+    /// Sign-in to an EXISTING account through a step the caller runs itself (phone: verifying the SMS code), with the
+    /// same merge as `credential(_:)` after `.identityInUse`: while this phone is still the guest the merge ticket is
+    /// minted, then `signIn` runs (it switches users and wipes the local user data), then the guest's flights are
+    /// offered (or merged silently when it had none).
+    ///
+    /// Without a guest to merge (no session, a non-anonymous session, or `begin_guest_merge` answering `notGuest`)
+    /// `signIn` simply runs. When the ticket cannot be minted (offline, server trouble) `signIn` does NOT run, exactly
+    /// like the Apple / Google switch: the user stays the guest, nothing is lost, `state.message` says why and the
+    /// answer is false. False with no message: another flow is running (the phase is not idle).
+    ///
+    /// An error thrown by `signIn` (wrong code, cancelled, offline) is rethrown after the minted ticket was dropped and
+    /// the phase went back to idle with no message of its own, so the caller shows the step's own error.
+    ///
+    /// A guest whose access token has expired reads as signed out, so the session is refreshed first (as
+    /// `AccountLogin.submit` does before the Apple / Google flow): otherwise `signIn` would wipe the guest with no
+    /// ticket. When that refresh is offline `signIn` does not run either (`.offline`, false).
+    @discardableResult
+    public func switchToExistingAccount(signIn: @MainActor () async throws -> Void) async throws -> Bool {
+        guard state.phase == .idle else { return false }
+        state.message = nil
+        // Busy from here: a second flow cannot start while the session is read.
+        state.phase = .preparingSwitch
+        publish()
+        var session = await auth.session()
+        switch session {
+        case .signedOut, .loading:
+            let refreshed = await auth.ensureSignedIn()
+            session = await auth.session()
+            if refreshed == .offline, session == .signedOut || session == .loading {
+                // A stored session that could not be refreshed may still be the guest: never sign in over it.
+                finish(.offline)
+                return false
+            }
+        case .notConfigured, .signedIn:
+            break
+        }
+        guard case .signedIn(_, true, _) = session else {
+            try await plainSignIn(signIn)
+            return true
+        }
+        // Minted while this phone is still the guest: the guest's own session is the ownership proof.
+        let pending: PendingMerge
+        switch await merges.beginGuestMerge() {
+        case .ticket(let minted):
+            pending = minted
+        case .notGuest:
+            try await plainSignIn(signIn)
+            return true
+        case .offline:
+            finish(.offline)
+            return false
+        case .failed:
+            finish(.failed)
+            return false
+        }
+        store.save(pending)
+        state.pendingMerge = pending
+        state.phase = .switching
+        publish()
+        do {
+            try await signIn()
+        } catch {
+            dropMintedTicket()
+            finish(nil)
+            throw error
+        }
+        await switched(to: pending, credential: nil)
+        return true
     }
 
     /// "Bring them over".
@@ -426,9 +513,7 @@ public final class SaveAccountModel {
         publish()
         let result = await auth.signIn(credential)
         guard result == .success else {
-            // Still the guest. The minted ticket is harmless (it expires) but must not suggest a merge later.
-            store.clear()
-            state.pendingMerge = nil
+            dropMintedTicket()
             switch result {
             case .offline: finish(.offline)
             case .notConfigured: finish(.notConfigured)
@@ -436,15 +521,41 @@ public final class SaveAccountModel {
             }
             return
         }
+        await switched(to: pending, credential: credential)
+    }
+
+    /// Signed in to the saved account: refresh, then offer the guest's flights or merge them silently. `credential`:
+    /// the Apple or Google sign-in whose code is stored for revocation (nil for a phone sign-in).
+    private func switched(to pending: PendingMerge, credential: ProviderCredential?) async {
         await afterSwitch?()
         if pending.hasData {
             state.phase = .offerMerge(pending)
             publish()
-            await storeAppleCode(credential)
+            if let credential { await storeAppleCode(credential) }
         } else {
-            await storeAppleCode(credential)
+            if let credential { await storeAppleCode(credential) }
             await merge(pending, silent: true)
         }
+    }
+
+    /// The sign-in failed: still the guest. The minted ticket is harmless (it expires) but must not suggest a merge
+    /// later.
+    private func dropMintedTicket() {
+        store.clear()
+        state.pendingMerge = nil
+    }
+
+    /// `switchToExistingAccount` without a guest to merge: only the caller's sign-in step runs.
+    private func plainSignIn(_ signIn: @MainActor () async throws -> Void) async throws {
+        state.phase = .switching
+        publish()
+        do {
+            try await signIn()
+        } catch {
+            finish(nil)
+            throw error
+        }
+        finish(nil)
     }
 
     private func merge(_ pending: PendingMerge, silent: Bool) async {

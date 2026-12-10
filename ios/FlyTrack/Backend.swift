@@ -52,7 +52,10 @@ final class LiveAuthRepository: AuthRepository {
         } catch is URLError {
             return .offline
         } catch {
-            return .failed(error.localizedDescription)
+            // supabase-swift clears a dead session (revoked, refresh token used up). A refresh that failed for any
+            // other reason (5xx, 429) keeps the stored session, which may still be the guest: report it as offline so
+            // the sign-in callers refuse to sign in over it (that would wipe the guest's flights with no merge).
+            return client.auth.currentSession == nil ? .failed(error.localizedDescription) : .offline
         }
     }
 

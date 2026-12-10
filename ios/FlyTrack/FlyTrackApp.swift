@@ -1012,19 +1012,28 @@ private struct AccountLogin: View {
     /// docs/ACCOUNTS_RELEASE_SPEC.md A.3.3 through the shared save flow: a guest links the identity (same user, nothing
     /// moves). When the identity already has an account, the flow mints a merge ticket as the guest, switches to that
     /// account and then merges the guest's flights (silently when it had none, else the offer sheet opens over the
-    /// tabs). After a sign-out there is no session at all: a fresh, empty guest is started first so the same flow runs
-    /// (and Apple's authorization code is still stored for revocation on deletion).
+    /// tabs). A fresh install or a signed-out phone has no session at all (the app no longer starts anonymous users):
+    /// then it simply signs in, and Apple's authorization code is still stored for revocation on deletion.
     private func submit(_ credential: ProviderCredential) async {
         busy = true
         defer { busy = false }
-        if case .signedIn(_, true, _) = await shell.auth.session() {} else {
-            let started = await shell.auth.ensureSignedIn()
-            guard case .signedIn(_, true, _) = await shell.auth.session() else {
-                notice = loginFailure(started)
+        let flow = shell.saveAccount
+        var session = await shell.auth.session()
+        if session == .signedOut || session == .loading {
+            // An older install's guest whose access token expired reads as signed out: refresh the stored session
+            // first, or the plain sign-in below would wipe that guest's flights with no merge.
+            let refreshed = await shell.auth.ensureSignedIn()
+            session = await shell.auth.session()
+            if refreshed == .offline, session == .signedOut || session == .loading {
+                notice = loginFailure(.offline)
                 return
             }
         }
-        let flow = shell.saveAccount
+        guard case .signedIn(_, true, _) = session else {
+            let result = await flow.model.signInWithoutGuest(credential)
+            if result == .success { await shell.bootstrap() } else { notice = loginFailure(result) }
+            return
+        }
         guard flow.model.begin(credential.provider) else { return }
         await flow.model.credential(credential)
         if let message = flow.state.message, !isSuccessMessage(message) {
@@ -1182,7 +1191,7 @@ private struct PhoneLogin: View {
             Button("Use existing account") { Task { await send(existing: true) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("After verification, this account’s flights will replace the guest flights on this phone.")
+            Text("After verification, you’ll be signed in to that account and can bring this phone’s flights along.")
         }
     }
 
@@ -1211,7 +1220,26 @@ private struct PhoneLogin: View {
         notice = nil
         defer { working = false }
         do {
-            try await shell.auth.verifyPhoneCode(code, for: challenge)
+            if challenge.guestID == nil {
+                // Signing in to an existing account (docs/ACCOUNTS_RELEASE_SPEC.md A.3.3, as Apple and Google do): the
+                // save flow mints the merge ticket as the guest right before the code is verified, the verification
+                // switches users (the local cache is wiped), then the guest's flights are merged silently or offered
+                // in the sheet over the tabs. Without a guest session the code is simply verified.
+                let flow = shell.saveAccount
+                let signedIn = try await flow.model.switchToExistingAccount {
+                    try await shell.auth.verifyPhoneCode(code, for: challenge)
+                }
+                guard signedIn else {
+                    // The ticket could not be minted (offline, server trouble): still the guest, nothing lost.
+                    notice = flow.state.message.map(saveAccountText)
+                        ?? LiveAuthRepository.PhoneError.verificationFailed.localizedDescription
+                    flow.clearMessage()
+                    return
+                }
+            } else {
+                // Linking the number to this guest: same user, nothing to merge.
+                try await shell.auth.verifyPhoneCode(code, for: challenge)
+            }
             focus = nil
             await shell.bootstrap()
         } catch {
