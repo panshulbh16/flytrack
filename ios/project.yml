@@ -98,6 +98,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID)
+        # iPhone only. XcodeGen's iOS target preset sets "1,2", which beats the project-level "1" above;
+        # a universal app must support all four orientations for iPad multitasking (upload error 90474).
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -146,6 +149,9 @@ targets:
           - whatsapp
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # Portrait only (what iOS assumes when the key is absent); App Store Connect requires the key.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
     entitlements:
       path: FlyTrack/FlyTrack.entitlements
       properties:
@@ -263,6 +269,8 @@ targets:
         excludes:
           - Info.plist
           - FlyTrackWatch.entitlements
+      # The watch app shares the phone's icon; App Store Connect rejects a watch app without one.
+      - path: FlyTrack/Assets.xcassets
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
@@ -278,6 +286,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatch/FlyTrackWatch.entitlements
         SKIP_INSTALL: YES
     info:
