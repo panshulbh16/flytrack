@@ -471,6 +471,38 @@ class ScreenPreviewTest {
         }
     }
 
+    // ---- Store: Google Play phone screenshots, 1233 x 2193 (9:16), in docs/screenshots/store/android ----
+
+    @Test
+    @Config(qualifiers = STORE)
+    fun storeFlights() = shoot("01-flights", folder = STORE_DIR) { FlightsList(PreviewFlights.listState()) }
+
+    @Test
+    @Config(qualifiers = STORE)
+    fun storeFlightDetail() = shoot("02-flight-detail", pro = PRO, owner = detailViewModels(pro = true), folder = STORE_DIR) {
+        Detail(PreviewFlights.detailPro(), checkin())
+    }
+
+    @Test
+    @Config(qualifiers = STORE)
+    fun storeFamilyFlights() = shoot("03-family-flights", folder = STORE_DIR) {
+        WithBottomBar(AppTab.FRIENDS) {
+            FriendsTabScreen(
+                state = FriendsFlightsUiState(friendFlightCards(friendFlights, NOW)),
+                onOpenFlight = {}, onAddFriend = {}, onEnterCode = {}, onRefresh = {},
+                profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = STORE)
+    fun storeAirTime() = shoot("04-air-time", pro = PRO, folder = STORE_DIR) { AirTimeTab(AppTab.AIR_TIME) }
+
+    @Test
+    @Config(qualifiers = STORE)
+    fun storeFlightsDark() = shoot("05-flights-dark", dark = true, folder = STORE_DIR) { FlightsList(PreviewFlights.listState()) }
+
     // ---- helpers --------------------------------------------------------------------------------------
 
     private fun shoot(
@@ -478,6 +510,7 @@ class ScreenPreviewTest {
         dark: Boolean = false,
         pro: ProState = ProState.Free,
         owner: FakeViewModels = FakeViewModels(emptyMap()),
+        folder: String = "preview",
         content: @Composable () -> Unit,
     ) {
         System.setProperty("roborazzi.test.record", "true")
@@ -493,13 +526,13 @@ class ScreenPreviewTest {
             }
         }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage(File(outputDir(), "$name.png"))
+        compose.onRoot().captureRoboImage(File(outputDir(folder), "$name.png"))
     }
 
-    private fun outputDir(): File {
+    private fun outputDir(folder: String = "preview"): File {
         var dir: File? = File(System.getProperty("user.dir")!!).absoluteFile
         while (dir != null && !File(dir, "docs").isDirectory) dir = dir.parentFile
-        return File(dir ?: error("docs/ not found"), "docs/screenshots/preview").apply { mkdirs() }
+        return File(dir ?: error("docs/ not found"), "docs/screenshots/$folder").apply { mkdirs() }
     }
 
     @Composable
@@ -727,6 +760,9 @@ class FakeViewModels(private val makers: Map<Class<out ViewModel>, () -> ViewMod
 
 private const val PHONE_W = "w411dp"
 private const val PHONE = "w411dp-h891dp-xxhdpi"
+// ponytail: Play wants the long side at most twice the short side, so 9:16 rather than the 891dp preview phone.
+private const val STORE = "w411dp-h731dp-xxhdpi"
+private const val STORE_DIR = "store/android"
 private val NOW = Instant.parse("2026-11-25T12:10:00Z")
 
 private val del = Airport("DEL", "Indira Gandhi International Airport", "New Delhi", "Asia/Kolkata", 28.5665, 77.1031)

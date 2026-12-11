@@ -125,8 +125,10 @@ latest + 1. The version comes from `ios/Config/Shared.xcconfig`.
    distribution. Install **TestFlight** on the iPhone and accept the invite.
 3. For friends (Sprint 2): **External Testing → +** → group `Friends` → add the build → fill **Test
    Information**: beta app description (two lines on what to test), feedback email (`hello@flightnudge.com`),
-   privacy policy URL, and "Sign-in required: **No**" (the app starts as a guest) → **Submit for Review**
-   (Beta App Review, usually about a day). Then add testers by email or turn on a public link.
+   privacy policy URL, and "Sign-in required: **No**" with the review notes of a8 in the notes box (the iOS
+   app no longer starts a guest: a fresh install opens the sign-in screen, but Sign in with Apple lets the
+   reviewer use their own Apple ID, so no demo account is needed) → **Submit for Review** (Beta App Review,
+   usually about a day). Then add testers by email or turn on a public link.
 
 ### a7. App Privacy answers (App Store Connect → your app → App Privacy → Get Started)
 
@@ -142,6 +144,17 @@ Matches `ios/FlyTrack/PrivacyInfo.xcprivacy`.
    - Purchases → **Purchase History** (Pro, through RevenueCat)
 3. Do **not** tick Location: the location is rounded, used for one nearby-airport request and never stored.
 4. Publish. Tracking: none, so no App Tracking Transparency prompt.
+
+### a8. App Review information (App Store Connect → your app → the version → App Review Information)
+
+A fresh iOS install shows the sign-in screen (`RootView` shows the tabs only for a non-anonymous session; the app
+no longer starts guests). Production offers Sign in with Apple and Google; phone sign-in is off (the phone option
+is hidden while the Supabase phone provider is disabled).
+
+1. **Sign-in required:** untick it. Sign in with Apple works with the reviewer's own Apple ID, so no demo
+   account is needed. (Apple asks for credentials only when its reviewers cannot create an account.)
+2. **Notes:** paste the "App Review notes" from `docs/store-listing.md`.
+3. **Contact:** your name, phone and `hello@flightnudge.com`.
 
 ---
 
