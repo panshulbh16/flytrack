@@ -53,6 +53,8 @@ jobs:
     env:
       # fastlane and xcpretty break on non-UTF-8 locales, which launchd-started runners can have.
       LC_ALL: en_US.UTF-8
+      # showBuildSettings takes over a minute on a cold runner; fastlane's default gives up after about 45 s.
+      FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '180'
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

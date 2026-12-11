@@ -105,5 +105,6 @@ jobs:
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           mappingFile: android/app/build/outputs/mapping/release/mapping.txt
           tracks: internal
-          # Play rejects 'completed' while the app is still a draft (never rolled out); use 'draft' until then.
-          status: completed
+          # Play rejects 'completed' while the app is still a draft (never rolled out). Set the repository
+          # variable PLAY_RELEASE_STATUS to 'completed' once the first internal release has been rolled out.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
