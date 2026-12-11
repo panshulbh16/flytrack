@@ -245,6 +245,7 @@ extension GmailImportModelTests {
         let model = gmailAddFlight(repo, store, system)
         repo.searchResult = .found([leg(id: "f1", number: "2341"), leg(id: "f2", number: "2342")])
         await model.search()
+        repo.trackResult = .tracked(TrackedFlight(id: "t2", userId: "user-1", flightId: "f2", source: .gmail))
 
         await model.track(flightId: "f2")
         XCTAssertEqual(store.items.first?.status, .pending)

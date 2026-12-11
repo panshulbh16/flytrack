@@ -105,6 +105,8 @@ public struct FlightCard: Hashable, Sendable {
     public var arrivalAt: Date?
     public var depTz: String?
     public var arrTz: String?
+    /// The booking reference; nil for friends' and shared flights.
+    public var pnr: String? = nil
 
     public init(
         flightId: String, designator: String, airlineName: String?, depCode: String, arrCode: String,
@@ -349,25 +351,29 @@ public func flightSections(
     now: Date,
     newFields: (Flight) -> Set<FlightField> = { _ in [] }
 ) -> FlightSections {
-    let flights = tracked.map(\.flight)
-    let past = flights.filter { $0.isPast(now: now) }
-    let upcoming = flights.filter { !$0.isPast(now: now) }
+    func card(_ t: TrackedFlightDetails) -> FlightCard {
+        var card = t.flight.card(now: now, newFields: newFields(t.flight))
+        card.pnr = t.tracking.pnr
+        return card
+    }
+    let past = tracked.filter { $0.flight.isPast(now: now) }
+    let upcoming = tracked.filter { !$0.flight.isPast(now: now) }
     let upcomingCards = upcoming.sorted { lhs, rhs in
-        switch (lhs.bestDeparture, rhs.bestDeparture) {
+        switch (lhs.flight.bestDeparture, rhs.flight.bestDeparture) {
         case let (l?, r?): return l < r
         case (nil, _?): return false
         case (_?, nil): return true
         case (nil, nil): return false
         }
-    }.map { $0.card(now: now, newFields: newFields($0)) }
+    }.map(card)
     let pastCards = past.sorted { lhs, rhs in
-        switch (lhs.bestDeparture, rhs.bestDeparture) {
+        switch (lhs.flight.bestDeparture, rhs.flight.bestDeparture) {
         case let (l?, r?): return l > r
         case (nil, _?): return false
         case (_?, nil): return true
         case (nil, nil): return false
         }
-    }.map { $0.card(now: now, newFields: newFields($0)) }
+    }.map(card)
     let next = nextFlight(upcomingCards)
     let rest = upcomingCards.filter { $0.flightId != next?.card.flightId }
     return FlightSections(next: next, upcoming: rest, past: pastCards)

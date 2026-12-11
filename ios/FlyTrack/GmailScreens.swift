@@ -116,8 +116,7 @@ struct FoundInGmailCard: View {
         tracking = suggestion.id
         feedback = nil
         defer { tracking = nil }
-        var prefill = suggestion.addFlightPrefill
-        prefill.pnr = nil
+        let prefill = suggestion.addFlightPrefill
         let model = AddFlightModel(prefill: prefill, flights: shell.flights, clock: shell.clock,
             homeTimeZone: TimeZone.current.identifier, backendConfigured: shell.session != .notConfigured,
             googleConfigured: AppConfig.isGoogleConfigured, isAnonymous: false, defaultAlerts: shell.settings,

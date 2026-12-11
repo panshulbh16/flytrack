@@ -186,6 +186,7 @@
     <string name="flights_booking_title">Your booking</string>
     <string name="flights_booking_edit">Edit PNR and seat</string>
     <string name="flights_booking_pnr">PNR</string>
+    <string name="flights_card_pnr">PNR %1$s</string>
     <string name="flights_booking_pnr_label">Booking reference (PNR)</string>
     <string name="flights_booking_pnr_hint">Optional. On your ticket or booking e-mail.</string>
     <string name="flights_booking_pnr_error">A PNR has 5 to 8 letters and digits.</string>

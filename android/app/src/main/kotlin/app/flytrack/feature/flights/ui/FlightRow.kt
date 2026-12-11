@@ -51,13 +51,14 @@ fun FlightRow(
     val interaction = remember { MutableInteractionSource() }
     val date = flightDateText(model.departureDate, model.departureDay)
     val status = statusWordText(model.statusWord)
+    val pnr = model.pnr?.let { stringResource(R.string.flights_card_pnr, it) }
     val spoken = stringResource(
         R.string.flights_row_a11y,
         model.designator,
         stringResource(R.string.flights_route_cities, model.depCity, model.arrCity),
         listOfNotNull(date, model.departure?.time).joinToString(", "),
         status,
-    )
+    ) + pnr?.let { ", $it" }.orEmpty()
     val openLabel = stringResource(R.string.flights_action_open_details)
     Row(
         modifier
@@ -84,7 +85,7 @@ fun FlightRow(
                     maxLines = 1,
                 )
                 Text(
-                    stringResource(R.string.flights_joined, model.designator, date),
+                    listOfNotNull(stringResource(R.string.flights_joined, model.designator, date), pnr).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -36,7 +36,7 @@ struct NextFlightCard: View {
         let numeral = heroNumeral(next)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 8) {
-                FlyCaption(text: ([card.designator, card.airlineName] as [String?]).compactMap { $0 }.joined(separator: " · "))
+                FlyCaption(text: ([card.designator, card.pnr.map { String(localized: "PNR \($0)") }, card.airlineName] as [String?]).compactMap { $0 }.joined(separator: " · "))
                     .accessibilityRemoveTraits(.isHeader)
                 Spacer(minLength: 8)
                 // The one live pulse on the home screen.
@@ -171,8 +171,9 @@ func heroNumeral(_ next: NextFlight) -> HeroNumeral {
 /// "Next flight, 6E 331, Bengaluru to Bareilly. Takes off in 11 days, Saturday 12 December, 10:20. Scheduled."
 func spokenHero(_ next: NextFlight) -> String {
     let card = next.card
-    let head = [String(localized: "Next flight"), card.designator, String(localized: "\(card.depCity) to \(card.arrCity)")]
-        .joined(separator: ", ")
+    let head = ([String(localized: "Next flight"), card.designator, String(localized: "\(card.depCity) to \(card.arrCity)"),
+                 card.pnr.map { String(localized: "PNR \($0)") }] as [String?])
+        .compactMap { $0 }.joined(separator: ", ")
     if next.arrival.isActive {
         return "\(head). \(spokenBelt(next.arrival)). \(statusWord(card.statusWord))."
     }
@@ -353,7 +354,8 @@ struct FlightRowView: View {
                         }
                     }
                     HStack(alignment: .center, spacing: 8) {
-                        Text(verbatim: "\(card.designator) · \(FlightTimeFormat.weekdayDayMonth(card.departureDate, locale: appLocale))")
+                        Text(verbatim: ([card.designator, FlightTimeFormat.weekdayDayMonth(card.departureDate, locale: appLocale),
+                                        card.pnr.map { String(localized: "PNR \($0)") }] as [String?]).compactMap { $0 }.joined(separator: " · "))
                             .font(FlyFont.sans(13, relativeTo: .footnote))
                             .foregroundStyle(FlyColor.muted)
                             .fixedSize(horizontal: false, vertical: true)
@@ -394,6 +396,7 @@ struct FlightRowView: View {
             FlightTimeFormat.fullWeekdayDayMonth(card.departureDate, locale: appLocale),
             isPast ? nil : card.departure?.time,
             isPast ? pastStatus : statusWord(card.statusWord),
+            card.pnr.map { String(localized: "PNR \($0)") },
         ] as [String?]).compactMap { $0 }.joined(separator: ", ")
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -461,6 +462,16 @@ private fun DetailHeader(detail: FlightDetailUiModel) {
         style = MaterialTheme.typography.headlineLarge,
         color = MaterialTheme.colorScheme.onSurface,
     )
+    detail.booking?.pnr?.let { pnr ->
+        Spacer(Modifier.height(4.dp))
+        SelectionContainer {
+            Text(
+                text = stringResource(R.string.flights_card_pnr, pnr),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     Spacer(Modifier.height(12.dp))
     FlightStatusBlock(card, wordStyle = FlyTrackTheme.type.statusWord, lineStyle = MaterialTheme.typography.bodyLarge)
     detail.delayReason?.let { reason ->

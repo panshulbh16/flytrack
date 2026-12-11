@@ -73,13 +73,13 @@ fun buildFlightSections(
     now: Instant,
     newFields: (Flight) -> Set<FlightField> = { emptySet() },
 ): FlightSections {
-    val (past, upcoming) = tracked.map { it.flight }.partition { it.isPast(now) }
+    val (past, upcoming) = tracked.partition { it.flight.isPast(now) }
     val upcomingCards = upcoming
-        .sortedWith(compareBy<Flight, Instant?>(nullsLast(naturalOrder())) { it.bestDeparture })
-        .map { it.toCardUiModel(now, newFields(it)) }
+        .sortedWith(compareBy<TrackedFlightDetails, Instant?>(nullsLast(naturalOrder())) { it.flight.bestDeparture })
+        .map { it.flight.toCardUiModel(now, newFields(it.flight)).copy(pnr = it.tracking.pnr) }
     val pastCards = past
-        .sortedWith(compareBy<Flight, Instant?>(nullsLast(reverseOrder())) { it.bestDeparture })
-        .map { it.toCardUiModel(now, newFields(it)) }
+        .sortedWith(compareBy<TrackedFlightDetails, Instant?>(nullsLast(reverseOrder())) { it.flight.bestDeparture })
+        .map { it.flight.toCardUiModel(now, newFields(it.flight)).copy(pnr = it.tracking.pnr) }
     val next = nextFlight(upcomingCards)
     return FlightSections(
         next = next,

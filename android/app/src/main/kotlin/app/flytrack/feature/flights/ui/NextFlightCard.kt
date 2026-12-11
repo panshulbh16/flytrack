@@ -146,7 +146,7 @@ fun NextFlightCard(
 private fun HeroHeader(card: FlightCardUiModel, live: Boolean, menu: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = listOfNotNull(card.designator, card.airlineName).joinToString(" · "),
+            text = listOfNotNull(card.designator, card.pnr?.let { stringResource(R.string.flights_card_pnr, it) }, card.airlineName).joinToString(" · "),
             style = FlyTrackTheme.type.caption,
             color = FlyTrackTheme.accentText,
             maxLines = 1,
@@ -296,7 +296,7 @@ private fun heroDescription(model: NextFlightUiModel): String {
         route,
         belt ?: time,
         statusWordText(card.statusWord),
-    )
+    ) + card.pnr?.let { " " + stringResource(R.string.flights_card_pnr, it) + "." }.orEmpty()
 }
 
 /**

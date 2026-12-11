@@ -169,4 +169,6 @@ data class FlightCardUiModel(
     val arrivalAt: Instant? = null,
     /** Arrival airport zone, for the landing time in the arrival hero. */
     val arrTz: String? = null,
+    /** The user's booking reference; null for friends' flights and when none was saved. */
+    val pnr: String? = null,
 )
