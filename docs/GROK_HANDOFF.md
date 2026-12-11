@@ -66,7 +66,7 @@ cd ios/FlyTrackCore && swift test
 1. **Compile iOS on a Mac.**
    * Run `xcodegen` in `ios/`, then `swift test` in `ios/FlyTrackCore`, then build every target.
    * Fix compile errors. The code was written without a Swift toolchain, so expect some.
-   * Register the App Group `group.com.flightnudge.app` and the bundle ids under `com.flightnudge.ios` (app, `.share`, `.activity`, `.widget`, `.watchkitapp`, `.watchkitapp.complication`) in the Apple developer account.
+   * Register the App Group `group.com.flightnudge.app` and the bundle ids under `com.flightnudge.ios` (app, `.share`, `.activity`, `.widget`, `.watchkitapp`, `.watchkitapp.widgets`) in the Apple developer account.
 2. **Deploy P3 + P4 to live Supabase**, after the owner confirms.
    * Apply migrations `20261126000021` … `20261127000035` in one transaction. Rehearse first with `begin; …; rollback;` through the Management API `POST /v1/projects/{ref}/database/query`, or use `supabase db push`.
    * Insert each version into `supabase_migrations.schema_migrations`.

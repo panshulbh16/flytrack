@@ -53,7 +53,7 @@ Classes:
 | Old | New | Where |
 |---|---|---|
 | iOS bundle id `app.heygate.flytrack` | `com.flightnudge.ios` (Apple reports `com.flightnudge.app` unavailable) | `ios/Config/Shared.xcconfig`, `ios/Config/Secrets.xcconfig.example` (`FLYTRACK_BUNDLE_ID` value; the variable name stays), `supabase/functions/_shared/notify.ts` `IOS_BUNDLE_ID` (APNs topic) |
-| `$(FLYTRACK_BUNDLE_ID).share` / `.activity` / `.widget` / `.watchkitapp` / `.watchkitapp.complication` | same suffixes on `com.flightnudge.ios` (and `.UITests`) | Derived in `ios/project.yml`; no edit beyond the xcconfig value. |
+| `$(FLYTRACK_BUNDLE_ID).share` / `.activity` / `.widget` / `.watchkitapp` / `.watchkitapp.widgets` | same suffixes on `com.flightnudge.ios` (and `.UITests`) | Derived in `ios/project.yml`; no edit beyond the xcconfig value. |
 | `project.yml` `bundleIdPrefix: app.heygate` | `com.voylark` | |
 | App Group `group.com.flightnudge.app` | `group.com.flightnudge.app` | entitlements, `project.yml`, `AppConfig.appGroup`, `ShareViewController.group` |
 | Legacy App Group `group.app.flytrack` | **removed**; its users move to `group.com.flightnudge.app` | `WidgetContract.appGroup` (also used by `WatchContract.watchAppGroup`), widget / watch / complication entitlements, the second entry in `FlyTrack.entitlements`, `project.yml` |

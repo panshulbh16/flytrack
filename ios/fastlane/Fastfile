@@ -33,8 +33,8 @@ platform :ios do
       export_method: "app-store",
       skip_profile_detection: true,
       # Command-line build settings apply to every target, so the app and its extensions share the build number.
-      xcargs: "#{auth} CURRENT_PROJECT_VERSION=#{build_number}",
-      export_xcargs: auth
+      # gym also appends xcargs to -exportArchive, so no export_xcargs: xcodebuild rejects the auth flags twice.
+      xcargs: "#{auth} CURRENT_PROJECT_VERSION=#{build_number}"
     )
     upload_to_testflight(skip_waiting_for_build_processing: true)
   ensure
