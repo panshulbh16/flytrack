@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -50,7 +50,7 @@ jobs:
       PSQL: psql -h localhost -U postgres
       DB: flytrack_ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install the postgres client
         run: |
           if ! command -v psql >/dev/null; then
@@ -89,9 +89,9 @@ jobs:
             echo "::notice::Supabase deploy skipped: set secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD and variable SUPABASE_PROJECT_REF."
           fi
       - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - if: steps.secrets.outputs.ready == 'true'
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@v3
         with:
           # ponytail: pinned; CLI 3.x made db push target the local stack unless --remote is passed.
           version: 3.5.0

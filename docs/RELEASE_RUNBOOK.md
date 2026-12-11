@@ -334,7 +334,8 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
 ### GitHub (repo → **Settings → Secrets and variables → Actions → New repository secret**)
 
 Only needed for the release workflows: `ios-testflight.yml` (tag `ios-v*`), `android-play-internal.yml` (tag
-`android-v*`) and `deploy-backend.yml` (every push to `main` that touches `supabase/`). PR CI needs none.
+`android-v*`), `deploy-backend.yml` (every push to `main` that touches `supabase/`) and `deploy-email-worker.yml`
+(every push to `main` that touches `cloudflare/email-worker/`). PR CI needs none.
 A workflow started without its required secrets stops at once (or skips) and lists the missing names.
 
 | Secret | Required by | Where the value comes from |
@@ -352,8 +353,11 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `SUPABASE_ANON_KEY` | iOS and Android | Supabase → Project Settings → API Keys → anon / publishable key |
 | `SUPABASE_ACCESS_TOKEN` | backend deploy | supabase.com → Account → Access Tokens |
 | `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
+| `CLOUDFLARE_API_TOKEN` | email worker deploy | Cloudflare → My Profile → API Tokens → "Edit Cloudflare Workers" template |
+| `CLOUDFLARE_ACCOUNT_ID` | email worker deploy | Cloudflare dashboard → Workers & Pages → Account ID (right column) |
+| `INBOUND_EMAIL_SECRET` | email worker deploy | the same value as the Supabase function secret `INBOUND_EMAIL_SECRET` (DEPLOYMENT.md) |
 
-Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend deploy),
+Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend and email worker deploy),
 `DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),
 `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`, `REVENUECAT_ANDROID_KEY`.
 

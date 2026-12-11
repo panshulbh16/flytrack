@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install screenshot dependencies
@@ -23,7 +23,7 @@ jobs:
           "$RUNNER_TEMP/share-tools/node_modules/.bin/playwright" install chromium --with-deps
       - name: Render the three sample flight pages
         run: NODE_PATH="$RUNNER_TEMP/share-tools/node_modules" PREVIEW_OUTPUT="$RUNNER_TEMP/share-previews" node scripts/render-share-previews.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: flightnudge-share-previews
           path: ${{ runner.temp }}/share-previews/*.png
