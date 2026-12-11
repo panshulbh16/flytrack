@@ -146,6 +146,9 @@ targets:
           - whatsapp
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # Portrait only (what iOS assumes when the key is absent); App Store Connect requires the key.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
     entitlements:
       path: FlyTrack/FlyTrack.entitlements
       properties:
@@ -263,6 +266,8 @@ targets:
         excludes:
           - Info.plist
           - FlyTrackWatch.entitlements
+      # The watch app shares the phone's icon; App Store Connect rejects a watch app without one.
+      - path: FlyTrack/Assets.xcassets
     dependencies:
       - package: FlyTrackCore
         product: FlyTrackCore
@@ -278,6 +283,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatch/FlyTrackWatch.entitlements
         SKIP_INSTALL: YES
     info:
