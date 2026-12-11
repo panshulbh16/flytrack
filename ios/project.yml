@@ -98,6 +98,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID)
+        # iPhone only. XcodeGen's iOS target preset sets "1,2", which beats the project-level "1" above;
+        # a universal app must support all four orientations for iPad multitasking (upload error 90474).
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
