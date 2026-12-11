@@ -39,7 +39,7 @@ Prerequisite: the paid Apple Developer Program membership is active (developer.a
      it is missing) → Continue → Save.
 4. **Save**, confirm the "modify capabilities" dialog.
 5. For each extension and watch id that Xcode registered — `com.flightnudge.ios.share`, `.activity`,
-   `.widget`, `.watchkitapp`, `.watchkitapp.complication` — open it and tick **App Groups** →
+   `.widget`, `.watchkitapp`, `.watchkitapp.widgets` — open it and tick **App Groups** →
    `group.com.flightnudge.app`. (Only the main app gets Sign In with Apple and Push.)
 
 Check: Identifiers → `com.flightnudge.ios` shows Sign In with Apple, Push Notifications and App Groups enabled.

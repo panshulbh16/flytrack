@@ -895,7 +895,7 @@ values, only names. Sections in this order:
 (a) **Apple.** Prerequisite: paid Apple Developer Program. 1. Certificates, Identifiers & Profiles →
 Identifiers → `com.flightnudge.ios`: enable Sign in with Apple (primary App ID), Push Notifications, App
 Groups (`group.com.flightnudge.app`); the extension and watch ids (`.share`, `.activity`, `.widget`,
-`.watchkitapp`, `.watchkitapp.complication`) get App Groups. 2. Keys → + → "Sign in with Apple" key (choose the
+`.watchkitapp`, `.watchkitapp.widgets`) get App Groups. 2. Keys → + → "Sign in with Apple" key (choose the
 primary App ID) → download `.p8` once → note Key ID → Supabase function secrets `APPLE_TEAM_ID`,
 `APPLE_KEY_ID`, `APPLE_SIGNIN_PRIVATE_KEY` (paste the file contents), optional `APPLE_BUNDLE_ID`; generate
 `APPLE_TOKEN_KEY` (`openssl rand -hex 32`). 3. Keys → APNs key (.p8) → uploaded to Firebase (c). 4. App Store

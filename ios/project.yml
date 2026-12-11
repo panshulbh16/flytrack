@@ -310,7 +310,7 @@ targets:
         product: FlyTrackCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).watchkitapp.complication
+        PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).watchkitapp.widgets
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "26.0"
