@@ -107,6 +107,30 @@ class FlightListSectionsTest {
     }
 
     @Test
+    fun `each card carries the PNR of its own tracking row`() {
+        val now = schedDep - 1.hours
+        val soon = TestData.flight(id = "soon")
+        val later = TestData.flight(id = "later", schedDep = schedDep + 2.days, schedArr = schedArr + 2.days)
+        val past = TestData.flight(
+            id = "past", status = FlightStatus.ARRIVED,
+            schedDep = schedDep - 1.days, actDep = schedDep - 1.days, schedArr = schedArr - 1.days, actArr = schedArr - 1.days,
+        )
+
+        val sections = buildFlightSections(
+            listOf(
+                TestData.tracked(later, TestData.tracking(later.id, pnr = "LATER1")),
+                TestData.tracked(past, TestData.tracking(past.id, pnr = "PAST12")),
+                TestData.tracked(soon, TestData.tracking(soon.id, pnr = "SOON12")),
+            ),
+            now,
+        )
+
+        assertEquals("SOON12", sections.next?.card?.pnr)
+        assertEquals(listOf("LATER1"), sections.upcoming.map { it.pnr })
+        assertEquals(listOf("PAST12"), sections.past.map { it.pnr })
+    }
+
+    @Test
     fun `no flights, no sections`() {
         val sections = sections()
 

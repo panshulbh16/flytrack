@@ -358,10 +358,11 @@ public final class AddFlightModel {
             result = await flights.track(flightId: flightId, extras: extras)
         }
         switch result {
-        case .tracked:
+        case .tracked(let tracking):
             // A past flight sends no alerts, so the default mutes do not matter for it.
             if !pastMode { await applyDefaultMutes(flightId) }
-            await finish(flightId)
+            // Re-adding an archived flight revives the old row without the typed details.
+            await saveDetailsAndFinish(tracking, extras)
         case .alreadyTracked(let tracking):
             await saveDetailsAndFinish(tracking, extras)
         case .trackingLimitReached(let hint):

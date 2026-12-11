@@ -1189,6 +1189,12 @@ struct DetailScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(verbatim: "\(card.designator), \(route)"))
                 .accessibilityAddTraits(.isHeader)
+            if let pnr = detail.booking?.pnr {
+                Text(String(localized: "PNR \(pnr)"))
+                    .font(FlyFont.sans(15, relativeTo: .subheadline))
+                    .foregroundStyle(FlyColor.muted)
+                    .textSelection(.enabled)
+            }
             if trial {
                 TrialBadge().padding(.top, 6)
             }

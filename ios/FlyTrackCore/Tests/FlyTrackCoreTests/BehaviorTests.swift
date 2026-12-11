@@ -105,13 +105,17 @@ final class PresentationTests: XCTestCase {
     func testPastAndUpcoming() {
         let soon = sampleFlight(estDep: "2026-11-25T13:20:00Z", schedDep: "2026-11-25T13:20:00Z")
         let landed = sampleFlight(id: "landed", actArr: "2026-11-20T12:00:00Z", status: .landed)
+        var booked = sampleTracking(id: "t2", flightId: landed.id)
+        booked.pnr = "ABC123"
         let sections = flightSections([
             TrackedFlightDetails(tracking: sampleTracking(flightId: soon.id), flight: soon),
-            TrackedFlightDetails(tracking: sampleTracking(id: "t2", flightId: landed.id), flight: landed),
+            TrackedFlightDetails(tracking: booked, flight: landed),
         ], now: parseInstant("2026-11-22T10:00:00Z")!)
         XCTAssertEqual(sections.upcoming.map(\.flightId), [], "the hero is not repeated in the list")
         XCTAssertEqual(sections.past.map(\.flightId), [landed.id])
         XCTAssertEqual(sections.next?.card.flightId, soon.id)
+        XCTAssertEqual(sections.past.first?.pnr, "ABC123", "the card carries the tracking's PNR")
+        XCTAssertNil(sections.next?.card.pnr)
     }
 
     func testSearchResponseDecodesProInsight() throws {
@@ -161,6 +165,22 @@ final class ViewModelTests: XCTestCase {
         await model.track(flightId: flight.id)
         XCTAssertEqual(model.state.finishedFlightId, flight.id)
         XCTAssertEqual(repo.trackCalls.count, 1)
+        XCTAssertEqual(repo.detailWrites, [], "nothing typed: no details to patch")
+    }
+
+    func testReAddingAnArchivedFlightSavesTheTypedPnr() async {
+        let repo = FakeFlights()
+        let flight = sampleFlight()
+        repo.searchResult = .found([flight])
+        // The revived row comes back without the typed details.
+        repo.trackResult = .tracked(sampleTracking(flightId: flight.id))
+        let model = makeAdd(repo)
+        model.setFlightInput("6E 2341")
+        model.setPnr("ABC123")
+        await model.search()
+        await model.track(flightId: flight.id)
+        XCTAssertEqual(repo.detailWrites.map(\.pnr), ["ABC123"])
+        XCTAssertEqual(model.state.finishedFlightId, flight.id)
     }
 
     func testAddFlightRateLimitAndNotFound() async {
@@ -411,7 +431,11 @@ final class FakeFlights: FlightRepository {
     func untrack(flightId: String) async -> ActionResult { actionResult }
     func archive(flightId: String, archived: Bool) async -> ActionResult { actionResult }
     func updateNotifyPrefs(flightId: String, prefs: [AlertType: Bool]) async -> ActionResult { actionResult }
-    func updateTrackingDetails(flightId: String, extras: TrackExtras) async -> ActionResult { actionResult }
+    var detailWrites: [TrackExtras] = []
+    func updateTrackingDetails(flightId: String, extras: TrackExtras) async -> ActionResult {
+        detailWrites.append(extras)
+        return actionResult
+    }
     func refresh() async -> ActionResult { actionResult }
     func applyServerSync(flightId: String, compactFlightJSON: String?) async -> ActionResult { actionResult }
 }
