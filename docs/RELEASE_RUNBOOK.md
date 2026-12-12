@@ -137,7 +137,9 @@ Matches `ios/FlyTrack/PrivacyInfo.xcprivacy`.
 1. "Do you or your third-party partners collect data from this app?" **Yes**.
 2. Tick these types, and for **each**: used for **App Functionality** only; **linked to the user: Yes**;
    **used for tracking: No**.
-   - Contact Info → **Email Address** (when an account is saved with Apple or Google, and Gmail import)
+   - Contact Info → **Name** (the optional profile display name, and the Google account name Google sign-in
+     may share)
+   - Contact Info → **Email Address** (the Apple or Google sign-in email; the Gmail import address stays on the device)
    - User Content → **Other User Content** (tracked flights, booking references, forwarded emails)
    - Identifiers → **User ID** (the account id)
    - Identifiers → **Device ID** (the push token)
@@ -322,8 +324,9 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
        deletion: **Yes**, and in-app deletion exists.
      - **Account deletion URL:** `https://flightnudge.com/delete-account/`.
      - Data types, each "Collected" (not shared), purpose **App functionality**, plus **Account management**
-       for the first two:
-       Personal info → **Email address** (optional: only when an account is saved with Google or Gmail import);
+       for Email address and User IDs:
+       Personal info → **Name** (optional: the profile display name, and the Google account name from sign-in);
+       Personal info → **Email address** (optional: only when an account is saved with Google; the Gmail import address stays on the device);
        Personal info → **User IDs**; App activity → **Other user-generated content** (tracked flights, booking
        references, forwarded emails); Financial info → **Purchase history**; Device or other IDs → **Device or
        other IDs** (push token).
