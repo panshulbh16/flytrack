@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { runPollCycle, SearchError, searchFlight, parseFlightNumber, handleWebhook } from "../_shared/engine.ts";
+import { ingest, maybeLinkInbound, runPollCycle, SearchError, searchFlight, parseFlightNumber, handleWebhook } from "../_shared/engine.ts";
 import { MockProvider } from "../_shared/providers/mock.ts";
-import { makeDeps, runUntil } from "./helpers.ts";
+import { makeDeps, runUntil, snap } from "./helpers.ts";
 import type { FlightDataProvider } from "../_shared/providers/provider.ts";
 
 const DATE = "2026-11-25";
@@ -73,6 +73,39 @@ Deno.test("scenario 6 (cancelled) — single alert, polling winds down", async (
   assertEquals(r.free, ["CANCELLED"]);
   assertEquals(r.final.status, "cancelled");
   assertEquals(r.final.next_poll_at, null);
+});
+
+Deno.test("inbound provider falls back to the prior local flight date across New Year", async () => {
+  const h = makeDeps("2026-12-31T19:00:00Z");
+  // Published as Jan 1 in Bengaluru, though its scheduled departure instant is still Dec 31 UTC.
+  const outbound = snap({
+    date: "2027-01-01",
+    depIata: "BLR",
+    arrIata: "DEL",
+    schedDep: "2026-12-31T20:00:00Z",
+    schedArr: "2026-12-31T22:30:00Z",
+  });
+  const prior = snap({
+    number: "2342",
+    date: "2026-12-31",
+    depIata: "BOM",
+    arrIata: "BLR",
+    schedDep: "2026-12-31T17:00:00Z",
+    schedArr: "2026-12-31T18:30:00Z",
+  });
+  const { row } = await ingest(h.deps, null, outbound, "search");
+  const calls: Array<[string, string]> = [];
+  h.provider.getFlightsByRegistration = (reg, date) => {
+    calls.push([reg, date]);
+    return Promise.resolve(date === prior.date ? [prior] : []);
+  };
+
+  await maybeLinkInbound(h.deps, { ...row, pro_tracker_count: 1 });
+
+  assertEquals(calls, [["VT-ISR", "2027-01-01"], ["VT-ISR", "2026-12-31"]]);
+  const linked = (await h.repo.getFlight(row.id))?.inbound_flight_id;
+  assert(linked, "previous-date leg should be linked");
+  assertEquals((await h.repo.getFlight(linked))?.flight_date, prior.date);
 });
 
 Deno.test("scenario 7 (inbound late) — Pro warned BEFORE the airline delay; free user is not", async () => {
