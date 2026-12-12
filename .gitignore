@@ -22,6 +22,7 @@ android/local.properties
 android/.kotlin/
 # ios (Step 4)
 ios/Config/Secrets.xcconfig
+ios/Config/Secrets.test.xcconfig
 ios/**/GoogleService-Info.plist
 ios/FlyTrack.xcodeproj
 ios/**/xcuserdata/

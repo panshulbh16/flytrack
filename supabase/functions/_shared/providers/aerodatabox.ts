@@ -17,8 +17,12 @@ import {
  *   ADB_KEY_HEADER     default X-RapidAPI-Key                       (API.Market: check their dashboard)
  *   ADB_HOST_HEADER    default aerodatabox.p.rapidapi.com (sent as X-RapidAPI-Host; set "" to omit)
  *   ADB_WEBHOOKS       "true" to enable Flight Alert webhooks (credit-billed, best-effort delivery)
- *   ADB_REMAINING_HEADER  default x-ratelimit-requests-remaining (the plan's remaining quota, when sent)
- *   ADB_LIMIT_HEADER      default x-ratelimit-requests-limit
+ *   ADB_REMAINING_HEADER  remaining-quota header; default: the first one sent of x-ratelimit-api-units-remaining,
+ *                         x-ratelimit-units-remaining, x-ratelimit-requests-remaining. The budget counts AeroDataBox
+ *                         units (status and airport calls are Tier 2 = 2 units), and on RapidAPI's BASIC plan the
+ *                         400 units run out long before the 1,600 requests, so a units header wins when present.
+ *                         UNVERIFIED: the exact units header name; check one live response and set this if it differs.
+ *   ADB_LIMIT_HEADER      same, with -limit
  *
  * Budget (docs/LAUNCH_CORE_SPEC.md A.3): `beforeCall` runs before EVERY fetch, also before each 12-hour window
  * and each retry. When it throws (ProviderBudgetError) nothing is sent.
@@ -303,6 +307,16 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     return /^\d{1,9}$/.test(v) ? Number(v) : null;
   }
 
+  /** The configured header, else the first quota header sent: units before requests (units run out first). */
+  private firstHeaderInt(res: Response, configured: string | undefined, kind: "remaining" | "limit"): number | null {
+    if (configured) return this.headerInt(res, configured);
+    for (const obj of ["api-units", "units", "requests"]) {
+      const v = this.headerInt(res, `x-ratelimit-${obj}-${kind}`);
+      if (v != null) return v;
+    }
+    return null;
+  }
+
   private async request(endpoint: string, path: string, init: RequestInit = {}): Promise<unknown | null> {
     const headers: Record<string, string> = { [this.cfg.keyHeader]: this.cfg.apiKey, accept: "application/json" };
     if (this.cfg.hostHeader) headers["X-RapidAPI-Host"] = this.cfg.hostHeader;
@@ -324,8 +338,8 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     }
     this.onCall?.({
       endpoint, status: res.status, units: res.ok ? 1 : 0, durationMs: Date.now() - t0, ctx, reservedUnits,
-      remaining: this.headerInt(res, this.cfg.remainingHeader ?? "x-ratelimit-requests-remaining"),
-      limit: this.headerInt(res, this.cfg.limitHeader ?? "x-ratelimit-requests-limit"),
+      remaining: this.firstHeaderInt(res, this.cfg.remainingHeader, "remaining"),
+      limit: this.firstHeaderInt(res, this.cfg.limitHeader, "limit"),
     });
     if (res.status === 204 || res.status === 404) return null; // no such flight
     if (res.status === 429) throw new ProviderError("rate limited / quota", 429, true);

@@ -194,7 +194,9 @@ Deno.test("provider outage → backoff, then recovers without duplicate alerts",
   down = false;
   await runUntil(h, "2026-11-26T06:00:00Z", 1, (d) => runPollCycle(d, 5_000));
   const got = h.pusher.sent.filter((m) => m.data?.kind === "alert").map((m) => m.data!.event_type);
-  assertEquals(got, ["GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
+  // Free plan: the first gate the flight sees after the outage is the changed one, so it arrives as GATE_ASSIGNED.
+  assertEquals(new Set(got).size, got.length, "no duplicate alerts");
+  for (const t of ["GATE_ASSIGNED", "DEPARTED", "LANDED"]) assert(got.includes(t), `${t} after recovery`);
 });
 
 Deno.test("webhook + poll race on the same change → exactly one push", async () => {
@@ -226,8 +228,8 @@ Deno.test("review fix: stale webhook (older providerUpdatedAt) cannot overwrite 
   const [row] = await searchFlight(h.deps, "u", { flight: "6E 2345", date: DATE });
   h.repo.track(row.id, { userId: "x", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-x-xxxxxxxxxxxxxxxxxxxx" }] });
   const S = Date.parse(row.sched_dep!);
-  // lite cadence (free tracker only): the T-90m poll is the first one that sees the gate
-  await runUntil(h, new Date(S - 85 * 60_000).toISOString(), 1, (d) => runPollCycle(d, 5_000)); // gate known
+  // free plan (free tracker only): the T-60m poll is the first one that sees the gate
+  await runUntil(h, new Date(S - 55 * 60_000).toISOString(), 1, (d) => runPollCycle(d, 5_000)); // gate known
   const old = (await new MockProvider(() => new Date(S - 200 * 60_000)).getFlight({ carrier: "6E", number: "2345", date: DATE }))[0];
   h.deps.provider = { ...h.deps.provider, name: "mock", supportsWebhooks: true, parseWebhook: () => [old] } as FlightDataProvider;
   const before = h.pusher.sent.length;
@@ -269,15 +271,20 @@ const FULL_CALLS: Record<number, number> = {
   2340: 175, 2341: 178, 2342: 169, 2343: 178, 2344: 181, 2345: 176, 2346: 89, 2347: 199, 2348: 170, 2349: 173,
 };
 
-Deno.test("lite: every mock scenario costs <= 25 provider calls with only a free tracker, same free alerts", async () => {
+Deno.test("free plan: every mock scenario costs <= 12 provider calls, and its alerts are a subset of the full ones", async () => {
   for (let n = 2340; n <= 2349; n++) {
     const free = await simulateOne(n, false);
     const both = await simulateFlight(n); // full cadence (a Pro tracker is on the flight)
-    assert(free.calls <= 25, `6E ${n}: lite flight used ${free.calls} calls`);
-    assertEquals(free.alerts, both.free, `6E ${n}: free alerts differ between lite and full cadence`);
+    assert(free.calls <= 12, `6E ${n}: free flight used ${free.calls} calls`);
+    // Fewer looks can merge two changes into one (a gate assigned then changed reads as one gate), never invent one.
+    for (const a of free.alerts) assert(both.free.includes(a), `6E ${n}: ${a} not in the full-cadence free alerts`);
+    const count = (xs: string[], x: string) => xs.filter((y) => y === x).length;
+    for (const a of new Set(free.alerts)) {
+      assert(count(free.alerts, a) <= count(both.free, a), `6E ${n}: ${a} sent more often than on the full cadence`);
+    }
     assertEquals(free.final.next_poll_at, null, `6E ${n}: lite polling stops`);
     assert(!free.alerts.includes("INBOUND_LATE") && !free.alerts.includes("AIRCRAFT_SWAP"));
-    console.log(`  6E ${n}: lite ${free.calls} calls vs full ${both.calls}`);
+    console.log(`  6E ${n}: free ${free.calls} calls (${free.calls * 2} units) vs full ${both.calls} calls; free alerts ${free.alerts.join(",")}`);
   }
 });
 
@@ -288,7 +295,7 @@ Deno.test("full cadence: a flight with a Pro tracker costs exactly what it did b
   }
 });
 
-Deno.test("lite: gate change reaches a free-only flight within one 15-min gate-window poll", async () => {
+Deno.test("free plan: gate change reaches a free-only flight within one 20-min gate-window poll", async () => {
   const h = makeDeps(START);
   const [row] = await searchFlight(h.deps, "u", { flight: "6E 2345", date: DATE });
   h.repo.track(row.id, { userId: "f", isPro: false, prefs: {}, devices: [{ id: "d", token: "tok-f-xxxxxxxxxxxxxxxxxxxx" }] });
@@ -296,7 +303,7 @@ Deno.test("lite: gate change reaches a free-only flight within one 15-min gate-w
   const ev = h.repo.events.find((e) => e.type === "GATE_CHANGE")!;
   const sched = Date.parse((await h.repo.getFlight(row.id))!.sched_dep!);
   const latencyMin = (Date.parse(ev.at) - (sched - 50 * 60_000)) / 60_000; // mock changes gate at T-50m
-  assert(latencyMin <= 15.5, `gate change too slow on lite: ${latencyMin} min`);
+  assert(latencyMin <= 20.5, `gate change too slow on the free plan: ${latencyMin} min`);
 });
 
 /** Provider stub with webhook support that records subscriptions. */

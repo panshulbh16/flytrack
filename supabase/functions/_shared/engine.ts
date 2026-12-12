@@ -821,6 +821,9 @@ export async function searchFlight(
   // 1) Cache: if we polled this flight recently, don't spend an API call.
   const cached = await deps.repo.getFlightsByNumberDate(fn.carrier, fn.number, input.date);
   const fresh = cached.length > 0 && cached.every((r) => {
+    // Shared lookup: a row the poller is already following for other users is as fresh as its plan allows.
+    // Answering from it costs nothing; a new search would spend units on data the next poll fetches anyway.
+    if (r.tracker_count > 0 && r.next_poll_at != null && r.last_polled_at) return true;
     const dep = Date.parse(r.est_dep ?? r.sched_dep ?? "");
     const far = !Number.isNaN(dep) && dep - now.getTime() > 24 * 60 * MIN; // far-future data barely changes
     const maxAge = (far ? 360 : limits.freshForMinutes) * MIN;

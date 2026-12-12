@@ -95,145 +95,132 @@ Deno.test("full cadence table is unchanged from before the tiers (Pro / trial / 
       unknown: 60, burst: 2, inbound: { far: 30, near: 15, nearDep: 10, airborne: 20, approach: 10 },
     },
   );
-  assertEquals(LITE.firstPollBeforeDepH, 48);
+  assertEquals([...LITE.checkpointsBeforeDepMin], [24 * 60, 3 * 60, 60]);
 });
 
-Deno.test("lite: first poll at T-48h, then T-24/18/12/6/3h", () => {
-  const far = lite(10 * 24 * 60);
-  assertEquals(nextPollAt(snap(), far)!.toISOString(), new Date(DEP - 48 * 3600_000).toISOString());
-  // between T-72h and T-48h (e.g. a flight added 60h out) → still waits for T-48h
-  assertEquals(nextPollAt(snap(), lite(60 * 60))!.toISOString(), new Date(DEP - 48 * 3600_000).toISOString());
-  const plan: [number, number][] = [[48 * 60, 24 * 60], [24 * 60, 360], [18 * 60, 360], [12 * 60, 360], [6 * 60, 180], [3 * 60, 90]];
-  for (const [before, gap] of plan) assertEquals(gapMin(nextPollAt(snap(), lite(before)), lite(before).now), gap, `T-${before}m`);
-  // band boundaries still clamp: 30 min before T-24h → wake exactly at T-24h
-  assertEquals(gapMin(nextPollAt(snap(), lite(24 * 60 + 30)), lite(24 * 60 + 30).now), 30);
+Deno.test("free: fixed checks at T-24h, T-3h and T-1h, then every 20 min until departure", () => {
+  assertEquals(nextPollAt(snap(), lite(10 * 24 * 60))!.toISOString(), new Date(DEP - 24 * 3600_000).toISOString());
+  assertEquals(nextPollAt(snap(), lite(60 * 60))!.toISOString(), new Date(DEP - 24 * 3600_000).toISOString());
+  assertEquals(gapMin(nextPollAt(snap(), lite(24 * 60)), lite(24 * 60).now), 21 * 60, "T-24h → T-3h");
+  assertEquals(gapMin(nextPollAt(snap(), lite(10 * 60)), lite(10 * 60).now), 7 * 60, "T-10h → T-3h");
+  assertEquals(gapMin(nextPollAt(snap(), lite(3 * 60)), lite(3 * 60).now), 120, "T-3h → T-1h");
+  for (const m of [60, 40, 20, 0, -20]) assertEquals(gapMin(nextPollAt(snap(), lite(m)), lite(m).now), 20, `T-${m}m`);
 });
 
-Deno.test("lite: gate window every 15 min, also past STD while not departed", () => {
-  for (const m of [90, 75, 60, 15, 0, -20]) assertEquals(gapMin(nextPollAt(snap(), lite(m)), lite(m).now), 15, `T-${m}m`);
+Deno.test("free: a delay moves the checkpoints with the estimated departure", () => {
+  const late = snap({ estDep: new Date(DEP + 2 * 3600_000).toISOString() }); // 2h late, known at the old T-3h
+  assertEquals(gapMin(nextPollAt(late, lite(3 * 60)), lite(3 * 60).now), 120, "new T-3h is 2h away");
 });
 
-Deno.test("lite: airborne up to 120 min, wakes exactly at ETA-40, then approach every 20 min", () => {
-  const air = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z" });
-  const mid = lite(-30); // 13:50Z, ETA 15:30Z → approach window opens at 14:50Z
-  assertEquals(gapMin(nextPollAt(air, mid), mid.now), 60);
-  const longHaul = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z", schedArr: "2026-11-25T23:30:00Z" });
-  assertEquals(gapMin(nextPollAt(longHaul, mid), mid.now), 120);
-  const late = lite(-115);
-  assertEquals(gapMin(nextPollAt(air, late), late.now), 20);
+Deno.test("free: past departure and not departed: every 30 min, stop 3h past departure", () => {
+  for (const m of [-21, -60, -170]) assertEquals(gapMin(nextPollAt(snap(), lite(m)), lite(m).now), LITE.overdue, `T${m}m`);
+  assertEquals(nextPollAt(snap(), lite(-181)), null);
+  assertEquals(gapMin(nextPollAt(snap(), ctx(-120)), ctx(-120).now), CADENCE.gateWindow, "Pro unchanged");
 });
 
-Deno.test("lite: belt every 8 min, then 20 once known; stops 30 min after landing", () => {
+Deno.test("free: airborne sleeps until 10 min after the expected arrival; stops 2h after it", () => {
+  const air = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z", estArr: "2026-11-25T15:30:00Z" });
+  const at = (iso: string) => ({ ...lite(0), now: new Date(iso) });
+  assertEquals(gapMin(nextPollAt(air, at("2026-11-25T13:50:00Z")), at("2026-11-25T13:50:00Z").now), 110);
+  assertEquals(gapMin(nextPollAt(air, at("2026-11-25T15:45:00Z")), at("2026-11-25T15:45:00Z").now), 30);
+  assertEquals(nextPollAt(air, at("2026-11-25T17:31:00Z")), null);
+});
+
+Deno.test("free: after landing one more look for the belt, then stop", () => {
   const landedAt = "2026-11-25T15:30:00Z";
   const l = snap({ status: "landed", actDep: "2026-11-25T13:25:00Z", actArr: landedAt });
   const at = (m: number) => ({ ...lite(0), now: new Date(Date.parse(landedAt) + m * 60_000) });
-  assertEquals(gapMin(nextPollAt(l, at(5)), at(5).now), 8);
-  assertEquals(gapMin(nextPollAt({ ...l, baggageBelt: "5" }, at(5)), at(5).now), 20);
-  assert(nextPollAt(l, at(25)) != null);
-  assertEquals(nextPollAt(l, at(35)), null);
+  assertEquals(gapMin(nextPollAt(l, at(5)), at(5).now), 15);
+  assertEquals(nextPollAt({ ...l, baggageBelt: "5" }, at(5)), null);
+  assertEquals(nextPollAt(l, at(20)), null);
 });
 
-Deno.test("lite: cancelled re-check 60 min; unknown departure 180 min", () => {
+Deno.test("free: cancelled re-check 60 min; unknown departure 360 min", () => {
   const s = snap({ status: "cancelled" });
   assertEquals(gapMin(nextPollAt(s, lite(60)), lite(60).now), 60);
   assertEquals(nextPollAt(s, lite(-150)), null);
   const noTimes = snap({ schedDep: null, schedArr: null });
-  assertEquals(gapMin(nextPollAt(noTimes, lite(60)), lite(60).now), 180);
+  assertEquals(gapMin(nextPollAt(noTimes, lite(60)), lite(60).now), 360);
 });
 
-Deno.test("lite: no burst after a change; capped error backoff; webhook doubling still applies", () => {
+Deno.test("free: no burst after a change; capped error backoff; webhook doubling still applies", () => {
   const c = lite(60, { changedThisPoll: true });
-  assertEquals(gapMin(nextPollAt(snap(), c), c.now), 15);
+  assertEquals(gapMin(nextPollAt(snap(), c), c.now), 20);
   assertEquals(gapMin(nextPollAt(snap(), lite(60, { hasPro: true, changedThisPoll: true })), c.now), 2);
   const e = lite(60, { errorCount: 3 });
   assertEquals(gapMin(nextPollAt(snap(), e), e.now), 4);
   const e9 = lite(60, { errorCount: 9 });
   assertEquals(gapMin(nextPollAt(snap(), e9), e9.now), 15);
   const w = lite(60, { webhookActive: true });
-  assertEquals(gapMin(nextPollAt(snap(), w), w.now), 30);
+  assertEquals(gapMin(nextPollAt(snap(), w), w.now), 40);
 });
 
-Deno.test("lite: inbound-only legs and hard stops are unchanged", () => {
+Deno.test("inbound-only legs and hard stops are unchanged for free flights", () => {
   const c = lite(2 * 60, { inboundOnly: true });
   assertEquals(gapMin(nextPollAt(snap(), c), c.now), 15);
   const air = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z" });
   assertEquals(nextPollAt(air, { ...lite(0), now: new Date(Date.parse("2026-11-26T04:00:00Z")) }), null);
 });
 
-Deno.test("review fix: lite, more than 1h past STD and still not departed → every 30 min (full keeps 2 min)", () => {
-  assertEquals(gapMin(nextPollAt(snap(), lite(-60)), lite(-60).now), 15, "first hour past STD: 15");
-  for (const m of [-61, -120, -400]) assertEquals(gapMin(nextPollAt(snap(), lite(m)), lite(m).now), LITE.overdue, `T${m}m`);
-  assertEquals(gapMin(nextPollAt(snap(), ctx(-120)), ctx(-120).now), CADENCE.gateWindow, "full unchanged");
-  // A flight whose provider never reports departure: every lite poll from T-48h to the 12h hard stop.
-  let now = DEP - 48 * 3600_000, calls = 0;
+/** Walks one free flight from T-48h, feeding each poll the snapshot for that moment. Returns the poll count. */
+function walkFree(at: (t: number) => ReturnType<typeof snap>, start: number): number {
+  let now = start, calls = 0;
   for (;;) {
-    const next = nextPollAt(snap(), { ...lite(0), now: new Date(now) });
+    const next = nextPollAt(at(now), { ...lite(0), now: new Date(now) });
     if (!next) break;
     now = next.getTime();
     calls++;
     assert(calls < 100, "runaway");
   }
-  assert(calls <= 40, `never-departing lite flight costs ${calls} calls (was ~60 at 15 min)`);
+  return calls;
+}
+
+Deno.test("free: an on-time flight costs about 8 calls (16 AeroDataBox units)", () => {
+  const ARR = Date.parse("2026-11-25T15:30:00Z");
+  const at = (t: number) =>
+    t < DEP ? snap()
+    : t < ARR ? snap({ status: "en_route", actDep: "2026-11-25T13:20:00Z" })
+    : snap({ status: "landed", actDep: "2026-11-25T13:20:00Z", actArr: "2026-11-25T15:30:00Z" });
+  const calls = walkFree(at, DEP - 48 * 3600_000);
+  assert(calls <= 8, `on-time free flight used ${calls} polls`);
+  console.log(`  free on-time flight: ${calls} polls = ${calls * 2} units (+1 search when added)`);
+});
+
+Deno.test("free: a flight that never reports departure stops after about 13 polls", () => {
+  const calls = walkFree(() => snap(), DEP - 48 * 3600_000);
+  assert(calls <= 13, `never-departing free flight costs ${calls} calls`);
 });
 
 // ---------- budget pressure (docs/LAUNCH_CORE_SPEC.md A.4) ----------
 
-Deno.test("stretch: the lite gate window goes from 15 to 30 minutes at stretch 2; stretch 1 changes nothing", () => {
-  const lite = { ...ctx(60), hasPro: false };
-  assertEquals(gapMin(nextPollAt(snap(), lite), lite.now), 15);
-  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 1 }), lite.now), 15);
-  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 2 }), lite.now), 30);
-  assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: 3 }), lite.now), 45);
-  // full cadence at 1.5: gate window 2 → 3
-  assertEquals(gapMin(nextPollAt(snap(), { ...ctx(60), stretch: 1.5 }), ctx(60).now), 3);
-  // junk values are ignored
+Deno.test("stretch: free gate window goes from 20 to 40 at stretch 2; fixed checkpoints are not stretched", () => {
+  assertEquals(gapMin(nextPollAt(snap(), lite(60, { stretch: 2 })), lite(60).now), 40);
+  assertEquals(gapMin(nextPollAt(snap(), lite(60, { stretch: 1 })), lite(60).now), 20);
+  assertEquals(gapMin(nextPollAt(snap(), lite(3 * 60, { stretch: 3 })), lite(3 * 60).now), 120, "T-3h → T-1h stays");
+  assertEquals(gapMin(nextPollAt(snap(), { ...ctx(60), stretch: 1.5 }), ctx(60).now), 3, "Pro gate window 2 → 3");
   for (const bad of [0, -2, 0.5, NaN, Infinity]) {
-    assertEquals(gapMin(nextPollAt(snap(), { ...lite, stretch: bad }), lite.now), 15, String(bad));
+    assertEquals(gapMin(nextPollAt(snap(), lite(60, { stretch: bad })), lite(60).now), 20, String(bad));
   }
 });
 
-Deno.test("stretch: applied after the band-boundary clamp, capped at 12 hours, never shortens a wait", () => {
-  // lite at T-30h: 1440 clamped to the T-24h boundary (360); stretched 2 → 720 = the 12-hour cap
-  const a = { ...ctx(30 * 60), hasPro: false };
+Deno.test("stretch: Pro waits are capped at 12 hours and never shorten", () => {
+  const a = ctx(48 * 60);
   assertEquals(gapMin(nextPollAt(snap(), a), a.now), 360);
-  assertEquals(gapMin(nextPollAt(snap(), { ...a, stretch: 2 }), a.now), 720);
   assertEquals(gapMin(nextPollAt(snap(), { ...a, stretch: 3 }), a.now), 720, "capped at 12 h");
-  // lite at T-40h: the plain wait (16 h to the boundary) is already longer than the cap; it stays
-  const b = { ...ctx(40 * 60), hasPro: false };
-  assertEquals(gapMin(nextPollAt(snap(), b), b.now), 960);
-  assertEquals(gapMin(nextPollAt(snap(), { ...b, stretch: 3 }), b.now), 960);
-  // the first poll at T-48h is a fixed time, not a cadence
-  const far = { ...ctx(100 * 60), hasPro: false };
+  const far = ctx(100 * 60);
   assertEquals(nextPollAt(snap(), { ...far, stretch: 3 })!.getTime(), nextPollAt(snap(), far)!.getTime());
 });
 
-Deno.test("stretch: never passes a hard stop; error back-off and inbound-only rows are not stretched", () => {
-  // No arrival time known, 11 h past STD and not departed (lite: every 30 min). The hard stop is 60 min away.
-  const overdue = snap({ schedArr: null });
-  const c = { ...ctx(-11 * 60), hasPro: false };
-  assertEquals(gapMin(nextPollAt(overdue, c), c.now), 30);
-  assertEquals(gapMin(nextPollAt(overdue, { ...c, stretch: 3 }), c.now), 60, "stops at the hard stop, not 90");
-  // 10 minutes before the stop: the plain wait already passes it; stretching adds nothing
-  const late = { ...ctx(-(11 * 60 + 50)), hasPro: false };
-  assertEquals(gapMin(nextPollAt(overdue, { ...late, stretch: 3 }), late.now), gapMin(nextPollAt(overdue, late), late.now));
-  // past the hard stop: still stopped
-  assertEquals(nextPollAt(overdue, { ...ctx(-13 * 60), hasPro: false, stretch: 3 }), null);
-  // landed and the belt window closed: still stopped
-  const landed = snap({ status: "landed", actDep: "2026-11-25T13:25:00Z", actArr: "2026-11-25T15:30:00Z" });
-  const after = { ...ctx(0), hasPro: false, now: new Date(Date.parse("2026-11-25T15:30:00Z") + 31 * 60_000), stretch: 3 };
-  assertEquals(nextPollAt(landed, after), null);
-
-  const err = { ...ctx(60), hasPro: false, errorCount: 2 };
+Deno.test("stretch: error back-off and inbound-only rows are not stretched", () => {
+  const err = lite(60, { errorCount: 2 });
   assertEquals(gapMin(nextPollAt(snap(), { ...err, stretch: 3 }), err.now), gapMin(nextPollAt(snap(), err), err.now));
   const inbound = { ...ctx(120), inboundOnly: true };
   assertEquals(gapMin(nextPollAt(snap(), { ...inbound, stretch: 3 }), inbound.now), 15);
 });
 
-Deno.test("stretch: an airborne flight is looked at again no later than its expected arrival", () => {
+Deno.test("stretch: an airborne Pro flight is looked at again no later than its expected arrival", () => {
   const air = snap({ status: "en_route", actDep: "2026-11-25T13:25:00Z", estArr: "2026-11-25T15:30:00Z" });
-  const c = { ...ctx(0), hasPro: false, now: new Date("2026-11-25T13:30:00Z") };
-  assertEquals(gapMin(nextPollAt(air, c), c.now), 80, "plain: wakes at ETA-40");
-  assertEquals(gapMin(nextPollAt(air, { ...c, stretch: 3 }), c.now), 120, "stretched: at the ETA, not 240 min later");
-  const approach = { ...c, now: new Date("2026-11-25T15:00:00Z") };
-  assertEquals(gapMin(nextPollAt(air, { ...approach, stretch: 2 }), approach.now), 30, "20 → 40, cut at the ETA");
+  const c = { ...ctx(0), now: new Date("2026-11-25T13:30:00Z") };
+  assertEquals(gapMin(nextPollAt(air, c), c.now), 15);
+  assertEquals(gapMin(nextPollAt(air, { ...c, stretch: 10 }), c.now), 120, "cut at the ETA, not 150");
 });

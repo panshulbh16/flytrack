@@ -11,6 +11,9 @@
 #   BUILD_NUMBER       CFBundleVersion for the app and every extension (default: UTC time as yymmdd.HHMM)
 #   MARKETING_VERSION  CFBundleShortVersionString (default: the value in Config/Shared.xcconfig)
 #   UPLOAD=0           archive and export an .ipa into ios/build/export without uploading
+#   TEST_SERVER=1      build against the free test Supabase project (sample flights, no flight-data API, no quota)
+#                      from Config/Secrets.test.xcconfig instead of Config/Secrets.xcconfig. docs/TEST_SERVER.md.
+#                      Never submit such a build for App Store review: it shows sample flights only.
 #
 # Example: DEVELOPMENT_TEAM=ABCDE12345 ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=~/keys/AuthKey_X.p8 ios/scripts/testflight.sh
 set -euo pipefail
@@ -35,6 +38,31 @@ if [ ! -f Config/Secrets.xcconfig ]; then
   echo "error: ios/Config/Secrets.xcconfig is missing. Create it with:" >&2
   echo "  cp ios/Config/Secrets.xcconfig.example ios/Config/Secrets.xcconfig   # then fill in the real values" >&2
   exit 2
+fi
+
+# TEST_SERVER=1: only the server address and anon key change, passed as command-line build settings (they win
+# over every xcconfig). Everything else (team, bundle id, keys) still comes from Secrets.xcconfig.
+server=()
+if [ "${TEST_SERVER:-0}" = "1" ]; then
+  if [ ! -f Config/Secrets.test.xcconfig ]; then
+    echo "error: TEST_SERVER=1 needs ios/Config/Secrets.test.xcconfig. Create it with:" >&2
+    echo "  cp ios/Config/Secrets.test.xcconfig.example ios/Config/Secrets.test.xcconfig   # then fill in the test project" >&2
+    exit 2
+  fi
+  xc_value() { sed -n "s/^$1 *= *//p" "$2" | head -n 1 | sed 's|\$()||g; s/[[:space:]]*$//'; }
+  test_url="$(xc_value SUPABASE_URL Config/Secrets.test.xcconfig)"
+  test_key="$(xc_value SUPABASE_ANON_KEY Config/Secrets.test.xcconfig)"
+  live_url="$(xc_value SUPABASE_URL Config/Secrets.xcconfig)"
+  if [ -z "$test_url" ] || [ -z "$test_key" ]; then
+    echo "error: Config/Secrets.test.xcconfig needs SUPABASE_URL and SUPABASE_ANON_KEY." >&2
+    exit 2
+  fi
+  if [ "$test_url" = "$live_url" ]; then
+    echo "error: the test server address is the live one. Use the test project's URL." >&2
+    exit 2
+  fi
+  server=(SUPABASE_URL="$test_url" SUPABASE_ANON_KEY="$test_key")
+  echo "TEST_SERVER=1: this build talks to $test_url (sample flights). Do not submit it for App Store review."
 fi
 
 if [ -z "${BUILD_NUMBER:-}" ]; then
@@ -82,6 +110,7 @@ xcodebuild \
   DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   MARKETING_VERSION="$MARKETING_VERSION" \
+  ${server[@]+"${server[@]}"} \
   archive
 
 # The committed ExportOptions.plist has no team and uploads; this copy gets the team (and "export" for UPLOAD=0).

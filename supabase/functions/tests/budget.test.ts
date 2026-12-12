@@ -330,15 +330,15 @@ Deno.test("poll: budget pressure stretches the next poll of a free flight, less 
     const h = gated();
     const [row] = await searchFlight(h.deps, "u", { flight: "6E 2341", date: DATE });
     h.repo.track(row.id, tracker("x", isPro));
-    h.clock.t = Date.parse(row.sched_dep!) - 80 * 60_000; // gate window: lite 15 min, full 2 min
+    h.clock.t = Date.parse(row.sched_dep!) - 40 * 60_000; // gate window: free 20 min, full 2 min
     h.gate.pressure = pressure;
     h.gate.refuse.lookup = "class_reserve";
     await pollFlight(h.deps, (await h.repo.getFlight(row.id))!);
     return (Date.parse((await h.repo.getFlight(row.id))!.next_poll_at!) - h.clock.t) / 60_000;
   };
-  assertEquals(await next(false, 0), 15);
-  assertEquals(await next(false, 1), 30);
-  assertEquals(await next(false, 2), 45);
+  assertEquals(await next(false, 0), 20);
+  assertEquals(await next(false, 1), 40);
+  assertEquals(await next(false, 2), 60);
   const full = await next(true, 0);
   assertEquals(await next(true, 1), full, "Pro is not stretched at pressure 1");
   assertEquals(await next(true, 2), full * 1.5);
