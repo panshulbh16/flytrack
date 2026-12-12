@@ -3,8 +3,32 @@
 <resources>
     <!-- List -->
     <string name="flights_title">My flights</string>
-    <string name="flights_section_upcoming">Upcoming</string>
-    <string name="flights_section_past">Past</string>
+    <!-- Same three sections as iOS; only "Past flights" collapses. -->
+    <string name="flights_section_today">Today</string>
+    <string name="flights_section_upcoming">Upcoming flights</string>
+    <string name="flights_section_past">Past flights</string>
+    <string name="flights_section_expanded">Expanded</string>
+    <string name="flights_section_collapsed">Collapsed</string>
+    <!-- Re-fetch (top left of My flights) and its one-line result; same words as iOS. -->
+    <string name="flights_refetch">Re-fetch</string>
+    <string name="flights_refetch_running">Checking…</string>
+    <string name="flights_refetch_description">Re-fetch flights</string>
+    <string name="flights_refetch_running_description">Re-fetching flights…</string>
+    <string name="flights_refetch_dismiss">Dismiss refresh result</string>
+    <string name="flights_refetch_open_import">Opens booking import</string>
+    <string name="flights_refetch_connect">Flights updated. Connect Gmail or your calendar to find new bookings.</string>
+    <string name="flights_refetch_connect_failed">Couldn\'t update flights. Connect Gmail or your calendar to find new bookings.</string>
+    <string name="flights_refetch_flights_failed">Couldn\'t update flights</string>
+    <string name="flights_refetch_separator">" · "</string>
+    <string name="flights_refetch_gmail_reconnect">Reconnect Gmail</string>
+    <string name="flights_refetch_gmail_unavailable">Gmail unavailable</string>
+    <string name="flights_refetch_gmail_more">Gmail has more to scan</string>
+    <string name="flights_refetch_gmail_to_review">Gmail: %1$d to review</string>
+    <string name="flights_refetch_gmail_no_new">Gmail: no new flights</string>
+    <string name="flights_refetch_gmail_pending">Gmail scan pending</string>
+    <string name="flights_refetch_calendar_new">Calendar: %1$d new to review</string>
+    <string name="flights_refetch_calendar_no_new">Calendar: no new flights</string>
+    <string name="flights_refetch_calendar_unavailable">Calendar unavailable</string>
     <string name="flights_empty_title">Where to next?</string>
     <string name="flights_empty_message">Tap Search and add your flight number. FlightNudge will watch the gate, delays and baggage belt for you.</string>
     <string name="flights_action_import_ticket">Import a ticket</string>
@@ -233,7 +257,6 @@
     <string name="flights_gmail_dismiss">Dismiss</string>
     <string name="flights_gmail_add_description">Add %1$s on %2$s</string>
     <string name="flights_gmail_dismiss_description">Dismiss %1$s on %2$s</string>
-    <string name="flights_section_later">Later</string>
     <string name="flights_hero_a11y_prefix">Next flight</string>
     <string name="flights_hero_takes_off_in">Takes off in</string>
     <string name="flights_hero_takes_off">Takes off</string>

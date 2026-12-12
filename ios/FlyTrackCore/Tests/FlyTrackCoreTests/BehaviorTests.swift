@@ -102,6 +102,25 @@ final class PresentationTests: XCTestCase {
         }
     }
 
+    func testHomeGroupsTodayUpcomingPast() {
+        // 15:30 in Delhi on 25 Nov.
+        let now = parseInstant("2026-11-25T10:00:00Z")!
+        let morning = sampleFlight(id: "morning", schedDep: "2026-11-25T01:00:00Z", actArr: "2026-11-25T03:30:00Z", status: .landed)
+        let older = sampleFlight(id: "older", schedDep: "2026-11-20T01:00:00Z", actArr: "2026-11-20T03:00:00Z", status: .landed)
+        let today = sampleFlight(id: "today", schedDep: "2026-11-25T13:20:00Z")
+        let air = sampleFlight(id: "air", schedDep: "2026-11-24T17:00:00Z", status: .enRoute)
+        let tomorrow = sampleFlight(id: "tomorrow", schedDep: "2026-11-26T05:00:00Z")
+        // Left at 23:30 Delhi time yesterday, landed 90 min ago: not past yet, so Today (not Upcoming).
+        let lateLanding = sampleFlight(id: "lateLanding", schedDep: "2026-11-24T18:00:00Z", actArr: "2026-11-25T08:30:00Z", status: .landed)
+        let sections = flightSections([older, tomorrow, morning, air, today, lateLanding].map {
+            TrackedFlightDetails(tracking: sampleTracking(id: "t-\($0.id)", flightId: $0.id), flight: $0)
+        }, now: now)
+        let current = [sections.next?.card].compactMap { $0 } + sections.upcoming
+        XCTAssertEqual(Set(current.filter(\.isToday).map(\.flightId)), ["today", "air", "lateLanding"])
+        XCTAssertEqual(current.filter { !$0.isToday }.map(\.flightId), ["tomorrow"])
+        XCTAssertEqual(sections.past.map(\.flightId), ["morning", "older"], "landed this morning is past, most recent first")
+    }
+
     func testPastAndUpcoming() {
         let soon = sampleFlight(estDep: "2026-11-25T13:20:00Z", schedDep: "2026-11-25T13:20:00Z")
         let landed = sampleFlight(id: "landed", actArr: "2026-11-20T12:00:00Z", status: .landed)

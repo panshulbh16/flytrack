@@ -61,13 +61,18 @@ data class FlightsUiState(
     /** False when the build has no backend keys: nothing can be added or refreshed. */
     val isBackendConfigured: Boolean = true,
     val next: NextFlightUiModel? = null,
+    /** The hero heads "Today" (else "Upcoming flights"). */
+    val nextIsToday: Boolean = false,
+    val today: List<FlightCardUiModel> = emptyList(),
     val upcoming: List<FlightCardUiModel> = emptyList(),
     val past: List<FlightCardUiModel> = emptyList(),
     val message: FlightsMessage? = null,
     /** The "Found in Gmail" card: pending, upcoming, not tracked; soonest first. Empty hides the card. */
     val gmailSuggestions: List<GmailSuggestion> = emptyList(),
+    /** The Re-fetch result line under the top bar; null hides it. */
+    val refetchSummary: RefetchSummary? = null,
 ) {
-    val isEmpty: Boolean get() = !isLoading && next == null && upcoming.isEmpty() && past.isEmpty()
+    val isEmpty: Boolean get() = !isLoading && next == null && today.isEmpty() && upcoming.isEmpty() && past.isEmpty()
 }
 
 /** Emits the clock's time now and then every [period], so countdowns and "updated … ago" stay current. */
@@ -88,9 +93,14 @@ class FlightsViewModel @Inject constructor(
     private val gmailNotifier: GmailNotifier,
     private val trackedKeys: TrackedKeysSource,
     private val today: ImportToday,
+    private val sources: RefetchSources,
 ) : ViewModel() {
 
-    private data class Transient(val isRefreshing: Boolean = false, val message: FlightsMessage? = null)
+    private data class Transient(
+        val isRefreshing: Boolean = false,
+        val message: FlightsMessage? = null,
+        val refetchSummary: RefetchSummary? = null,
+    )
 
     private val transient = MutableStateFlow(Transient())
 
@@ -113,24 +123,29 @@ class FlightsViewModel @Inject constructor(
             isRefreshing = transient.isRefreshing,
             isBackendConfigured = session != SessionState.NotConfigured,
             next = sections.next,
+            nextIsToday = sections.nextIsToday,
+            today = sections.today,
             upcoming = sections.upcoming,
             past = sections.past,
             message = transient.message,
+            refetchSummary = transient.refetchSummary,
             // Checked on every emission and tick: a flight tracked another way, or a new day, hides a suggestion.
             gmailSuggestions = GmailSuggestions.visible(gmail, today.today(), trackedKeys.current()),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightsUiState())
 
-    /** Pull-to-refresh: reports problems. */
+    /**
+     * Re-fetch, from the button and from pull-to-refresh: refresh the flights (reporting problems), then scan Gmail and
+     * the calendar now ([RefetchSources]) and show the result line.
+     */
     fun refresh() {
         if (transient.value.isRefreshing) return
-        transient.update { it.copy(isRefreshing = true) }
+        transient.update { it.copy(isRefreshing = true, refetchSummary = null) }
         viewModelScope.launch {
             val result = flights.refresh()
             lastRefreshAt = clock.now()
             transient.update {
                 it.copy(
-                    isRefreshing = false,
                     message = when (result) {
                         ActionResult.Success -> it.message
                         ActionResult.Offline -> FlightsMessage.Offline
@@ -140,7 +155,16 @@ class FlightsViewModel @Inject constructor(
                     },
                 )
             }
+            // The line never says "Flights updated" when they were not.
+            val failed = result != ActionResult.Success && result != ActionResult.NotConfigured
+            val summary = sources.scan().copy(flightsFailed = failed)
+            transient.update { it.copy(isRefreshing = false, refetchSummary = summary) }
         }
+    }
+
+    /** The X on the Re-fetch line, or its tap that opens the import screen. */
+    fun dismissRefetchSummary() {
+        transient.update { it.copy(refetchSummary = null) }
     }
 
     /** The screen came (back) to the foreground: refresh quietly, unless that just happened. */

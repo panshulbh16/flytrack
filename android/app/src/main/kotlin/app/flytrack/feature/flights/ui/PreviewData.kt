@@ -116,7 +116,10 @@ internal object PreviewFlights {
             now = now,
             newFields = { if (it.id == delayed.id) setOf(FlightField.DEP_GATE) else emptySet() },
         )
-        return FlightsUiState(isLoading = false, next = sections.next, upcoming = sections.upcoming, past = sections.past)
+        return FlightsUiState(
+            isLoading = false, next = sections.next, nextIsToday = sections.nextIsToday,
+            today = sections.today, upcoming = sections.upcoming, past = sections.past,
+        )
     }
 
     /** A free user's view: the Pro teaser, PNR and seat, two muted alert groups. */

@@ -106,26 +106,51 @@ class CalendarAutoPickup @Inject constructor(
 ) {
     private var running: Job? = null
 
+    /** Calendar permission is granted. */
+    val hasPermission: Boolean get() = scanner.hasPermission
+
     /** Called from MainActivity.onStart on the main thread. */
     fun onForeground() {
         if (running?.isActive == true) return
         running = scope.launch {
-            try {
-                val state = store.state.first()
-                val now = clock.now()
-                if (!calendarAutoScanDue(state.autoPickup, scanner.hasPermission, state.lastAutoScanAt, now.epochSeconds)) return@launch
-                val today = scanner.today()
-                // Before reading, so a crash or a kill mid-scan does not make the next start scan again at once.
-                store.update(today) { it.copy(lastAutoScanAt = now.epochSeconds) }
-                val outcome = scanner.scan(now - 1.days, now + 366.days, LogbookKnown.Empty)
-                if (outcome !is CalendarScanOutcome.Finds) return@launch
-                store.update(today) { it.withAutoScan(outcome.finds.upcoming, now.epochSeconds) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Class name only: a message could carry calendar text.
-                Log.w(CALENDAR_LOG_TAG, "auto-pickup failed: ${e.javaClass.simpleName}")
-            }
+            val state = runCatchingLogged { store.state.first() } ?: return@launch
+            if (!calendarAutoScanDue(state.autoPickup, scanner.hasPermission, state.lastAutoScanAt, clock.now().epochSeconds)) return@launch
+            scanAndStore()
         }
+    }
+
+    /**
+     * Re-fetch on the Flights screen: scans now, without the 12-hour or Auto-pickup check (as iOS `manual: true`), and
+     * stores the finds like [onForeground]. Returns how many new finds went to the banner, or null when the calendar
+     * could not be read (no permission included).
+     */
+    suspend fun scanNow(): Int? {
+        // One scan at a time: a foreground scan in flight finishes first.
+        running?.join()
+        return scanAndStore()
+    }
+
+    private suspend fun scanAndStore(): Int? = runCatchingLogged {
+        val now = clock.now()
+        val today = scanner.today()
+        // Before reading, so a crash or a kill mid-scan does not make the next start scan again at once.
+        store.update(today) { it.copy(lastAutoScanAt = now.epochSeconds) }
+        val outcome = scanner.scan(now - 1.days, now + 366.days, LogbookKnown.Empty)
+        if (outcome !is CalendarScanOutcome.Finds) return@runCatchingLogged null
+        var added = 0
+        store.update(today) { before ->
+            before.withAutoScan(outcome.finds.upcoming, now.epochSeconds).also { added = it.pending.size - before.pending.size }
+        }
+        added
+    }
+
+    private inline fun <T> runCatchingLogged(block: () -> T?): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Class name only: a message could carry calendar text.
+        Log.w(CALENDAR_LOG_TAG, "auto-pickup failed: ${e.javaClass.simpleName}")
+        null
     }
 }

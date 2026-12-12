@@ -83,6 +83,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import app.flytrack.feature.flights.ui.PreviewFlights
 import app.flytrack.feature.intel.ConnectionsUiState
 import app.flytrack.feature.intel.connectionsItems
@@ -139,7 +146,7 @@ fun FlightsRoute(
     val tourViewModel: FirstRunTourViewModel = hiltViewModel()
     val calendarCards: CalendarCardsViewModel = hiltViewModel()
     val tourSeen by tourViewModel.seen.collectAsStateWithLifecycle()
-    val trackedCount = if (state.isLoading) null else listOfNotNull(state.next).size + state.upcoming.size + state.past.size
+    val trackedCount = if (state.isLoading) null else listOfNotNull(state.next).size + state.today.size + state.upcoming.size + state.past.size
     val tour = when (val seen = tourSeen) {
         null -> TourDecision.WAIT
         else -> tourDecision(seen, trackedCount, FirstRunLaunch.openedFromLink)
@@ -182,12 +189,16 @@ fun FlightsRoute(
                 // Without Gmail there is only one way to import, so the chooser is skipped.
                 onImportTicket = { if (isGmailImportAvailable) choosingImport = true else navigator.openImportTicket() },
                 onOpenFlight = onOpenFlight,
+                // Re-fetch: the top-left button and pull-to-refresh run exactly this (flights, then Gmail and calendar).
                 onRefresh = {
                     viewModel.refresh()
                     connections.refresh()
                     // Launch core A.9: at most one status call per ten minutes; failures are ignored.
                     providerStatus.checkIfDue()
                 },
+                onDismissRefetch = viewModel::dismissRefetchSummary,
+                // Nothing connected: the result line opens the import screen (never a jump on its own).
+                onConnectSources = { if (isGmailImportAvailable) navigator.openGmailImport() else navigator.openCalendarImport() },
                 onArchive = viewModel::archive,
                 onUntrack = viewModel::untrack,
                 onUndo = viewModel::undo,
@@ -243,6 +254,8 @@ fun FlightsScreen(
     onUntrack: (flightId: String) -> Unit,
     onUndo: (FlightsMessage) -> Unit,
     onMessageShown: (FlightsMessage) -> Unit,
+    onDismissRefetch: () -> Unit = {},
+    onConnectSources: () -> Unit = {},
     onAddGmailSuggestion: (GmailSuggestion) -> Unit = {},
     onDismissGmailSuggestion: (suggestionId: String) -> Unit = {},
     topContent: @Composable () -> Unit = {},
@@ -280,8 +293,9 @@ fun FlightsScreen(
     Scaffold(
         topBar = {
             FlyTrackTopBar(
-                title = stringResource(R.string.flights_title),
-                large = true,
+                // No title, as iOS: the tab bar says "My flights", and Re-fetch needs the room on narrow phones.
+                title = "",
+                navigationIcon = { RefetchButton(running = state.isRefreshing, onClick = onRefresh) },
                 actions = {
                     // Import a ticket, then the profile button. Settings and "Planes near me" are in the profile menu;
                     // adding a flight is the round Search button of the bottom bar.
@@ -297,14 +311,18 @@ fun FlightsScreen(
         snackbarHost = { SnackbarHost(snackbars, Modifier.padding(bottom = clearance)) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            state.refetchSummary?.let { RefetchResultLine(it, onConnect = onConnectSources, onDismiss = onDismissRefetch) }
             topContent()
             if (isGmailImportAvailable && state.gmailSuggestions.isNotEmpty()) {
                 FoundInGmailCard(state.gmailSuggestions, onAddGmailSuggestion, onDismissGmailSuggestion)
             }
             if (!state.isLoading && state.isBackendConfigured) calendarCards(showEmpty)
+            // ponytail: the pull spinner shows only for a pull, as iOS .refreshable; the button shows its own "Checking…".
+            var pulled by remember { mutableStateOf(false) }
+            LaunchedEffect(state.isRefreshing) { if (!state.isRefreshing) pulled = false }
             PullToRefreshBox(
-            isRefreshing = state.isRefreshing,
-            onRefresh = onRefresh,
+            isRefreshing = pulled && state.isRefreshing,
+            onRefresh = { if (!state.isRefreshing) { pulled = true; onRefresh() } },
             modifier = Modifier.fillMaxSize().weight(1f),
         ) {
             when {
@@ -463,6 +481,8 @@ private fun FlightList(
     val navigator = LocalAppNavigator.current
     val reduced = rememberReducedMotion()
     val listState = rememberLazyListState()
+    // Collapsed by default; not kept across launches (as iOS needs neither).
+    var pastExpanded by rememberSaveable { mutableStateOf(false) }
     // The tab was tapped again while it is shown: back to the top.
     val chrome = LocalShellChrome.current
     LaunchedEffect(chrome) {
@@ -474,49 +494,149 @@ private fun FlightList(
         // Bottom room so the last card's menu is not hidden behind the floating bottom bar.
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp + bottomClearance),
     ) {
-        state.next?.let { next ->
-            // Same key as the flight's list row: when the hero lands past its window, the next row moves up.
-            item(key = "flight:${next.card.flightId}", contentType = "next") {
-                val id = next.card.flightId
-                val archiveLabel = stringResource(R.string.flights_action_archive)
-                val untrackLabel = stringResource(R.string.flights_action_untrack)
-                NextFlightCard(
-                    model = next,
-                    onClick = { onOpenFlight(id) },
-                    onFindBelt = { card ->
-                        val belt = (card.arrivalMoment as? ArrivalMoment.Belt)?.belt
-                        navigator.openTerminalMap(card.arrCode, belt = belt, flightId = card.flightId)
-                    },
-                    // The hero is the flight's only place on the list now, so it carries the same menu as a row.
-                    menu = { FlightCardMenu(next.card.designator, onArchive = { onArchive(id) }, onUntrack = { onUntrack(id) }) },
-                    extraActions = listOf(
-                        CustomAccessibilityAction(archiveLabel) { onArchive(id); true },
-                        CustomAccessibilityAction(untrackLabel) { onUntrack(id); true },
-                    ),
-                    modifier = Modifier.padding(bottom = 16.dp).then(if (reduced) Modifier else Modifier.animateItem()),
-                )
+        val next = state.next
+        // The hero, then the save-account card and P3 connections right under it; at the top when there is no hero.
+        fun LazyListScope.heroBlock() {
+            next?.let { next ->
+                // Same key as the flight's list row: when the hero lands past its window, the next row moves up.
+                item(key = "flight:${next.card.flightId}", contentType = "next") {
+                    val id = next.card.flightId
+                    val archiveLabel = stringResource(R.string.flights_action_archive)
+                    val untrackLabel = stringResource(R.string.flights_action_untrack)
+                    NextFlightCard(
+                        model = next,
+                        onClick = { onOpenFlight(id) },
+                        onFindBelt = { card ->
+                            val belt = (card.arrivalMoment as? ArrivalMoment.Belt)?.belt
+                            navigator.openTerminalMap(card.arrCode, belt = belt, flightId = card.flightId)
+                        },
+                        // The hero is the flight's only place on the list now, so it carries the same menu as a row.
+                        menu = { FlightCardMenu(next.card.designator, onArchive = { onArchive(id) }, onUntrack = { onUntrack(id) }) },
+                        extraActions = listOf(
+                            CustomAccessibilityAction(archiveLabel) { onArchive(id); true },
+                            CustomAccessibilityAction(untrackLabel) { onUntrack(id); true },
+                        ),
+                        modifier = Modifier.padding(bottom = 16.dp).then(if (reduced) Modifier else Modifier.animateItem()),
+                    )
+                }
             }
+            // Below the hero, above the list (empty when the card is not shown).
+            item(key = "save-account", contentType = "save-account") { saveCard() }
+            connectionsItems(connections, onOpenFlight)
         }
-        // Below the hero, above the list (empty when the card is not shown).
-        item(key = "save-account", contentType = "save-account") { saveCard() }
-        // P3: connections between the tracked flights, right under the next flight.
-        connectionsItems(connections, onOpenFlight)
-        if (state.upcoming.isNotEmpty()) {
+        // Same three sections as iOS: Today and Upcoming flights are always open; the hero leads its own section.
+        if (next == null) heroBlock()
+        val heroToday = next != null && state.nextIsToday
+        val heroUpcoming = next != null && !state.nextIsToday
+        val showToday = heroToday || state.today.isNotEmpty()
+        if (showToday) {
+            item(key = "today-header", contentType = "header") {
+                SectionCaption(stringResource(R.string.flights_section_today), Modifier.padding(top = 8.dp, bottom = 8.dp))
+            }
+            if (heroToday) heroBlock()
+            groupedRows(state.today, past = false, reduced, onOpenFlight, onArchive, onUntrack)
+        }
+        if (heroUpcoming || state.upcoming.isNotEmpty()) {
             item(key = "upcoming-header", contentType = "header") {
                 SectionCaption(
-                    text = stringResource(if (state.next != null) R.string.flights_section_later else R.string.flights_section_upcoming),
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+                    text = stringResource(R.string.flights_section_upcoming),
+                    modifier = Modifier.padding(top = if (showToday) 24.dp else 8.dp, bottom = 8.dp),
                 )
             }
+            if (heroUpcoming) heroBlock()
             groupedRows(state.upcoming, past = false, reduced, onOpenFlight, onArchive, onUntrack)
         }
         if (state.past.isNotEmpty()) {
             item(key = "past-header", contentType = "header") {
-                SectionCaption(text = stringResource(R.string.flights_section_past), modifier = Modifier.padding(top = 24.dp, bottom = 8.dp))
+                PastHeader(expanded = pastExpanded, onToggle = { pastExpanded = !pastExpanded })
             }
-            groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
+            if (pastExpanded) groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
         }
     }
+}
+
+/** "Past flights": the only section that collapses (closed by default), with a chevron that turns when open. */
+@Composable
+private fun PastHeader(expanded: Boolean, onToggle: () -> Unit) {
+    val stateText = stringResource(if (expanded) R.string.flights_section_expanded else R.string.flights_section_collapsed)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = stateText },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionCaption(stringResource(R.string.flights_section_past), Modifier.weight(1f))
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.rotate(if (expanded) 90f else 0f),
+        )
+    }
+}
+
+/** Top left of My flights: runs the same Re-fetch as pull-to-refresh; disabled with "Checking…" while it runs. */
+@Composable
+private fun RefetchButton(running: Boolean, onClick: () -> Unit) {
+    val description = stringResource(if (running) R.string.flights_refetch_running_description else R.string.flights_refetch_description)
+    TextButton(
+        onClick = onClick,
+        enabled = !running,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = Modifier.semantics { contentDescription = description },
+    ) {
+        if (running) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(painterResource(R.drawable.ic_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(if (running) R.string.flights_refetch_running else R.string.flights_refetch))
+    }
+}
+
+/** The Re-fetch result under the top bar, with an X. Nothing connected: a tap on the text opens the import screen. */
+@Composable
+private fun RefetchResultLine(summary: RefetchSummary, onConnect: () -> Unit, onDismiss: () -> Unit) {
+    val text = when {
+        summary.asksToConnect && summary.flightsFailed -> stringResource(R.string.flights_refetch_connect_failed)
+        summary.asksToConnect -> stringResource(R.string.flights_refetch_connect)
+        else -> (listOfNotNull(stringResource(R.string.flights_refetch_flights_failed).takeIf { summary.flightsFailed }) +
+            summary.parts.map { refetchPartText(it) }).joinToString(stringResource(R.string.flights_refetch_separator))
+    }
+    val openLabel = stringResource(R.string.flights_refetch_open_import)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .weight(1f)
+                .then(if (summary.asksToConnect) Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = onConnect) else Modifier)
+                .padding(vertical = 8.dp),
+        )
+        IconAction(
+            icon = painterResource(R.drawable.ic_close),
+            contentDescription = stringResource(R.string.flights_refetch_dismiss),
+            onClick = onDismiss,
+        )
+    }
+}
+
+@Composable
+private fun refetchPartText(part: RefetchPart): String = when (part) {
+    RefetchPart.GmailReconnect -> stringResource(R.string.flights_refetch_gmail_reconnect)
+    RefetchPart.GmailUnavailable -> stringResource(R.string.flights_refetch_gmail_unavailable)
+    RefetchPart.GmailMoreToScan -> stringResource(R.string.flights_refetch_gmail_more)
+    is RefetchPart.GmailToReview -> stringResource(R.string.flights_refetch_gmail_to_review, part.count)
+    RefetchPart.GmailNoNew -> stringResource(R.string.flights_refetch_gmail_no_new)
+    RefetchPart.GmailPending -> stringResource(R.string.flights_refetch_gmail_pending)
+    is RefetchPart.CalendarNew -> stringResource(R.string.flights_refetch_calendar_new, part.count)
+    RefetchPart.CalendarNoNew -> stringResource(R.string.flights_refetch_calendar_no_new)
+    RefetchPart.CalendarUnavailable -> stringResource(R.string.flights_refetch_calendar_unavailable)
 }
 
 /** Compact rows that read as one card: rounded at the ends, hairlines between (inset past the badge). */

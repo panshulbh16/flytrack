@@ -327,6 +327,8 @@ fun FlyTrackTopBar(
     onBack: (() -> Unit)? = null,
     /** Top-level screens ("My flights", "Settings") use the large bold display title. */
     large: Boolean = false,
+    /** The leading slot when there is no [onBack] (My flights: Re-fetch). */
+    navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
@@ -347,6 +349,8 @@ fun FlyTrackTopBar(
                     contentDescription = stringResource(R.string.action_back),
                     onClick = onBack,
                 )
+            } else {
+                navigationIcon()
             }
         },
         actions = actions,
