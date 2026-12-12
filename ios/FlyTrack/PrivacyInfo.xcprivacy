@@ -23,7 +23,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- The Apple or Google email when the account is saved, and the Gmail address for Gmail import. -->
+		<!-- The Apple or Google email when the account is saved. Gmail import is not listed: the Gmail address stays on the device. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
