@@ -1,8 +1,14 @@
 import Foundation
 
-public func airportCabReminderTime(departure: Date, driveSeconds: TimeInterval) -> Date {
-    departure.addingTimeInterval(-max(4 * 3600, 3 * 3600 + driveSeconds + 15 * 60))
+/// When to leave for the airport by cab: the "When to leave" rule (departure − airport buffer − drive) with the
+/// measured drive. Fog is not known here.
+public func airportCabLeaveTime(departure: Date, driveSeconds: TimeInterval, international: Bool, depTz: String?) -> Date {
+    leaveBy(depTime: departure, international: international, travelMinutes: Int((driveSeconds / 60).rounded(.up)),
+            fogAtDep: false, peak: isPeakHour(departure, depTz: depTz))
 }
+
+/// The cab reminder comes this long before the leave time, so the cab is at the door when it is time to go.
+public let airportCabBookingLead: TimeInterval = 15 * 60
 
 public func airportUberURL(_ airport: Airport) -> URL? {
     cabUberURL(lat: airport.lat, lon: airport.lon, name: "\(airport.name) (\(airport.iata))")

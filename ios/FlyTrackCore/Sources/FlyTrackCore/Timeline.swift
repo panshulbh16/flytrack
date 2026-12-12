@@ -286,6 +286,8 @@ public enum TimelineSummary: Hashable, Sendable {
     /// Check-in is open; closes at `closes` when known.
     case checkinOpen(closes: MilestoneTime?)
     case checkinOpened
+    /// The row is still current (status check_in) but the web check-in close has passed.
+    case checkinClosed
     /// "Check-in opens Thu, 10 Dec · 10:20 · in 9 days".
     case checkinOpens(MilestoneTime, RelativeDay)
     case checkinUnknown
@@ -415,6 +417,7 @@ private func timelineSummary(_ kind: TimelineGroupKind, _ rows: [TimelineRow], f
                 if case .checkinCloses(let time) = note { return time }
                 return nil
             }.first
+            if let closes, closes.instant <= now { return .checkinClosed }
             return .checkinOpen(closes: closes)
         }
         if checkin?.state == .done { return .checkinOpened }

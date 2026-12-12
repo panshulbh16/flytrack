@@ -439,8 +439,9 @@ struct AddFlightScreen: View {
                 Form {
                     Section {
                         Picker(String(localized: "Search by"), selection: $tab) {
-                            Text(String(localized: "Flight number")).tag(AddFlightTab.number)
+                            // By route on the left, Flight number on the right.
                             Text(String(localized: "By route")).tag(AddFlightTab.route)
+                            Text(String(localized: "Flight number")).tag(AddFlightTab.number)
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
@@ -576,21 +577,25 @@ struct AddFlightScreen: View {
             dateInput(store)
         }
         .listRowBackground(FlyColor.paperRaised)
-        Section {
-            LabeledInput(
-                label: String(localized: "Seat (optional)"),
-                helper: String(localized: "Like 12A"),
-                error: store.state.seatInvalid ? String(localized: "A seat is at most \(TrackExtras.maxSeatLength) characters.") : nil
-            ) {
-                TextField(String(localized: "Seat (optional)"), text: Binding(get: { store.state.seatInput }, set: { store.setSeat($0) }),
-                          prompt: Text(verbatim: "12A"))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
+        // Seat is edited on the flight in My flights. The field shows only when a scanned boarding pass filled it (or it
+        // was rejected), so that seat can still be changed or cleared.
+        if !store.state.seatInput.isEmpty || store.state.seatInvalid {
+            Section {
+                LabeledInput(
+                    label: String(localized: "Seat (optional)"),
+                    helper: String(localized: "Like 12A"),
+                    error: store.state.seatInvalid ? String(localized: "A seat is at most \(TrackExtras.maxSeatLength) characters.") : nil
+                ) {
+                    TextField(String(localized: "Seat (optional)"), text: Binding(get: { store.state.seatInput }, set: { store.setSeat($0) }),
+                              prompt: Text(verbatim: "12A"))
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+            } header: {
+                FlyCaption(text: String(localized: "On your ticket"), color: FlyColor.muted)
             }
-        } header: {
-            FlyCaption(text: String(localized: "On your ticket"), color: FlyColor.muted)
+            .listRowBackground(FlyColor.paperRaised)
         }
-        .listRowBackground(FlyColor.paperRaised)
         Section {
             Button {
                 Task { await store.search() }
@@ -852,8 +857,6 @@ struct DetailScreen: View {
     @State private var intel: FlightIntelStore?
     @State private var extras: FlightExtrasStore?
     @State private var live: Bool? // nil = Live Activity not offered for this flight
-    @State private var shareText: String?
-    @State private var shareChoice = false
     @State private var activity: ActivityText?
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
     @State private var showTurbulence = false
@@ -960,6 +963,18 @@ struct DetailScreen: View {
         .navigationTitle(store?.state.detail?.card.designator ?? String(localized: "Flight"))
         // The header in the page shows the route large; the bar keeps the flight number small for context.
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Share in the bar, always in reach: a link family can open in any browser, no app needed.
+            if let store, store.state.detail?.trackingState == .tracked {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(String(localized: "Share"), systemImage: "square.and.arrow.up") {
+                        Task { await store.share() }
+                    }
+                    .disabled(store.state.isSharing)
+                    .hitTarget()
+                }
+            }
+        }
         .sheet(isPresented: Binding(
             get: { store?.state.editor != nil },
             set: { presented in if !presented { store?.cancelEditing() } }
@@ -969,27 +984,11 @@ struct DetailScreen: View {
         .sheet(item: $activity) { item in
             ActivitySheet(text: item.text).ignoresSafeArea()
         }
-        .confirmationDialog(String(localized: "Share your flight"), isPresented: $shareChoice, titleVisibility: .visible) {
-            Button(String(localized: "Share on WhatsApp")) {
-                if let text = shareText, let url = whatsAppSendURL(text: text) { openURL(url) }
-                shareText = nil
-            }
-            Button(String(localized: "Share via…")) {
-                if let text = shareText { activity = ActivityText(text: text) }
-                shareText = nil
-            }
-            Button(String(localized: "Cancel"), role: .cancel) { shareText = nil }
-        }
         .onChange(of: store?.state.shareReady) { _, ready in
             guard let ready else { return }
             store?.shareHandled()
-            let text = composeShareText(ready)
-            if WhatsApp.isInstalled {
-                shareText = text
-                shareChoice = true
-            } else {
-                activity = ActivityText(text: text)
-            }
+            // The system share sheet: WhatsApp, Messages, Mail and Copy are all in it.
+            activity = ActivityText(text: composeShareText(ready))
         }
         .onChange(of: shell.pro.state) {
             // After a purchase everything Pro is asked again.
@@ -1106,7 +1105,8 @@ struct DetailScreen: View {
         case .timeline:
             FlightIntelView(
                 shell: shell, flightId: flightId, part: .timeline, store: intel, proAccess: proAccess,
-                revision: detail.card.asOf, checkinURL: store.state.checkin?.url
+                // No airline link once web check-in has closed.
+                revision: detail.card.asOf, checkinURL: store.state.checkin.flatMap { $0.window.isClosed ? nil : $0.url }
             )
         case .map:
             // Merge of #33: keep the in-app HeyTurbulence sheet, opened on this flight's route and date.
@@ -1149,7 +1149,8 @@ struct DetailScreen: View {
             }
         case .prepare:
             // P2 wave 2: when to leave and the arrival forecast.
-            FlightExtrasView(shell: shell, store: extras)
+            // In the air the forecast sits right under the header: no Pro teaser there.
+            FlightExtrasView(shell: shell, store: extras, showTeasers: ![.inAir, .diverted].contains(detail.card.phase))
         case .insights:
             VStack(alignment: .leading, spacing: 16) {
                 proInsight(detail.proInsight)
@@ -1591,15 +1592,6 @@ private struct ActivitySheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-enum WhatsApp {
-    /// Needs `whatsapp` in LSApplicationQueriesSchemes (project.yml).
-    @MainActor
-    static var isInstalled: Bool {
-        guard let url = URL(string: "\(ShareContract.whatsAppScheme)://send") else { return false }
-        return UIApplication.shared.canOpenURL(url)
-    }
 }
 
 /// One line with the link (P1 contract section 2).

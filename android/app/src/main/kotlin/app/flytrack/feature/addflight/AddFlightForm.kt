@@ -93,9 +93,15 @@ internal fun AddFlightForm(
 
         FieldLabel(stringResource(R.string.addflight_details_label))
         Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PnrField(state, onPnrInputChange, Modifier.weight(1.5f))
-            SeatField(state, onSeatInputChange, Modifier.weight(1f))
+        // Seat is edited on the flight in My flights. The field shows only when a scanned boarding pass filled it
+        // (or it was rejected), so that seat can still be changed or cleared.
+        if (state.seatInput.isEmpty() && !state.seatInvalid) {
+            PnrField(state, onPnrInputChange, Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PnrField(state, onPnrInputChange, Modifier.weight(1.5f))
+                SeatField(state, onSeatInputChange, Modifier.weight(1f))
+            }
         }
         Spacer(Modifier.height(20.dp))
 

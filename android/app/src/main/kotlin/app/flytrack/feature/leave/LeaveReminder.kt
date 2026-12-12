@@ -53,10 +53,12 @@ sealed interface ReminderDecision {
  * Re-checks the plan at fire time, so a delay announced after scheduling moves the reminder instead of
  * sending it too early, and a departed, cancelled or untracked flight sends nothing.
  */
-fun reminderDecision(plan: LeavePlan?, eligible: Boolean, now: Instant): ReminderDecision = when {
+fun reminderDecision(plan: LeavePlan?, eligible: Boolean, now: Instant, scheduledAt: Instant? = null): ReminderDecision = when {
     !eligible || plan == null -> ReminderDecision.Skip
     plan.reminderAt - now > EARLY_SLACK -> ReminderDecision.Reschedule(plan.reminderAt)
-    now - plan.leaveBy > LATE_LIMIT -> ReminderDecision.Skip
+    // Late counts from the later of the new leave time and the time the job was set for: fog found at fire time moves
+    // leaveBy 30 min earlier, and the reminder must still come.
+    now - maxOf(plan.leaveBy, scheduledAt ?: plan.leaveBy) > LATE_LIMIT -> ReminderDecision.Skip
     else -> ReminderDecision.Notify(plan)
 }
 
@@ -76,7 +78,7 @@ private val EARLY_SLACK = 2.minutes
 /** A reminder this far after "leave by" (phone was off, Doze) is no longer useful. */
 private val LATE_LIMIT = 30.minutes
 
-/** Schedules the local "time to leave" notification at `leaveBy − 15 min` (contract section 5). */
+/** Schedules the local "time to leave" notification at `leaveBy` (contract section 5). */
 interface LeaveReminderScheduler {
     fun schedule(flightId: String, at: Instant)
     fun cancel(flightId: String)
@@ -100,7 +102,7 @@ class WorkManagerLeaveReminderScheduler @Inject constructor(
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<LeaveReminderWorker>()
                 .setInitialDelay(delay.toJavaDuration())
-                .setInputData(workDataOf(KEY_FLIGHT_ID to flightId))
+                .setInputData(workDataOf(KEY_FLIGHT_ID to flightId, KEY_AT to at.toEpochMilliseconds()))
                 .addTag(WORK_TAG)
                 .build(),
         )
@@ -115,6 +117,7 @@ class WorkManagerLeaveReminderScheduler @Inject constructor(
 
     internal companion object {
         const val KEY_FLIGHT_ID = "flight_id"
+        const val KEY_AT = "at"
         const val WORK_TAG = "leave-reminder"
         fun workName(flightId: String) = "leave-reminder:$flightId"
     }
@@ -148,7 +151,8 @@ class LeaveReminderWorker @AssistedInject constructor(
             val fog = (health.health(flight.depIata) as? AirportHealthResult.Loaded)?.health?.slowsDeparture() == true
             val minutes = travel.travelMinutes(flight.depIata).first()
             val now = clock.now()
-            when (val decision = reminderDecision(leavePlan(flight, minutes, fog, now), eligible, now)) {
+            val scheduledAt = inputData.getLong(WorkManagerLeaveReminderScheduler.KEY_AT, 0L).takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it) }
+            when (val decision = reminderDecision(leavePlan(flight, minutes, fog, now), eligible, now, scheduledAt)) {
                 is ReminderDecision.Notify -> LeaveNotifier.show(applicationContext, flightId, flight.designator, flight.depAirport?.displayCity ?: flight.depIata, decision.plan)
                 is ReminderDecision.Reschedule -> {
                     // This job is the unique one: forget it so schedule() enqueues the replacement.

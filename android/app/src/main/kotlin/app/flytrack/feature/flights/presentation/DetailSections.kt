@@ -40,8 +40,9 @@ fun detailSectionOrder(phase: FlightPhase, arrivalActive: Boolean, isCancelled: 
             DetailSection.ARRIVAL, DetailSection.STATUS, DetailSection.TIMELINE, DetailSection.AIRPORT_LINKS, DetailSection.LEGS,
             DetailSection.MAP, DetailSection.YOUR_TRIP, DetailSection.INSIGHTS, DetailSection.ALERTS,
         )
+        // Once airborne the arrival forecast is the first card under the header (When to leave hides itself then).
         phase == FlightPhase.IN_AIR || phase == FlightPhase.DIVERTED -> listOf(
-            DetailSection.STATUS, DetailSection.MAP, DetailSection.TIMELINE, DetailSection.LEGS, DetailSection.AIRPORT_LINKS,
+            DetailSection.STATUS, DetailSection.PREPARE, DetailSection.MAP, DetailSection.TIMELINE, DetailSection.LEGS, DetailSection.AIRPORT_LINKS,
             DetailSection.INSIGHTS, DetailSection.YOUR_TRIP, DetailSection.ALERTS,
         )
         phase == FlightPhase.BOARDING -> listOf(

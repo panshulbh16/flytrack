@@ -29,6 +29,9 @@ enum class TimelineGroupState { DONE, NOW, NEXT, LATER }
 sealed interface TimelineSummary {
     data class CheckinOpen(val closes: MilestoneTime?) : TimelineSummary
     data object CheckinOpened : TimelineSummary
+
+    /** The row is still current (status check_in) but the web check-in close has passed. */
+    data object CheckinClosed : TimelineSummary
     data class CheckinOpens(val time: MilestoneTime, val day: RelativeDay) : TimelineSummary
     data object CheckinUnknown : TimelineSummary
 
@@ -138,8 +141,10 @@ private fun summaryOf(kind: TimelineGroupKind, rows: List<TimelineRowUiModel>, f
         val checkin = rows.row(TimelineKey.CHECKIN_OPEN)
         val time = checkin?.time
         when {
-            checkin?.state == TimelineState.CURRENT ->
-                TimelineSummary.CheckinOpen(checkin.facts.filterIsInstance<TimelineFact.CheckinCloses>().firstOrNull()?.time)
+            checkin?.state == TimelineState.CURRENT -> {
+                val closes = checkin.facts.filterIsInstance<TimelineFact.CheckinCloses>().firstOrNull()?.time
+                if (closes != null && closes.instant <= now) TimelineSummary.CheckinClosed else TimelineSummary.CheckinOpen(closes)
+            }
             checkin?.state == TimelineState.DONE -> TimelineSummary.CheckinOpened
             time != null -> TimelineSummary.CheckinOpens(time, relativeDay(time.date, FlightTimeFormat.localDate(now, time.zone)))
             else -> TimelineSummary.CheckinUnknown

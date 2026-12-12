@@ -364,7 +364,9 @@ private fun DetailContent(
                 DetailSection.PREPARE -> {
                     // P2 wave 2: when to leave (Pro, tracked upcoming flights) and the arrival forecast. Both draw their own hairline.
                     WhenToLeaveCard(card.flightId)
-                    ForecastBlock(card.flightId)
+                    // In the air the forecast sits right under the header: no Pro teaser there.
+                    val airborne = card.phase == FlightPhase.IN_AIR || card.phase == FlightPhase.DIVERTED
+                    ForecastBlock(card.flightId, showTeaser = !airborne)
                 }
                 DetailSection.INSIGHTS -> {
                     // P3 intelligence: delay prediction / usual gate / taxi (Pro), connections (Pro), aircraft, Pro insight.

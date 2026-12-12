@@ -31,8 +31,9 @@ public func detailSectionOrder(phase: FlightPhase, arrivalActive: Bool, isCancel
     }
     switch phase {
     case .inAir, .diverted:
-        // The phase does not say whether a diverted flight has landed; the in-air order keeps the map on top.
-        return [.status, .map, .timeline, .legs, .airportLinks, .insights, .yourTrip, .alerts]
+        // The phase does not say whether a diverted flight has landed; the in-air order keeps the map high.
+        // Once airborne the arrival forecast is the first card under the header (When to leave hides itself then).
+        return [.status, .prepare, .map, .timeline, .legs, .airportLinks, .insights, .yourTrip, .alerts]
     case .boarding:
         return [.status, .timeline, .airportLinks, .legs, .airportHealth, .map, .insights, .yourTrip, .alerts]
     case .landed:

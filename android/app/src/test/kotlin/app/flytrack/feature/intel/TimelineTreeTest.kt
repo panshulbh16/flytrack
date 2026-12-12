@@ -114,6 +114,16 @@ class TimelineTreeTest {
     }
 
     @Test
+    fun `check-in closed once the close has passed while the status still says check-in`() {
+        val t = tree(
+            f0(status = FlightStatus.CHECK_IN),
+            items(states = done(TimelineKey.SCHEDULED) + (TimelineKey.CHECKIN_OPEN to CURRENT)),
+            at("2026-12-12T04:00:00Z"),
+        )
+        assertEquals(TimelineSummary.CheckinClosed, t.group(BEFORE_YOU_FLY).summary)
+    }
+
+    @Test
     fun `T2 check-in open, departure in three hours opens at-departure`() {
         val t = tree(
             f0(status = FlightStatus.CHECK_IN),

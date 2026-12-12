@@ -44,7 +44,7 @@ class DetailSectionsTest {
     @Test
     fun `other phases follow the table`() {
         assertEquals(
-            listOf(STATUS, MAP, TIMELINE, LEGS, AIRPORT_LINKS, INSIGHTS, YOUR_TRIP, ALERTS),
+            listOf(STATUS, PREPARE, MAP, TIMELINE, LEGS, AIRPORT_LINKS, INSIGHTS, YOUR_TRIP, ALERTS),
             detailSectionOrder(FlightPhase.IN_AIR, false, false),
         )
         assertEquals(

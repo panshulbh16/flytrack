@@ -175,13 +175,21 @@ private data class ConnectionDto(
     @SerialName("transfer_note") val transferNote: String? = null,
 )
 
-/** `my_connections`: ordered by departure of the onward flight. */
+/**
+ * Longest gap the app calls a connection. The server pairs any two of the user's flights within 24 h at the same
+ * airport, so two separate trips (AI 2812 into BLR, 6E 331 out of BLR 532 min later) read as a "connection".
+ * ponytail: fixed 6 h on the device; move it into `connections_for_user` when the backend is next changed.
+ */
+const val CONNECTION_MAX_LAYOVER_MIN = 6 * 60
+
+/** `my_connections`: ordered by departure of the onward flight. Pairs more than [CONNECTION_MAX_LAYOVER_MIN] apart are skipped. */
 fun parseConnections(element: JsonElement, json: Json = FlyTrackJson): List<Connection> {
     if (element !is JsonArray) return emptyList()
     return json.decodeFromJsonElement(ListSerializer(ConnectionDto.serializer()), element).mapNotNull { dto ->
         val inId = dto.inFlightId.clean() ?: return@mapNotNull null
         val outId = dto.outFlightId.clean() ?: return@mapNotNull null
         val layover = dto.layoverMin ?: return@mapNotNull null
+        if (layover > CONNECTION_MAX_LAYOVER_MIN) return@mapNotNull null
         val mct = dto.mctMin ?: return@mapNotNull null
         val buffer = dto.bufferMin ?: (layover - mct)
         Connection(

@@ -1,8 +1,8 @@
 {
-  "_comment": "Shared fixtures for leaveBy and the peak-hour rule (docs/P2_WAVE2_CONTRACTS.md section 5). The same cases belong in the Swift tests (FlyTrackCore). leaveBy = depTime - buffer - max(travelMinutes, 0); buffer = 120 domestic / 180 international, +30 fog or Airport Health disrupted or worse, +20 peak. Peak hours are departure-airport local time, half-open: [05:00, 09:00) and [17:00, 21:00). An unknown or invalid zone counts as Asia/Kolkata. reminderAt = leaveBy - 15 min.",
+  "_comment": "Shared fixtures for leaveBy and the peak-hour rule (docs/P2_WAVE2_CONTRACTS.md section 5). The same cases belong in the Swift tests (FlyTrackCore). leaveBy = depTime - buffer - max(travelMinutes, 0); buffer = 120 domestic / 180 international, +30 fog or Airport Health disrupted or worse, +20 peak. Peak hours are departure-airport local time, half-open: [05:00, 09:00) and [17:00, 21:00). An unknown or invalid zone counts as Asia/Kolkata. reminderAt = leaveBy (the reminder comes at the leave time).",
   "defaults": {
     "travelMinutes": 60,
-    "reminderBeforeMinutes": 15
+    "reminderBeforeMinutes": 0
   },
   "leaveBy": [
     {
@@ -14,7 +14,7 @@
       "peak": false,
       "bufferMinutes": 120,
       "leaveBy": "2026-12-10T05:30:00Z",
-      "reminderAt": "2026-12-10T05:15:00Z"
+      "reminderAt": "2026-12-10T05:30:00Z"
     },
     {
       "name": "international",
@@ -25,7 +25,7 @@
       "peak": false,
       "bufferMinutes": 180,
       "leaveBy": "2026-12-10T04:45:00Z",
-      "reminderAt": "2026-12-10T04:30:00Z"
+      "reminderAt": "2026-12-10T04:45:00Z"
     },
     {
       "name": "domestic, fog and peak",
@@ -36,7 +36,7 @@
       "peak": true,
       "bufferMinutes": 170,
       "leaveBy": "2026-12-09T22:10:00Z",
-      "reminderAt": "2026-12-09T21:55:00Z"
+      "reminderAt": "2026-12-09T22:10:00Z"
     },
     {
       "name": "domestic, peak only",
@@ -47,7 +47,7 @@
       "peak": true,
       "bufferMinutes": 140,
       "leaveBy": "2026-12-10T09:40:00Z",
-      "reminderAt": "2026-12-10T09:25:00Z"
+      "reminderAt": "2026-12-10T09:40:00Z"
     },
     {
       "name": "international, fog, peak, long drive",
@@ -58,7 +58,7 @@
       "peak": true,
       "bufferMinutes": 230,
       "leaveBy": "2026-12-09T22:40:00Z",
-      "reminderAt": "2026-12-09T22:25:00Z"
+      "reminderAt": "2026-12-09T22:40:00Z"
     },
     {
       "name": "zero travel",
@@ -69,7 +69,7 @@
       "peak": false,
       "bufferMinutes": 120,
       "leaveBy": "2026-12-10T06:30:00Z",
-      "reminderAt": "2026-12-10T06:15:00Z"
+      "reminderAt": "2026-12-10T06:30:00Z"
     },
     {
       "name": "negative travel counts as zero",
@@ -80,7 +80,7 @@
       "peak": false,
       "bufferMinutes": 120,
       "leaveBy": "2026-12-10T06:30:00Z",
-      "reminderAt": "2026-12-10T06:15:00Z"
+      "reminderAt": "2026-12-10T06:30:00Z"
     },
     {
       "name": "leave by crosses midnight",
@@ -91,7 +91,7 @@
       "peak": false,
       "bufferMinutes": 120,
       "leaveBy": "2026-12-09T21:30:00Z",
-      "reminderAt": "2026-12-09T21:15:00Z"
+      "reminderAt": "2026-12-09T21:30:00Z"
     }
   ],
   "peak": [

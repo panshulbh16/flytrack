@@ -77,12 +77,12 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import javax.inject.Inject
 
-/** "Flight number" | "By route" (P3 B5). */
+/** "By route" | "Flight number" (P3 B5): route on the left. */
 @Composable
 internal fun AddFlightModeTabs(mode: AddFlightMode, enabled: Boolean, onModeChange: (AddFlightMode) -> Unit) {
     val labels = listOf(
-        AddFlightMode.FLIGHT_NUMBER to stringResource(R.string.search_tab_flight_number),
         AddFlightMode.ROUTE to stringResource(R.string.search_tab_route),
+        AddFlightMode.FLIGHT_NUMBER to stringResource(R.string.search_tab_flight_number),
     )
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         labels.forEachIndexed { index, (value, label) ->

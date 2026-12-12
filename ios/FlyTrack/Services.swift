@@ -190,6 +190,8 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     /// A check-in reminder tap: the airline's page, and the flight when known (P1 contract section 3).
     var onCab: (@MainActor @Sendable (String) async -> Void)?
     var onCheckin: ((URL, String?) -> Void)?
+    /// A cab reminder came (app open) or its body was tapped: the in-app "Book a cab?" (flight id, leave time).
+    var onCabDue: ((String, Date) -> Void)?
     var onToken: ((String) -> Void)?
     /// Suggestion id, and true for Not now (dismiss) or false for Track and a tap on the body.
     var onGmailSuggestion: ((String, Bool) -> Void)?
@@ -205,7 +207,15 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         let isPassive = content.interruptionLevel == .passive
         let eventId = content.userInfo[PushContract.keyEventId] as? String
         let receivedAt = notification.date
+        let category = content.categoryIdentifier
+        let cabFlight = content.userInfo["flight"] as? String
+        let cabLeave = (content.userInfo["leave"] as? Double).map { Date(timeIntervalSince1970: $0) }
         finishNotificationOnMain({ [self] in
+            // The app is open when the cab reminder comes: the banner plus the pop-up, nothing left in the list.
+            if category == AirportCab.category, let cabFlight, let cabLeave {
+                onCabDue?(cabFlight, cabLeave)
+                return [.banner, .sound]
+            }
             if !isGmail { onDelivered?([(eventId: eventId, receivedAt: receivedAt)]) }
             return isPassive ? [.list] : [.banner, .list, .sound]
         }, completion: completionHandler)
@@ -221,6 +231,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
         let isRemote = request.trigger is UNPushNotificationTrigger
         let action = response.actionIdentifier
         let deliveredAt = response.notification.date
+        let cabLeave = (request.content.userInfo["leave"] as? Double).map { Date(timeIntervalSince1970: $0) }
         let data = request.content.userInfo.reduce(into: [String: String]()) { result, item in
             if let key = item.key as? String, let value = item.value as? String { result[key] = value }
         }
@@ -236,7 +247,10 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
             if category == AirportCab.category {
                 guard !isRemote, let id = data["flight"], identifier == AirportCab.prefix + id else { return }
                 if action == AirportCab.action { Task { @MainActor in await self.onCab?(id) } }
-                else if action == UNNotificationDefaultActionIdentifier { onFlight?(id) }
+                else if action == UNNotificationDefaultActionIdentifier {
+                    onFlight?(id)
+                    if let cabLeave { onCabDue?(id, cabLeave) }
+                }
                 return
             }
             if category == GmailNotice.category {

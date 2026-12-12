@@ -135,6 +135,19 @@ class IntelParsersTest {
     }
 
     @Test
+    fun `flights more than six hours apart are not a connection`() {
+        val list = parseConnections(
+            json(
+                """
+                [{"in_flight_id":"a","out_flight_id":"b","airport":"BLR","layover_min":532,"mct_min":60},
+                 {"in_flight_id":"c","out_flight_id":"d","airport":"BLR","layover_min":360,"mct_min":60}]
+                """,
+            ),
+        )
+        assertEquals(listOf("c"), list.map { it.inFlightId })
+    }
+
+    @Test
     fun `risk follows the contract table`() {
         assertEquals(ConnectionRisk.OK, ConnectionRisk.forBuffer(30))
         assertEquals(ConnectionRisk.TIGHT, ConnectionRisk.forBuffer(29))

@@ -191,6 +191,7 @@ fun timelineSummaryText(summary: TimelineSummary, now: Instant): AnnotatedString
                 ?: stringResource(R.string.intel_timeline_sum_checkin_open),
         )
         TimelineSummary.CheckinOpened -> plain(stringResource(R.string.intel_timeline_sum_checkin_opened))
+        TimelineSummary.CheckinClosed -> plain(stringResource(R.string.intel_timeline_sum_checkin_closed))
         is TimelineSummary.CheckinOpens -> plain(
             if (summary.day == RelativeDay.Today) {
                 stringResource(R.string.intel_timeline_sum_checkin_opens, summary.time.summaryLabel(now))

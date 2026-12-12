@@ -16,14 +16,15 @@ import UIKit
 struct FlightExtrasView: View {
     @ObservedObject var shell: AppShell
     var store: FlightExtrasStore?
+    var showTeasers = true
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         if let store {
             VStack(alignment: .leading, spacing: 16) {
                 switch store.leave {
-                case .hidden: EmptyView()
-                case .locked: ProTeaserCard(caption: String(localized: "When to leave"), text: String(localized: "Pro tells you when to leave for the airport, with fog and rush hour counted, and reminds you 15 minutes before.")) { shell.path.append(Route.paywall) }
+                case .hidden, .locked where !showTeasers: EmptyView()
+                case .locked: ProTeaserCard(caption: String(localized: "When to leave"), text: String(localized: "Pro tells you when to leave for the airport, with fog and rush hour counted, and reminds you when it's time to leave.")) { shell.path.append(Route.paywall) }
                 case .ready(let card):
                     WhenToLeaveCardView(
                         card: card,
@@ -32,7 +33,7 @@ struct FlightExtrasView: View {
                     )
                 }
                 switch store.forecast {
-                case .hidden: EmptyView()
+                case .hidden, .locked where !showTeasers: EmptyView()
                 case .locked: ProTeaserCard(caption: String(localized: "Arrival forecast"), text: String(localized: "Pro shows when this flight usually lands and how often it runs on time.")) { shell.path.append(Route.paywall) }
                 case .ready(let model): ForecastCardView(model: model)
                 }
@@ -196,7 +197,7 @@ struct WhenToLeaveCardView: View {
             .font(FlyFont.sans(15, relativeTo: .body))
             .hitTarget()
             Text(card.reminderAhead
-                 ? String(localized: "We'll remind you 15 minutes before.")
+                 ? String(localized: "We'll remind you when it's time to leave.")
                  : String(localized: "Times are at the departure airport."))
                 .font(FlyFont.sans(13, relativeTo: .footnote))
                 .foregroundStyle(FlyColor.muted)
@@ -871,10 +872,9 @@ struct AirportCabRow: View {
             let request = await AirportCab.pending(id)
             scheduled = request != nil
             message = nil
-            if let info = request?.content.userInfo,
-               let departure = info["departure"] as? Double,
-               let drive = info["drive"] as? Double {
-                let time = airportCabReminderTime(departure: Date(timeIntervalSince1970: departure), driveSeconds: drive)
+            // The trigger keeps only an interval, so the time comes from the stored leave time.
+            if let leave = request?.content.userInfo["leave"] as? Double {
+                let time = max(Date(), Date(timeIntervalSince1970: leave).addingTimeInterval(-airportCabBookingLead))
                 message = "Reminder set for \(time.formatted(date: .abbreviated, time: .shortened))."
             }
         }
@@ -910,7 +910,10 @@ struct AirportCabRow: View {
             guard shell.hasAccount, let current = await shell.flights.trackedFlight(flightId: id)?.flight else { return }
             let time = try await AirportCab.schedule(current, drive: eta.expectedTravelTime)
             scheduled = time.timeIntervalSinceNow > 1
-            message = "Estimated drive: \(Int(ceil(eta.expectedTravelTime / 60))) min. Reminder: \(time.formatted(date: .abbreviated, time: .shortened))."
+            let leave = current.bestDeparture.map { AirportCab.leaveTime(current, departure: $0, drive: eta.expectedTravelTime) }
+            message = "Estimated drive: \(Int(ceil(eta.expectedTravelTime / 60))) min. Leave by \(leave.map { FlightTimeFormat.time($0, tz: current.depTz) } ?? "–"). Reminder: \(time.formatted(date: .abbreviated, time: .shortened))."
+        } catch AirportCab.CabError.unavailable {
+            message = "It's already past the time to leave for this flight."
         } catch {
             message = "Couldn’t set a reminder. Check your connection and try again."
         }

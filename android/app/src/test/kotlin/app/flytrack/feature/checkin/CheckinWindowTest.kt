@@ -43,6 +43,15 @@ class CheckinWindowTest {
     }
 
     @Test
+    fun `a check-in alert tap opens the airline page only while check-in is open`() {
+        assertTrue(checkinPageStillUseful(domestic, indigo, dep - 2.hours))
+        assertFalse("after the close", checkinPageStillUseful(domestic, indigo, dep - 30.minutes))
+        assertFalse("after departure", checkinPageStillUseful(domestic, indigo, dep + 1.minutes))
+        assertFalse(checkinPageStillUseful(TestData.flight(schedDep = dep, status = FlightStatus.CANCELLED), indigo, dep - 2.hours))
+        assertTrue("unknown flight: as before", checkinPageStillUseful(null, null, dep))
+    }
+
+    @Test
     fun `international flights close earlier`() {
         assertTrue(international.isInternationalForCheckin)
         assertFalse(domestic.isInternationalForCheckin)

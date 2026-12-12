@@ -33,7 +33,7 @@ object LeaveRules {
     const val MAX_TRAVEL_MIN = 600
 
     /** The local notification fires this long before [leaveBy]. */
-    const val REMINDER_BEFORE_MIN = 15
+    const val REMINDER_BEFORE_MIN = 0
 
     /** Peak hours, departure airport local time, half-open: [05:00, 09:00) and [17:00, 21:00). */
     val PEAK_HOURS: List<IntRange> = listOf(5 until 9, 17 until 21)

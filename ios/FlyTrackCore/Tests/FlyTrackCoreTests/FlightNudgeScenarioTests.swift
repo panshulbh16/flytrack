@@ -290,57 +290,6 @@ final class FlightNudgeScenarioTests: XCTestCase {
     }
 
 
-    // MARK: - Cab reminder timing
-
-    func testShortCityDriveKeepsTheFourHourMinimum() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 12 * 60), departure.addingTimeInterval(-14_400))
-    }
-
-    func testFortyFiveMinuteDriveMeetsTheMinimumExactly() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 45 * 60), departure.addingTimeInterval(-14_400))
-    }
-
-    func testOneSecondAboveTheThresholdMovesTheReminderEarlier() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 2_701), departure.addingTimeInterval(-14_401))
-    }
-
-    func testFiftyFiveMinuteDriveIncludesPickupAndAirportTime() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 3_300), departure.addingTimeInterval(-15_000))
-    }
-
-    func testNinetyMinuteDriveSchedulesFourHoursFortyFiveMinutesEarly() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 5_400), departure.addingTimeInterval(-17_100))
-    }
-
-    func testRemoteAirportCanRequireMoreThanFiveHours() {
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 3 * 3_600), departure.addingTimeInterval(-22_500))
-    }
-
-    func testAirlineRescheduleShiftsReminderByTheSameInterval() {
-        let original = airportCabReminderTime(departure: departure, driveSeconds: 3_300)
-        let delayed = airportCabReminderTime(departure: departure.addingTimeInterval(4_200), driveSeconds: 3_300)
-        XCTAssertEqual(delayed.timeIntervalSince(original), 4_200)
-    }
-
-    func testMidnightDepartureNotifiesThePreviousDay() throws {
-        let midnight = try XCTUnwrap(ISO8601DateFormatter().date(from: "2030-01-01T00:00:00Z"))
-        XCTAssertEqual(ISO8601DateFormatter().string(from: airportCabReminderTime(departure: midnight, driveSeconds: 900)), "2029-12-31T20:00:00Z")
-    }
-
-    func testSameDepartureInstantGivesSameReminderAcrossOffsets() throws {
-        let formatter = ISO8601DateFormatter()
-        let local = try XCTUnwrap(formatter.date(from: "2030-12-12T10:20:00+05:30"))
-        let utc = try XCTUnwrap(formatter.date(from: "2030-12-12T04:50:00Z"))
-        XCTAssertEqual(airportCabReminderTime(departure: local, driveSeconds: 3_300), airportCabReminderTime(departure: utc, driveSeconds: 3_300))
-    }
-
-    func testUpdatedTrafficFromThirtyToSeventyFiveMinutesMovesReminderByThirty() {
-        let early = airportCabReminderTime(departure: departure, driveSeconds: 30 * 60)
-        let heavy = airportCabReminderTime(departure: departure, driveSeconds: 75 * 60)
-        XCTAssertEqual(early.timeIntervalSince(heavy), 1_800)
-    }
-
-
     // MARK: - Uber handoff
 
     func testAirportLinkOpensTheOfficialRideHost() {
