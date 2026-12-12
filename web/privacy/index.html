@@ -39,11 +39,12 @@
         <p class="eyebrow">Privacy policy</p>
         <h1>Your flights, kept to the minimum.</h1>
         <p class="lede">What FlightNudge collects, why, who helps us run it, and how to get it deleted. Written to be read, not skimmed past.</p>
-        <p class="muted"><strong class="ink">Last updated 11 Dec 2026.</strong> Version 3: on iPhone you now sign in with Apple or Google, so we receive your email address; on Android you can still start as a guest.</p>
+        <p class="muted"><strong class="ink">Last updated 12 Dec 2026.</strong> Version 4: explains Gmail import, which reads booking emails on your phone only. Version 3 (11 Dec 2026): on iPhone you sign in with Apple or Google, so we receive your email address; on Android you can still start as a guest.</p>
         <ul class="toc" aria-label="On this page">
           <li><a href="#who">Who we are</a></li>
           <li><a href="#collect">What we collect</a></li>
           <li><a href="#not">What we don't</a></li>
+          <li><a href="#gmail">Gmail import</a></li>
           <li><a href="#processors">Who processes it</a></li>
           <li><a href="#retention">How long we keep it</a></li>
           <li><a href="#rights">Your rights and deletion</a></li>
@@ -85,6 +86,21 @@
           <li>No cookies, analytics or trackers on this website. Fonts are loaded from Google Fonts, which receives your IP address as part of loading them.</li>
         </ul>
 
+        <h2 id="gmail">Gmail import</h2>
+        <p>If you choose to connect Gmail (Import a ticket → From Gmail), FlightNudge asks Google for read-only access to your email (the <code>gmail.readonly</code> permission). FlightNudge uses this access only to find flight bookings in your email and suggest those flights for you to track. It can't send, change or delete email. Gmail import is separate from forwarding emails to your FlightNudge address, described above.</p>
+        <ul>
+          <li><strong>What is read.</strong> The app asks Gmail only for emails whose subject mentions a ticket, e-ticket, itinerary, booking, PNR, confirmation or boarding pass, and skips cancellations and refunds. The first check looks back 180 days; later checks look only at newer email. For each matching email the app reads the subject and text, and, if no flight is found there, its PDF ticket attachment (up to 5 MB).</li>
+          <li><strong>Where it is read: on your phone only.</strong> The app fetches these emails straight from Google over an encrypted connection and reads them with built-in rules on your phone. No email, attachment, or information taken from them is sent to FlightNudge's servers, to Anthropic or any other AI service, or to anyone else. Your Google access token stays on your phone, held by Google's sign-in library; we never receive it.</li>
+          <li><strong>What the app keeps on your phone.</strong> The connected Gmail address, the IDs of emails it has already read (so it doesn't read them again), and, for each suggested flight, the flight number, date, airports, booking reference, the email's subject and its ID. It never stores email bodies or attachments: a PDF is read in memory on iPhone, and on Android it is written briefly to the app's private storage and deleted as soon as it has been read. Suggestions for flights that have already gone are deleted automatically. Android keeps this data out of phone backups; on iPhone it is part of your iPhone's own backup, like other app data, if you back up your phone.</li>
+          <li><strong>Checking for new bookings.</strong> While "Auto-check for new bookings" is on (it is on by default once you connect), the app checks again when you open it and in the background (on Android about every 6 hours; on iPhone when iOS allows). When it finds a flight it shows a notification created on your phone; nothing about it passes through our servers.</li>
+          <li><strong>What reaches us.</strong> Nothing, unless you track a suggested flight. Tapping a suggestion opens Add flight filled in with the flight number, date and booking reference; you can change them. Only when you confirm do we receive that flight number, date and booking reference (if you keep it), and a note that the flight was added from Gmail, the same as for a flight you type in. Connecting Gmail doesn't send us your Gmail address. If it is also the Google account you sign in with, we already have that address from signing in, as described above.</li>
+          <li><strong>Disconnecting.</strong> Go to Settings → Imports &amp; calendar → Disconnect Gmail. This deletes everything listed above from your phone straight away and, when you're online, revokes FlightNudge's access to your Gmail. Signing out of FlightNudge or deleting your account does the same. You can also remove access at any time at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+        </ul>
+        <div class="callout">
+          <p>FlightNudge's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. In particular, use of data from Google Workspace APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements.</p>
+          <p>FlightNudge does not use Gmail data for advertising, does not sell it, does not use it to train generalized AI or machine learning models, and does not let any person read it unless you ask us to for specific messages, it is needed for security, or the law requires it.</p>
+        </div>
+
         <h2 id="processors">Who processes it for us</h2>
         <p>We use a small number of service providers to run FlightNudge. They process data only to provide their service to us.</p>
         <div class="table-wrap">
@@ -99,7 +115,7 @@
               <tr><td data-label="Provider">Apple (Sign in with Apple) and Google (Sign in with Google)</td><td data-label="What for">Signing you in</td><td data-label="Data involved">They confirm who you are and share your email address with us; your sign-in with them is handled under their own privacy policies</td></tr>
               <tr><td data-label="Provider">RevenueCat</td><td data-label="What for">Managing subscriptions</td><td data-label="Data involved">Account ID and purchase status (not your email)</td></tr>
               <tr><td data-label="Provider">Apple App Store and Google Play</td><td data-label="What for">Payments and app delivery</td><td data-label="Data involved">Handled under their own privacy policies</td></tr>
-              <tr><td data-label="Provider">Anthropic</td><td data-label="What for">Reading flights out of imported tickets and screenshots, and out of forwarded emails that our own built-in rules can't read. Most booking emails are read by our rules alone and never reach Anthropic.</td><td data-label="Data involved">The ticket or email content, only in those cases. Under Anthropic's commercial terms, this content is not used to train its models.</td></tr>
+              <tr><td data-label="Provider">Anthropic</td><td data-label="What for">Reading flights out of imported tickets and screenshots, and out of forwarded emails that our own built-in rules can't read. Most booking emails are read by our rules alone and never reach Anthropic.</td><td data-label="Data involved">The ticket or email content, only in those cases. Under Anthropic's commercial terms, this content is not used to train its models. Nothing from Gmail import is ever sent to Anthropic.</td></tr>
               <tr><td data-label="Provider">OpenStreetMap</td><td data-label="What for">Map data for routes and terminal maps</td><td data-label="Data involved">No personal data; map tiles and data are requested by airport or area</td></tr>
             </tbody>
           </table>
@@ -113,6 +129,7 @@
           <li><strong>Raw flight status history</strong> for flights nobody tracks any more: 90 days.</li>
           <li><strong>Share links</strong>: stop working two days after the flight lands, or as soon as you turn them off.</li>
           <li><strong>Forwarded emails, ticket files and calendar text</strong>: not stored.</li>
+          <li><strong>Gmail import</strong>: nothing is stored on our servers. On your phone, until you disconnect Gmail, sign out or delete your account; suggestions for past flights are deleted automatically.</li>
           <li><strong>Records of forwarded emails</strong> (sender's domain, hash and result): until you delete your account.</li>
           <li><strong>Gmail forwarding confirmations</strong>: 7 days, or until you tap "I've confirmed".</li>
           <li><strong>After you delete your account</strong>: everything above is deleted at once. We keep only a record that an account was deleted, holding a one-way hash instead of your account ID, so we can confirm a deletion if you ask.</li>
@@ -122,7 +139,7 @@
         <h2 id="rights">Your rights and deleting your data</h2>
         <p>Under the DPDP Act you can ask to access, correct or erase your personal data, withdraw consent, and nominate someone to exercise these rights for you, or delete your account yourself: see <a href="../delete-account/">how to delete your account</a>. To do any of the others, email <a href="mailto:hello@flightnudge.com?subject=FlightNudge%20data%20request">hello@flightnudge.com</a>. Write from the email address you sign in with, or include the account ID shown in Settings → Account &amp; plan (an Android guest account has no email, so the ID is the only way we can find it). We aim to reply within 7 days and to finish deletion within 30 days.</p>
         <p>In the app you can delete your whole account under Settings → Account &amp; plan → Delete account. It takes effect straight away; only the deletion record described above is kept, and copies in backups disappear as the backups roll over. Deleting your account does not cancel a subscription; cancel it in the App Store or Google Play.</p>
-        <p>You can also remove a flight, turn off a share link or stop calendar access at any time in the app, and revoke notification or calendar permission in your phone's settings. To stop email forwarding, remove the forwarding rule or filter in your email app.</p>
+        <p>You can also remove a flight, turn off a share link, stop calendar access or disconnect Gmail at any time in the app, and revoke notification or calendar permission in your phone's settings. To stop email forwarding, remove the forwarding rule or filter in your email app.</p>
 
         <h2 id="children">Age</h2>
         <p>FlightNudge is meant for people aged 18 and over. We don't knowingly collect data from children. If you believe a child is using FlightNudge, write to us and we'll delete the data.</p>

@@ -37,7 +37,7 @@
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
-		<!-- The Apple or Google email from sign-in, and the Gmail address for Gmail import. -->
+		<!-- The Apple or Google email from sign-in. Gmail import is not listed: the Gmail address stays on the device. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
