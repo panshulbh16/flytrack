@@ -242,7 +242,7 @@ final class DeviceTravelTimes: TravelTimeStore {
     }
 }
 
-/// The "time to leave" notification at `leaveBy − 15 min`, scheduled on the device. One pending request per flight
+/// The "time to leave" notification at `leaveBy`, scheduled on the device. One pending request per flight
 /// (identifier `<flightId>:leave`), replaced when the plan moves. The tap opens the flight (`flight_id`).
 @MainActor
 final class LocalLeaveReminders: LeaveReminderScheduling {
@@ -354,51 +354,53 @@ enum AirportCab {
         await endCabActivities()
     }
 
+    /// When to leave for this flight by cab with this drive.
+    static func leaveTime(_ flight: Flight, departure: Date, drive: TimeInterval) -> Date {
+        airportCabLeaveTime(departure: departure, driveSeconds: drive, international: flight.isInternationalForCheckin, depTz: flight.depTz)
+    }
+
+    /// One notification, `airportCabBookingLead` before the leave time (worked out from the drive and the airport
+    /// buffer). The app also asks once in a pop-up until the leave time (`takeDue`). Returns when it fires.
     static func schedule(_ flight: Flight, drive: TimeInterval) async throws -> Date {
         guard eligible(flight), drive > 0, let departure = flight.bestDeparture else { throw CabError.unavailable }
-        let date = airportCabReminderTime(departure: departure, driveSeconds: drive)
+        let leave = leaveTime(flight, departure: departure, drive: drive)
+        guard leave > Date() else { throw CabError.unavailable }
+        let date = leave.addingTimeInterval(-airportCabBookingLead)
         let content = UNMutableNotificationContent()
         content.title = "Book a cab to \(flight.depIata)?"
-        content.body = "Estimated drive: \(Int(ceil(drive / 60))) min. Allow 15 extra minutes for pickup. Check your departure terminal in Uber."
+        content.body = "Leave by \(FlightTimeFormat.time(leave, tz: flight.depTz)) for \(flight.designator). Drive about \(Int(ceil(drive / 60))) min. Check your departure terminal in Uber."
         content.sound = .default
         content.categoryIdentifier = category
-        content.userInfo = ["flight": flight.id, "departure": departure.timeIntervalSince1970, "drive": drive]
+        content.userInfo = ["flight": flight.id, "departure": departure.timeIntervalSince1970, "drive": drive, "leave": leave.timeIntervalSince1970]
+        // Builds before this one started a lock-screen activity that stayed until departure.
         await endCabActivities(flight.id)
-        var live: Activity<CabReminderAttributes>?
-        if ActivityAuthorizationInfo().areActivitiesEnabled {
-            let attributes = CabReminderAttributes(flightId: flight.id)
-            let state = CabReminderAttributes.ContentState(
-                airport: flight.depIata, terminal: cabTerminalCode(flight.depTerminal),
-                flightNumber: flight.designator, arrival: flight.arrIata, departure: departure,
-                departureZone: flight.depTz, gate: flight.depGate
-            )
-            let activityContent = ActivityContent(state: state, staleDate: departure)
-            if date.timeIntervalSinceNow > 5 {
-                live = try? Activity.request(attributes: attributes, content: activityContent, style: .standard,
-                                             alertConfiguration: AlertConfiguration(title: "Airport cab", body: "Time to plan your airport ride.", sound: .default),
-                                             start: date)
-                if live != nil {
-                    // ActivityKit announces the scheduled start. Keep Open Uber in Notification Center quietly.
-                    content.interruptionLevel = .passive
-                    content.sound = nil
-                }
-            } else {
-                live = try? Activity.request(attributes: attributes, content: activityContent)
-            }
-        }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
-        do {
-            try await center.add(UNNotificationRequest(identifier: prefix + flight.id, content: content, trigger: trigger))
-        } catch {
-            await live?.end(nil, dismissalPolicy: .immediate)
-            throw error
-        }
+        try await center.add(UNNotificationRequest(identifier: prefix + flight.id, content: content, trigger: trigger))
         return max(Date(), date)
     }
 
     enum CabError: Error { case unavailable }
 
+    /// A cab notification that has come and whose leave time is still ahead: the pop-up asks about it once (it
+    /// leaves Notification Center). Ones past their leave time are cleared: the user has gone.
+    static func takeDue() async -> (flightId: String, leave: Date)? {
+        var due: (flightId: String, leave: Date)?
+        for note in await center.deliveredNotifications() where note.request.identifier.hasPrefix(prefix) {
+            let id = note.request.identifier
+            guard let leave = note.request.content.userInfo["leave"] as? Double, Date(timeIntervalSince1970: leave) > Date() else {
+                center.removeDeliveredNotifications(withIdentifiers: [id])
+                continue
+            }
+            // One pop-up at a time; another flight's reminder waits for the next return to the app.
+            guard due == nil else { continue }
+            center.removeDeliveredNotifications(withIdentifiers: [id])
+            due = (String(id.dropFirst(prefix.count)), Date(timeIntervalSince1970: leave))
+        }
+        return due
+    }
+
     static func reconcile(_ flights: LiveFlightRepository) async {
+        await endCabActivities()
         for request in await center.pendingNotificationRequests() where request.identifier.hasPrefix(prefix) {
             let id = String(request.identifier.dropFirst(prefix.count))
             guard let flight = await flights.trackedFlight(flightId: id)?.flight, eligible(flight) else {
@@ -407,19 +409,9 @@ enum AirportCab {
             }
             let info = request.content.userInfo
             guard let old = info["departure"] as? Double, let drive = info["drive"] as? Double else { continue }
-            if old != flight.bestDeparture?.timeIntervalSince1970 {
-                _ = try? await schedule(flight, drive: drive)
-            } else if request.content.interruptionLevel == .passive,
-                      !ActivityAuthorizationInfo().areActivitiesEnabled ||
-                      !Activity<CabReminderAttributes>.activities.contains(where: { $0.attributes.flightId == id && $0.activityState == .pending }),
-                      let departure = flight.bestDeparture,
-                      let fallback = request.content.mutableCopy() as? UNMutableNotificationContent {
-                fallback.interruptionLevel = .active
-                fallback.sound = .default
-                let date = airportCabReminderTime(departure: departure, driveSeconds: drive)
-                guard date.timeIntervalSinceNow > 5 else { continue }
-                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: date.timeIntervalSinceNow, repeats: false)
-                try? await center.add(UNNotificationRequest(identifier: request.identifier, content: fallback, trigger: trigger))
+            // A new departure time, or a reminder from an older build (no leave time): plan it again.
+            if old != flight.bestDeparture?.timeIntervalSince1970 || info["leave"] == nil {
+                if (try? await schedule(flight, drive: drive)) == nil { await cancel(id) }
             }
         }
     }

@@ -53,6 +53,11 @@ public enum CheckinWindow: Hashable, Sendable {
         if case .open = self { return true }
         return false
     }
+
+    public var isClosed: Bool {
+        if case .closed = self { return true }
+        return false
+    }
 }
 
 extension Flight {

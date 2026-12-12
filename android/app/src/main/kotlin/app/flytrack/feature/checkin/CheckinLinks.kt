@@ -5,6 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.flytrack.core.model.Flight
+import app.flytrack.core.model.FlightStatus
+import app.flytrack.core.model.hasDeparted
+import kotlin.time.Instant
 
 /** FCM data key of CHECKIN_OPEN / CHECKIN_CLOSING alerts (P1 contract, section 3); also a String intent extra after a tap. */
 const val KEY_CHECKIN_URL = "checkin_url"
@@ -40,6 +44,18 @@ fun openCheckinPage(context: Context, url: String?): Boolean {
     } catch (_: ActivityNotFoundException) {
         false
     }
+}
+
+/**
+ * A tapped check-in alert opens the airline's page only while web check-in can still be done: not after the close,
+ * nor once the flight has gone, was cancelled or diverted. An unknown flight keeps the old behaviour (open it).
+ */
+fun checkinPageStillUseful(flight: Flight?, rule: CheckinRule?, now: Instant): Boolean {
+    if (flight == null) return true
+    if (flight.status == FlightStatus.CANCELLED || flight.status == FlightStatus.DIVERTED || flight.hasDeparted) return false
+    val departure = flight.checkinBaseDeparture
+    if (departure != null && now >= departure) return false
+    return checkinWindow(rule, flight, now) !is CheckinWindow.Closed
 }
 
 /** Tap on a check-in alert: opens the airline's page. Call with the String extras of the launch intent. */

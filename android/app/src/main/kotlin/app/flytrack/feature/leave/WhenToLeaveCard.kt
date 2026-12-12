@@ -51,7 +51,7 @@ import kotlin.time.Instant
 
 /**
  * "When to leave" on the flight detail screen (P2 wave 2, section 5): "Leave by 05:40", what it is made of,
- * the remembered travel time to this airport, directions, and a local reminder 15 min before. Pro (the trial
+ * the remembered travel time to this airport, directions, and a local reminder at the leave time. Pro (the trial
  * flight included); the teaser for free users. Draws its own hairline; nothing for flights that left.
  */
 @Composable

@@ -232,6 +232,8 @@ struct TimelineTreeCard: View {
             return String(localized: "Check-in open · closes \(t(closes))")
         case .checkinOpen(nil):
             return String(localized: "Check-in open")
+        case .checkinClosed:
+            return String(localized: "Web check-in closed")
         case .checkinOpened:
             return String(localized: "Check-in opened")
         case .checkinOpens(let time, .today):

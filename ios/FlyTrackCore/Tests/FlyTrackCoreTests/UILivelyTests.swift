@@ -205,6 +205,12 @@ final class TimelineTreeTests: XCTestCase {
         XCTAssertEqual(t.groups.map(\.total), [1, 3, 3, 2])
     }
 
+    func testCheckinClosedAfterTheClose() {
+        // Status still check_in, but 09:20 IST (03:50Z) has passed: no "Check-in open" any more.
+        let t = tree(f0(status: .checkIn), f0Items(states: states([(.scheduled, .done), (.checkinOpen, .current)])), now: "2026-12-12T04:00:00Z")
+        XCTAssertEqual(group(t, .beforeYouFly)?.summary, .checkinClosed)
+    }
+
     func testT2CheckinOpenOnTheDay() {
         let flight = f0(status: .checkIn)
         let t = tree(flight, f0Items(states: states([(.scheduled, .done), (.checkinOpen, .current)])), now: "2026-12-12T01:50:00Z")
@@ -437,6 +443,10 @@ final class DetailAndSettingsTests: XCTestCase {
             detailSectionOrder(phase: .upcoming, arrivalActive: false, isCancelled: false),
             [.status, .checkin, .timeline, .legs, .prepare, .airportHealth, .map, .airportLinks, .insights, .yourTrip, .alerts]
         )
+    }
+
+    func testInAirForecastFirst() {
+        XCTAssertEqual(Array(detailSectionOrder(phase: .inAir, arrivalActive: false, isCancelled: false).prefix(2)), [.status, .prepare])
     }
 
     func testL2ArrivalFirst() {

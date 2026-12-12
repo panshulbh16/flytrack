@@ -61,6 +61,7 @@ struct FlyTrackApp: App {
             // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
             Task { await CalendarAutoPickup.appOpened(shell: shell) }
             Task { await shell.refreshFamilyPickupsIfNeeded() }
+            Task { await shell.checkCabPrompt() }
         }
     }
 }
@@ -213,7 +214,31 @@ final class AppShell: ObservableObject {
     /// This launch came from a link or a notification tap: the first-run tour waits for a plain launch
     /// (docs/UI_FRIENDLY_PASS.md 7.3). Set before the Flights screen decides, never cleared while the app runs.
     @Published var manualCabMessage: String?
+    /// "Book a cab?" in the app, once per cab reminder, until the leave time.
+    @Published var cabPrompt: CabPrompt?
     var openedFromLink = false
+
+    struct CabPrompt: Identifiable {
+        var flight: Flight
+        var leaveTime: String
+        var id: String { flight.id }
+    }
+
+    /// Reminders already asked about this run (flight + leave time), so the banner and its tap ask only once.
+    // ponytail: in memory; a relaunch inside the window can ask once more.
+    private var cabAsked = Set<String>()
+
+    /// Asks in a pop-up when the cab reminder for this flight has come and the leave time is still ahead.
+    func promptCab(flightId: String, leave: Date) async {
+        guard leave > Date(), let flight = await flights.trackedFlight(flightId: flightId)?.flight, AirportCab.eligible(flight),
+              cabAsked.insert("\(flightId)|\(leave.timeIntervalSince1970)").inserted else { return }
+        cabPrompt = CabPrompt(flight: flight, leaveTime: FlightTimeFormat.time(leave, tz: flight.depTz))
+    }
+
+    /// On every return to the app: a cab reminder that came while the app was away.
+    func checkCabPrompt() async {
+        if let due = await AirportCab.takeDue() { await promptCab(flightId: due.flightId, leave: due.leave) }
+    }
 
     func openCab(for flight: Flight) async {
         if let airport = flight.depAirport, let terminal = cabTerminalCode(flight.depTerminal),
@@ -336,10 +361,25 @@ final class AppShell: ObservableObject {
             self?.openedFromLink = true
             self?.openFlight(id)
         }
+        PushBridge.shared.onCabDue = { [weak self] id, leave in
+            Task { await self?.promptCab(flightId: id, leave: leave) }
+        }
         PushBridge.shared.onCheckin = { [weak self] url, flightId in
-            self?.openedFromLink = true
-            if let flightId { self?.openFlight(flightId) }
-            UIApplication.shared.open(url)
+            guard let self else { return }
+            self.openedFromLink = true
+            guard let flightId else { UIApplication.shared.open(url); return }
+            self.openFlight(flightId)
+            // A check-in alert tapped after web check-in closed opens only the flight (its card says "closed").
+            let flights = self.flights, rules = self.checkinRules
+            Task { @MainActor in
+                if let flight = await flights.trackedFlight(flightId: flightId)?.flight {
+                    if flight.hasDeparted || flight.status == .cancelled || flight.status == .diverted { return }
+                    if let departure = flight.checkinBaseDeparture, Date() >= departure { return }
+                    let rule = await rules.rule(carrier: flight.carrierIata)
+                    if checkinWindow(rule: rule, flight: flight, now: Date())?.isClosed == true { return }
+                }
+                await UIApplication.shared.open(url)
+            }
         }
         #if canImport(RevenueCat)
         if let revenueCat = billing as? RevenueCatBilling {
@@ -446,6 +486,8 @@ final class AppShell: ObservableObject {
         await saveAccount.refreshAccount()
         guard hasAccount else { return }
         Task { await refreshFamilyPickupsIfNeeded() }
+        // Cold launch: the scene became active before the session was known, so its check returned early.
+        Task { await checkCabPrompt() }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -757,6 +799,16 @@ struct RootView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text(shell.manualCabMessage ?? "") }
+        .alert(
+            "Book a cab to \(shell.cabPrompt?.flight.depIata ?? "the airport")?",
+            isPresented: Binding(get: { shell.cabPrompt != nil }, set: { if !$0 { shell.cabPrompt = nil } }),
+            presenting: shell.cabPrompt
+        ) { prompt in
+            Button("Open Uber") { Task { await shell.openCab(for: prompt.flight) } }
+            Button("Not now", role: .cancel) {}
+        } message: { prompt in
+            Text("Leave by \(prompt.leaveTime) for \(prompt.flight.designator). Book now so the cab is at your door on time.")
+        }
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }
     }

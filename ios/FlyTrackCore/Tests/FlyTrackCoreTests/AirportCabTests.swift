@@ -2,10 +2,30 @@ import XCTest
 import FlyTrackCore
 
 final class AirportCabTests: XCTestCase {
-    func testShortAndLongDrives() {
-        let departure = Date()
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 20 * 60), departure.addingTimeInterval(-4 * 3600))
-        XCTAssertEqual(airportCabReminderTime(departure: departure, driveSeconds: 105 * 60), departure.addingTimeInterval(-5 * 3600))
+    // 10:00Z = 15:30 IST, off-peak; 02:00Z = 07:30 IST, peak.
+    private let offPeak = ISO8601DateFormatter().date(from: "2030-12-12T10:00:00Z")!
+    private let peak = ISO8601DateFormatter().date(from: "2030-12-12T02:00:00Z")!
+
+    func testLeaveTimeIsBufferPlusDriveBeforeDeparture() {
+        // Domestic 120 min at the airport + 30 min drive.
+        XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60, international: false, depTz: "Asia/Kolkata"),
+                       offPeak.addingTimeInterval(-150 * 60))
+        // A part minute of driving counts as a whole one.
+        XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60 + 1, international: false, depTz: "Asia/Kolkata"),
+                       offPeak.addingTimeInterval(-151 * 60))
+    }
+
+    func testInternationalAndPeakNeedMoreTime() {
+        XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60, international: true, depTz: "Asia/Kolkata"),
+                       offPeak.addingTimeInterval(-210 * 60))
+        XCTAssertEqual(airportCabLeaveTime(departure: peak, driveSeconds: 30 * 60, international: false, depTz: "Asia/Kolkata"),
+                       peak.addingTimeInterval(-170 * 60))
+    }
+
+    func testDelayMovesTheLeaveTimeByTheSameAmount() {
+        let before = airportCabLeaveTime(departure: offPeak, driveSeconds: 40 * 60, international: false, depTz: "Asia/Kolkata")
+        let after = airportCabLeaveTime(departure: offPeak.addingTimeInterval(45 * 60), driveSeconds: 40 * 60, international: false, depTz: "Asia/Kolkata")
+        XCTAssertEqual(after.timeIntervalSince(before), 45 * 60)
     }
 
     private let blr = Airport(iata: "BLR", name: "Bengaluru Airport", city: "Bengaluru", tz: "Asia/Kolkata", lat: 13.2, lon: 77.7)

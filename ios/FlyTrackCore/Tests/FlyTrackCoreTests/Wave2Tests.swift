@@ -95,7 +95,7 @@ final class LeavePlanTests: XCTestCase {
         XCTAssertEqual(plan.leaveBy, instant("2026-11-25T10:25:00Z"))
         XCTAssertEqual(plan.leaveByTime, "15:55")
         XCTAssertEqual(plan.departureTime, "19:00")
-        XCTAssertEqual(plan.reminderAt, instant("2026-11-25T10:10:00Z"))
+        XCTAssertEqual(plan.reminderAt, plan.leaveBy, "the reminder comes at the leave time")
     }
 
     func testInternationalWhenZonesDifferAndTravelIsClamped() throws {
@@ -172,9 +172,9 @@ final class WhenToLeaveStateTests: XCTestCase {
 
     func testReminderActions() throws {
         let ready = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: now)
-        XCTAssertEqual(reminderAction(ready, proKnown: true), .schedule(at: instant("2026-11-25T09:20:00Z")))
-        // Between the reminder and departure: the reminder fired or is firing; leave it alone.
-        let late = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: instant("2026-11-25T09:30:00Z"))
+        XCTAssertEqual(reminderAction(ready, proKnown: true), .schedule(at: instant("2026-11-25T09:35:00Z")))
+        // Between the reminder (the leave time) and departure: the reminder fired or is firing; leave it alone.
+        let late = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: instant("2026-11-25T09:40:00Z"))
         XCTAssertEqual(reminderAction(late, proKnown: true), .keep)
         XCTAssertEqual(reminderAction(.locked, proKnown: true), .cancel)
         XCTAssertEqual(reminderAction(.hidden, proKnown: true), .cancel)
@@ -183,7 +183,7 @@ final class WhenToLeaveStateTests: XCTestCase {
 
     func testReplanAfterADelayMovesTheReminder() {
         let delayed = wave2Flight(estDep: instant("2026-11-25T14:55:00Z")) // +2 h, 20:25 IST still peak
-        XCTAssertEqual(replanReminder(flight: delayed, travelMinutes: 60, fog: false, pro: true, now: now), .schedule(at: instant("2026-11-25T11:20:00Z")))
+        XCTAssertEqual(replanReminder(flight: delayed, travelMinutes: 60, fog: false, pro: true, now: now), .schedule(at: instant("2026-11-25T11:35:00Z")))
         XCTAssertEqual(replanReminder(flight: nil, travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
         XCTAssertEqual(replanReminder(flight: wave2Flight(status: .cancelled), travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
         XCTAssertEqual(replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: false, now: now), .cancel)
@@ -239,14 +239,14 @@ final class WhenToLeaveModelTests: XCTestCase {
         XCTAssertTrue(card.plan.fog)
         // 120 + 30 fog + 20 peak + 60 = 230 min before 12:55.
         XCTAssertEqual(card.plan.leaveBy, instant("2026-11-25T09:05:00Z"))
-        XCTAssertEqual(scheduler.scheduled.map(\.at), [instant("2026-11-25T08:50:00Z")])
+        XCTAssertEqual(scheduler.scheduled.map(\.at), [instant("2026-11-25T09:05:00Z")])
         await model.update(flight: wave2Flight(), pro: true)
         XCTAssertEqual(scheduler.scheduled.count, 1, "the same plan is not scheduled twice")
         XCTAssertEqual(source.calls, 1, "Airport Health is asked once per departure hour")
 
         await model.setTravelMinutes(30)
         XCTAssertEqual(travel.minutes["DEL"], 30)
-        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T09:20:00Z"))
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T09:35:00Z"))
 
         await model.update(flight: wave2Flight(), pro: false)
         XCTAssertEqual(model.state, .locked)

@@ -36,7 +36,7 @@
 
     <!-- Local notification. -->
     <string name="leave_channel_name">Time to leave</string>
-    <string name="leave_channel_description">A reminder 15 minutes before you should leave for the airport</string>
+    <string name="leave_channel_description">A reminder when it is time to leave for the airport</string>
     <!-- %1$s time "05:40", %2$s flight "6E 2341". -->
     <string name="leave_notification_title">Leave by %1$s for %2$s</string>
     <!-- %1$s departure time "08:55", %2$d travel minutes, %3$s city. -->

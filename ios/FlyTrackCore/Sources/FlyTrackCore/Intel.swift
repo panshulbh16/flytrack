@@ -439,7 +439,13 @@ public struct FlightConnection: Hashable, Sendable {
     public func involves(_ flightId: String) -> Bool { inFlightId == flightId || outFlightId == flightId }
 }
 
-/// Reads `my_connections()`; rows without both flight ids are skipped. SQL null is an empty list.
+/// Longest gap the app calls a connection. The server pairs any two of the user's flights within 24 h at the same
+/// airport, so two separate trips (AI 2812 into BLR, 6E 331 out of BLR 532 min later) read as a "connection".
+/// ponytail: fixed 6 h on the device; move it into `connections_for_user` when the backend is next changed.
+public let connectionMaxLayoverMin = 6 * 60
+
+/// Reads `my_connections()`; rows without both flight ids, or more than `connectionMaxLayoverMin` apart, are
+/// skipped. SQL null is an empty list.
 public func parseConnections(_ data: Data) throws -> [FlightConnection] {
     if rpcIsNull(data) { return [] }
     guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { throw IntelParseError.malformed }
@@ -447,6 +453,7 @@ public func parseConnections(_ data: Data) throws -> [FlightConnection] {
         guard let c = value as? [String: Any],
               let inId = JSON.string(c["in_flight_id"]), let outId = JSON.string(c["out_flight_id"]) else { return nil }
         let layover = JSON.int(c["layover_min"]) ?? 0
+        guard layover <= connectionMaxLayoverMin else { return nil }
         let mct = JSON.int(c["mct_min"]) ?? 0
         let buffer = JSON.int(c["buffer_min"]) ?? (layover - mct)
         return FlightConnection(

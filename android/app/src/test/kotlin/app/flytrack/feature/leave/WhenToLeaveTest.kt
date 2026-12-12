@@ -127,6 +127,8 @@ class WhenToLeaveTest {
         // Woken long after "leave by": too late to be useful.
         assertEquals(ReminderDecision.Skip, reminderDecision(plan, eligible = true, now = plan.leaveBy + 31.minutes))
         assertEquals(ReminderDecision.Notify(plan), reminderDecision(plan, eligible = true, now = plan.leaveBy + 10.minutes))
+        // Fog found at fire time moved leaveBy 30 min before the time the job was set for: still sent.
+        assertEquals(ReminderDecision.Notify(plan), reminderDecision(plan, eligible = true, now = plan.leaveBy + 31.minutes, scheduledAt = plan.leaveBy + 30.minutes))
     }
 
     @Test fun workerWaitsForTheStoredSessionBeforeReadingPro() = runTest {

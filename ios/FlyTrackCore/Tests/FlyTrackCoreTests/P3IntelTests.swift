@@ -376,6 +376,9 @@ final class ConnectionsTrendsTests: XCTestCase {
         XCTAssertFalse(list[0].involves("a2"))
         XCTAssertEqual(try parseConnections(data("[]")), [])
         XCTAssertEqual(ConnectionRisk.fromWire("new_level"), .tight)
+        // Two separate trips 532 min apart are not a connection; 6 h exactly still is.
+        let far = #"[{"in_flight_id":"a","out_flight_id":"b","airport":"BLR","layover_min":532,"mct_min":60},{"in_flight_id":"c","out_flight_id":"d","airport":"BLR","layover_min":360,"mct_min":60}]"#
+        XCTAssertEqual(try parseConnections(data(far)).map(\.inFlightId), ["c"])
     }
 
     func testRiskRules() {

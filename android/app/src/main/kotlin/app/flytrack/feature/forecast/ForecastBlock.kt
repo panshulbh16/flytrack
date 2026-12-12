@@ -33,10 +33,10 @@ import kotlin.time.Instant
  * Pro, the teaser for free users. Draws its own hairline above it, and nothing when there is nothing to show.
  */
 @Composable
-fun ForecastBlock(flightId: String, modifier: Modifier = Modifier) {
+fun ForecastBlock(flightId: String, modifier: Modifier = Modifier, showTeaser: Boolean = true) {
     val viewModel = hiltViewModel<ForecastViewModel, ForecastViewModel.Factory>(key = "forecast:$flightId") { it.create(flightId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ForecastContent(state, modifier)
+    ForecastContent(if (!showTeaser && state == ForecastUiState.Locked) ForecastUiState.Hidden else state, modifier)
 }
 
 @Composable

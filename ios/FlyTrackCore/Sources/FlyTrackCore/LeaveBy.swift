@@ -15,8 +15,8 @@ public enum LeaveRules {
     public static let defaultTravelMin = 60
     public static let minTravelMin = 0
     public static let maxTravelMin = 600
-    /// The local notification fires this long before `leaveBy`.
-    public static let reminderBeforeMin = 15
+    /// The local notification fires this long before `leaveBy`: 0, it comes at the leave time itself.
+    public static let reminderBeforeMin = 0
     /// Peak hours, departure airport local time, half-open: [05:00, 09:00) and [17:00, 21:00).
     public static let peakHours: [Range<Int>] = [5..<9, 17..<21]
     /// Airport Health is only asked this close to departure (the weather is "now").
@@ -245,7 +245,7 @@ public protocol TravelTimeStore: AnyObject {
     func setTravelMinutes(iata: String, minutes: Int)
 }
 
-/// Schedules the local "time to leave" notification at `leaveBy − 15 min`. Nothing reaches a server.
+/// Schedules the local "time to leave" notification at `leaveBy`. Nothing reaches a server.
 @MainActor
 public protocol LeaveReminderScheduling: AnyObject {
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async

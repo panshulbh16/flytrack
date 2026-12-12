@@ -135,6 +135,7 @@
     <string name="intel_timeline_sum_checkin_open">Check-in open</string>
     <string name="intel_timeline_sum_checkin_open_closes">Check-in open · closes %1$s</string>
     <string name="intel_timeline_sum_checkin_opened">Check-in opened</string>
+    <string name="intel_timeline_sum_checkin_closed">Web check-in closed</string>
     <string name="intel_timeline_sum_checkin_unknown">Check-in time not announced yet</string>
     <string name="intel_timeline_sum_gate">Gate %1$s</string>
     <string name="intel_timeline_sum_gate_terminal">Gate %1$s · Terminal %2$s</string>

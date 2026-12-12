@@ -34,6 +34,14 @@ import app.flytrack.data.repo.SessionState
 import app.flytrack.data.repo.SettingsStore
 import app.flytrack.feature.checkin.KEY_CHECKIN_URL
 import app.flytrack.feature.checkin.openCheckinPageFromPush
+import app.flytrack.feature.checkin.CheckinRulesRepository
+import app.flytrack.feature.checkin.checkinPageStillUseful
+import app.flytrack.feature.checkin.checkinUrlFromPush
+import app.flytrack.data.repo.FlightRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import app.flytrack.feature.calendarimport.CalendarAutoPickup
 import app.flytrack.feature.gmailimport.GmailAppOpenCheck
 import app.flytrack.feature.tripit.TripItDeepLinks
@@ -62,6 +70,10 @@ class MainActivity : ComponentActivity() {
 
     // Calendar import v2: quiet re-scan of the calendar (12-hour throttle, only with the permission already granted).
     @Inject lateinit var calendarAutoPickup: dagger.Lazy<CalendarAutoPickup>
+
+    // A check-in alert tap checks the window first: no airline page after web check-in has closed.
+    @Inject lateinit var flights: dagger.Lazy<FlightRepository>
+    @Inject lateinit var checkinRules: dagger.Lazy<CheckinRulesRepository>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -134,7 +146,15 @@ class MainActivity : ComponentActivity() {
         if (intent.action != PushContract.ACTION_OPEN_FLIGHT) return
         // Reopened from Recents with the old notification intent: the page was already opened once.
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        openCheckinPageFromPush(this, intent.getStringExtra(PushContract.KEY_EVENT_TYPE), intent.getStringExtra(KEY_CHECKIN_URL))
+        val eventType = intent.getStringExtra(PushContract.KEY_EVENT_TYPE)
+        val url = intent.getStringExtra(KEY_CHECKIN_URL)
+        if (checkinUrlFromPush(eventType, url) == null) return
+        val flightId = intent.getStringExtra(PushContract.KEY_FLIGHT_ID)
+        lifecycleScope.launch {
+            val flight = flightId?.let { flights.get().observeTrackedFlight(it).first()?.flight }
+            val rule = flight?.let { checkinRules.get().ruleFor(it.carrierIata) }
+            if (checkinPageStillUseful(flight, rule, Clock.System.now())) openCheckinPageFromPush(this@MainActivity, eventType, url)
+        }
     }
 
     // Launch and every return to the foreground; GmailAppOpenCheck throttles itself to once an hour.

@@ -71,7 +71,7 @@ class LeaveByTest {
         assertTrue(plan.peak)
         assertEquals(140, plan.bufferMinutes)
         assertEquals(Instant.parse("2026-11-25T12:55:00Z") - 200.minutes, plan.leaveBy)
-        assertEquals(plan.leaveBy - 15.minutes, plan.reminderAt)
+        assertEquals(plan.leaveBy, plan.reminderAt)
         assertEquals("Asia/Kolkata", plan.depTz)
     }
 
