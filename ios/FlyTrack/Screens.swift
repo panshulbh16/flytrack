@@ -10,8 +10,6 @@ import UserNotifications
 struct FlightsScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightsStore?
-    @SceneStorage("flightnudge.today.expanded") private var todayExpanded = true
-    @SceneStorage("flightnudge.upcoming.expanded") private var upcomingExpanded = true
     @SceneStorage("flightnudge.past.expanded") private var pastExpanded = false
     @State private var reviewingBookings = false
     @State private var gmail: GmailImportStore?
@@ -39,9 +37,21 @@ struct FlightsScreen: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if let refreshSummary, !refetching {
                 HStack(spacing: 8) {
-                    Text(refreshSummary)
-                        .font(FlyFont.text(.footnote))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if refreshNeedsSource {
+                        Button {
+                            shell.path.append(AppConfig.isGmailImportEnabled ? Route.gmailImport : Route.calendarImport)
+                        } label: {
+                            Text(refreshSummary)
+                                .font(FlyFont.text(.footnote))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint(String(localized: "Opens booking import"))
+                    } else {
+                        Text(refreshSummary)
+                            .font(FlyFont.text(.footnote))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Button {
                         self.refreshSummary = nil
                     } label: {
@@ -154,18 +164,16 @@ struct FlightsScreen: View {
                         FlightListSkeleton()
                             .transition(.opacity)
                     }
+                    // Same sections as Android: the hero is never past, so it leads Today or Upcoming flights.
                     let next = store.state.next
-                    let cards = store.state.upcoming + store.state.past
-                    flightSection(String(localized: "Today"), expanded: $todayExpanded,
-                                  next: next.flatMap { flightGroup($0.card) == .today ? $0 : nil },
-                                  cards: cards.filter { flightGroup($0) == .today })
-                    flightSection(String(localized: "Upcoming flights"), expanded: $upcomingExpanded,
-                                  next: next.flatMap { flightGroup($0.card) == .upcoming ? $0 : nil },
-                                  cards: cards.filter { flightGroup($0) == .upcoming })
+                    flightSection(String(localized: "Today"),
+                                  next: next.flatMap { $0.card.isToday ? $0 : nil },
+                                  cards: store.state.upcoming.filter(\.isToday))
+                    flightSection(String(localized: "Upcoming flights"),
+                                  next: next.flatMap { $0.card.isToday ? nil : $0 },
+                                  cards: store.state.upcoming.filter { !$0.isToday })
                     flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
-                                  next: next.flatMap { flightGroup($0.card) == .past ? $0 : nil },
-                                  cards: cards.filter { flightGroup($0) == .past }
-                                      .sorted { $0.departureDate > $1.departureDate }, isPast: true)
+                                  next: nil, cards: store.state.past, isPast: true)
                     if hasBookingSuggestions { bookingSuggestions(store) }
                 }
                 .padding(.horizontal, horizontalGutter)
@@ -210,91 +218,108 @@ struct FlightsScreen: View {
         .flyCard(padding: 12)
     }
 
-    private enum FlightGroup { case today, upcoming, past }
-
-    private func flightGroup(_ card: FlightCard) -> FlightGroup {
-        if card.departureDay == .today || card.phase == .inAir || card.arrivalMoment.isActive { return .today }
-        switch card.departureDay {
-        case .yesterday, .daysAgo: return .past
-        default: return .upcoming
-        }
-    }
-
+    /// Only Past flights collapses (`expanded`); Today and Upcoming flights are plain titles, always open.
     @ViewBuilder
-    private func flightSection(_ title: String, expanded: Binding<Bool>, next: NextFlight?,
+    private func flightSection(_ title: String, expanded: Binding<Bool>? = nil, next: NextFlight?,
                                cards: [FlightCard], isPast: Bool = false) -> some View {
         if next != nil || !cards.isEmpty {
-            Button {
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
-                    expanded.wrappedValue.toggle()
-                }
-            } label: {
-                HStack {
-                    Text(title).font(FlyFont.text(.title2, weight: .semibold))
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 14, weight: .semibold))
-                        .rotationEffect(.degrees(expanded.wrappedValue ? 0 : -90))
-                        .foregroundStyle(FlyColor.accent)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+            if let expanded {
+                sectionToggle(title, expanded: expanded)
+            } else {
+                Text(title)
+                    .font(FlyFont.text(.title2, weight: .semibold))
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityValue(expanded.wrappedValue ? String(localized: "Expanded") : String(localized: "Collapsed"))
-            if expanded.wrappedValue {
+            if expanded?.wrappedValue ?? true {
                 if let next {
                     let source = "card:\(next.card.flightId)"
                     NextFlightCard(next: next) { open(next.card.flightId, from: source) }
                         .flightZoomSource(id: source, cornerRadius: 20)
                         .heroScrollEffect()
                         .id(next.card.flightId)
-                    if flightGroup(next.card) == .today { passButton(next.card) }
+                    if next.card.isToday { passButton(next.card) }
                 }
                 if !cards.isEmpty { rowGroup(cards, isPast: isPast) }
             }
         }
     }
 
+    private func sectionToggle(_ title: String, expanded: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                expanded.wrappedValue.toggle()
+            }
+        } label: {
+            HStack {
+                Text(title).font(FlyFont.text(.title2, weight: .semibold))
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .semibold))
+                    .rotationEffect(.degrees(expanded.wrappedValue ? 0 : -90))
+                    .foregroundStyle(FlyColor.accent)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(expanded.wrappedValue ? String(localized: "Expanded") : String(localized: "Collapsed"))
+    }
+
     private func refreshFlights(_ store: FlightsStore) async {
         guard !refetching else { return }
         refetching = true
         defer { refetching = false }
+        refreshNeedsSource = false
+        // The old message goes first, so a message after the refresh means this one failed.
+        store.model.clearMessage()
         await store.refresh(session: shell.session)
+        let flightsFailed = store.state.message == .offline || store.state.message == .refreshFailed
+        await shell.providerStatus.checkIfDue()
         shell.calendarImport.reload()
+        // Right after launch the first .task may not have loaded Gmail yet: a connected account must not read as missing.
+        if AppConfig.isGmailImportEnabled {
+            if gmail == nil { gmail = GmailImportStore(model: shell.gmailModel()) }
+            await gmail?.refresh()
+        }
+        // Nothing to scan: say so on the result line; tapping it opens the import screen (no jump on its own).
         if gmail?.state.email == nil && !shell.calendarImport.hasAccess {
-            refreshSummary = "Connect a source to find flights."
-            shell.path.append(AppConfig.isGmailImportEnabled ? Route.gmailImport : Route.calendarImport)
+            refreshSummary = flightsFailed
+                ? String(localized: "Couldn't update flights. Connect Gmail or your calendar to find new bookings.")
+                : String(localized: "Flights updated. Connect Gmail or your calendar to find new bookings.")
+            refreshNeedsSource = true
             return
         }
-        var results: [String] = []
+        // The line never says the flights were updated when they were not.
+        var results: [String] = flightsFailed ? [String(localized: "Couldn't update flights")] : []
         if let gmail, gmail.state.email != nil {
             if gmail.state.scan != .needsReconnect { await gmail.scan() }
             switch gmail.state.scan {
-            case .needsReconnect: results.append("Reconnect Gmail")
-            case .offline: results.append("Gmail unavailable")
-            case .moreToRead: results.append("Gmail has more to scan")
-            case .results: results.append("Gmail: \(gmail.state.suggestions.count) to review")
-            case .noSuggestions: results.append("Gmail: no new flights")
-            default: results.append("Gmail scan pending")
+            case .needsReconnect: results.append(String(localized: "Reconnect Gmail"))
+            case .offline: results.append(String(localized: "Gmail unavailable"))
+            case .moreToRead: results.append(String(localized: "Gmail has more to scan"))
+            case .results: results.append(String(localized: "Gmail: \(gmail.state.suggestions.count) to review"))
+            case .noSuggestions: results.append(String(localized: "Gmail: no new flights"))
+            default: results.append(String(localized: "Gmail scan pending"))
             }
         }
-        switch await shell.calendarImport.appOpened(manual: true) {
-        case .scanned(let added):
-            results.append(added == 0 ? "Calendar: no new flights" : "Calendar: \(added) new to review")
-        case .unreadable: results.append("Calendar unavailable")
-        case .skipped: results.append(shell.calendarImport.hasAccess ? "Calendar scan pending" : "Calendar access off")
+        if shell.calendarImport.hasAccess {
+            switch await shell.calendarImport.appOpened(manual: true) {
+            case .scanned(let added):
+                results.append(added == 0 ? String(localized: "Calendar: no new flights")
+                                          : String(localized: "Calendar: \(added) new to review"))
+            case .unreadable: results.append(String(localized: "Calendar unavailable"))
+            case .skipped: results.append(String(localized: "Calendar scan pending"))
+            }
         }
         refreshSummary = results.joined(separator: " · ")
-        if gmail?.state.scan == .needsReconnect && !shell.calendarImport.hasAccess {
-            shell.path.append(Route.gmailImport)
-        }
-        await shell.providerStatus.checkIfDue()
     }
 
     @State private var refreshSummary: String?
+    /// The last re-fetch found neither Gmail nor calendar connected: the result line opens the import screen.
+    @State private var refreshNeedsSource = false
     @State private var refetching = false
 
     private var refetchButton: some View {
@@ -330,7 +355,7 @@ struct FlightsScreen: View {
                 let source = "card:\(card.flightId)"
                 FlightRowView(card: card, isPast: isPast) { open(card.flightId, from: source) }
                     .flightZoomSource(id: source)
-                if flightGroup(card) == .today { passButton(card) }
+                if !isPast && card.isToday { passButton(card) }
                 if index < cards.count - 1 {
                     Hairline().padding(.leading, 72)
                 }

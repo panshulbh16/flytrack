@@ -326,6 +326,13 @@ public struct FlightSections: Hashable, Sendable {
     }
 }
 
+extension FlightCard {
+    /// "Today" on the home list, for a flight that is not past (`FlightSections.upcoming` or the hero): it departs today
+    /// at its departure airport, is in the air, has landed (until it turns past), or is in its arrival moment. Past flights come from `isPast` only, the
+    /// same rule as Android's FlightListSections.
+    public var isToday: Bool { departureDay == .today || phase == .inAir || phase == .landed || arrivalMoment.isActive }
+}
+
 public let justLandedWindow: TimeInterval = 2 * 3600
 public let staleAfterArrival: TimeInterval = 12 * 3600
 public let staleAfterDeparture: TimeInterval = 24 * 3600

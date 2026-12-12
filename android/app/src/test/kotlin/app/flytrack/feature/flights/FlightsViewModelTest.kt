@@ -59,6 +59,9 @@ class FlightsViewModelTest {
     private val gmailStore = FakeGmailSuggestionStore()
     private val gmailNotifier = FakeGmailNotifier()
     private var trackedKeys = emptySet<TrackedKey>()
+    private var sourcesScans = 0
+    private var refreshesBeforeScan = -1
+    private val sourcesSummary = RefetchSummary(listOf(RefetchPart.GmailNoNew, RefetchPart.CalendarNew(2)))
 
     /** The phone's date at [app.flytrack.testing.TestData.NOW]. */
     private val today = LocalDate(2026, 11, 22)
@@ -69,6 +72,11 @@ class FlightsViewModelTest {
         gmailNotifier = gmailNotifier,
         trackedKeys = { trackedKeys },
         today = { today },
+        sources = {
+            sourcesScans++
+            refreshesBeforeScan = flights.refreshCalls
+            sourcesSummary
+        },
     )
 
     /** Keeps [FlightsViewModel.uiState] subscribed and returns a reader of its current value. */
@@ -175,6 +183,22 @@ class FlightsViewModelTest {
     }
 
     @Test
+    fun `re-fetch scans Gmail and the calendar after the flights, shows the line, and X hides it`() = runTest {
+        val vm = viewModel()
+        val state = observe(vm)
+
+        vm.refresh()
+
+        assertEquals(1, flights.refreshCalls)
+        assertEquals(1, sourcesScans)
+        assertEquals(1, refreshesBeforeScan) // the flights were refreshed before Gmail and the calendar were scanned
+        assertEquals(sourcesSummary, state().refetchSummary)
+
+        vm.dismissRefetchSummary()
+        assertNull(state().refetchSummary)
+    }
+
+    @Test
     fun `pull to refresh reports being offline and other failures`() = runTest {
         val vm = viewModel()
         val state = observe(vm)
@@ -182,6 +206,7 @@ class FlightsViewModelTest {
         flights.refreshResult = ActionResult.Offline
         vm.refresh()
         assertEquals(FlightsMessage.Offline, state().message)
+        assertTrue("the line must not say the flights were updated", state().refetchSummary!!.flightsFailed)
 
         flights.refreshResult = ActionResult.Failed("boom")
         vm.refresh()

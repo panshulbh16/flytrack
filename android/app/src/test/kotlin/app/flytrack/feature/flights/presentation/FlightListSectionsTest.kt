@@ -148,6 +148,84 @@ class FlightListSectionsTest {
         assertEquals(listOf("untimed"), sections.upcoming.map { it.flightId })
     }
 
+    // ---- Today / Upcoming flights / Past flights (same rule as iOS) ------------------------------
+
+    @Test
+    fun `a flight that landed this morning more than two hours ago is past, not today`() {
+        val landed = TestData.flight(
+            id = "morning", status = FlightStatus.LANDED,
+            schedDep = Instant.parse("2026-11-25T01:00:00Z"), actDep = Instant.parse("2026-11-25T01:00:00Z"),
+            schedArr = Instant.parse("2026-11-25T03:00:00Z"), actArr = Instant.parse("2026-11-25T03:00:00Z"),
+        )
+        val now = Instant.parse("2026-11-25T06:00:00Z")
+
+        assertFalse(landed.isToday(now))
+        val sections = sections(landed, now = now)
+        assertEquals(listOf("morning"), sections.past.map { it.flightId })
+        assertTrue(sections.today.isEmpty())
+        assertNull(sections.next)
+    }
+
+    @Test
+    fun `today is the local date at the departure airport`() {
+        // 25 Nov 00:30 in Delhi, still 24 Nov in UTC.
+        assertTrue(TestData.flight().isToday(Instant.parse("2026-11-24T19:00:00Z")))
+        // 24 Nov 23:30 in Delhi: the flight is tomorrow.
+        assertFalse(TestData.flight().isToday(Instant.parse("2026-11-24T18:00:00Z")))
+    }
+
+    @Test
+    fun `a flight in the air is today even when it left yesterday`() {
+        // Leaves 25 Nov 23:30 in Delhi; at 26 Nov 00:30 it is in the air.
+        val flying = TestData.flight(
+            id = "flying", status = FlightStatus.EN_ROUTE,
+            schedDep = Instant.parse("2026-11-25T18:00:00Z"), actDep = Instant.parse("2026-11-25T18:00:00Z"),
+            schedArr = Instant.parse("2026-11-25T20:30:00Z"),
+        )
+        assertTrue(flying.isToday(Instant.parse("2026-11-25T19:00:00Z")))
+    }
+
+    @Test
+    fun `a flight in its arrival moment is today even when it left yesterday`() {
+        val atBelt = TestData.flight(
+            id = "belt", status = FlightStatus.LANDED, baggageBelt = "7",
+            schedDep = Instant.parse("2026-11-25T17:00:00Z"), actDep = Instant.parse("2026-11-25T17:00:00Z"),
+            schedArr = Instant.parse("2026-11-25T19:30:00Z"), actArr = Instant.parse("2026-11-25T19:30:00Z"),
+        )
+        assertTrue(atBelt.isToday(Instant.parse("2026-11-25T20:00:00Z")))
+    }
+
+    @Test
+    fun `a flight that landed less than two hours ago is today even when it left yesterday`() {
+        // Left 25 Nov 23:30 in Delhi, landed 90 min ago: not past yet, so Today, not Upcoming (same as iOS).
+        val landed = TestData.flight(
+            id = "landed", status = FlightStatus.LANDED,
+            schedDep = Instant.parse("2026-11-25T18:00:00Z"), actDep = Instant.parse("2026-11-25T18:00:00Z"),
+            schedArr = Instant.parse("2026-11-26T02:30:00Z"), actArr = Instant.parse("2026-11-26T02:30:00Z"),
+        )
+        assertTrue(landed.isToday(Instant.parse("2026-11-26T04:00:00Z")))
+    }
+
+    @Test
+    fun `today, upcoming and past, with the hero first in its own section and not repeated`() {
+        val now = schedDep - 3.hours
+        val first = TestData.flight(id = "first")
+        val second = TestData.flight(id = "second", schedDep = schedDep + 2.hours, schedArr = schedArr + 2.hours)
+        val tomorrow = TestData.flight(id = "tomorrow", schedDep = schedDep + 1.days, schedArr = schedArr + 1.days)
+        val yesterday = TestData.flight(
+            id = "yesterday", status = FlightStatus.ARRIVED,
+            schedDep = schedDep - 1.days, actDep = schedDep - 1.days, schedArr = schedArr - 1.days, actArr = schedArr - 1.days,
+        )
+
+        val sections = sections(tomorrow, yesterday, second, first, now = now)
+
+        assertEquals("first", sections.next?.card?.flightId)
+        assertTrue(sections.nextIsToday)
+        assertEquals(listOf("second"), sections.today.map { it.flightId })
+        assertEquals(listOf("tomorrow"), sections.upcoming.map { it.flightId })
+        assertEquals(listOf("yesterday"), sections.past.map { it.flightId })
+    }
+
     // ---- next flight --------------------------------------------------------------------------
 
     @Test
@@ -186,8 +264,11 @@ class FlightListSectionsTest {
 
         val sections = sections(cancelled, overdue, justLanded, tomorrow, now = now)
 
-        assertEquals(listOf("landed", "cancelled", "overdue"), sections.upcoming.map { it.flightId })
+        // All three are on today's date at Delhi, so they sit under "Today"; the hero (tomorrow) heads "Upcoming".
+        assertEquals(listOf("landed", "cancelled", "overdue"), sections.today.map { it.flightId })
+        assertTrue(sections.upcoming.isEmpty())
         assertEquals("tomorrow", sections.next?.card?.flightId)
+        assertFalse(sections.nextIsToday)
 
         assertNull(sections(cancelled, overdue, justLanded, now = now).next)
     }
@@ -241,7 +322,8 @@ class FlightListSectionsTest {
         assertEquals("landed", sections.next?.card?.flightId)
         assertEquals(ArrivalMoment.Belt("7", "2", false, schedArr), sections.next?.arrival)
         assertNull(sections.next?.countdown)
-        assertEquals(listOf("flying"), sections.upcoming.map { it.flightId })
+        assertEquals(listOf("flying"), sections.today.map { it.flightId })
+        assertTrue(sections.nextIsToday)
     }
 
     @Test

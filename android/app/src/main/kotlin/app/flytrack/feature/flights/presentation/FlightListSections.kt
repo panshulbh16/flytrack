@@ -7,6 +7,7 @@ import app.flytrack.core.model.TrackedFlightDetails
 import app.flytrack.core.model.bestArrival
 import app.flytrack.core.model.bestDeparture
 import app.flytrack.core.model.hasLanded
+import app.flytrack.core.model.phase
 import app.flytrack.core.time.zoneOf
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -21,18 +22,21 @@ data class NextFlightUiModel(
     val arrival: ArrivalMoment = card.arrivalMoment,
 )
 
-/** The home list, grouped. */
+/**
+ * The home list, grouped as on iOS: "Today", "Upcoming flights", "Past flights". The [next] flight is shown once, as
+ * the hero, first in its own section ([nextIsToday]); it is never repeated in [today] or [upcoming].
+ */
 data class FlightSections(
     val next: NextFlightUiModel?,
-    /**
-     * Soonest departure first, never the [next] flight (it is shown once, as the hero). Includes flights in the
-     * air and those that landed a short while ago.
-     */
+    /** Not past and departing today, in the air or in the arrival moment ([isToday]); soonest departure first. */
+    val today: List<FlightCardUiModel> = emptyList(),
+    /** Every other flight that is not past, soonest departure first. */
     val upcoming: List<FlightCardUiModel>,
     /** Most recent first. */
     val past: List<FlightCardUiModel>,
+    val nextIsToday: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = next == null && upcoming.isEmpty() && past.isEmpty()
+    val isEmpty: Boolean get() = next == null && today.isEmpty() && upcoming.isEmpty() && past.isEmpty()
 }
 
 /** A landed flight stays under "Upcoming" this long, so its baggage belt is still one glance away. */
@@ -58,6 +62,20 @@ fun Flight.isPast(now: Instant): Boolean {
     }
 }
 
+/**
+ * True when the flight belongs under "Today": not past, and it departs today (local date at the departure airport),
+ * is in the air, has landed (until it turns past), or is in its arrival moment (taxiing, waiting for or at the belt).
+ */
+fun Flight.isToday(now: Instant): Boolean {
+    if (isPast(now)) return false
+    if (phase == FlightPhase.IN_AIR || phase == FlightPhase.LANDED || arrivalMoment(now) != ArrivalMoment.None) return true
+    val zone = zoneOf(depTz)
+    val today = java.time.Instant.ofEpochSecond(now.epochSeconds).atZone(zone).toLocalDate()
+    val day = bestDeparture?.let { java.time.Instant.ofEpochSecond(it.epochSeconds).atZone(zone).toLocalDate() }
+        ?: java.time.LocalDate.parse(flightDate.toString())
+    return day == today
+}
+
 /** Midnight after the flight date at the departure airport. */
 private fun Flight.endOfFlightDate(): Instant {
     val nextDay = java.time.LocalDate.parse(flightDate.toString()).plusDays(1)
@@ -73,18 +91,21 @@ fun buildFlightSections(
     now: Instant,
     newFields: (Flight) -> Set<FlightField> = { emptySet() },
 ): FlightSections {
-    val (past, upcoming) = tracked.partition { it.flight.isPast(now) }
-    val upcomingCards = upcoming
-        .sortedWith(compareBy<TrackedFlightDetails, Instant?>(nullsLast(naturalOrder())) { it.flight.bestDeparture })
-        .map { it.flight.toCardUiModel(now, newFields(it.flight)).copy(pnr = it.tracking.pnr) }
+    val (past, current) = tracked.partition { it.flight.isPast(now) }
+    val sorted = current.sortedWith(compareBy<TrackedFlightDetails, Instant?>(nullsLast(naturalOrder())) { it.flight.bestDeparture })
+    val currentCards = sorted.map { it.flight.toCardUiModel(now, newFields(it.flight)).copy(pnr = it.tracking.pnr) }
+    val todayIds = sorted.filter { it.flight.isToday(now) }.mapTo(HashSet()) { it.flight.id }
     val pastCards = past
         .sortedWith(compareBy<TrackedFlightDetails, Instant?>(nullsLast(reverseOrder())) { it.flight.bestDeparture })
         .map { it.flight.toCardUiModel(now, newFields(it.flight)).copy(pnr = it.tracking.pnr) }
-    val next = nextFlight(upcomingCards)
+    val next = nextFlight(currentCards)
+    val (today, upcoming) = currentCards.filter { it.flightId != next?.card?.flightId }.partition { it.flightId in todayIds }
     return FlightSections(
         next = next,
-        upcoming = upcomingCards.filter { it.flightId != next?.card?.flightId },
+        today = today,
+        upcoming = upcoming,
         past = pastCards,
+        nextIsToday = next?.card?.flightId in todayIds,
     )
 }
 

@@ -128,6 +128,8 @@ final class CalendarImportCenter: ObservableObject {
     @discardableResult
     func appOpened(manual: Bool = false) async -> CalendarAutoScanOutcome {
         reload()
+        // One scan at a time: Re-fetch waits for an app-open scan in flight and reports its own (as Android scanNow).
+        if manual { while autoRunning { try? await Task.sleep(for: .milliseconds(100)) } }
         guard !autoRunning else { return .skipped }
         autoRunning = true
         defer { autoRunning = false }

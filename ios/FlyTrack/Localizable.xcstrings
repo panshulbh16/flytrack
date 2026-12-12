@@ -327,6 +327,45 @@
         }
       }
     },
+    "Calendar scan pending" : {
+
+    },
+    "Calendar unavailable" : {
+
+    },
+    "Calendar: %lld new to review" : {
+
+    },
+    "Calendar: no new flights" : {
+
+    },
+    "Couldn't update flights" : {
+
+    },
+    "Couldn't update flights. Connect Gmail or your calendar to find new bookings." : {
+
+    },
+    "Flights updated. Connect Gmail or your calendar to find new bookings." : {
+
+    },
+    "Gmail has more to scan" : {
+
+    },
+    "Gmail scan pending" : {
+
+    },
+    "Gmail unavailable" : {
+
+    },
+    "Gmail: %lld to review" : {
+
+    },
+    "Gmail: no new flights" : {
+
+    },
+    "Opens booking import" : {
+
+    },
     "Save your account" : {
       "extractionState" : "manual",
       "localizations" : {
