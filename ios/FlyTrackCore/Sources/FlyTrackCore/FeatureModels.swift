@@ -413,6 +413,13 @@ public final class FlightDetailScreenModel {
         publish()
     }
 
+    /// Re-reads this flight's server row (a database read; the server alone talks to the flight-data provider), then
+    /// re-renders. A failed read keeps the cached flight.
+    public func sync() async {
+        _ = await flights.applyServerSync(flightId: flightId, compactFlightJSON: nil)
+        await reload()
+    }
+
     /// Re-renders without a network call, e.g. after the Pro state changed or a minute passed (check-in countdown,
     /// the plane on the map). Airport Health is asked again once it is older than `airportHealthMaxAge`.
     public func reload() async {

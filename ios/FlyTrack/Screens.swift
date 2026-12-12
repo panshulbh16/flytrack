@@ -91,7 +91,8 @@ struct FlightsScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if Task.isCancelled { break }
-                await store?.reload(session: shell.session)
+                // Fetches the latest status from the server (no provider call; at most once a minute), then re-renders.
+                await store?.resume(session: shell.session)
                 // The cache wasn't loaded yet: decide again now that it may be.
                 if tour == .wait {
                     tour = await decideTour()
@@ -111,7 +112,10 @@ struct FlightsScreen: View {
         // The save flow switched accounts or brought flights over: show the account's flights.
         .onChange(of: shell.saveAccount.revision) { Task { await store?.reload(session: shell.session) } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await gmail?.refresh() } }
+            guard phase == .active else { return }
+            Task { await gmail?.refresh() }
+            // Back in the foreground: fetch the latest flight status from the server (at most once a minute).
+            Task { await store?.resume(session: shell.session) }
         }
     }
 
@@ -1018,7 +1022,8 @@ struct DetailScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if Task.isCancelled { break }
-                await store?.reload()
+                // The server copy of this flight (no provider call), so a status the server polled shows up here.
+                await store?.sync()
             }
         }
         // P3 intel and wave 2 extras follow every re-render of the flight (refresh, push, the minute tick).
@@ -1762,6 +1767,12 @@ final class FlightsStore {
     }
     func reload(session: SessionState) async { await model.reload(session: session); state = model.state }
     func refresh(session: SessionState) async { await model.refresh(session: session); state = model.state }
+    /// Quiet server refresh (skipped within a minute of the last one), then a re-render from the cache.
+    func resume(session: SessionState) async {
+        await model.resume(session: session)
+        await model.reload(session: session)
+        state = model.state
+    }
 }
 
 @MainActor
@@ -1796,6 +1807,7 @@ final class DetailStore {
     }
     func load() async { await model.load(); state = model.state }
     func reload() async { await model.reload(); state = model.state }
+    func sync() async { await model.sync(); state = model.state }
     func untrack() async { await model.untrack(); state = model.state }
     /// Try again after an offline or failed update: the old message goes first, so success leaves none.
     func refresh() async { model.clearMessage(); await model.refresh(); state = model.state }
