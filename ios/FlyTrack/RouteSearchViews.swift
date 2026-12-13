@@ -23,13 +23,13 @@ final class RouteStore {
 struct RouteSearchSection: View {
     let store: RouteStore
     let airports: AirportList
+    /// Of the form this section sits in.
+    let scroll: ScrollViewProxy
     /// The free plan's tracking limit offers "See Pro plans". Nil in crew mode (no Pro mentions).
     var openPaywall: (() -> Void)? = nil
-    /// What is typed in each box until an airport is picked.
-    @State private var fromQuery = ""
-    @State private var toQuery = ""
     @State private var pickingDate = false
     @FocusState private var focus: RouteEnd?
+    @FocusState private var airlineFocused: Bool
 
     enum RouteEnd: Hashable {
         case from, to
@@ -37,6 +37,7 @@ struct RouteSearchSection: View {
 
     /// Suggestions under a box while typing.
     private static let suggestionLimit = 6
+    private static let airportsRow = "route-airports"
 
     var body: some View {
         Section {
@@ -45,10 +46,7 @@ struct RouteSearchSection: View {
                     airportBox(.from)
                     airportBox(.to)
                 }
-                Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") {
-                    store.model.swap()
-                    swap(&fromQuery, &toQuery)
-                }
+                Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") { store.model.swap() }
                 .labelStyle(.iconOnly)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(FlyColor.primary)
@@ -60,6 +58,11 @@ struct RouteSearchSection: View {
             }
             // Borderless, or a tap anywhere in the Form row fires every button in it.
             .buttonStyle(.borderless)
+            .id(Self.airportsRow)
+            // The form keeps only the field above the keyboard, so bring the suggestions under it up too.
+            .onChange(of: [isTyping(.from), isTyping(.to)]) { _, typing in
+                if typing.contains(true) { withAnimation { scroll.scrollTo(Self.airportsRow, anchor: .top) } }
+            }
             dateInput
             LabeledInput(
                 label: String(localized: "Airline code (optional), e.g. 6E"),
@@ -69,6 +72,7 @@ struct RouteSearchSection: View {
                     get: { store.state.airlineInput },
                     set: { store.model.setAirline($0) }
                 ), prompt: Text(verbatim: "6E"))
+                .focused($airlineFocused)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .disabled(store.state.isTracking)
@@ -83,7 +87,8 @@ struct RouteSearchSection: View {
                 disabled: store.state.isSearching || store.state.isTracking
             ) {
                 focus = nil
-                Task { await store.model.search() }
+                airlineFocused = false
+                Task { await store.model.search(in: airports) }
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -99,7 +104,11 @@ struct RouteSearchSection: View {
 
     private func code(_ end: RouteEnd) -> String? { end == .from ? store.state.from : store.state.to }
 
-    private func query(_ end: RouteEnd) -> Binding<String> { end == .from ? $fromQuery : $toQuery }
+    private func query(_ end: RouteEnd) -> String { end == .from ? store.state.fromText : store.state.toText }
+
+    private func isTyping(_ end: RouteEnd) -> Bool {
+        code(end) == nil && !query(end).trimmingCharacters(in: .whitespaces).isEmpty
+    }
 
     private func setAirport(_ end: RouteEnd, _ iata: String?) {
         if end == .from { store.model.setFrom(iata) } else { store.model.setTo(iata) }
@@ -107,23 +116,19 @@ struct RouteSearchSection: View {
 
     private func pick(_ end: RouteEnd, _ airport: CatalogAirport) {
         setAirport(end, airport.iata)
-        query(end).wrappedValue = ""
         focus = nil
     }
 
     private func suggestions(_ end: RouteEnd) -> [CatalogAirport] {
-        let text = query(end).wrappedValue
-        if code(end) != nil || text.trimmingCharacters(in: .whitespaces).isEmpty { return [] }
-        return airports.search(text, limit: Self.suggestionLimit)
+        isTyping(end) ? airports.search(query(end), limit: Self.suggestionLimit) : []
     }
 
     /// A box you type a code, city or airport into; once picked it reads "Delhi · DEL" with a clear button. The
     /// matching airports list right under it while typing.
     private func airportBox(_ end: RouteEnd) -> some View {
         let name = label(end)
-        let error: String? = end == .from ? store.state.formError.flatMap(airportErrorText) : nil
+        let error = airportError(end)
         let matches = suggestions(end)
-        let typing = code(end) == nil && !query(end).wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty
         return VStack(alignment: .leading, spacing: 4) {
             LabeledInput(label: name, error: error) {
                 if let code = code(end) {
@@ -151,7 +156,10 @@ struct RouteSearchSection: View {
                         .disabled(store.state.isTracking)
                     }
                 } else {
-                    TextField(name, text: query(end), prompt: Text(end == .from
+                    TextField(name, text: Binding(
+                        get: { query(end) },
+                        set: { if end == .from { store.model.setFromText($0) } else { store.model.setToText($0) } }
+                    ), prompt: Text(end == .from
                         ? String(localized: "City, airport or code") : String(localized: "Any airport")))
                         .focused($focus, equals: end)
                         .autocorrectionDisabled()
@@ -161,7 +169,8 @@ struct RouteSearchSection: View {
                         .disabled(store.state.isTracking)
                 }
             }
-            if typing {
+            // The box's error already says that nothing matches.
+            if isTyping(end), error == nil || !matches.isEmpty {
                 suggestionList(end, matches)
             }
         }
@@ -169,13 +178,7 @@ struct RouteSearchSection: View {
 
     private func suggestionList(_ end: RouteEnd, _ matches: [CatalogAirport]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if airports.isEmpty {
-                Text(String(localized: "The airport list could not be loaded."))
-                    .padding(12)
-            } else if matches.isEmpty {
-                Text(String(localized: "No airport matches. Try the city name or the three-letter code."))
-                    .padding(12)
-            }
+            if matches.isEmpty { Text(noMatchText).padding(12) }
             ForEach(Array(matches.enumerated()), id: \.element.id) { index, airport in
                 if index > 0 { Hairline() }
                 Button { pick(end, airport) } label: {
@@ -208,11 +211,19 @@ struct RouteSearchSection: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(FlyColor.outlineVariant, lineWidth: 1))
     }
 
-    private func airportErrorText(_ error: RouteFormError) -> String? {
-        switch error {
-        case .missingFrom: String(localized: "Choose the airport you fly from.")
-        case .sameAirports: String(localized: "From and to must be different airports.")
-        case .badAirline: nil
+    private var noMatchText: String {
+        airports.isEmpty
+            ? String(localized: "The airport list could not be loaded.")
+            : String(localized: "No airport matches. Try the city name or the three-letter code.")
+    }
+
+    private func airportError(_ end: RouteEnd) -> String? {
+        switch store.state.formError {
+        case .missingFrom: end == .from ? String(localized: "Choose the airport you fly from.") : nil
+        case .sameAirports: end == .from ? String(localized: "From and to must be different airports.") : nil
+        case .fromNotFound: end == .from ? noMatchText : nil
+        case .toNotFound: end == .to ? noMatchText : nil
+        case .badAirline, nil: nil
         }
     }
 
@@ -351,11 +362,21 @@ private struct RouteResultCard: View {
     let notice: TrackProblem?
     let track: () -> Void
     var openPaywall: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Side by side, or stacked at accessibility sizes, where the time and the button would squeeze out the flight.
+    private func row(spacing: CGFloat) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+    }
 
     var body: some View {
+        let card = row(spacing: 12)
+        let facts = row(spacing: typeSize.isAccessibilitySize ? 4 : 14)
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                HStack(alignment: .center, spacing: 14) {
+            card {
+                facts {
                     Group {
                         if let dep = leg.bestDeparture {
                             Text(verbatim: FlightTimeFormat.time(dep, tz: leg.depTz)).numeralFont(26)
@@ -367,7 +388,7 @@ private struct RouteResultCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: ([leg.designator, leg.airlineName] as [String?]).compactMap { $0 }.joined(separator: " · "))
                             .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
-                            .lineLimit(2)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         Text(verbatim: "\(leg.depIata) → \(leg.arrIata)")
                             .font(FlyFont.sans(14, relativeTo: .subheadline).monospacedDigit())
                             .foregroundStyle(FlyColor.muted)
@@ -376,6 +397,7 @@ private struct RouteResultCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 trackButton
+                    .accessibilityLabel(trackLabel)
             }
             if let notice {
                 // Pro tiers: the free plan's limit is not an error (accent colour, "See Pro plans").
@@ -393,6 +415,15 @@ private struct RouteResultCard: View {
         .padding(14)
         .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.outlineVariant, lineWidth: 1))
+    }
+
+    /// Names the flight, so the buttons of a list of departures can be told apart by VoiceOver.
+    private var trackLabel: String {
+        let from = leg.depAirport?.displayCity ?? leg.depIata
+        let to = leg.arrAirport?.displayCity ?? leg.arrIata
+        if tracked { return String(localized: "Open \(leg.designator) from \(from) to \(to)") }
+        if busy { return String(localized: "Adding…") }
+        return String(localized: "Track \(leg.designator) from \(from) to \(to)")
     }
 
     /// "Track" filled, "Open" outlined once tracked, "Adding…" while it saves.

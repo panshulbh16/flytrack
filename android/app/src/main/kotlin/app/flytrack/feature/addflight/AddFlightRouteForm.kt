@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,11 +26,10 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -94,14 +95,16 @@ internal fun RouteSearchForm(
     route: RouteForm,
     onFromChange: (CatalogAirport?) -> Unit,
     onToChange: (CatalogAirport?) -> Unit,
+    onFromQueryChange: (String) -> Unit,
+    onToQueryChange: (String) -> Unit,
     onSwap: () -> Unit,
     onAirlineChange: (String) -> Unit,
     onDateChange: (LocalDate) -> Unit,
+    onPickDate: () -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val editable = !state.isTracking
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val airports by hiltViewModel<AirportSuggestionsViewModel>().airports.collectAsStateWithLifecycle()
 
     Column(modifier.fillMaxWidth()) {
@@ -118,19 +121,21 @@ internal fun RouteSearchForm(
 
         val fromError = when (route.error) {
             RouteInputError.FROM_REQUIRED -> stringResource(R.string.search_route_error_from)
+            RouteInputError.FROM_NOT_FOUND -> stringResource(R.string.search_airport_none)
             RouteInputError.SAME_AIRPORT -> stringResource(R.string.search_route_error_same)
             else -> null
         }
         AirportBox(
             label = stringResource(R.string.search_route_from),
             airport = route.from,
+            query = route.fromQuery,
             airports = airports,
             placeholder = stringResource(R.string.search_airport_query_hint),
             clearDescription = stringResource(R.string.search_route_clear_from),
             errorText = fromError,
             enabled = editable,
-            onPick = onFromChange,
-            onClear = { onFromChange(null) },
+            onQueryChange = onFromQueryChange,
+            onAirportChange = onFromChange,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             IconAction(
@@ -143,13 +148,14 @@ internal fun RouteSearchForm(
         AirportBox(
             label = stringResource(R.string.search_route_to),
             airport = route.to,
+            query = route.toQuery,
             airports = airports,
             placeholder = stringResource(R.string.search_route_any_destination),
             clearDescription = stringResource(R.string.search_route_clear_to),
-            errorText = null,
+            errorText = if (route.error == RouteInputError.TO_NOT_FOUND) stringResource(R.string.search_airport_none) else null,
             enabled = editable,
-            onPick = onToChange,
-            onClear = { onToChange(null) },
+            onQueryChange = onToQueryChange,
+            onAirportChange = onToChange,
         )
         Spacer(Modifier.height(20.dp))
 
@@ -175,7 +181,7 @@ internal fun RouteSearchForm(
                 text = otherText,
                 selected = isOtherDate,
                 enabled = editable,
-                onClick = { showDatePicker = true },
+                onClick = onPickDate,
                 icon = painterResource(R.drawable.ic_calendar),
                 modifier = Modifier.semantics { contentDescription = otherDescription },
             )
@@ -216,19 +222,6 @@ internal fun RouteSearchForm(
             icon = painterResource(R.drawable.ic_search),
         )
     }
-
-    if (showDatePicker) {
-        DepartureDatePickerDialog(
-            selected = route.date,
-            first = route.firstSelectableDate,
-            last = route.lastSelectableDate,
-            onConfirm = { date ->
-                showDatePicker = false
-                onDateChange(date)
-            },
-            onDismiss = { showDatePicker = false },
-        )
-    }
 }
 
 private const val ROUTE_SEARCH_DAYS = 30
@@ -244,15 +237,16 @@ private const val SUGGESTION_LIMIT = 6
 private fun AirportBox(
     label: String,
     airport: CatalogAirport?,
+    query: String,
     airports: AirportList?,
     placeholder: String,
     clearDescription: String,
     errorText: String?,
     enabled: Boolean,
-    onPick: (CatalogAirport) -> Unit,
-    onClear: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    /** Null clears the box. */
+    onAirportChange: (CatalogAirport?) -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val typing = airport == null && query.isNotBlank()
@@ -260,14 +254,20 @@ private fun AirportBox(
         if (typing) airports?.search(query, limit = SUGGESTION_LIMIT).orEmpty() else emptyList()
     }
     val pick = { picked: CatalogAirport ->
-        query = ""
         focusManager.clearFocus()
-        onPick(picked)
+        onAirportChange(picked)
     }
-    Column {
+    val intoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(typing, suggestions.size) {
+        if (!typing) return@LaunchedEffect
+        // The new suggestions are laid out in the next frame. Compose alone keeps only the field above the keyboard.
+        withFrameNanos {}
+        intoView.bringIntoView()
+    }
+    Column(Modifier.bringIntoViewRequester(intoView)) {
         OutlinedTextField(
             value = airport?.let { stringResource(R.string.search_airport_value, it.city, it.iata) } ?: query,
-            onValueChange = { if (airport == null) query = it.take(MAX_QUERY_LENGTH) },
+            onValueChange = { if (airport == null) onQueryChange(it) },
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focus)
@@ -282,8 +282,7 @@ private fun AirportBox(
                         icon = painterResource(R.drawable.ic_close),
                         contentDescription = clearDescription,
                         onClick = {
-                            query = ""
-                            if (airport != null) onClear()
+                            onAirportChange(null)
                             runCatching { focus.requestFocus() }
                         },
                     )
@@ -295,11 +294,12 @@ private fun AirportBox(
             isError = errorText != null,
             singleLine = true,
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-            // Done picks the best match.
-            keyboardActions = KeyboardActions(onDone = { suggestions.firstOrNull()?.let(pick) }),
+            // Done picks the best match; without one it closes the keyboard.
+            keyboardActions = KeyboardActions(onDone = { suggestions.firstOrNull()?.let(pick) ?: focusManager.clearFocus() }),
             shape = MaterialTheme.shapes.small,
         )
-        if (typing) {
+        // The box's error already says that nothing matches.
+        if (typing && (errorText == null || suggestions.isNotEmpty())) {
             Spacer(Modifier.height(4.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -327,8 +327,6 @@ private fun AirportBox(
         }
     }
 }
-
-private const val MAX_QUERY_LENGTH = 40
 
 /** Holds the bundled catalog for the airport boxes' suggestions. */
 @HiltViewModel

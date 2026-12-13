@@ -199,12 +199,20 @@ class AddFlightViewModel @AssistedInject constructor(
 
     /** Null clears the departure airport (its box's clear button). */
     fun onRouteFromChange(airport: CatalogAirport?) = updateRoute { r ->
-        r.copy(from = airport, to = r.to?.takeIf { it.iata != airport?.iata }, error = null)
+        r.copy(from = airport, fromQuery = "", to = r.to?.takeIf { it.iata != airport?.iata }, error = null)
+    }
+
+    fun onRouteFromQueryChange(text: String) = updateRoute { r ->
+        if (r.from != null) r else r.copy(fromQuery = text.take(MAX_AIRPORT_QUERY_LENGTH), error = null)
     }
 
     /** Null clears the arrival airport ("any destination"). */
     fun onRouteToChange(airport: CatalogAirport?) = updateRoute { r ->
-        r.copy(to = airport?.takeIf { it.iata != r.from?.iata }, error = null)
+        r.copy(to = airport?.takeIf { it.iata != r.from?.iata }, toQuery = "", error = null)
+    }
+
+    fun onRouteToQueryChange(text: String) = updateRoute { r ->
+        if (r.to != null) r else r.copy(toQuery = text.take(MAX_AIRPORT_QUERY_LENGTH), error = null)
     }
 
     fun onRouteSwap() = updateRoute { r ->
@@ -304,6 +312,15 @@ class AddFlightViewModel @AssistedInject constructor(
     private fun onRouteSearch() {
         val state = _uiState.value
         val route = state.route ?: return
+        if (route.hasUnpickedText) {
+            searchJob?.cancel()
+            searchJob = viewModelScope.launch {
+                val list = airports.load()
+                _uiState.update { it.copy(route = it.route?.withTypedAirports(list), prefillNotice = null) }
+                if (_uiState.value.route?.hasUnpickedText == false) onSearch()
+            }
+            return
+        }
         val error = when {
             route.from == null -> RouteInputError.FROM_REQUIRED
             route.to != null && route.to.iata == route.from.iata -> RouteInputError.SAME_AIRPORT

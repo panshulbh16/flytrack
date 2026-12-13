@@ -543,6 +543,40 @@ final class RouteSearchModelTests: XCTestCase {
         XCTAssertEqual(search.routeQueries.last?.airline, "6E")
     }
 
+    func testTypedTextIsPickedOrRejectedBeforeSearching() async {
+        let search = FakeP3Search()
+        let model = RouteSearchModel(routes: search, flights: RecordingSourceFlights(), clock: clock, homeTimeZone: "Asia/Kolkata", backendConfigured: true)
+        model.setFrom("DEL")
+        model.setToText("bom")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(search.routeQueries.map(\.arr), ["BOM"], "a typed code is searched, not dropped")
+        XCTAssertEqual(model.state.to, "BOM")
+        XCTAssertEqual(model.state.toText, "")
+
+        model.setTo(nil)
+        model.setToText("qqqq")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .toNotFound)
+        XCTAssertEqual(model.state.toText, "qqqq")
+        XCTAssertEqual(search.routeQueries.count, 1, "nothing matched, so nothing is searched")
+
+        model.setToText("DEL")
+        XCTAssertNil(model.state.formError, "typing clears the error")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .sameAirports)
+
+        model.setTo(nil)
+        model.setFrom(nil)
+        model.setFromText("zzzz")
+        model.setToText("Mumbai")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .fromNotFound)
+        model.setFromText(" ")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .missingFrom)
+        XCTAssertEqual(search.routeQueries.count, 1)
+    }
+
     func testTrackingLimitUsesTheSameRulesAsAddFlight() async {
         let flights = RecordingSourceFlights()
         flights.trackResult = .trackingLimitReached(TrackingLimitHint.freeLimit)

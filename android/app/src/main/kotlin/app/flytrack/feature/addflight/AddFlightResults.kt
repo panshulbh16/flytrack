@@ -35,6 +35,7 @@ import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.statusTone
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.airtime.isLargeText
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.importticket.ScanBoardingPassButton
@@ -377,6 +378,29 @@ private fun RouteLegCard(
 ) {
     val depCity = flight.depAirport?.displayCity ?: flight.depIata
     val arrCity = flight.arrAirport?.displayCity ?: flight.arrIata
+    // Beside large text the button would leave no room for the flight number, so it goes on its own line.
+    val largeText = isLargeText()
+    val button = @Composable { modifier: Modifier ->
+        if (isTracked) {
+            val description = stringResource(R.string.addflight_leg_open_description, flight.designator, depCity, arrCity)
+            SecondaryButton(
+                text = stringResource(R.string.addflight_leg_open),
+                onClick = onOpen,
+                modifier = modifier.semantics { contentDescription = description },
+                enabled = enabled,
+                loading = isBusy,
+            )
+        } else {
+            val description = stringResource(R.string.addflight_leg_track_description, flight.designator, depCity, arrCity)
+            PrimaryButton(
+                text = stringResource(if (isBusy) R.string.addflight_leg_adding else R.string.addflight_leg_track),
+                onClick = onTrack,
+                modifier = modifier.semantics { contentDescription = description },
+                enabled = enabled,
+                loading = isBusy,
+            )
+        }
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -409,7 +433,7 @@ private fun RouteLegCard(
                             text = if (airline == null) flight.designator else stringResource(R.string.addflight_leg_meta_two, flight.designator, airline),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
+                            maxLines = if (largeText) Int.MAX_VALUE else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         val routeDescription = stringResource(R.string.addflight_leg_route_description, depCity, arrCity)
@@ -421,26 +445,14 @@ private fun RouteLegCard(
                         )
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                if (isTracked) {
-                    val description = stringResource(R.string.addflight_leg_open_description, flight.designator, depCity, arrCity)
-                    SecondaryButton(
-                        text = stringResource(R.string.addflight_leg_open),
-                        onClick = onOpen,
-                        modifier = Modifier.semantics { contentDescription = description },
-                        enabled = enabled,
-                        loading = isBusy,
-                    )
-                } else {
-                    val description = stringResource(R.string.addflight_leg_track_description, flight.designator, depCity, arrCity)
-                    PrimaryButton(
-                        text = stringResource(if (isBusy) R.string.addflight_leg_adding else R.string.addflight_leg_track),
-                        onClick = onTrack,
-                        modifier = Modifier.semantics { contentDescription = description },
-                        enabled = enabled,
-                        loading = isBusy,
-                    )
+                if (!largeText) {
+                    Spacer(Modifier.width(8.dp))
+                    button(Modifier)
                 }
+            }
+            if (largeText) {
+                Spacer(Modifier.height(12.dp))
+                button(Modifier.fillMaxWidth())
             }
             if (problem != null) {
                 Spacer(Modifier.height(12.dp))

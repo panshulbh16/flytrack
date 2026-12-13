@@ -113,6 +113,8 @@ fun AddFlightRoute(
         onPastFlightChange = viewModel::onPastFlightChange,
         onRouteFromChange = viewModel::onRouteFromChange,
         onRouteToChange = viewModel::onRouteToChange,
+        onRouteFromQueryChange = viewModel::onRouteFromQueryChange,
+        onRouteToQueryChange = viewModel::onRouteToQueryChange,
         onRouteSwap = viewModel::onRouteSwap,
         onRouteAirlineChange = viewModel::onRouteAirlineChange,
         onRouteDateChange = viewModel::onRouteDateChange,
@@ -139,6 +141,8 @@ fun AddFlightScreen(
     onPastFlightChange: ((Boolean) -> Unit)? = null,
     onRouteFromChange: (CatalogAirport?) -> Unit = {},
     onRouteToChange: (CatalogAirport?) -> Unit = {},
+    onRouteFromQueryChange: (String) -> Unit = {},
+    onRouteToQueryChange: (String) -> Unit = {},
     onRouteSwap: () -> Unit = {},
     onRouteAirlineChange: (String) -> Unit = {},
     onRouteDateChange: (LocalDate) -> Unit = {},
@@ -192,9 +196,12 @@ fun AddFlightScreen(
                     route = route,
                     onFromChange = onRouteFromChange,
                     onToChange = onRouteToChange,
+                    onFromQueryChange = onRouteFromQueryChange,
+                    onToQueryChange = onRouteToQueryChange,
                     onSwap = onRouteSwap,
                     onAirlineChange = onRouteAirlineChange,
                     onDateChange = onRouteDateChange,
+                    onPickDate = { showDatePicker = true },
                     onSearch = submit,
                 )
             } else {
@@ -229,13 +236,15 @@ fun AddFlightScreen(
     }
 
     if (showDatePicker) {
+        // Each tab has its own date and range.
+        val route = state.route?.takeIf { state.mode == AddFlightMode.ROUTE }
         DepartureDatePickerDialog(
-            selected = state.date,
-            first = state.firstSelectableDate,
-            last = state.lastSelectableDate,
+            selected = route?.date ?: state.date,
+            first = route?.firstSelectableDate ?: state.firstSelectableDate,
+            last = route?.lastSelectableDate ?: state.lastSelectableDate,
             onConfirm = { date ->
                 showDatePicker = false
-                onDateChange(date)
+                if (route != null) onRouteDateChange(date) else onDateChange(date)
             },
             onDismiss = { showDatePicker = false },
         )
