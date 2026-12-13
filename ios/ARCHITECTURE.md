@@ -151,8 +151,8 @@ five string catalogs and every string literal under `ios/FlyTrack`.
 | Share image (2.9) | | `AirTimeShareCards.swift`: fixed dark `SharePalette`, `renderAirTimeCard` (`ImageRenderer`, 360 × 450 pt at 3×) |
 | Profile (section 7) | `Initials.swift`: `cleanDisplayName`, `initials`, `EditProfileModel` | `EditProfileScreen.swift`, `LiveDisplayName` (an update of the caller's own `profiles.display_name`) |
 
-Built after the MVP line (docs/LAUNCH_CORE_SPEC.md D): the globe (`AirTimeGlobe.swift`, a `fullScreenCover` from
-the Air Time tab's leading toolbar button; MapKit imagery, geodesic `MapPolyline`s, no auto-spin, Reduce Motion sets
+Built after the MVP line (docs/LAUNCH_CORE_SPEC.md D): the globe (`AirTimeGlobe.swift`: `AirTimeGlobeCard` inline at
+the top of the Air Time tab, its expand button opens `AirTimeGlobeScreen` as a `fullScreenCover`; MapKit imagery, geodesic `MapPolyline`s, no auto-spin, Reduce Motion sets
 the camera directly), the Route map and Delay report share images (`renderRouteMapCard`, `renderDelayReportCard` in
 `AirTimeShareCards.swift`, drawn on a `Canvas` from the bundled `Resources/land-110m.json`), and compact rows in the
 Flight log (`@AppStorage("flightLogDensity")`). Pure parts in `AirTimeExtras.swift` (`effectiveDensity`,

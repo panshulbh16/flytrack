@@ -925,6 +925,7 @@ final class LaunchCoreWordingTests: XCTestCase {
             "My delay report on FlightNudge: %lld%% of my flights arrived late, %@ lost.",
             "Open globe", "Globe with your routes: %lld routes between %lld airports",
             "The numbers are in the sheet below", "Flat map", "Globe", "%@ · %@ · %@", "Close",
+            "Drag to look around. Your numbers are below the map.", "Your stats",
         ] {
             XCTAssertNotNil(strings[key], key)
         }
