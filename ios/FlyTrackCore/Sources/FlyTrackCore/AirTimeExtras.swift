@@ -237,3 +237,11 @@ public func globeCentre(_ airTime: AirTime?) -> GeoPoint {
     }
     return globeDefaultCentre
 }
+
+/// Where the globe has to move when its answer changes: nil = leave the camera (and the person's own pan and zoom)
+/// alone. It stays while a chip loads (no answer), for an answer without airports and when it is centred there already.
+public func globeRecentre(_ airTime: AirTime?, shown: GeoPoint?) -> GeoPoint? {
+    guard let airTime, !airTime.base.airports.isEmpty else { return nil }
+    let centre = globeCentre(airTime)
+    return centre == shown ? nil : centre
+}

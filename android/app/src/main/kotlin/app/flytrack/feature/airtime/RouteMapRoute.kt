@@ -1,6 +1,8 @@
 package app.flytrack.feature.airtime
 
 import android.content.Context
+import android.view.MotionEvent
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -345,10 +347,21 @@ private fun createRouteMapView(context: Context): MapView {
         .tiltGesturesEnabled(false)
     return MapView(context, options).also { view ->
         view.onCreate(null)
-        // The map sits in a scrolling page: a drag that starts on it pans the map instead of scrolling the page.
-        view.setOnTouchListener { v, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
-            false
-        }
+        view.scrollPageOnShortWindows()
     }
+}
+
+/** Below this window height (landscape phones, small split screens) a map can cover all of the page that is visible. */
+internal const val SHORT_WINDOW_DP = 600
+
+/**
+ * The map sits in a scrolling page: a drag that starts on it pans the map instead of scrolling the page. Not on a
+ * short window, where nothing but the map may be in reach: there an up or down drag scrolls the page, and only
+ * sideways drags and pinches reach the map.
+ */
+internal fun View.scrollPageOnShortWindows() = setOnTouchListener { v, event ->
+    if (event.actionMasked == MotionEvent.ACTION_DOWN && v.resources.configuration.screenHeightDp >= SHORT_WINDOW_DP) {
+        v.parent?.requestDisallowInterceptTouchEvent(true)
+    }
+    false
 }

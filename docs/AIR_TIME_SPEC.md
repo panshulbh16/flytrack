@@ -356,12 +356,14 @@ Air Time surface:
 1. Large title "Air Time"; share (step 8) and profile buttons (1.3, 1.4).
 2. Year chips (2.3). They stay pinned under the title while the content scrolls.
 3. (No promotion banner: it is out of scope, 1.9.)
-4. The map, as a rounded card (radius 20, 1 pt `outlineVariant` stroke), 340 tall (260 on short screens). iOS:
+4. The map, as a rounded card (radius 20, 1 pt `outlineVariant` stroke), 340 tall (260 on short screens; on
+   Android windows under 600 dp tall, such as landscape, 0.4 × the height, at least 140). iOS:
    the globe (section 6) with the Flat map/Globe toggle and an expand button ("Open globe", opens the full-screen
    globe) at the top right, clear of the Apple Maps legal label; VoiceOver hint "Drag to look around. Your
    numbers are below the map." Android (O3): the flat offline Route map (section 4.1), no globe. A drag that
-   starts on the map moves the map, not the page.
-5. One line of numbers, "53 flights · 196,901 km · 11d 15h" (not when empty).
+   starts on the map moves the map, not the page. Exception: on Android windows under 600 dp tall the map can
+   cover all that is visible, so there an up or down drag scrolls the page (the Route map screen too).
+5. One line of numbers, "53 flights · 196,901 km · 11d 15h" (not when empty). It wraps at large text sizes.
 6. Pro prompt (2.7), only when the answer is limited: one line, "See your full Air Time" with a chevron, that
    opens the plans (hidden in crew mode).
 7. Empty state (2.10) when there is nothing flown; otherwise a collapsible header **"Your stats"** (chevron like
@@ -388,7 +390,7 @@ Gutter 16 (20 on widths of 400 pt and up), 16 between cards. Pull to refresh rel
   view model scoped to the Air Time tab's navigation graph). Opening one of those screens starts on the chip
   selected in the tab; changing it there changes it everywhere.
 - Each chip's answer is cached in memory for the session. Selecting a cached chip shows it at once and refreshes
-  in the background; a chip with no cache shows the card skeletons (2.10).
+  in the background; a chip with no cache shows the card skeletons (2.10) under the map, which stays mounted.
 - Haptic on chip change: `.selection` / `SegmentTick` (through `FlyHaptics`).
 - If the selected year is no longer in `years` after a refresh, fall back to the overview chip.
 
@@ -859,7 +861,8 @@ A full-screen view of every route of the selected chip, behind a draggable sheet
   only the chips and one line ("53 flights · 196,901 km · 11d 15h") are visible. Closing the cover dismisses
   the sheet first.
 - Motion: when the screen opens, the camera moves once from a distance of 30,000,000 to 20,000,000 over 1.2 s
-  (`.easeInOut`). When the chip changes, the camera re-centres over 0.6 s. **The globe never spins by itself.**
+  (`.easeInOut`). When another chip's answer arrives, the camera re-centres over 0.6 s; it stays where
+  it is while the chip loads and when the centre is the same airport. **The globe never spins by itself.**
 - Reduce Motion: no opening move and no re-centre animation (the camera is set directly); arcs appear at once.
 - VoiceOver: the map is one element, "Globe with your routes: 24 routes between 17 airports", with the hint
   "The numbers are in the sheet below". Close and the toggle come first in the focus order, then the sheet.
