@@ -188,6 +188,12 @@ class ScreenPreviewTest {
     @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
     fun flightsListDark() = shoot("01-flights-list-dark", dark = true) { FlightsList(PreviewFlights.listState()) }
 
+    /** Past flights only, phone height: the closed "Past flights" header sits at the bottom, above the bottom bar. */
+    @Test
+    fun flightsPastOnly() = shoot("01e-flights-past-only") {
+        FlightsList(PreviewFlights.listState().copy(next = null, today = emptyList(), upcoming = emptyList()))
+    }
+
     // ---- 2. Flight detail (free user) -----------------------------------------------------------------
 
     @Test

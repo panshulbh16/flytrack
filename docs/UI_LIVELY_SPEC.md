@@ -332,6 +332,7 @@ iOS `Presentation.swift` `flightSections` / Android `FlightListSections.kt` `bui
 1. Compute `next` (5.2). Then `upcoming = upcomingCards.filter { $0.flightId != next?.card.flightId }`.
 2. `FlightSections.isEmpty` becomes `next == nil && upcoming.isEmpty && past.isEmpty`. **Also fix the two other `isEmpty` definitions** that would otherwise show the empty state with one flight: iOS `FeatureModels.swift` `FlightsState.isEmpty` and Android `FlightsViewModel.kt` `FlightsUiState.isEmpty`. Also fix iOS `Screens.swift` line ~219 (`isLoading && next == nil && …` is already right) and any other `upcoming.isEmpty` checks.
 3. The list caption reads **`Later`** (`flights_section_later`, `बाद में`) when a hero exists, and `Upcoming` otherwise. The caption is hidden when its list is empty.
+4. **Past flights is always the footer** of My flights (closed by default; a tap opens it in place). While the list is shorter than the screen, its header sits at the bottom just above the tab bar, also when there are no Today or Upcoming flights; on a long list it is the last thing in the scroll. iOS: `Screens.swift` puts it after a `Spacer` in a `VStack` with `minHeight` = the visible scroll height. Android: `FlightsRoute.kt` `FooterAtBottom` arrangement on the `LazyColumn`.
 
 ### 5.2 Hero pick (shared)
 
