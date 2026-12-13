@@ -8,6 +8,7 @@ import app.flytrack.feature.share.ShareTarget
 import app.flytrack.testing.FakeAuthRepository
 import app.flytrack.testing.MainDispatcherRule
 import app.flytrack.testing.TestData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -45,6 +46,11 @@ class FriendsTest {
         assertEquals("QRSTUVWX", extractInviteCode("qrst-uvwx"))
         // Ordinary 8-letter words are not codes.
         assertNull(extractInviteCode("TRAVELER and STARTUPS"))
+        assertNull(extractInviteCode("Meet me at"))
+        // A link's code needs no digit.
+        assertEquals("ABCDEFGH", extractInviteCode("flightnudge://friend?code=ABCDEFGH"))
+        assertEquals("ABCDEFGH", extractInviteCode("Tap flightnudge://friend/abcdefgh to connect"))
+        assertNull(extractInviteCode("flightnudge://import?code=ABCDEFGH"))
         assertNull(extractInviteCode(""))
     }
 
@@ -260,10 +266,46 @@ class FriendsTest {
         assertTrue(api.calls.isEmpty())
         vm.prefill("ZZZZ2222")
         assertEquals("ABC", vm.uiState.value.input) // prefill never overwrites typing
-        vm.onInput("a0b1-cOdI l2")
-        assertEquals("ABCD2", vm.uiState.value.input) // characters a code never uses are dropped
-        vm.onInput("abcdefghjkmnpq")
+        for (typed in "0d1-") vm.onInput(vm.uiState.value.input + typed)
+        assertEquals("ABCD", vm.uiState.value.input) // characters a code never uses are dropped
+        vm.onInput("ABCDe0")
+        assertEquals("ABCDE", vm.uiState.value.input) // fast typing arrives two characters at once
+    }
+
+    @Test fun acceptScreenFillsTheBoxesOnlyFromARealCode() = runTest {
+        val api = FakeWave2Api().apply { answers["accept_friend_invite"] = BackendException.Http(400, "P0002", "invalid_code") }
+        val vm = AcceptInviteViewModel(SupabaseFriendsRepository(caller(api)))
+        vm.onInput("K7M")
+        for (text in listOf("Meet me at the gate", "abcdefghjkmnpq")) {
+            vm.onPaste(text)
+            assertEquals("K7M", vm.uiState.value.input)
+            assertEquals(AcceptError.INVALID_CODE, vm.uiState.value.error)
+            vm.onInput("K7M$text") // the keyboard's own paste
+            assertEquals("K7M", vm.uiState.value.input)
+        }
+        vm.onPaste("K7MNP")
+        vm.onInput("K7M") // only the cursor moved
+        assertEquals(AcceptError.INVALID_CODE, vm.uiState.value.error)
+        assertTrue(api.calls.isEmpty())
+        vm.onInput("K7MABCD-EFGH") // a code pasted after a half-typed one
         assertEquals("ABCDEFGH", vm.uiState.value.input)
+        vm.onPaste("flightnudge://friend?code=HGFEDCBA")
+        assertEquals("HGFEDCBA", vm.uiState.value.input)
+        assertEquals(2, api.calls.count { it.first == "accept_friend_invite" })
+    }
+
+    @Test fun acceptScreenIgnoresInputWhileConnecting() = runTest {
+        val answer = CompletableDeferred<AcceptInviteResult>()
+        val api = SupabaseFriendsRepository(caller(FakeWave2Api()))
+        val vm = AcceptInviteViewModel(object : FriendsRepository by api {
+            override suspend fun acceptInvite(code: String) = answer.await()
+        })
+        vm.onInput("ABCDEFGH")
+        vm.onInput("ABCDEFG")
+        vm.onPaste("K7MN-P2QR")
+        assertEquals(AcceptInviteUiState("ABCDEFGH", isSubmitting = true), vm.uiState.value)
+        answer.complete(AcceptInviteResult.InvalidCode)
+        assertEquals(AcceptInviteUiState("ABCDEFGH", error = AcceptError.INVALID_CODE), vm.uiState.value)
     }
 
     @Test fun acceptScreenPrefillFromALinkWaitsForConnect() = runTest {

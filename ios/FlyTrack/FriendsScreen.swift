@@ -348,65 +348,72 @@ struct AcceptInviteScreen: View {
     var body: some View {
         PaperScreen {
             if let store {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let friend = store.state.accepted {
-                        Text(String(localized: "You and \(friendDisplayName(friend.displayName)) are now connected."))
-                            .font(FlyFont.text(.title, weight: .bold))
-                        Text(String(localized: "Open Family flights to see their shared trips and manage alerts."))
-                            .font(FlyFont.sans(16, relativeTo: .body))
-                        Button("View family flights") { shell.showFriends() }
-                            .buttonStyle(.borderedProminent)
-                            .foregroundStyle(FlyColor.paper)
-                            .hitTarget()
-                    } else {
-                        Text("Enter the invite code to connect. You’ll both see each other’s tracked flights by default. Use Share with family on a flight to hide it.")
-                            .font(FlyFont.sans(16, relativeTo: .body))
-                        InviteCodeBoxes(
-                            code: store.state.input,
-                            hasError: store.state.error != nil,
-                            busy: store.state.isSubmitting,
-                            focused: $focused,
-                            set: { store.setInput($0) },
-                            submit: { Task { await store.submit() } }
-                        )
-                        if let error = store.state.error {
-                            Text(acceptErrorText(error))
-                                .font(FlyFont.sans(14, relativeTo: .footnote))
-                                .foregroundStyle(FlyColor.cancelled)
-                        }
-                        Text(String(localized: "8 letters and numbers. Codes never use 0, O, 1, I or L."))
-                            .font(FlyFont.sans(13, relativeTo: .footnote))
-                            .foregroundStyle(FlyColor.muted)
-                        // The system Paste button reads the clipboard without the "Allow Paste" prompt (precedent: gift
-                        // redeem). A pasted invite message shrinks to its code.
-                        PasteButton(payloadType: String.self) { strings in
-                            let text = strings.first
-                            Task { @MainActor in if let text { store.setInput(text) } }
-                        }
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        Button {
-                            Task { await store.submit() }
-                        } label: {
-                            HStack {
-                                if store.state.isSubmitting {
-                                    ProgressView()
-                                    Text("Connecting…")
-                                } else {
-                                    Text("Connect")
-                                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if let friend = store.state.accepted {
+                            Text(String(localized: "You and \(friendDisplayName(friend.displayName)) are now connected."))
+                                .font(FlyFont.text(.title, weight: .bold))
+                            Text(String(localized: "Open Family flights to see their shared trips and manage alerts."))
+                                .font(FlyFont.sans(16, relativeTo: .body))
+                            Button("View family flights") { shell.showFriends() }
+                                .buttonStyle(.borderedProminent)
+                                .foregroundStyle(FlyColor.paper)
+                                .hitTarget()
+                        } else {
+                            Text("Enter the invite code to connect. You’ll both see each other’s tracked flights by default. Use Share with family on a flight to hide it.")
+                                .font(FlyFont.sans(16, relativeTo: .body))
+                            InviteCodeBoxes(
+                                code: store.state.input,
+                                hasError: store.state.error != nil,
+                                busy: store.state.isSubmitting,
+                                focused: $focused,
+                                set: {
+                                    store.setInput($0)
+                                    return store.state.input
+                                },
+                                submit: { Task { await store.submit() } }
+                            )
+                            if let error = store.state.error {
+                                Text(acceptErrorText(error))
+                                    .font(FlyFont.sans(14, relativeTo: .footnote))
+                                    .foregroundStyle(FlyColor.cancelled)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                            Text(String(localized: "8 letters and numbers. Codes never use 0, O, 1, I or L."))
+                                .font(FlyFont.sans(13, relativeTo: .footnote))
+                                .foregroundStyle(FlyColor.muted)
+                            // The system Paste button reads the clipboard without the "Allow Paste" prompt (precedent: gift
+                            // redeem). A pasted invite message shrinks to its code.
+                            PasteButton(payloadType: String.self) { strings in
+                                let text = strings.first
+                                Task { @MainActor in if let text { store.paste(text) } }
+                            }
+                            .buttonBorderShape(.capsule)
+                            .tint(FlyColor.primary)
+                            .disabled(store.state.isSubmitting)
+                            Button {
+                                Task { await store.submit() }
+                            } label: {
+                                HStack {
+                                    if store.state.isSubmitting {
+                                        ProgressView()
+                                        Text("Connecting…")
+                                    } else {
+                                        Text("Connect")
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.capsule)
+                            .tint(FlyColor.primary)
+                            .foregroundStyle(FlyColor.paper)
+                            .disabled(!store.state.canSubmit)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.capsule)
-                        .tint(FlyColor.primary)
-                        .foregroundStyle(FlyColor.paper)
-                        .disabled(!store.state.canSubmit)
                     }
-                    Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
                 }
-                .padding(20)
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: store.state.error) { _, error in
                     // Typing a full code connects without a tap, so say what went wrong out loud.
                     if let error { UIAccessibility.post(notification: .announcement, argument: acceptErrorText(error)) }
@@ -426,17 +433,21 @@ struct AcceptInviteScreen: View {
 }
 
 /// The code as 8 boxes (4 – 4) drawn over one real, see-through text field, so the keyboard, paste, autofill and
-/// VoiceOver all work on the field itself. The box where the next character goes carries the caret.
+/// VoiceOver all work on the field itself. The box where the next character goes carries the caret, and the field's own
+/// text and cursor are kept the same as what the boxes show.
 private struct InviteCodeBoxes: View {
     var code: String
     var hasError: Bool
     var busy: Bool
     var focused: FocusState<Bool>.Binding
-    var set: (String) -> Void
+    /// Takes the field's text and returns the code it became.
+    var set: (String) -> String
     var submit: () -> Void
+    @State private var text = ""
+    @State private var selection: TextSelection?
 
     var body: some View {
-        TextField("", text: Binding(get: { code }, set: set))
+        TextField("", text: $text, selection: $selection)
             .textInputAutocapitalization(.characters)
             .autocorrectionDisabled()
             .keyboardType(.asciiCapable)
@@ -457,6 +468,20 @@ private struct InviteCodeBoxes: View {
                 .accessibilityHidden(true)
             }
             .accessibilityLabel(String(localized: "Invite code"))
+            .onChange(of: text) { _, value in show(set(value)) }
+            .onChange(of: code, initial: true) { _, value in show(value) }
+            .onChange(of: selection) { if selection != nil { moveToEnd() } }
+    }
+
+    private func show(_ code: String) {
+        guard text != code else { return }
+        text = code
+        moveToEnd()
+    }
+
+    private func moveToEnd() {
+        guard selection?.indices != .selection(text.endIndex..<text.endIndex) else { return }
+        selection = TextSelection(insertionPoint: text.endIndex)
     }
 
     private func box(_ index: Int) -> some View {
@@ -467,7 +492,10 @@ private struct InviteCodeBoxes: View {
             RoundedRectangle(cornerRadius: 8).fill(FlyColor.paperRaised)
             RoundedRectangle(cornerRadius: 8).stroke(stroke, lineWidth: current ? 2 : 1)
             if index < characters.count {
-                Text(verbatim: String(characters[index])).numeralFont(24)
+                Text(verbatim: String(characters[index]))
+                    .numeralFont(24)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
             } else if current {
                 Rectangle().fill(FlyColor.primary).frame(width: 2, height: 24)
             }
@@ -556,6 +584,9 @@ final class AcceptInviteStore {
     /// Typing or pasting; a complete new code connects at once.
     func setInput(_ value: String) {
         if model.setInput(value) { Task { await model.submit() } }
+    }
+    func paste(_ text: String) {
+        if model.paste(text) { Task { await model.submit() } }
     }
     func submit() async { await model.submit() }
 }

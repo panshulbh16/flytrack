@@ -176,20 +176,28 @@ class AcceptInviteViewModel @Inject constructor(
         setInput(code)
     }
 
-    /** Typing or pasting: a complete new code connects at once. */
+    /** The field changed (typing, or the keyboard's own paste): a complete new code connects at once. */
     fun onInput(value: String) {
         if (setInput(value)) submit()
     }
 
-    /** True when [value] completed a new 8-character code. */
+    /** The Paste button: only a code fills the boxes. */
+    fun onPaste(text: String) {
+        if (put(extractInviteCode(text))) submit()
+    }
+
     private fun setInput(value: String): Boolean {
         val before = _uiState.value.input
-        // Raw, one character per box. A pasted invite message is shrunk to the code it contains; anything else
-        // loses the characters a code never uses (dashes, spaces, 0/O/1/I/L).
-        val code = if (value.length > INVITE_CODE_LENGTH + 1) extractInviteCode(value) else null
-        val input = code ?: value.uppercase().filter { it in INVITE_ALPHABET }.take(INVITE_CODE_LENGTH)
-        _uiState.update { it.copy(input = input, error = null) }
-        return input != before && input.length == INVITE_CODE_LENGTH
+        // The field also reports a moved cursor: the same text is not an edit and keeps the error.
+        return value != before && put(inviteInput(value, before))
+    }
+
+    /** Null is text without a code: the boxes stay. True when this completed a new code. Ignored while connecting. */
+    private fun put(input: String?): Boolean {
+        val before = _uiState.value
+        if (before.isSubmitting) return false
+        _uiState.update { if (input == null) it.copy(error = AcceptError.INVALID_CODE) else it.copy(input = input, error = null) }
+        return input != null && input != before.input && input.length == INVITE_CODE_LENGTH
     }
 
     fun submit() {
