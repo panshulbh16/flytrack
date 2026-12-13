@@ -857,6 +857,18 @@ final class AirTimeLeftoversTests: XCTestCase {
         XCTAssertEqual(globeCentre(nil), GeoPoint(lat: 20, lon: 0))
         XCTAssertEqual(globeDefaultCentre, GeoPoint(lat: 20, lon: 0))
     }
+
+    func testTheGlobeMovesOnlyToANewCentre() throws {
+        var airTime = try fixture()
+        let blr = GeoPoint(lat: 13.1979, lon: 77.7063)
+        XCTAssertEqual(globeRecentre(airTime, shown: nil), blr, "the first answer")
+        XCTAssertNil(globeRecentre(nil, shown: blr), "a chip that is still loading")
+        XCTAssertNil(globeRecentre(airTime, shown: blr), "its answer has the same home airport")
+        airTime.base.airports = [CountedAirport(iata: "SFO", count: 40)]
+        XCTAssertEqual(globeRecentre(airTime, shown: blr), GeoPoint(lat: 37.6188, lon: -122.375))
+        airTime.base.airports = []
+        XCTAssertNil(globeRecentre(airTime, shown: blr), "nothing flown that year")
+    }
 }
 
 // MARK: - wording

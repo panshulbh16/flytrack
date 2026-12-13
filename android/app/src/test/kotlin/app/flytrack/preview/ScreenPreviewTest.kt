@@ -3,8 +3,19 @@ package app.flytrack.preview
 import android.annotation.SuppressLint
 import androidx.activity.ComponentActivity
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -17,6 +28,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.compose.ui.unit.dp
+import app.flytrack.core.estimate.GeoPoint
 import app.flytrack.core.model.Airport
 import app.flytrack.core.model.AlertType
 import app.flytrack.core.model.Flight
@@ -82,11 +95,13 @@ import app.flytrack.feature.airtime.FlightLogUiState
 import app.flytrack.feature.airtime.FlownRoute
 import app.flytrack.feature.airtime.RouteAirport
 import app.flytrack.feature.airtime.RouteMapScreen
+import app.flytrack.feature.airtime.RouteMapStyle
 import app.flytrack.feature.airtime.ShareCardKind
 import app.flytrack.feature.airtime.drawShareCard
 import app.flytrack.feature.airtime.parseAirTime
 import app.flytrack.feature.airtime.parseLandRings
 import app.flytrack.feature.airtime.parsePastFlights
+import app.flytrack.feature.airtime.routeArc
 import app.flytrack.feature.airtime.shareCardContent
 import app.flytrack.feature.profile.EditProfileScreen
 import app.flytrack.feature.profile.EditProfileUiState
@@ -140,6 +155,7 @@ import java.lang.reflect.Proxy
 import app.flytrack.feature.account.DeleteAccountProblem
 import app.flytrack.feature.account.DeleteAccountScreen
 import app.flytrack.feature.account.DeleteAccountUiState
+import app.flytrack.feature.map.MapPalette
 import app.flytrack.feature.airtime.FlightLogDensity
 import app.flytrack.feature.forwarding.EmailForwardingScreen
 import app.flytrack.feature.forwarding.ForwardingConfirmation
@@ -160,6 +176,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalTime
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.ln
+import kotlin.math.tan
 import kotlin.time.Instant
 
 /**
@@ -267,7 +286,7 @@ class ScreenPreviewTest {
                 state = airTimeState(limited), isPro = false,
                 onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
                 onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton(null) },
-                initiallyExpanded = true, map = MapStandIn,
+                initiallyExpanded = true, map = DrawnRouteMap,
             )
         }
     }
@@ -617,7 +636,7 @@ class ScreenPreviewTest {
                 state = airTimeState(sampleAirTime), isPro = true,
                 onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
                 onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
-                initiallyExpanded = true, map = MapStandIn,
+                initiallyExpanded = true, map = DrawnRouteMap,
             )
         }
     }
@@ -637,12 +656,11 @@ class ScreenPreviewTest {
         )
     }
 
-    /** The screen with a plain stand-in for the map: MapLibre is a native library and cannot run here. */
     @Composable
     private fun RouteMap(state: AirTimeUiState) {
         RouteMapScreen(
             state = state, isPro = true, onBack = {}, onSelect = {}, onRefresh = {}, onUpgrade = {},
-            map = MapStandIn,
+            map = DrawnRouteMap,
         )
     }
 
@@ -803,9 +821,62 @@ private const val PHONE = "w411dp-h891dp-xxhdpi"
 private const val STORE = "w411dp-h731dp-xxhdpi"
 private const val STORE_DIR = "store/android"
 
-/** The route map's stand-in: MapLibre cannot run under Robolectric. */
-private val MapStandIn: @Composable (List<FlownRoute>, List<RouteAirport>, String, Modifier) -> Unit =
-    { _, _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) }
+private val landRings by lazy { parseLandRings(File("src/main/assets/map/land-110m.geojson").readText()) }
+
+/** A point on MapLibre's world square (Web Mercator), 0 to 1 from the top left. */
+private fun onWorld(point: GeoPoint): Offset {
+    val lat = Math.toRadians(point.lat.coerceIn(-85.0511, 85.0511))
+    return Offset(((point.lon + 180) / 360).toFloat(), ((1 - ln(tan(PI / 4 + lat / 2)) / PI) / 2).toFloat())
+}
+
+/**
+ * MapLibre is a native library and cannot run under Robolectric, so the previews and the store shot draw what
+ * [RouteMapStyle] describes themselves: the same bundled land, routes, dots, colours and line widths, with the
+ * camera the app starts on (the dots fitted with 12% padding, never smaller than the 512dp world of zoom 0).
+ */
+private val DrawnRouteMap: @Composable (List<FlownRoute>, List<RouteAirport>, String, Modifier) -> Unit = { routes, airports, _, modifier ->
+    val palette = MapPalette.of(dark = MaterialTheme.colorScheme.background.luminance() < 0.5f)
+    Canvas(modifier.clipToBounds()) {
+        fun color(hex: String) = Color(android.graphics.Color.parseColor(hex))
+        fun stroke(width: Float) = Stroke(width.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val box = checkNotNull(RouteMapStyle.bounds(airports)) { "the sample has routes" }
+        val northWest = onWorld(GeoPoint(box.north, box.west))
+        val southEast = onWorld(GeoPoint(box.south, box.east))
+        val padding = size.minDimension * 0.12f
+        val world = minOf((size.width - 2 * padding) / (southEast.x - northWest.x), (size.height - 2 * padding) / (southEast.y - northWest.y))
+            .coerceAtLeast(512.dp.toPx())
+        val middle = (northWest + southEast) / 2f
+        val halfHeight = size.height / 2 / world
+        val origin = center - Offset(middle.x, middle.y.coerceIn(halfHeight, 1 - halfHeight)) * world
+        fun Path.line(points: List<GeoPoint>) = points.forEachIndexed { i, point ->
+            val at = origin + onWorld(point) * world
+            if (i == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+        }
+        val graticule = Path().apply {
+            (-180..180 step 10).forEach { line(listOf(GeoPoint(-80.0, it.toDouble()), GeoPoint(80.0, it.toDouble()))) }
+            (-80..80 step 10).forEach { line(listOf(GeoPoint(it.toDouble(), -180.0), GeoPoint(it.toDouble(), 180.0))) }
+        }
+        val land = Path().apply {
+            fillType = PathFillType.EvenOdd
+            landRings.forEach { line(it); close() }
+        }
+        val arcs = routes.map { route -> route.n to Path().apply { routeArc(route.depPoint, route.arrPoint).forEach { line(it) } } }
+        drawRect(color(palette.ocean))
+        // The world repeats sideways, as in MapLibre.
+        for (copy in -1..1) translate(left = copy * world) {
+            drawPath(graticule, color(palette.graticule), style = stroke(0.65f))
+            drawPath(land, color(palette.land))
+            drawPath(land, color(palette.landOutline), style = stroke(0.5f))
+            arcs.forEach { (n, arc) -> drawPath(arc, color(palette.route), alpha = RouteMapStyle.routeOpacity(n).toFloat(), style = stroke(1.5f)) }
+            airports.forEach { airport ->
+                val at = origin + onWorld(airport.point) * world
+                val radius = if (airport.count >= RouteMapStyle.BUSY_AIRPORT_VISITS) 3.dp.toPx() else 2.dp.toPx()
+                drawCircle(color(palette.airportRing), radius + 1.dp.toPx(), at)
+                drawCircle(color(palette.airportFill), radius, at)
+            }
+        }
+    }
+}
 private val NOW = Instant.parse("2026-11-25T12:10:00Z")
 
 private val del = Airport("DEL", "Indira Gandhi International Airport", "New Delhi", "Asia/Kolkata", 28.5665, 77.1031)

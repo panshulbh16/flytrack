@@ -147,8 +147,7 @@ fun AirTimeScreen(
     map: @Composable (routes: List<FlownRoute>, airports: List<RouteAirport>, description: String, modifier: Modifier) -> Unit,
 ) {
     var statsExpanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
-    // 340dp, or 260dp on short screens so there is room left to start a scroll.
-    val mapHeight = if (LocalConfiguration.current.screenHeightDp < 700) 260.dp else 340.dp
+    val mapHeight = airTimeMapHeight(LocalConfiguration.current.screenHeightDp)
     val snackbars = remember { SnackbarHostState() }
     AirTimeNoticeSnackbar(state.notice, snackbars, onRetry = onRefresh, onShown = onNoticeShown)
     val clearance = LocalBottomBarClearance.current
@@ -187,9 +186,17 @@ fun AirTimeScreen(
                 SkeletonBlock(width = null, height = mapHeight, shape = RoundedCornerShape(20.dp))
                 if (statsExpanded) AirTimeSkeleton()
             }
-            AirTimeStates(state, onRefresh, scrollClearance = clearance, scroll = scroll, skeleton = skeleton) { airTime ->
+            // A chip without numbers loads: the map stays (with the last routes) instead of being torn down and
+            // built again when the answer arrives; only what is below it turns into skeletons.
+            val loadingOver = state.lastAirTime.takeIf { state.content is AirTimeContent.Loading }
+            val shown = if (loadingOver != null) state.copy(content = AirTimeContent.Loaded(loadingOver)) else state
+            AirTimeStates(shown, onRefresh, scrollClearance = clearance, scroll = scroll, skeleton = skeleton) { airTime ->
                 // Owner decision O3: no globe on Android; the flat offline route map stands in for it.
                 RouteMapBox(airTime, mapHeight, map)
+                if (loadingOver != null) {
+                    if (statsExpanded) AirTimeSkeleton()
+                    return@AirTimeStates
+                }
                 if (!airTime.isEmpty) SummaryLine(airTime)
                 if (airTime.core.proLimited && !isPro) AirTimeProLine(onUpgrade)
                 if (airTime.isEmpty) {
@@ -206,6 +213,16 @@ fun AirTimeScreen(
             }
         }
     }
+}
+
+/**
+ * 340dp, or 260dp on short phones. In landscape and small split-screen windows 0.4 × the height, so the line of
+ * numbers starts above the bottom bar; there a drag on the map scrolls the page ([scrollPageOnShortWindows]).
+ */
+internal fun airTimeMapHeight(screenHeightDp: Int): Dp = when {
+    screenHeightDp < SHORT_WINDOW_DP -> (screenHeightDp * 0.4f).dp.coerceAtLeast(140.dp)
+    screenHeightDp < 700 -> 260.dp
+    else -> 340.dp
 }
 
 /** Gutter: 16dp, 20dp on screens 400dp wide and up. */
@@ -229,17 +246,19 @@ fun AirTimeStates(
 ) {
     val fill = modifier.fillMaxSize()
     val gutter = airTimeGutter()
+    // "Try again" has to be reachable in landscape too.
+    val page = fill.verticalScroll(scroll).padding(bottom = scrollClearance)
     when (val content = state.content) {
         AirTimeContent.Loading -> Column(
-            fill.padding(horizontal = gutter, vertical = 8.dp),
+            page.padding(horizontal = gutter, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = skeleton,
         )
-        AirTimeContent.Offline -> OfflineState(fill, onRetry = onRefresh)
-        AirTimeContent.NotConfigured -> BackendNotConfiguredState(fill)
+        AirTimeContent.Offline -> OfflineState(page, onRetry = onRefresh)
+        AirTimeContent.NotConfigured -> BackendNotConfiguredState(page)
         AirTimeContent.Failed -> ErrorState(
             title = stringResource(R.string.passport_error_title),
-            modifier = fill,
+            modifier = page,
             retryLabel = stringResource(R.string.action_retry),
             onRetry = onRefresh,
         )
@@ -351,8 +370,6 @@ private fun SummaryLine(airTime: AirTime) {
         ),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
     )
 }
 

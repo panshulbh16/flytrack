@@ -54,6 +54,8 @@ data class AirTimeUiState(
     /** False until the first answer arrived: the chip row is drawn as placeholders. */
     val chipsKnown: Boolean = false,
     val content: AirTimeContent = AirTimeContent.Loading,
+    /** The last answer shown, whatever its chip: the tab keeps drawing its map while another chip loads. */
+    val lastAirTime: AirTime? = null,
     /** True while a pull-to-refresh reloads numbers that are already shown. */
     val refreshing: Boolean = false,
     /** The first rows of the flight log for the selected chip, newest first. */
@@ -188,6 +190,7 @@ class AirTimeViewModel @Inject constructor(
                 selectedYear = year,
                 today = today,
                 content = cached?.let(AirTimeContent::Loaded) ?: AirTimeContent.Loading,
+                lastAirTime = cached ?: it.lastAirTime,
                 preview = previews[year].orEmpty(),
                 refreshing = pull && cached != null,
             )
@@ -201,6 +204,7 @@ class AirTimeViewModel @Inject constructor(
                     _uiState.update { state ->
                         state.copy(
                             content = AirTimeContent.Loaded(airTime),
+                            lastAirTime = airTime,
                             refreshing = false,
                             years = airTime.years,
                             lockedYears = airTime.lockedYears,

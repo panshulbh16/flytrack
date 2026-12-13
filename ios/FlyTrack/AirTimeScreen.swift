@@ -172,8 +172,7 @@ struct AirTimeScreen: View {
                     .font(FlyFont.text(.headline))
                     .foregroundStyle(FlyColor.ink)
                     .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             // P3 B12: crew mode hides Pro offers.
             if airTime.base.proLimited && !shell.pro.state.isPro && !shell.p3.crewMode {

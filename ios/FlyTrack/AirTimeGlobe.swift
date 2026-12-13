@@ -89,6 +89,8 @@ struct AirTimeGlobeMap: View {
     @State private var position: MapCameraPosition
     @State private var layers = GlobeLayers()
     @State private var opened = false
+    /// The centre the camera was last sent to for an answer; nil until there is one.
+    @State private var shownCentre: GeoPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `inline`: the smaller card on the Air Time tab. It sits a little further out so the whole globe fits the
@@ -109,13 +111,15 @@ struct AirTimeGlobeMap: View {
     var body: some View {
         let state = shell.airTimeStore.state
         let routes = state.airTime?.routes ?? []
-        let centre = globeCentre(state.airTime)
+        let next = globeRecentre(state.airTime, shown: shownCentre)
         map(routesTotal: max(state.airTime?.routesTotal ?? 0, routes.count))
             .onChange(of: routes, initial: true) {
                 layers = GlobeLayers(routes: routes)
             }
-            .onChange(of: centre) { _, next in
-                // The chip changed (or its answer arrived): re-centre once. Never a spin.
+            .onChange(of: next) { _, next in
+                // The answer of another chip arrived: re-centre once. Never a spin, and no move while it loads.
+                guard let next else { return }
+                shownCentre = next
                 if reduceMotion {
                     position = globeCamera(next, distance: distance)
                 } else {
@@ -128,6 +132,7 @@ struct AirTimeGlobeMap: View {
                 if loads { await shell.airTimeStore.load() }
                 guard !opened else { return }
                 opened = true
+                shownCentre = globeRecentre(shell.airTimeStore.state.airTime, shown: nil)
                 // The one opening move: from 1.5 times further out to the resting distance. Not with Reduce Motion.
                 if !reduceMotion {
                     withAnimation(.easeInOut(duration: 1.2)) {
@@ -321,7 +326,8 @@ private struct GlobeSheet: View {
                     .font(FlyFont.text(.headline))
                     .foregroundStyle(FlyColor.ink)
                     .monospacedDigit()
-                    .lineLimit(1)
+                    // The smallest detent has room for one line only.
+                    .lineLimit(compact ? 1 : nil)
                     .minimumScaleFactor(0.7)
                 if !compact {
                     AirTimeFieldGrid(fields: airTimeFields(airTime, crewMode: shell.p3.crewMode, includesTime: true))
