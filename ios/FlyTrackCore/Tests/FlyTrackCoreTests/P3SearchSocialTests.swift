@@ -534,6 +534,9 @@ final class RouteSearchModelTests: XCTestCase {
         XCTAssertEqual(model.state.airlineInput, "6E")
         model.setDate(LocalDate(year: 2027, month: 6, day: 1))
         XCTAssertEqual(model.state.date, LocalDate(year: 2026, month: 11, day: 26), "outside the 30-day window")
+        XCTAssertEqual(model.state.today, model.state.date)
+        XCTAssertTrue(model.state.isSelectable(model.state.today.adding(days: 1)))
+        XCTAssertFalse(model.state.isSelectable(LocalDate(year: 2027, month: 6, day: 1)))
         search.routeResult = .rateLimited
         await model.search()
         XCTAssertEqual(model.state.search, .rateLimited)

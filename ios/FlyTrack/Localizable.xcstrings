@@ -327,6 +327,9 @@
         }
       }
     },
+    "Already flew? Add a past flight" : {
+
+    },
     "Calendar scan pending" : {
 
     },
@@ -337,6 +340,12 @@
 
     },
     "Calendar: no new flights" : {
+
+    },
+    "Clear departure airport" : {
+
+    },
+    "Clear destination" : {
 
     },
     "Couldn't update flights" : {
@@ -363,7 +372,13 @@
     "Gmail: no new flights" : {
 
     },
+    "No airport matches. Try the city name or the three-letter code." : {
+
+    },
     "Opens booking import" : {
+
+    },
+    "Other date" : {
 
     },
     "Save your account" : {
@@ -859,9 +874,6 @@
     "A PNR is 5 to 8 letters and numbers." : {
 
     },
-    "A route search counts as two searches." : {
-
-    },
     "A seat is at most %lld characters." : {
 
     },
@@ -964,9 +976,6 @@
 
     },
     "Add a flight by number" : {
-
-    },
-    "Add a past flight (for Air Time)" : {
 
     },
     "Add all (%lld)" : {
@@ -1871,9 +1880,6 @@
 
     },
     "Choose a plan" : {
-
-    },
-    "Choose airport" : {
 
     },
     "Choose flights to add" : {
@@ -2996,9 +3002,6 @@
     },
     "Faster updates" : {
       "extractionState" : "manual"
-    },
-    "Find flights in my calendar" : {
-
     },
     "Find my flights" : {
       "extractionState" : "manual",
@@ -4538,9 +4541,6 @@
           }
         }
       }
-    },
-    "Not chosen" : {
-
     },
     "Not departed yet. The plane appears once it takes off." : {
 

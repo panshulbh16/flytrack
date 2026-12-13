@@ -124,6 +124,8 @@ public struct RouteSearchState: Equatable, Sendable {
     public var to: String?
     public var airlineInput: String
     public var date: LocalDate
+    /// The traveller's today, for the Today / Tomorrow date chips.
+    public var today: LocalDate
     public var firstSelectableDate: LocalDate
     public var lastSelectableDate: LocalDate
     public var formError: RouteFormError?
@@ -137,6 +139,7 @@ public struct RouteSearchState: Equatable, Sendable {
     public var isSearching: Bool { if case .searching = search { return true }; return false }
     public var isTracking: Bool { trackingFlightId != nil }
     public var canSearch: Bool { from != nil && !isSearching && !isTracking }
+    public func isSelectable(_ day: LocalDate) -> Bool { day >= firstSelectableDate && day <= lastSelectableDate }
 }
 
 /// The "By route" tab of Add flight: from / to airport pickers (the bundled airports), a date and an optional
@@ -184,7 +187,7 @@ public final class RouteSearchModel {
         let from = code(prefill.routeFrom)
         let to = code(prefill.routeTo).flatMap { $0 == from ? nil : $0 }
         state = RouteSearchState(
-            from: from, to: to, airlineInput: "", date: date,
+            from: from, to: to, airlineInput: "", date: date, today: today,
             firstSelectableDate: window.lowerBound, lastSelectableDate: window.upperBound,
             formError: nil, search: .idle, trackedFlightIds: [], trackingFlightId: nil, trackNotice: nil,
             finishedFlightId: nil, isBackendConfigured: backendConfigured
