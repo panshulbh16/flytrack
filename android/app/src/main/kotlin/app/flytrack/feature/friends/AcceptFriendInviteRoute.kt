@@ -20,31 +20,39 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -71,7 +79,7 @@ fun AcceptFriendInviteRoute(prefillCode: String?, onDone: () -> Unit, onBack: ()
         onPaste = {
             val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
             val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-            if (!text.isNullOrBlank()) viewModel.onInput(text)
+            if (!text.isNullOrBlank()) viewModel.onPaste(text)
         },
         onSubmit = viewModel::submit,
         onDone = onDone,
@@ -136,7 +144,7 @@ fun AcceptFriendInviteScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onPaste) { Text(stringResource(R.string.friends_action_paste)) }
+            TextButton(onClick = onPaste, enabled = !state.isSubmitting) { Text(stringResource(R.string.friends_action_paste)) }
             Spacer(Modifier.height(8.dp))
             PrimaryButton(
                 text = stringResource(R.string.friends_action_add_friend),
@@ -157,7 +165,8 @@ fun AcceptFriendInviteScreen(
 
 /**
  * The code as 8 boxes (4 – 4) drawn by one real text field, so the keyboard, paste, autofill and TalkBack all work
- * on the field itself. The box where the next character goes carries the caret.
+ * on the field itself. The box where the next character goes carries the caret, and the field's own cursor is kept
+ * at the end to match it.
  */
 @Composable
 private fun InviteCodeBoxes(
@@ -172,50 +181,69 @@ private fun InviteCodeBoxes(
     val focused by interaction.collectIsFocusedAsState()
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) focusRequester.requestFocus() }
-    val label = stringResource(R.string.friends_code_label)
-    BasicTextField(
-        value = code,
-        onValueChange = onInput,
-        // Read-only rather than disabled while connecting, so the keyboard stays up for a retry.
-        readOnly = busy,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.Characters,
-            autoCorrectEnabled = false,
-            keyboardType = KeyboardType.Ascii,
-            imeAction = ImeAction.Go,
-        ),
-        keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-        interactionSource = interaction,
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-            .semantics {
-                contentDescription = label
-                if (errorText != null) error(errorText)
+    // The last value the keyboard sent: keeps its composing state while the text is still the code.
+    var field by remember { mutableStateOf(TextFieldValue(code)) }
+    val end = TextRange(code.length)
+    CompositionLocalProvider(LocalTextSelectionColors provides NoSelectionColors) {
+        BasicTextField(
+            value = if (field.text == code) field.copy(selection = end) else TextFieldValue(code, end),
+            onValueChange = {
+                field = it
+                onInput(it.text)
             },
-        // The field's own text and cursor are not drawn: the boxes show both.
-        decorationBox = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.alpha(if (busy) 0.5f else 1f),
-            ) {
-                for (index in 0 until INVITE_CODE_LENGTH) {
-                    if (index == INVITE_CODE_LENGTH / 2) {
-                        Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    CodeBox(
-                        char = code.getOrNull(index),
-                        current = focused && index == minOf(code.length, INVITE_CODE_LENGTH - 1),
-                        isError = errorText != null,
-                        modifier = Modifier.weight(1f),
+            // Read-only rather than disabled while connecting, so the keyboard stays up for a retry.
+            readOnly = busy,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Go,
+            ),
+            keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+            interactionSource = interaction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .semantics { if (errorText != null) error(errorText) },
+            decorationBox = { innerTextField ->
+                Column {
+                    Text(
+                        stringResource(R.string.friends_code_label),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Box {
+                        // The field's own text and cursor are not drawn: the boxes show both.
+                        Box(Modifier.alpha(0f)) { innerTextField() }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            // TalkBack reads the label and the field's text, not each box.
+                            modifier = Modifier.alpha(if (busy) 0.5f else 1f).clearAndSetSemantics {},
+                        ) {
+                            for (index in 0 until INVITE_CODE_LENGTH) {
+                                if (index == INVITE_CODE_LENGTH / 2) {
+                                    Text("–", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                CodeBox(
+                                    char = code.getOrNull(index),
+                                    current = focused && index == minOf(code.length, INVITE_CODE_LENGTH - 1),
+                                    isError = errorText != null,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 }
+
+/** No handles or highlight for the invisible text of [InviteCodeBoxes]. */
+private val NoSelectionColors = TextSelectionColors(handleColor = Color.Transparent, backgroundColor = Color.Transparent)
 
 @Composable
 private fun CodeBox(char: Char?, current: Boolean, isError: Boolean, modifier: Modifier) {

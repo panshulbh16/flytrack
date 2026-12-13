@@ -1,6 +1,5 @@
 package app.flytrack.feature.friends
 
-import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,11 +104,7 @@ private fun InviteShareEffect(request: InviteShareRequest?, onHandled: (InviteSh
         val code = formatInviteCode(request.code)
         val target = request.target
         if (target == null) {
-            copyText(context, copyLabel, code, R.string.friends_code_copied)
-            // copyText leaves Android 13+ to its own clipboard preview; "Code copied" shows on every version here.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(context, R.string.friends_code_copied, Toast.LENGTH_SHORT).show()
-            }
+            copyText(context, copyLabel, code, R.string.friends_code_copied, sensitive = true)
         } else {
             val text = inviteMessage(english, request.code)
             if (!shareFlightText(context, text, subject, chooserTitle, target)) {

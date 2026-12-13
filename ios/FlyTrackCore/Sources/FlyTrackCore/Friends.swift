@@ -10,6 +10,9 @@ public enum InviteCode {
     public static let length = 8
 
     fileprivate static let characters = Set(alphabet)
+    /// Text that is only a code, upper-cased and trimmed.
+    fileprivate static let bare = "^[\(alphabet)]{4}[\\s-]*[\(alphabet)]{4}$"
+    fileprivate static let link = "FLIGHTNUDGE://FRIEND(?:/?\\?(?:[^\\s#]*&)?CODE=|/)([\(alphabet)]{4}-?[\(alphabet)]{4})(?![A-Z0-9-])"
     fileprivate static let dashed = "(?<![A-Z0-9-])[\(alphabet)]{4}-[\(alphabet)]{4}(?![A-Z0-9-])"
     fileprivate static let plain = "(?<![A-Z0-9-])[\(alphabet)]{8}(?![A-Z0-9-])"
 }
@@ -22,13 +25,16 @@ public func normalizeInviteCode(_ input: String) -> String? {
     return code
 }
 
-/// Finds a friend code in pasted text, such as the whole invite message ("... code ABCD-EFGH ..."). A bare code
-/// wins; then the first "ABCD-EFGH" group (the form the invite message uses); then the first 8-character word made
-/// only of the alphabet that also contains a digit, so ordinary words like "WEEKENDS" are not taken for a code.
-/// Matching is case-insensitive.
+/// Finds a friend code in pasted text, such as the whole invite message ("... code ABCD-EFGH ..."). Text that is
+/// only a code wins; then an invite link; then the first "ABCD-EFGH" group (the form the invite message uses); then the
+/// first 8-character word made only of the alphabet that also contains a digit, so ordinary words like "WEEKENDS" are
+/// not taken for a code. Matching is case-insensitive.
 public func extractInviteCode(_ text: String) -> String? {
-    if let code = normalizeInviteCode(text) { return code }
-    let upper = text.uppercased()
+    let upper = text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    if RE.first(InviteCode.bare, in: upper) != nil { return normalizeInviteCode(upper) }
+    if let (ns, match) = RE.first(InviteCode.link, in: upper) {
+        return ns.substring(with: match.range(at: 1)).replacingOccurrences(of: "-", with: "")
+    }
     if let found = RE.first(InviteCode.dashed, in: upper) {
         return found.0.substring(with: found.1.range).replacingOccurrences(of: "-", with: "")
     }
@@ -45,12 +51,17 @@ public func formatInviteCode(_ code: String) -> String {
     return "\(code.prefix(4))-\(code.dropFirst(4))"
 }
 
-/// What the accept field keeps of a typed or pasted value, raw ("ABCDEFGH", one character per box): a pasted invite
-/// message shrinks to the code it contains; anything else is upper-cased, loses every character a code never uses
-/// (dashes, spaces, 0/O/1/I/L) and is cut at `InviteCode.length`.
-public func inviteInput(_ value: String) -> String {
-    if value.count > InviteCode.length + 1, let code = extractInviteCode(value) { return code }
-    return String(value.uppercased().filter { InviteCode.characters.contains($0) }.prefix(InviteCode.length))
+/// What the code field holds after `value` replaces `current`, one character per box. Typing keeps only the characters a
+/// code uses (no dashes, spaces, 0/O/1/I/L). A pasted code replaces everything, and pasted text without one gives nil,
+/// so ordinary words never turn into a code. Fast typing can arrive as 2 or 3 characters at once; more is a paste.
+public func inviteInput(_ value: String, replacing current: String = "") -> String? {
+    let upper = value.uppercased()
+    let added = upper.hasPrefix(current) ? String(upper.dropFirst(current.count)) : upper
+    if let code = extractInviteCode(added) ?? extractInviteCode(upper) { return code }
+    let kept = upper.filter { InviteCode.characters.contains($0) }
+    if added.count > 3,
+       kept.count > InviteCode.length || !added.allSatisfy({ InviteCode.characters.contains($0) || $0 == "-" }) { return nil }
+    return String(kept.prefix(InviteCode.length))
 }
 
 /// `flightnudge://friend?code=ABCDEFGH` or `flightnudge://friend/ABCD-EFGH`: the code, or nil for any other link.
@@ -457,13 +468,23 @@ public final class AcceptInviteModel {
         setInput(code)
     }
 
-    /// Typing or pasting. True when this completed a new 8-character code: the screen then connects at once (a
-    /// link's `prefill` never does).
+    /// The field changed (typing, or the keyboard's own paste). True when this completed a new 8-character code: the
+    /// screen then connects at once (a link's `prefill` never does).
     @discardableResult
     public func setInput(_ value: String) -> Bool {
+        // The field reports its own correction back: the same text is not an edit and keeps the error.
+        value != state.input && put(inviteInput(value, replacing: state.input))
+    }
+
+    /// The Paste button: only a code fills the boxes. True as for `setInput`.
+    public func paste(_ text: String) -> Bool { put(extractInviteCode(text)) }
+
+    /// Nil is text without a code: the boxes stay. Ignored while connecting.
+    private func put(_ input: String?) -> Bool {
+        guard !state.isSubmitting else { return false }
         let before = state.input
-        state.input = inviteInput(value)
-        state.error = nil
+        if let input { state.input = input }
+        state.error = input == nil ? .invalidCode : nil
         publish()
         return state.input != before && state.input.count == InviteCode.length
     }

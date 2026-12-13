@@ -1,5 +1,5 @@
 {
-  "description": "Friend invite codes (P2 wave 2 contract section 1): 8 characters from ABCDEFGHJKMNPQRSTUVWXYZ23456789. normalize ignores whitespace and dashes and upper-cases; extract finds a code in a pasted message (bare code, then the first ABCD-EFGH group, then the first 8-character alphabet word that contains a digit). Shared by the Android and iOS tests.",
+  "description": "Friend invite codes (P2 wave 2 contract section 1): 8 characters from ABCDEFGHJKMNPQRSTUVWXYZ23456789. normalize ignores whitespace and dashes and upper-cases; extract finds a code in a pasted message (text that is only a code, then a friend link, then the first ABCD-EFGH group, then the first 8-character alphabet word that contains a digit). Shared by the Android and iOS tests.",
   "normalize": [
     { "input": "ABCDEFGH", "expected": "ABCDEFGH" },
     { "input": "abcd-efgh", "expected": "ABCDEFGH" },
@@ -24,6 +24,11 @@
     { "input": "code: k7mn-p2qr thanks!", "expected": "K7MNP2QR" },
     { "input": "Big WEEKENDS trip, code X7Y8Z9AB", "expected": "X7Y8Z9AB" },
     { "input": "ABCD-EFGH-JKMN", "expected": null },
+    { "input": "flightnudge://friend?code=ABCDEFGH", "expected": "ABCDEFGH" },
+    { "input": "Tap flightnudge://friend/abcdefgh to connect", "expected": "ABCDEFGH" },
+    { "input": "flightnudge://import?code=ABCDEFGH", "expected": null },
+    { "input": "Meet me at", "expected": null },
+    { "input": "Meet me at the gate", "expected": null },
     { "input": "No code here", "expected": null },
     { "input": "Only WEEKENDS and HOLIDAYS", "expected": null }
   ],
