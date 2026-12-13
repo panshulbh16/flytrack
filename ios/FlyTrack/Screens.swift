@@ -151,52 +151,62 @@ struct FlightsScreen: View {
             }
             .refreshable { await refreshFlights(store) }
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    LazyVStack(alignment: .leading, spacing: 16) {
-                        if showsDeveloperBanner {
-                            banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        LazyVStack(alignment: .leading, spacing: 16) {
+                            if showsDeveloperBanner {
+                                banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                            }
+                            // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                            if shell.providerStatus.state != .ok {
+                                ProviderStatusNotice(state: shell.providerStatus.state)
+                            }
+                            if showsSkeleton(store.state) {
+                                // First load: placeholder cards with a light sweep instead of a spinner.
+                                FlightListSkeleton()
+                                    .transition(.opacity)
+                            }
+                            // Same sections as Android: the hero is never past, so it leads Today or Upcoming flights.
+                            let next = store.state.next
+                            flightSection(String(localized: "Today"),
+                                          next: next.flatMap { $0.card.isToday ? $0 : nil },
+                                          cards: store.state.upcoming.filter(\.isToday))
+                            flightSection(String(localized: "Upcoming flights"),
+                                          next: next.flatMap { $0.card.isToday ? nil : $0 },
+                                          cards: store.state.upcoming.filter { !$0.isToday })
+                            if hasBookingSuggestions { bookingSuggestions(store) }
                         }
-                        // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
-                        if shell.providerStatus.state != .ok {
-                            ProviderStatusNotice(state: shell.providerStatus.state)
+                        // Past flights is always the footer: at the bottom of the screen, just above the tab bar, while the
+                        // list is short (also with no current flights), and the last thing in the scroll when it is long.
+                        Spacer(minLength: 0)
+                        flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
+                                      next: nil, cards: store.state.past, isPast: true) {
+                            // At the end of a long list the rows open below the screen: bring them into view.
+                            Task { @MainActor in
+                                // Once the open rows are laid out; sooner, the scroll stops at the old end.
+                                try? await Task.sleep(for: .milliseconds(60))
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                    proxy.scrollTo(Self.pastHeaderID, anchor: .top)
+                                }
+                            }
                         }
-                        if showsSkeleton(store.state) {
-                            // First load: placeholder cards with a light sweep instead of a spinner.
-                            FlightListSkeleton()
-                                .transition(.opacity)
-                        }
-                        // Same sections as Android: the hero is never past, so it leads Today or Upcoming flights.
-                        let next = store.state.next
-                        flightSection(String(localized: "Today"),
-                                      next: next.flatMap { $0.card.isToday ? $0 : nil },
-                                      cards: store.state.upcoming.filter(\.isToday))
-                        flightSection(String(localized: "Upcoming flights"),
-                                      next: next.flatMap { $0.card.isToday ? nil : $0 },
-                                      cards: store.state.upcoming.filter { !$0.isToday })
-                        if hasBookingSuggestions { bookingSuggestions(store) }
                     }
-                    // Past flights is always the footer: at the bottom of the screen, just above the tab bar, while the
-                    // list is short (also with no current flights), and the last thing in the scroll when it is long.
-                    Spacer(minLength: 0)
-                    flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
-                                  next: nil, cards: store.state.past, isPast: true)
+                    .padding(.horizontal, horizontalGutter)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .frame(minHeight: viewportHeight, alignment: .top)
+                    // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
+                    .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
+                    // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
+                    .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
+                    .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
                 }
-                .padding(.horizontal, horizontalGutter)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                .frame(minHeight: viewportHeight, alignment: .top)
-                // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
-                .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
-                // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
-                .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
-                .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
+                // The visible height between the bars, so the footer can sit at the bottom of a short list.
+                // The scroll view's own frame already leaves out the bars (its content insets would count them twice).
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+                .refreshable { await refreshFlights(store) }
             }
-            // The visible height between the bars, so the footer can sit at the bottom of a short list.
-            .onScrollGeometryChange(for: CGFloat.self) {
-                $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom
-            } action: { _, height in viewportHeight = height }
-            .refreshable { await refreshFlights(store) }
         }
     }
 
@@ -232,10 +242,11 @@ struct FlightsScreen: View {
     /// Only Past flights collapses (`expanded`); Today and Upcoming flights are plain titles, always open.
     @ViewBuilder
     private func flightSection(_ title: String, expanded: Binding<Bool>? = nil, next: NextFlight?,
-                               cards: [FlightCard], isPast: Bool = false) -> some View {
+                               cards: [FlightCard], isPast: Bool = false, onOpen: @escaping () -> Void = {}) -> some View {
         if next != nil || !cards.isEmpty {
             if let expanded {
-                sectionToggle(title, expanded: expanded)
+                sectionToggle(title, expanded: expanded, onOpen: onOpen)
+                    .id(Self.pastHeaderID)
             } else {
                 Text(title)
                     .font(FlyFont.text(.title2, weight: .semibold))
@@ -256,11 +267,14 @@ struct FlightsScreen: View {
         }
     }
 
-    private func sectionToggle(_ title: String, expanded: Binding<Bool>) -> some View {
+    private static let pastHeaderID = "past-header"
+
+    private func sectionToggle(_ title: String, expanded: Binding<Bool>, onOpen: @escaping () -> Void) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                 expanded.wrappedValue.toggle()
             }
+            if expanded.wrappedValue { onOpen() }
         } label: {
             HStack {
                 Text(title).font(FlyFont.text(.title2, weight: .semibold))

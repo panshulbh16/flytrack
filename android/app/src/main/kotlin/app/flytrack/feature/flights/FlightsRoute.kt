@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,9 +101,11 @@ import app.flytrack.ui.nav.LocalShellChrome
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import app.flytrack.feature.account.SaveAccountCard
 import app.flytrack.feature.account.SaveAccountHost
 import app.flytrack.feature.account.SaveAccountViewModel
@@ -482,6 +485,7 @@ private fun FlightList(
     val navigator = LocalAppNavigator.current
     val reduced = rememberReducedMotion()
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     // Collapsed by default; not kept across launches.
     var pastExpanded by rememberSaveable { mutableStateOf(false) }
     // The tab was tapped again while it is shown: back to the top.
@@ -553,7 +557,16 @@ private fun FlightList(
         }
         if (state.past.isNotEmpty()) {
             item(key = "past-header", contentType = "header") {
-                PastHeader(expanded = pastExpanded, onToggle = { pastExpanded = !pastExpanded })
+                PastHeader(expanded = pastExpanded, onToggle = {
+                    // Closed, the header is the last item. At the end of a long list its rows open below the screen:
+                    // bring them into view once they are in the list.
+                    val header = listState.layoutInfo.totalItemsCount - 1
+                    pastExpanded = !pastExpanded
+                    if (pastExpanded) scope.launch {
+                        withFrameNanos {}
+                        if (reduced) listState.scrollToItem(header) else listState.animateScrollToItem(header)
+                    }
+                })
             }
             if (pastExpanded) groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
         }
