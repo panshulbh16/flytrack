@@ -100,6 +100,7 @@ import app.flytrack.ui.nav.LocalShellChrome
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.drop
 import app.flytrack.feature.account.SaveAccountCard
@@ -481,16 +482,20 @@ private fun FlightList(
     val navigator = LocalAppNavigator.current
     val reduced = rememberReducedMotion()
     val listState = rememberLazyListState()
-    // Collapsed by default; not kept across launches (as iOS needs neither).
+    // Collapsed by default; not kept across launches.
     var pastExpanded by rememberSaveable { mutableStateOf(false) }
     // The tab was tapped again while it is shown: back to the top.
     val chrome = LocalShellChrome.current
     LaunchedEffect(chrome) {
         snapshotFlow { chrome.reselected }.drop(1).collect { listState.animateScrollToItem(0) }
     }
+    // Past flights is always the footer: its header (and open rows) sit at the bottom, just above the bottom bar,
+    // while the list is short (also with no current flights); on a long list it is the last thing in the scroll.
+    val tail = if (state.past.isEmpty()) 0 else 1 + if (pastExpanded) state.past.size else 0
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
+        verticalArrangement = remember(tail) { FooterAtBottom(tail) },
         // Bottom room so the last card's menu is not hidden behind the floating bottom bar.
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp + bottomClearance),
     ) {
@@ -552,6 +557,16 @@ private fun FlightList(
             }
             if (pastExpanded) groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
         }
+    }
+}
+
+/** Top-aligned, but the last [tail] items sit together at the bottom while the list is shorter than the screen. */
+internal class FooterAtBottom(private val tail: Int) : Arrangement.Vertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        var y = 0
+        sizes.forEachIndexed { i, size -> outPositions[i] = y; y += size }
+        val spare = totalSize - y
+        if (spare > 0) for (i in maxOf(0, sizes.size - tail) until sizes.size) outPositions[i] += spare
     }
 }
 
@@ -791,6 +806,21 @@ private fun FlightsScreenEmptyPreview() {
 private fun FlightsScreenEmptyDarkPreview() {
     FlyTrackTheme(darkTheme = true) { PreviewScreen(FlightsUiState(isLoading = false)) }
 }
+
+// Past flights only: the closed "Past flights" header sits at the bottom, above the bottom bar.
+@Preview(name = "Past only, light", showBackground = true)
+@Composable
+private fun FlightsScreenPastOnlyPreview() {
+    FlyTrackTheme(darkTheme = false) { PreviewScreen(pastOnly()) }
+}
+
+@Preview(name = "Past only, dark", showBackground = true)
+@Composable
+private fun FlightsScreenPastOnlyDarkPreview() {
+    FlyTrackTheme(darkTheme = true) { PreviewScreen(pastOnly()) }
+}
+
+private fun pastOnly() = PreviewFlights.listState().copy(next = null, today = emptyList(), upcoming = emptyList())
 
 @Composable
 private fun PreviewScreen(state: FlightsUiState) {
