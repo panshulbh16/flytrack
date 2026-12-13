@@ -8,8 +8,6 @@ public enum InviteCode {
     /// The 31 characters of a friend code: no 0/O, 1/I/L look-alikes.
     public static let alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
     public static let length = 8
-    /// "ABCD-EFGH" plus a little slack for stray spaces.
-    public static let maxInputLength = 12
 
     fileprivate static let characters = Set(alphabet)
     fileprivate static let dashed = "(?<![A-Z0-9-])[\(alphabet)]{4}-[\(alphabet)]{4}(?![A-Z0-9-])"
@@ -47,11 +45,12 @@ public func formatInviteCode(_ code: String) -> String {
     return "\(code.prefix(4))-\(code.dropFirst(4))"
 }
 
-/// What the accept field keeps of a typed or pasted value: a pasted invite message shrinks to the code it contains,
-/// anything else is upper-cased and cut at `InviteCode.maxInputLength`.
+/// What the accept field keeps of a typed or pasted value, raw ("ABCDEFGH", one character per box): a pasted invite
+/// message shrinks to the code it contains; anything else is upper-cased, loses every character a code never uses
+/// (dashes, spaces, 0/O/1/I/L) and is cut at `InviteCode.length`.
 public func inviteInput(_ value: String) -> String {
-    if value.count > InviteCode.length + 1, let code = extractInviteCode(value) { return formatInviteCode(code) }
-    return String(value.uppercased().prefix(InviteCode.maxInputLength))
+    if value.count > InviteCode.length + 1, let code = extractInviteCode(value) { return code }
+    return String(value.uppercased().filter { InviteCode.characters.contains($0) }.prefix(InviteCode.length))
 }
 
 /// `flightnudge://friend?code=ABCDEFGH` or `flightnudge://friend/ABCD-EFGH`: the code, or nil for any other link.
@@ -458,10 +457,15 @@ public final class AcceptInviteModel {
         setInput(code)
     }
 
-    public func setInput(_ value: String) {
+    /// Typing or pasting. True when this completed a new 8-character code: the screen then connects at once (a
+    /// link's `prefill` never does).
+    @discardableResult
+    public func setInput(_ value: String) -> Bool {
+        let before = state.input
         state.input = inviteInput(value)
         state.error = nil
         publish()
+        return state.input != before && state.input.count == InviteCode.length
     }
 
     public func submit() async {
