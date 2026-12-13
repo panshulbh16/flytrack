@@ -53,6 +53,10 @@
         <item quantity="one">%1$d flight</item>
         <item quantity="other">%1$d flights</item>
     </plurals>
+    <!-- Under the map on the Air Time tab: flights, distance, time in the air. "53 flights · 196,901 km · 11d 15h" -->
+    <string name="airtime_summary_line">%1$s · %2$s · %3$s</string>
+    <!-- The collapsible section with the cards on the Air Time tab. -->
+    <string name="airtime_stats_title">Your stats</string>
     <string name="airtime_pro_title">See your full Air Time</string>
     <string name="airtime_pro_body">The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers.</string>
     <string name="airtime_log_title">Flight log</string>

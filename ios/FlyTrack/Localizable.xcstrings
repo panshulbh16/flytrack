@@ -2866,6 +2866,9 @@
         }
       }
     },
+    "Drag to look around. Your numbers are below the map." : {
+
+    },
     "During quiet hours, updates like take-off and landing arrive silently. Gate changes, delays, cancellations and fog alerts always make a sound." : {
 
     },
@@ -7621,6 +7624,9 @@
 
     },
     "Your search is fine. Our flight information service isn't answering. Try again in a minute." : {
+
+    },
+    "Your stats" : {
 
     },
     "Your totals only: flights, distance, airports, countries and top airlines." : {

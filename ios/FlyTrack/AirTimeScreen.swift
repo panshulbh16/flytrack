@@ -2,8 +2,9 @@ import FlyTrackCore
 import SwiftUI
 import UIKit
 
-// The Air Time tab (docs/AIR_TIME_SPEC.md section 2): year chips, the summary stub card, time lost to delays, the
-// most-flown plane and the first rows of the Flight log. The server decides every number (`my_passport`).
+// The Air Time tab (docs/AIR_TIME_SPEC.md section 2): year chips, the globe with one line of numbers under it, then
+// "Your stats" (closed by default): the summary stub card, time lost to delays, the most-flown plane and the first
+// rows of the Flight log. The server decides every number (`my_passport`).
 
 /// The state of Air Time for SwiftUI. One instance lives on `AppShell`, so the tab, the Flight log, the Route map
 /// and the Delay report show the same chip and the same kept answers.
@@ -100,22 +101,30 @@ struct AirTimeScreen: View {
     @ObservedObject var shell: AppShell
     /// True as the root of the Air Time tab: it carries the profile button.
     var isTabRoot = true
-    @State private var screenWidth: CGFloat = 0
+    @State private var screenSize: CGSize = .zero
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
-    /// The globe (section 6), a full-screen cover over the tab.
+    /// The full-screen globe (section 6), a cover over the tab.
     @State private var showsGlobe = false
+    /// "Your stats": closed until the person opens it, then kept open.
+    @SceneStorage("flightnudge.airtime.stats.expanded") private var statsExpanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var store: AirTimeStore { shell.airTimeStore }
 
     /// 16 pt, or 20 pt on wide phones (400 pt and up).
-    private var gutter: CGFloat { screenWidth >= 400 ? 20 : 16 }
+    private var gutter: CGFloat { screenSize.width >= 400 ? 20 : 16 }
+
+    /// 340 pt, or 260 pt on short screens (iPhone SE, landscape) so there is room left to start a scroll.
+    private var globeHeight: CGFloat { screenSize.height > 0 && screenSize.height < 560 ? 260 : 340 }
 
     var body: some View {
         let state = store.state
         PaperScreen {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    // Outside `content` so a chip change (which can clear `airTime` while it loads) keeps the map.
+                    AirTimeGlobeCard(shell: shell, height: globeHeight) { showsGlobe = true }
                     content(state)
                 }
                 .padding(.horizontal, gutter)
@@ -129,12 +138,6 @@ struct AirTimeScreen: View {
         }
         .navigationTitle(String(localized: "Air Time"))
         .toolbar {
-            // The globe opens from the tab's leading side (a pushed copy of this screen has its back button there).
-            if isTabRoot {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(String(localized: "Open globe"), systemImage: "globe.europe.africa") { showsGlobe = true }
-                }
-            }
             // Share (hidden while there is nothing to share), then the profile button.
             if let airTime = state.airTime, !airTime.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -156,7 +159,7 @@ struct AirTimeScreen: View {
         .fullScreenCover(isPresented: $showsGlobe) {
             AirTimeGlobeScreen(shell: shell)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { screenSize = $0 }
         .airTimeAnnouncement(state)
         .task { await store.load() }
     }
@@ -164,33 +167,45 @@ struct AirTimeScreen: View {
     @ViewBuilder
     private func content(_ state: AirTimeState) -> some View {
         if let airTime = state.airTime {
-            if state.problem != nil {
-                AirTimeStaleNotice { Task { await store.refresh() } }
+            if !airTime.isEmpty {
+                Text(verbatim: airTimeSummaryLine(airTime))
+                    .font(FlyFont.text(.headline))
+                    .foregroundStyle(FlyColor.ink)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             // P3 B12: crew mode hides Pro offers.
             if airTime.base.proLimited && !shell.pro.state.isPro && !shell.p3.crewMode {
-                AirTimeProPrompt { shell.path.append(Route.paywall) }
+                proLine
+            }
+            if state.problem != nil {
+                AirTimeStaleNotice { Task { await store.refresh() } }
             }
             if airTime.isEmpty {
                 empty(airTime)
             } else {
-                AirTimeSummaryCard(
-                    airTime: airTime, crewMode: shell.p3.crewMode, share: { share(airTime) },
-                    openRouteMap: { shell.path.append(Route.routeMap) }
-                )
-                .riseIn()
-                AirTimeDelayCard(airTime: airTime) { shell.path.append(Route.delayReport) }
-                    .riseIn(delay: 0.05)
-                if let plane = airTime.aircraftTop {
-                    AirTimePlaneCard(plane: plane)
-                        .riseIn(delay: 0.1)
-                }
-                if !state.preview.isEmpty {
-                    logPreview(state.preview)
+                statsToggle
+                if statsExpanded {
+                    AirTimeSummaryCard(
+                        airTime: airTime, crewMode: shell.p3.crewMode, share: { share(airTime) },
+                        openRouteMap: { shell.path.append(Route.routeMap) }
+                    )
+                    .riseIn()
+                    AirTimeDelayCard(airTime: airTime) { shell.path.append(Route.delayReport) }
+                        .riseIn(delay: 0.05)
+                    if let plane = airTime.aircraftTop {
+                        AirTimePlaneCard(plane: plane)
+                            .riseIn(delay: 0.1)
+                    }
+                    if !state.preview.isEmpty {
+                        logPreview(state.preview)
+                    }
                 }
             }
         } else if state.isLoading {
-            AirTimeSkeleton()
+            statsToggle
+            if statsExpanded { AirTimeSkeleton() }
         } else if let problem = state.problem {
             FlyStateView(
                 title: String(localized: "Couldn't load your Air Time"),
@@ -202,8 +217,59 @@ struct AirTimeScreen: View {
             .padding(.top, 24)
         } else {
             // Nothing asked yet (the first `.task` has not run): the same frame as loading.
-            AirTimeSkeleton()
+            statsToggle
+            if statsExpanded { AirTimeSkeleton() }
         }
+    }
+
+    /// The free plan covers the last 12 months (2.7): one line under the globe that opens the plans. Not dismissible.
+    private var proLine: some View {
+        Button {
+            shell.path.append(Route.paywall)
+        } label: {
+            HStack {
+                Text(String(localized: "See your full Air Time"))
+                    .font(FlyFont.text(.subheadline, weight: .semibold))
+                    .foregroundStyle(FlyColor.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(FlyColor.primary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "The free plan covers your last 12 months. FlightNudge Pro adds every older flight to your map and numbers."))
+    }
+
+    /// The header that opens and closes "Your stats", like Past flights on the Flights tab.
+    private var statsToggle: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                statsExpanded.toggle()
+            }
+        } label: {
+            HStack {
+                Text(String(localized: "Your stats"))
+                    .font(FlyFont.text(.title2, weight: .semibold))
+                    .foregroundStyle(FlyColor.ink)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .semibold))
+                    .rotationEffect(.degrees(statsExpanded ? 0 : -90))
+                    .foregroundStyle(FlyColor.accent)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(statsExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
     }
 
     /// Nothing flown: the overview chip offers Add flight; a year says so in a line.

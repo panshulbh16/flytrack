@@ -353,16 +353,21 @@ Air Time surface:
 
 ### 2.2 Screen layout (top to bottom)
 
-1. Large title "Air Time"; share (step 8) and profile buttons (1.3, 1.4). iOS only, step 9: a leading toolbar
-   button `globe.europe.africa` "Open globe" (section 6). Android has no map button here; the Route map is
-   reached from the summary card.
+1. Large title "Air Time"; share (step 8) and profile buttons (1.3, 1.4).
 2. Year chips (2.3). They stay pinned under the title while the content scrolls.
 3. (No promotion banner: it is out of scope, 1.9.)
-4. Pro prompt (2.7), only when the answer is limited.
-5. Summary card (2.4).
-6. Delay card (2.5).
-7. Most-flown plane card (2.6).
-8. "Flight log" preview (2.8).
+4. The map, as a rounded card (radius 20, 1 pt `outlineVariant` stroke), 340 tall (260 on short screens). iOS:
+   the globe (section 6) with the Flat map/Globe toggle and an expand button ("Open globe", opens the full-screen
+   globe) at the top right, clear of the Apple Maps legal label; VoiceOver hint "Drag to look around. Your
+   numbers are below the map." Android (O3): the flat offline Route map (section 4.1), no globe. A drag that
+   starts on the map moves the map, not the page.
+5. One line of numbers, "53 flights · 196,901 km · 11d 15h" (not when empty).
+6. Pro prompt (2.7), only when the answer is limited: one line, "See your full Air Time" with a chevron, that
+   opens the plans (hidden in crew mode).
+7. Empty state (2.10) when there is nothing flown; otherwise a collapsible header **"Your stats"** (chevron like
+   Past flights on My flights; closed by default; the choice is kept: iOS `@SceneStorage`, Android
+   `rememberSaveable`). Open, it holds, in order: the summary card (2.4), the delay card (2.5), the most-flown
+   plane card (2.6) and the "Flight log" preview (2.8). The loading skeleton sits inside it too.
 
 Gutter 16 (20 on widths of 400 pt and up), 16 between cards. Pull to refresh reloads the selected chip.
 
@@ -827,10 +832,11 @@ flights arrived late. 29 of 49 flights arrived 15 minutes or more after the plan
 globe projection, and adding or upgrading a map dependency is not allowed. On Android the flat Route map
 (section 4) is the map; nothing in this section is built there.
 
-On iOS the globe is step 9. Until it is built, the Air Time tab has no globe button.
+On iOS the globe is step 9. It is the first thing on the Air Time tab (2.2, item 4): an inline card, 26,000 km
+out so the whole globe fits the wide card, that does not load Air Time itself. The card's expand button ("Open
+globe") opens the full-screen view below.
 
-A full-screen view of every route of the selected chip, behind a draggable sheet. Opened from the Air Time
-tab's leading toolbar button (`globe.europe.africa`, label "Open globe"). It is presented with
+A full-screen view of every route of the selected chip, behind a draggable sheet. It is presented with
 `fullScreenCover`, so the tab bar is not involved.
 
 ### 6.1 The globe
@@ -1300,7 +1306,10 @@ Air Time tab:
 | reuse `passport_pro_action` | See plans |
 | `airtime_log_title` | Flight log |
 | `airtime_log_see_all` | See all |
-| iOS only, step 9 (no Android key) | Open globe |
+| iOS only, step 9 (no Android key) | Open globe (the inline globe's expand button) |
+| `airtime_summary_line` | %1$s · %2$s · %3$s |
+| `airtime_stats_title` | Your stats |
+| iOS only, step 9 (no Android key) | Drag to look around. Your numbers are below the map. |
 | reuse `passport_empty_title` | No flights yet |
 | reuse `passport_empty_message` | Flights you track show up here once they take off. |
 | reuse `passport_empty_year_message` | Nothing flown in %1$d yet. Flights you track show up here once they take off. (iOS: the existing key, which uses `%@` for the year) |

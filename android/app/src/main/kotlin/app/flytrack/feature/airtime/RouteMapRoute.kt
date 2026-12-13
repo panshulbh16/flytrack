@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -122,15 +123,9 @@ fun RouteMapScreen(
         },
     ) { airTime ->
         val core = airTime.core
-        val airports = remember(airTime) { RouteMapStyle.airports(airTime.routes, core.airports.associate { it.iata to it.count }) }
-        val description = stringResource(R.string.routemap_map_a11y, airTime.routes.size, airports.size)
         // Full width inside the gutters, 0.62 × the width, between 220 and 360dp.
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val height = (maxWidth * 0.62f).coerceIn(220.dp, 360.dp)
-            val shape = RoundedCornerShape(20.dp)
-            Box(Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
-                map(airTime.routes, airports, description, Modifier.fillMaxSize())
-            }
+            RouteMapBox(airTime, (maxWidth * 0.62f).coerceIn(220.dp, 360.dp), map)
         }
         if (airTime.routes.isEmpty()) {
             Caption(stringResource(R.string.routemap_empty))
@@ -146,6 +141,21 @@ fun RouteMapScreen(
             Caption(stringResource(R.string.routemap_since, since))
         }
         AllStatsSections(core, state.today, state.yearCard, state.logbook, onRemoveLogbookLeg)
+    }
+}
+
+/** The rounded map card of [airTime]'s routes, [height] tall: on the Route map and at the top of the Air Time tab. */
+@Composable
+internal fun RouteMapBox(
+    airTime: AirTime,
+    height: Dp,
+    map: @Composable (routes: List<FlownRoute>, airports: List<RouteAirport>, description: String, modifier: Modifier) -> Unit,
+) {
+    val airports = remember(airTime) { RouteMapStyle.airports(airTime.routes, airTime.core.airports.associate { it.iata to it.count }) }
+    val description = stringResource(R.string.routemap_map_a11y, airTime.routes.size, airports.size)
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxWidth().height(height).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
+        map(airTime.routes, airports, description, Modifier.fillMaxSize())
     }
 }
 
@@ -232,7 +242,7 @@ private const val MAX_AIRPORT_CHIPS = 12
  * routes change (a new chip); in between the user's own panning is kept.
  */
 @Composable
-private fun RouteMapView(routes: List<FlownRoute>, airports: List<RouteAirport>, description: String, modifier: Modifier = Modifier) {
+internal fun RouteMapView(routes: List<FlownRoute>, airports: List<RouteAirport>, description: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f

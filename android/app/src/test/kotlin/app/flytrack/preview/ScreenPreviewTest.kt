@@ -76,6 +76,8 @@ import app.flytrack.feature.airtime.DelayReportScreen
 import app.flytrack.feature.airtime.FlightLogScreen
 import app.flytrack.feature.airtime.FlightLogStatus
 import app.flytrack.feature.airtime.FlightLogUiState
+import app.flytrack.feature.airtime.FlownRoute
+import app.flytrack.feature.airtime.RouteAirport
 import app.flytrack.feature.airtime.RouteMapScreen
 import app.flytrack.feature.airtime.ShareCardKind
 import app.flytrack.feature.airtime.drawShareCard
@@ -235,15 +237,15 @@ class ScreenPreviewTest {
     // ---- 5. Air Time: the tab, Flight log, Route map, Delay report, Edit profile (spec 11.2, W7) --------------
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h2200dp-xxhdpi")
     fun airTimeTabLight() = shoot("05-air-time-light", pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h2200dp-xxhdpi")
     fun airTimeTabDark() = shoot("05-air-time-dark", dark = true, pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h2000dp-xxhdpi")
     fun airTimeTabFreePlan() = shoot("05b-air-time-free-plan") {
         val limited = sampleAirTime.copy(
             core = sampleAirTime.core.copy(scope = PassportScope.LAST_12_MONTHS, proLimited = true),
@@ -256,12 +258,13 @@ class ScreenPreviewTest {
                 state = airTimeState(limited), isPro = false,
                 onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
                 onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton(null) },
+                initiallyExpanded = true, map = MapStandIn,
             )
         }
     }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1700dp-xxhdpi", fontScale = 1.5f)
+    @Config(qualifiers = "$PHONE_W-h2400dp-xxhdpi", fontScale = 1.5f)
     fun airTimeTabLargeText() = shoot("05c-air-time-large-text", pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
 
     @Test
@@ -590,6 +593,7 @@ class ScreenPreviewTest {
                 state = airTimeState(sampleAirTime), isPro = true,
                 onSelect = {}, onRefresh = {}, onUpgrade = {}, onOpenFlightLog = {}, onOpenRouteMap = {}, onOpenDelayReport = {},
                 onOpenFlight = {}, onAddFlight = {}, profileAction = { PreviewProfileButton("Panshul Bharadwaj") },
+                initiallyExpanded = true, map = MapStandIn,
             )
         }
     }
@@ -614,7 +618,7 @@ class ScreenPreviewTest {
     private fun RouteMap(state: AirTimeUiState) {
         RouteMapScreen(
             state = state, isPro = true, onBack = {}, onSelect = {}, onRefresh = {}, onUpgrade = {},
-            map = { _, _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) },
+            map = MapStandIn,
         )
     }
 
@@ -774,6 +778,10 @@ private const val PHONE = "w411dp-h891dp-xxhdpi"
 // ponytail: Play wants the long side at most twice the short side, so 9:16 rather than the 891dp preview phone.
 private const val STORE = "w411dp-h731dp-xxhdpi"
 private const val STORE_DIR = "store/android"
+
+/** The route map's stand-in: MapLibre cannot run under Robolectric. */
+private val MapStandIn: @Composable (List<FlownRoute>, List<RouteAirport>, String, Modifier) -> Unit =
+    { _, _, _, modifier -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) }
 private val NOW = Instant.parse("2026-11-25T12:10:00Z")
 
 private val del = Airport("DEL", "Indira Gandhi International Airport", "New Delhi", "Asia/Kolkata", 28.5665, 77.1031)
