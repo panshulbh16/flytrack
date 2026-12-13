@@ -246,6 +246,8 @@ struct RouteSearchSection: View {
             }
         }
         .padding(.vertical, 4)
+        // Or the divider starts at the "Other date" text.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     @ViewBuilder

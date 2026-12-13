@@ -54,7 +54,8 @@ fun extractInviteCode(text: String): String? {
 fun inviteInput(value: String, current: String = ""): String? {
     val upper = value.uppercase()
     val added = upper.removePrefix(current)
-    (extractInviteCode(added) ?: extractInviteCode(upper))?.let { return it }
+    // Typed and pasted text together count only when all of it is a code, or a half-typed code plus "Meet" would be one.
+    (extractInviteCode(added) ?: upper.trim().takeIf(BARE_CODE::matches)?.let(::normalizeInviteCode))?.let { return it }
     val kept = upper.filter { it in INVITE_ALPHABET }
     if (added.length > 3 && (kept.length > INVITE_CODE_LENGTH || added.any { it !in INVITE_ALPHABET && it != '-' })) return null
     return kept.take(INVITE_CODE_LENGTH)

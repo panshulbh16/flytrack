@@ -534,6 +534,14 @@ final class AcceptInviteModelTests: XCTestCase {
         XCTAssertFalse(model.state.canSubmit)
     }
 
+    func testTextPastedAfterAHalfTypedCodeNeverCompletesIt() {
+        XCTAssertNil(inviteInput("K7MNMeet me at the gate", replacing: "K7MN"))
+        XCTAssertNil(inviteInput("ABCD2Bee was here", replacing: "ABCD2"))
+        XCTAssertNil(inviteInput("K7MN-best deal", replacing: "K7MN"))
+        XCTAssertNil(inviteInput("K7MNP2QR hello there", replacing: "K7MNP2QR"))
+        XCTAssertEqual(inviteInput("ABCD-efgh", replacing: "ABCD"), "ABCDEFGH")
+    }
+
     func testPastedTextWithoutACodeKeepsTheBoxes() {
         let model = AcceptInviteModel(repository: FakeFriends())
         model.setInput("K7M")

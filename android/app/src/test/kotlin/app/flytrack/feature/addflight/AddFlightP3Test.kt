@@ -15,6 +15,7 @@ import app.flytrack.testing.FakeGmailSuggestionStore
 import app.flytrack.testing.FakeProfileRepository
 import app.flytrack.testing.MainDispatcherRule
 import app.flytrack.testing.TestData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -128,6 +129,20 @@ class AddFlightP3Test {
         assertEquals("DEL → BOM", results.query.flight)
         assertEquals("DEL", results.query.route?.dep)
         assertTrue(flights.searches.isEmpty())
+    }
+
+    @Test
+    fun `leaving a search started from typed text drops its late answer`() {
+        val vm = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        flights.routeSearchGate = gate
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromQueryChange("DEL")
+        vm.onSearch()
+        assertEquals(1, flights.routeSearches.size)
+        vm.onModeChange(AddFlightMode.FLIGHT_NUMBER)
+        gate.complete(Unit)
+        assertEquals(SearchUiState.Idle, vm.state.search)
     }
 
     @Test

@@ -194,6 +194,8 @@ fun AirTimeScreen(
                 // Owner decision O3: no globe on Android; the flat offline route map stands in for it.
                 RouteMapBox(airTime, mapHeight, map)
                 if (loadingOver != null) {
+                    SkeletonBlock(width = 220.dp, height = 20.dp)
+                    StatsHeader(statsExpanded) { statsExpanded = !statsExpanded }
                     if (statsExpanded) AirTimeSkeleton()
                     return@AirTimeStates
                 }

@@ -118,7 +118,7 @@ class AirTimeScreenTest {
         state = loaded.copy(selectedYear = 2025, content = AirTimeContent.Loading)
         compose.waitForIdle()
         compose.onNodeWithTag("map").assertExists()
-        compose.onNodeWithText("Your stats").assertDoesNotExist()
+        compose.onNodeWithText("Your stats").assertExists()
         state = loaded.copy(selectedYear = 2025)
         compose.waitForIdle()
         compose.onNodeWithText("Your stats").assertExists()

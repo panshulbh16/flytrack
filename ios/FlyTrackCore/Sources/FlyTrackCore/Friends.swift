@@ -57,7 +57,9 @@ public func formatInviteCode(_ code: String) -> String {
 public func inviteInput(_ value: String, replacing current: String = "") -> String? {
     let upper = value.uppercased()
     let added = upper.hasPrefix(current) ? String(upper.dropFirst(current.count)) : upper
-    if let code = extractInviteCode(added) ?? extractInviteCode(upper) { return code }
+    if let code = extractInviteCode(added) { return code }
+    // Typed and pasted text together count only when all of it is a code, or a half-typed code plus "Meet" would be one.
+    if RE.first(InviteCode.bare, in: upper.trimmingCharacters(in: .whitespacesAndNewlines)) != nil { return normalizeInviteCode(upper) }
     let kept = upper.filter { InviteCode.characters.contains($0) }
     if added.count > 3,
        kept.count > InviteCode.length || !added.allSatisfy({ InviteCode.characters.contains($0) || $0 == "-" }) { return nil }

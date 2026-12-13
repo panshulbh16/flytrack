@@ -272,6 +272,14 @@ class FriendsTest {
         assertEquals("ABCDE", vm.uiState.value.input) // fast typing arrives two characters at once
     }
 
+    @Test fun textPastedAfterAHalfTypedCodeNeverCompletesIt() {
+        assertNull(inviteInput("K7MNMeet me at the gate", "K7MN"))
+        assertNull(inviteInput("ABCD2Bee was here", "ABCD2"))
+        assertNull(inviteInput("K7MN-best deal", "K7MN"))
+        assertNull(inviteInput("K7MNP2QR hello there", "K7MNP2QR"))
+        assertEquals("ABCDEFGH", inviteInput("ABCD-efgh", "ABCD"))
+    }
+
     @Test fun acceptScreenFillsTheBoxesOnlyFromARealCode() = runTest {
         val api = FakeWave2Api().apply { answers["accept_friend_invite"] = BackendException.Http(400, "P0002", "invalid_code") }
         val vm = AcceptInviteViewModel(SupabaseFriendsRepository(caller(api)))

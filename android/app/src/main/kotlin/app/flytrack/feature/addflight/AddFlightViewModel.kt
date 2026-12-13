@@ -32,6 +32,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -314,11 +315,15 @@ class AddFlightViewModel @AssistedInject constructor(
         val route = state.route ?: return
         if (route.hasUnpickedText) {
             searchJob?.cancel()
-            searchJob = viewModelScope.launch {
+            // Lazy: with the list already loaded the block runs at once, and onSearch() sets searchJob to the real search.
+            // Assigned after that, the finished outer job would replace it and the search could not be cancelled.
+            val resolve = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 val list = airports.load()
                 _uiState.update { it.copy(route = it.route?.withTypedAirports(list), prefillNotice = null) }
                 if (_uiState.value.route?.hasUnpickedText == false) onSearch()
             }
+            searchJob = resolve
+            resolve.start()
             return
         }
         val error = when {
