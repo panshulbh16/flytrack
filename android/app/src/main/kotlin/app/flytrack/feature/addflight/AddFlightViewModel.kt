@@ -197,8 +197,9 @@ class AddFlightViewModel @AssistedInject constructor(
         }
     }
 
-    fun onRouteFromChange(airport: CatalogAirport) = updateRoute { r ->
-        r.copy(from = airport, to = r.to?.takeIf { it.iata != airport.iata }, error = null)
+    /** Null clears the departure airport (its box's clear button). */
+    fun onRouteFromChange(airport: CatalogAirport?) = updateRoute { r ->
+        r.copy(from = airport, to = r.to?.takeIf { it.iata != airport?.iata }, error = null)
     }
 
     /** Null clears the arrival airport ("any destination"). */

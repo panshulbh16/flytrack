@@ -88,6 +88,17 @@ class AddFlightP3Test {
     }
 
     @Test
+    fun `clearing the departure box asks for an airport again`() {
+        val vm = viewModel()
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromChange(catalog["DEL"]!!)
+        vm.onRouteFromChange(null)
+        assertNull(vm.state.route!!.from)
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_REQUIRED, vm.state.route!!.error)
+    }
+
+    @Test
     fun `a one-character airline code is not searched`() {
         val vm = viewModel()
         vm.onModeChange(AddFlightMode.ROUTE)

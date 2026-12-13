@@ -86,7 +86,7 @@ class AirTimeWordingTest {
             "calendarimport_passport_remove_confirm" to "Remove this flight from your Air Time?",
             "calendarimport_passport_removed" to "Removed from your Air Time",
             "calendarimport_add_failed" to "Couldn't add to your Air Time. Check your connection and try again.",
-            "search_past_title" to "Add a past flight (for Air Time)",
+            "search_past_title" to "Already flew? Add a past flight",
             "search_past_message" to "Search flights from the last 12 months. They go straight into your Air Time, without alerts.",
             "search_past_add" to "Add to Air Time",
             "search_past_add_description" to "Add %1\$s from %2\$s to %3\$s to your Air Time",

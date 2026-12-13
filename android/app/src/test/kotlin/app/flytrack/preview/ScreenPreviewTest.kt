@@ -21,6 +21,7 @@ import app.flytrack.core.model.Airport
 import app.flytrack.core.model.AlertType
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightStatus
+import app.flytrack.core.model.RouteSearchQuery
 import app.flytrack.data.repo.Appearance
 import app.flytrack.feature.addflight.AddFlightScreen
 import app.flytrack.feature.addflight.AddFlightUiState
@@ -175,11 +176,11 @@ class ScreenPreviewTest {
     // ---- 1. Flights list ------------------------------------------------------------------------------
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1500dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
     fun flightsListLight() = shoot("01-flights-list-light") { FlightsList(PreviewFlights.listState()) }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1500dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
     fun flightsListDark() = shoot("01-flights-list-dark", dark = true) { FlightsList(PreviewFlights.listState()) }
 
     // ---- 2. Flight detail (free user) -----------------------------------------------------------------
@@ -242,7 +243,7 @@ class ScreenPreviewTest {
     fun airTimeTabDark() = shoot("05-air-time-dark", dark = true, pro = PRO) { AirTimeTab(AppTab.AIR_TIME) }
 
     @Test
-    @Config(qualifiers = "$PHONE_W-h1500dp-xxhdpi")
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
     fun airTimeTabFreePlan() = shoot("05b-air-time-free-plan") {
         val limited = sampleAirTime.copy(
             core = sampleAirTime.core.copy(scope = PassportScope.LAST_12_MONTHS, proLimited = true),
@@ -384,6 +385,16 @@ class ScreenPreviewTest {
             seatInput = "14C",
             search = SearchUiState.Results(SearchQuery("6E 2341", LocalDate(2026, 11, 27)), listOf(searchLeg)),
         )
+        AddFlightScreen(state = state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
+    fun addFlightRouteResults() = shoot("06d-add-flight-route-results") {
+        val date = LocalDate(2026, 11, 27)
+        val query = SearchQuery("DEL → BOM", date, route = RouteSearchQuery("DEL", "BOM", date, null))
+        val second = flight("route-2", "AI", "2805", "Air India", "2026-11-27", del, bom, FlightStatus.SCHEDULED, "2026-11-27T14:30:00Z", "2026-11-27T16:40:00Z")
+        val state = addFlightState().copy(search = SearchUiState.Results(query, listOf(searchLeg, second)), trackedFlightIds = setOf("route-2"))
         AddFlightScreen(state = state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
