@@ -861,6 +861,9 @@
     "7 days" : {
 
     },
+    "8 letters and numbers. Codes never use 0, O, 1, I or L." : {
+
+    },
     "14 days" : {
 
     },
@@ -1966,6 +1969,9 @@
       }
     },
     "Confirming your purchase with FlightNudge…" : {
+
+    },
+    "Connect" : {
 
     },
     "Connect again" : {

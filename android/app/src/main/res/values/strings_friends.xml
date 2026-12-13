@@ -9,12 +9,12 @@
 
     <string name="friends_invite_title">Connect with someone</string>
     <string name="friends_invite_message">When they accept, upcoming tracked flights are visible both ways by default. Turn off Share with family on a flight to hide it from every connection.</string>
-    <string name="friends_code_label">Last invite code</string>
+    <string name="friends_code_label">Invite code</string>
     <string name="friends_code_expiry">Valid for 7 days, for one person.</string>
     <string name="friends_code_copied">Code copied</string>
     <string name="friends_action_invite_whatsapp">Invite on WhatsApp</string>
     <string name="friends_action_invite_more">Share…</string>
-    <string name="friends_action_copy_code">Copy code</string>
+    <string name="friends_action_copy_code">Copy my code</string>
     <string name="friends_action_enter_code">Have a code? Enter it</string>
     <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". -->
     <string name="friends_invite_text_english">Follow my flights on FlightNudge. Open Family flights and enter my invite code: %1$s</string>
@@ -41,8 +41,9 @@
 
     <string name="friends_accept_title">Enter invite code</string>
     <string name="friends_accept_message">Enter the 8-character code you received, or paste the invite.</string>
+    <string name="friends_code_hint">8 letters and numbers. Codes never use 0, O, 1, I or L.</string>
     <string name="friends_action_paste">Paste</string>
-    <string name="friends_action_add_friend">Accept invite</string>
+    <string name="friends_action_add_friend">Connect</string>
     <string name="friends_accept_privacy">Tracked flights are shared both ways by default. Use Share with family on any flight to hide it.</string>
     <!-- %1$s is the friend's name. -->
     <string name="friends_accept_done_title">You and %1$s are connected</string>

@@ -63,6 +63,9 @@ import app.flytrack.feature.forecast.ForecastHistory
 import app.flytrack.feature.forecast.ForecastMethod
 import app.flytrack.feature.forecast.ForecastUiState
 import app.flytrack.feature.forecast.ForecastViewModel
+import app.flytrack.feature.friends.AcceptError
+import app.flytrack.feature.friends.AcceptFriendInviteScreen
+import app.flytrack.feature.friends.AcceptInviteUiState
 import app.flytrack.feature.friends.Friend
 import app.flytrack.feature.friends.FriendFlight
 import app.flytrack.feature.friends.FriendsFlightsUiState
@@ -459,6 +462,15 @@ class ScreenPreviewTest {
                 ),
             ),
             onBack = {}, onRefresh = {}, onInvite = {}, onEnterCode = {}, onAlerts = { _, _ -> }, onRemove = {}, onMessageShown = {},
+        )
+    }
+
+    // Enter invite code: 8 boxes over one text field, a wrong code half typed.
+    @Test
+    fun acceptInvite() = shoot("08d-accept-invite") {
+        AcceptFriendInviteScreen(
+            AcceptInviteUiState(input = "K7MNP2Q", error = AcceptError.INVALID_CODE),
+            onInput = {}, onPaste = {}, onSubmit = {}, onDone = {}, onBack = {},
         )
     }
 

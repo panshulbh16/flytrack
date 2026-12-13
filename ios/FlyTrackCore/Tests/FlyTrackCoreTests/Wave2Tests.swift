@@ -317,9 +317,10 @@ final class InviteCodeFixtureTests: XCTestCase {
     }
 
     func testInputAndLinks() throws {
-        XCTAssertEqual(inviteInput("Follow my flights on FlightNudge: ABCD-EFGH"), "ABCD-EFGH")
-        XCTAssertEqual(inviteInput("abcd-ef"), "ABCD-EF")
-        XCTAssertEqual(inviteInput("abcdefghjkmnpq"), "ABCDEFGHJKMN")
+        XCTAssertEqual(inviteInput("Follow my flights on FlightNudge: ABCD-EFGH"), "ABCDEFGH")
+        XCTAssertEqual(inviteInput("abcd-ef"), "ABCDEF")
+        XCTAssertEqual(inviteInput("abcdefghjkmnpq"), "ABCDEFGH")
+        XCTAssertEqual(inviteInput("a0b1-cOdI l2"), "ABCD2", "characters a code never uses are dropped")
         XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend?code=abcd-efgh"))), "ABCDEFGH")
         XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend/ABCDEFGH"))), "ABCDEFGH")
         XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://import"))))
@@ -512,8 +513,9 @@ final class AcceptInviteModelTests: XCTestCase {
         XCTAssertEqual(model.state.error, .invalidCode)
         XCTAssertTrue(repo.accepted.isEmpty, "text that cannot be a code is never sent")
 
-        model.setInput("My FlightNudge code is k7mn-p2qr")
-        XCTAssertEqual(model.state.input, "K7MN-P2QR")
+        XCTAssertTrue(model.setInput("My FlightNudge code is k7mn-p2qr"), "a complete code connects at once")
+        XCTAssertEqual(model.state.input, "K7MNP2QR")
+        XCTAssertFalse(model.setInput("K7MNP2QRX"), "the same code again does not connect twice")
         XCTAssertNil(model.state.error)
         repo.acceptResult = .ownCode
         await model.submit()

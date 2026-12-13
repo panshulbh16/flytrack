@@ -233,15 +233,19 @@ class FriendsTest {
         val api = FakeWave2Api().apply { answers["accept_friend_invite"] = BackendException.Http(400, "22023", "own_code") }
         val vm = AcceptInviteViewModel(SupabaseFriendsRepository(caller(api)))
         assertFalse(vm.uiState.value.canSubmit)
+        // A pasted message shrinks to its code, and a complete code connects without a tap.
         vm.onInput("Code: wxyz-7k9p\nAdd me on FlightNudge")
-        assertEquals("WXYZ-7K9P", vm.uiState.value.input)
+        assertEquals("WXYZ7K9P", vm.uiState.value.input)
+        assertEquals(AcceptError.OWN_CODE, vm.uiState.value.error)
         assertTrue(vm.uiState.value.canSubmit)
         vm.submit()
         assertEquals(AcceptError.OWN_CODE, vm.uiState.value.error)
+        assertEquals(2, api.calls.count { it.first == "accept_friend_invite" })
 
         api.answers["accept_friend_invite"] = Json.parseToJsonElement("""{"friend_id":"f1","display_name":"Asha"}""")
         vm.onInput("WXYZ-7K9P")
         assertNull(vm.uiState.value.error)
+        assertEquals("the same code is not sent again by itself", 2, api.calls.count { it.first == "accept_friend_invite" })
         vm.submit()
         assertEquals(AcceptedFriend("f1", "Asha"), vm.uiState.value.accepted)
         assertFalse(vm.uiState.value.canSubmit)
@@ -256,6 +260,19 @@ class FriendsTest {
         assertTrue(api.calls.isEmpty())
         vm.prefill("ZZZZ2222")
         assertEquals("ABC", vm.uiState.value.input) // prefill never overwrites typing
+        vm.onInput("a0b1-cOdI l2")
+        assertEquals("ABCD2", vm.uiState.value.input) // characters a code never uses are dropped
+        vm.onInput("abcdefghjkmnpq")
+        assertEquals("ABCDEFGH", vm.uiState.value.input)
+    }
+
+    @Test fun acceptScreenPrefillFromALinkWaitsForConnect() = runTest {
+        val api = FakeWave2Api()
+        val vm = AcceptInviteViewModel(SupabaseFriendsRepository(caller(api)))
+        vm.prefill("wxyz-7k9p")
+        assertEquals("WXYZ7K9P", vm.uiState.value.input)
+        assertTrue(vm.uiState.value.canSubmit)
+        assertTrue(api.calls.isEmpty())
     }
 
     // ---- friends' flights ------------------------------------------------------------------------
