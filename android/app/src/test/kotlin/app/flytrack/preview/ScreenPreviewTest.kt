@@ -402,7 +402,13 @@ class ScreenPreviewTest {
 
     @Test
     @Config(qualifiers = "$PHONE_W-h1100dp-xxhdpi")
-    fun addFlightRouteResults() = shoot("06d-add-flight-route-results") {
+    fun addFlightRouteResults() = shootRouteResults("06d-add-flight-route-results")
+
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-xxhdpi", fontScale = 2f)
+    fun addFlightRouteResultsLargeText() = shootRouteResults("06e-add-flight-route-results-large-text")
+
+    private fun shootRouteResults(name: String) = shoot(name) {
         val date = LocalDate(2026, 11, 27)
         val query = SearchQuery("DEL → BOM", date, route = RouteSearchQuery("DEL", "BOM", date, null))
         val second = flight("route-2", "AI", "2805", "Air India", "2026-11-27", del, bom, FlightStatus.SCHEDULED, "2026-11-27T14:30:00Z", "2026-11-27T16:40:00Z")

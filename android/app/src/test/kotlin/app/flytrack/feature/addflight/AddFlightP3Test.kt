@@ -131,6 +131,41 @@ class AddFlightP3Test {
     }
 
     @Test
+    fun `typed text is picked or rejected before searching`() {
+        val vm = viewModel()
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromChange(catalog["DEL"]!!)
+        vm.onRouteToQueryChange("bom")
+        vm.onSearch()
+        assertEquals("a typed code is searched, not dropped", listOf("BOM"), flights.routeSearches.map { it.arr })
+        assertEquals("BOM", vm.state.route!!.to?.iata)
+        assertEquals("", vm.state.route!!.toQuery)
+
+        vm.onRouteToChange(null)
+        vm.onRouteToQueryChange("qqqq")
+        vm.onSearch()
+        assertEquals(RouteInputError.TO_NOT_FOUND, vm.state.route!!.error)
+        assertEquals("qqqq", vm.state.route!!.toQuery)
+        assertEquals("nothing matched, so nothing is searched", 1, flights.routeSearches.size)
+
+        vm.onRouteToQueryChange("DEL")
+        assertNull("typing clears the error", vm.state.route!!.error)
+        vm.onSearch()
+        assertEquals(RouteInputError.SAME_AIRPORT, vm.state.route!!.error)
+
+        vm.onRouteToChange(null)
+        vm.onRouteFromChange(null)
+        vm.onRouteFromQueryChange("zzzz")
+        vm.onRouteToQueryChange("Mumbai")
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_NOT_FOUND, vm.state.route!!.error)
+        vm.onRouteFromQueryChange(" ")
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_REQUIRED, vm.state.route!!.error)
+        assertEquals(1, flights.routeSearches.size)
+    }
+
+    @Test
     fun `the arrival cannot equal the departure, and swap exchanges them`() {
         val vm = viewModel()
         vm.onRouteFromChange(catalog["DEL"]!!)

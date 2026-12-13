@@ -486,27 +486,29 @@ struct AddFlightScreen: View {
     var body: some View {
         PaperScreen {
             if let store {
-                Form {
-                    Section {
-                        Picker(String(localized: "Search by"), selection: $tab) {
-                            // By route on the left, Flight number on the right.
-                            Text(String(localized: "By route")).tag(AddFlightTab.route)
-                            Text(String(localized: "Flight number")).tag(AddFlightTab.number)
+                ScrollViewReader { scroll in
+                    Form {
+                        Section {
+                            Picker(String(localized: "Search by"), selection: $tab) {
+                                // By route on the left, Flight number on the right.
+                                Text(String(localized: "By route")).tag(AddFlightTab.route)
+                                Text(String(localized: "Flight number")).tag(AddFlightTab.number)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
+                        .listRowBackground(FlyColor.paperRaised)
+                        if tab == .route, let route {
+                            RouteSearchSection(
+                                store: route, airports: airports, scroll: scroll,
+                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            )
+                        } else {
+                            numberTab(store)
+                        }
                     }
-                    .listRowBackground(FlyColor.paperRaised)
-                    if tab == .route, let route {
-                        RouteSearchSection(
-                            store: route, airports: airports,
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
-                        )
-                    } else {
-                        numberTab(store)
-                    }
+                    .scrollContentBackground(.hidden)
                 }
-                .scrollContentBackground(.hidden)
             }
         }
         .navigationTitle(String(localized: "Add flight"))

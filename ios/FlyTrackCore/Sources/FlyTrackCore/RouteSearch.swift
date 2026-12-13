@@ -102,6 +102,8 @@ public protocol RouteFlightSearching: AnyObject {
 /// Why the form cannot search yet.
 public enum RouteFormError: String, Sendable, Equatable {
     case missingFrom, sameAirports, badAirline
+    /// The text typed in From / To matches no airport.
+    case fromNotFound, toNotFound
 }
 
 public enum RouteSearchUi: Equatable, Sendable {
@@ -122,6 +124,9 @@ public struct RouteSearchState: Equatable, Sendable {
     /// IATA codes picked from the bundled airports.
     public var from: String?
     public var to: String?
+    /// What is typed in each box until an airport is picked.
+    public var fromText = ""
+    public var toText = ""
     public var airlineInput: String
     public var date: LocalDate
     /// The traveller's today, for the Today / Tomorrow date chips.
@@ -138,7 +143,6 @@ public struct RouteSearchState: Equatable, Sendable {
 
     public var isSearching: Bool { if case .searching = search { return true }; return false }
     public var isTracking: Bool { trackingFlightId != nil }
-    public var canSearch: Bool { from != nil && !isSearching && !isTracking }
     public func isSelectable(_ day: LocalDate) -> Bool { day >= firstSelectableDate && day <= lastSelectableDate }
 }
 
@@ -205,6 +209,7 @@ public final class RouteSearchModel {
     public func setFrom(_ iata: String?) {
         if state.isTracking { return }
         state.from = iata
+        state.fromText = ""
         if iata != nil && iata == state.to { state.to = nil }
         formChanged()
     }
@@ -212,16 +217,28 @@ public final class RouteSearchModel {
     public func setTo(_ iata: String?) {
         if state.isTracking { return }
         state.to = iata
+        state.toText = ""
         if iata != nil && iata == state.from { state.from = nil }
         formChanged()
     }
 
-    /// Swaps from and to (the ⇅ button).
+    public func setFromText(_ text: String) {
+        if state.isTracking || state.from != nil || text == state.fromText { return }
+        state.fromText = text
+        formChanged()
+    }
+
+    public func setToText(_ text: String) {
+        if state.isTracking || state.to != nil || text == state.toText { return }
+        state.toText = text
+        formChanged()
+    }
+
+    /// Swaps from and to (the ⇅ button), typed text included.
     public func swap() {
         if state.isTracking { return }
-        let from = state.from
-        state.from = state.to
-        state.to = from
+        (state.from, state.to) = (state.to, state.from)
+        (state.fromText, state.toText) = (state.toText, state.fromText)
         formChanged()
     }
 
@@ -243,8 +260,14 @@ public final class RouteSearchModel {
         publish()
     }
 
-    public func search() async {
+    /// Text typed but not picked counts as its best match in `airports`, the same one Return picks. Text that matches
+    /// nothing is an error on its box, so it is never searched as "any airport".
+    public func search(in airports: AirportList = .empty) async {
         if state.isSearching || state.isTracking { return }
+        if !resolveTypedText(in: airports) {
+            publish()
+            return
+        }
         guard let from = state.from else {
             state.formError = .missingFrom
             publish()
@@ -337,6 +360,24 @@ public final class RouteSearchModel {
         var prefs: [AlertType: Bool] = [:]
         for type in muted { prefs[type] = false }
         _ = await flights.updateNotifyPrefs(flightId: flightId, prefs: prefs)
+    }
+
+    private func resolveTypedText(in airports: AirportList) -> Bool {
+        func isBlank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespaces).isEmpty }
+        func match(_ text: String) -> String? { isBlank(text) ? nil : airports.search(text, limit: 1).first?.iata }
+        state.from = state.from ?? match(state.fromText)
+        state.to = state.to ?? match(state.toText)
+        if state.from != nil { state.fromText = "" }
+        if state.to != nil { state.toText = "" }
+        if !isBlank(state.fromText) {
+            state.formError = .fromNotFound
+            return false
+        }
+        if !isBlank(state.toText) {
+            state.formError = .toNotFound
+            return false
+        }
+        return true
     }
 
     private func formChanged() {

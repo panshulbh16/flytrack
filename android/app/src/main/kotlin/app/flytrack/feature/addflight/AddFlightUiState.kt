@@ -59,6 +59,12 @@ enum class RouteInputError {
     /** No departure airport chosen. */
     FROM_REQUIRED,
 
+    /** The text typed in From matches no airport. */
+    FROM_NOT_FOUND,
+
+    /** The text typed in To matches no airport. */
+    TO_NOT_FOUND,
+
     /** Departure and arrival are the same airport. */
     SAME_AIRPORT,
 
@@ -70,12 +76,18 @@ enum class RouteInputError {
 data class RouteForm(
     val from: CatalogAirport? = null,
     val to: CatalogAirport? = null,
+    /** What is typed in each box until an airport is picked. */
+    val fromQuery: String = "",
+    val toQuery: String = "",
     val airlineInput: String = "",
     val date: LocalDate,
     val firstSelectableDate: LocalDate,
     val lastSelectableDate: LocalDate,
     val error: RouteInputError? = null,
 ) {
+    /** Text is typed in a box without picking an airport. */
+    val hasUnpickedText: Boolean get() = (from == null && fromQuery.isNotBlank()) || (to == null && toQuery.isNotBlank())
+
     fun isSelectable(day: LocalDate): Boolean = day in firstSelectableDate..lastSelectableDate
 }
 

@@ -2,7 +2,6 @@
 <!-- P3 A3 calendar import (free for everyone since calendar import v2) (app.flytrack.feature.calendarimport). Every name starts with calendarimport_. -->
 <resources>
     <string name="calendarimport_title">Import from calendar</string>
-    <string name="calendarimport_action_open">Import from calendar</string>
     <string name="calendarimport_intro">We look through your phone\'s calendar, one year back and one year ahead, and list the flights we find. You choose what to add.</string>
     <string name="calendarimport_privacy">Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to FlightNudge.</string>
     <string name="calendarimport_scan">Scan my calendar</string>
