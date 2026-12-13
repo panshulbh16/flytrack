@@ -170,16 +170,26 @@ class AcceptInviteViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AcceptInviteUiState())
     val uiState: StateFlow<AcceptInviteUiState> = _uiState.asStateFlow()
 
-    /** A code from outside (the route argument); used once, while the field is empty. */
+    /** A code from outside (the route argument); used once, while the field is empty. It waits for Connect. */
     fun prefill(code: String?) {
         if (code.isNullOrBlank() || _uiState.value.input.isNotEmpty()) return
-        onInput(code)
+        setInput(code)
     }
 
+    /** Typing or pasting: a complete new code connects at once. */
     fun onInput(value: String) {
-        // A pasted invite message is shrunk to the code it contains.
-        val code = if (value.length > INVITE_CODE_LENGTH + 1) extractInviteCode(value)?.let(::formatInviteCode) else null
-        _uiState.update { it.copy(input = (code ?: value.uppercase()).take(MAX_INPUT), error = null) }
+        if (setInput(value)) submit()
+    }
+
+    /** True when [value] completed a new 8-character code. */
+    private fun setInput(value: String): Boolean {
+        val before = _uiState.value.input
+        // Raw, one character per box. A pasted invite message is shrunk to the code it contains; anything else
+        // loses the characters a code never uses (dashes, spaces, 0/O/1/I/L).
+        val code = if (value.length > INVITE_CODE_LENGTH + 1) extractInviteCode(value) else null
+        val input = code ?: value.uppercase().filter { it in INVITE_ALPHABET }.take(INVITE_CODE_LENGTH)
+        _uiState.update { it.copy(input = input, error = null) }
+        return input != before && input.length == INVITE_CODE_LENGTH
     }
 
     fun submit() {
@@ -205,10 +215,5 @@ class AcceptInviteViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private companion object {
-        /** "ABCD-EFGH" plus a little slack for stray spaces. */
-        const val MAX_INPUT = 12
     }
 }
