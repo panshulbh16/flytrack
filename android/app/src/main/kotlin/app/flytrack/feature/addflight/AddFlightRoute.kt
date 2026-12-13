@@ -116,7 +116,6 @@ fun AddFlightRoute(
         onRouteSwap = viewModel::onRouteSwap,
         onRouteAirlineChange = viewModel::onRouteAirlineChange,
         onRouteDateChange = viewModel::onRouteDateChange,
-        onImportCalendar = navigator::openCalendarImport,
     )
 }
 
@@ -138,12 +137,11 @@ fun AddFlightScreen(
     modifier: Modifier = Modifier,
     onModeChange: (AddFlightMode) -> Unit = {},
     onPastFlightChange: ((Boolean) -> Unit)? = null,
-    onRouteFromChange: (CatalogAirport) -> Unit = {},
+    onRouteFromChange: (CatalogAirport?) -> Unit = {},
     onRouteToChange: (CatalogAirport?) -> Unit = {},
     onRouteSwap: () -> Unit = {},
     onRouteAirlineChange: (String) -> Unit = {},
     onRouteDateChange: (LocalDate) -> Unit = {},
-    onImportCalendar: (() -> Unit)? = null,
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -225,7 +223,6 @@ fun AddFlightScreen(
                 onOpenSettings = onOpenSettings,
                 onShowMyFlights = onShowMyFlights,
                 modifier = Modifier.bringIntoViewRequester(outcomeRequester),
-                onImportCalendar = onImportCalendar,
             )
             Spacer(Modifier.height(24.dp))
         }

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
@@ -83,11 +84,6 @@ internal fun AddFlightForm(
         FlightNumberField(state, editable, onFlightInputChange, onSearch)
         Spacer(Modifier.height(20.dp))
 
-        if (onPastFlightChange != null) {
-            PastFlightSwitch(checked = state.pastFlight, enabled = editable, onChange = onPastFlightChange)
-            Spacer(Modifier.height(12.dp))
-        }
-
         DateSection(state, editable, onDateChange, onPickDate)
         Spacer(Modifier.height(20.dp))
 
@@ -114,6 +110,11 @@ internal fun AddFlightForm(
             loading = state.isSearching,
             icon = painterResource(R.drawable.ic_search),
         )
+        // Quiet, right under the button: switches the date range to the past year.
+        if (onPastFlightChange != null) {
+            Spacer(Modifier.height(8.dp))
+            PastFlightSwitch(checked = state.pastFlight, enabled = editable, onChange = onPastFlightChange)
+        }
     }
 }
 
@@ -122,7 +123,7 @@ internal fun FieldLabel(text: String) {
     Text(text = text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** P3 B6: "Add a past flight (for Passport)". */
+/** P3 B6: "Already flew? Add a past flight", a small switch under Search flight. What it does shows once it is on. */
 @Composable
 private fun PastFlightSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
@@ -133,15 +134,21 @@ private fun PastFlightSwitch(checked: Boolean, enabled: Boolean, onChange: (Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.search_past_title), style = MaterialTheme.typography.bodyLarge)
             Text(
-                stringResource(R.string.search_past_message),
-                style = MaterialTheme.typography.bodySmall,
+                stringResource(R.string.search_past_title),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (checked) {
+                Text(
+                    stringResource(R.string.search_past_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.scale(0.8f))
     }
 }
 

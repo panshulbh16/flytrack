@@ -1,8 +1,8 @@
 import FlyTrackCore
 import SwiftUI
 
-// P3 B5: the "By route" tab of Add flight (from / to pickers over the bundled airports, a date, an optional airline),
-// and the airport picker it shares with nothing else yet.
+// P3 B5: the "By route" tab of Add flight: from / to boxes that suggest bundled airports as you type, a date, an
+// optional airline, and one card per departure.
 
 enum AddFlightTab: String, CaseIterable, Hashable {
     case number, route
@@ -25,161 +25,397 @@ struct RouteSearchSection: View {
     let airports: AirportList
     /// The free plan's tracking limit offers "See Pro plans". Nil in crew mode (no Pro mentions).
     var openPaywall: (() -> Void)? = nil
-    @State private var picking: RouteEnd?
+    /// What is typed in each box until an airport is picked.
+    @State private var fromQuery = ""
+    @State private var toQuery = ""
+    @State private var pickingDate = false
+    @FocusState private var focus: RouteEnd?
 
-    enum RouteEnd: String, Identifiable {
+    enum RouteEnd: Hashable {
         case from, to
-        var id: String { rawValue }
     }
+
+    /// Suggestions under a box while typing.
+    private static let suggestionLimit = 6
 
     var body: some View {
         Section {
-            HStack(spacing: 12) {
-                VStack(spacing: 0) {
-                    airportButton(.from, code: store.state.from)
-                    Divider()
-                    airportButton(.to, code: store.state.to)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    airportBox(.from)
+                    airportBox(.to)
                 }
-                Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") { store.model.swap() }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .disabled(store.state.isTracking)
+                Button(String(localized: "Swap airports"), systemImage: "arrow.up.arrow.down") {
+                    store.model.swap()
+                    swap(&fromQuery, &toQuery)
+                }
+                .labelStyle(.iconOnly)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(FlyColor.primary)
+                .frame(width: 44, height: 44)
+                .background(FlyColor.paper, in: Circle())
+                .overlay(Circle().stroke(FlyColor.outlineVariant, lineWidth: 1))
+                .contentShape(Circle())
+                .disabled(store.state.isTracking)
             }
+            // Borderless, or a tap anywhere in the Form row fires every button in it.
             .buttonStyle(.borderless)
-            DatePicker(String(localized: "Date"), selection: Binding(
-                get: { store.state.date.startOfDayUTC() },
-                set: { store.model.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
-            ), in: store.state.firstSelectableDate.startOfDayUTC()...store.state.lastSelectableDate.startOfDayUTC(), displayedComponents: .date)
-            TextField(String(localized: "Airline code (optional), e.g. 6E"), text: Binding(
-                get: { store.state.airlineInput },
-                set: { store.model.setAirline($0) }
-            ))
-            .textInputAutocapitalization(.characters)
-            .autocorrectionDisabled()
-            if let error = store.state.formError {
-                Text(formErrorText(error)).foregroundStyle(FlyColor.cancelled)
+            dateInput
+            LabeledInput(
+                label: String(localized: "Airline code (optional), e.g. 6E"),
+                error: store.state.formError == .badAirline ? String(localized: "An airline code has two letters or digits, such as 6E.") : nil
+            ) {
+                TextField(String(localized: "Airline code (optional), e.g. 6E"), text: Binding(
+                    get: { store.state.airlineInput },
+                    set: { store.model.setAirline($0) }
+                ), prompt: Text(verbatim: "6E"))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .disabled(store.state.isTracking)
             }
-            Button(String(localized: "Search departures")) { Task { await store.model.search() } }
-                .hitTarget()
-                .disabled(!store.state.canSearch)
-            Text(String(localized: "A route search counts as two searches."))
-                .font(FlyFont.sans(13, relativeTo: .footnote))
-                .foregroundStyle(FlyColor.muted)
-            results
         }
         .listRowBackground(FlyColor.paperRaised)
-        .sheet(item: $picking) { end in
-            AirportPickerSheet(
-                title: end == .from ? String(localized: "route.from", defaultValue: "From") : String(localized: "route.to", defaultValue: "To"),
-                airports: airports,
-                allowsAny: end == .to,
-                pick: { iata in
-                    if end == .from { store.model.setFrom(iata) } else { store.model.setTo(iata) }
-                    picking = nil
+        .sheet(isPresented: $pickingDate) { datePickerSheet }
+        Section {
+            SearchActionButton(
+                title: String(localized: "Search departures"),
+                busy: store.state.isSearching,
+                disabled: store.state.isSearching || store.state.isTracking
+            ) {
+                focus = nil
+                Task { await store.model.search() }
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        }
+        results
+    }
+
+    // MARK: airports
+
+    private func label(_ end: RouteEnd) -> String {
+        end == .from ? String(localized: "route.from", defaultValue: "From") : String(localized: "route.to", defaultValue: "To")
+    }
+
+    private func code(_ end: RouteEnd) -> String? { end == .from ? store.state.from : store.state.to }
+
+    private func query(_ end: RouteEnd) -> Binding<String> { end == .from ? $fromQuery : $toQuery }
+
+    private func setAirport(_ end: RouteEnd, _ iata: String?) {
+        if end == .from { store.model.setFrom(iata) } else { store.model.setTo(iata) }
+    }
+
+    private func pick(_ end: RouteEnd, _ airport: CatalogAirport) {
+        setAirport(end, airport.iata)
+        query(end).wrappedValue = ""
+        focus = nil
+    }
+
+    private func suggestions(_ end: RouteEnd) -> [CatalogAirport] {
+        let text = query(end).wrappedValue
+        if code(end) != nil || text.trimmingCharacters(in: .whitespaces).isEmpty { return [] }
+        return airports.search(text, limit: Self.suggestionLimit)
+    }
+
+    /// A box you type a code, city or airport into; once picked it reads "Delhi · DEL" with a clear button. The
+    /// matching airports list right under it while typing.
+    private func airportBox(_ end: RouteEnd) -> some View {
+        let name = label(end)
+        let error: String? = end == .from ? store.state.formError.flatMap(airportErrorText) : nil
+        let matches = suggestions(end)
+        let typing = code(end) == nil && !query(end).wrappedValue.trimmingCharacters(in: .whitespaces).isEmpty
+        return VStack(alignment: .leading, spacing: 4) {
+            LabeledInput(label: name, error: error) {
+                if let code = code(end) {
+                    HStack(spacing: 8) {
+                        Text(verbatim: airports[code].map { "\($0.city) · \(code)" } ?? code)
+                            .font(FlyFont.sans(17, weight: .medium, relativeTo: .body))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(name)
+                            .accessibilityValue(airports[code].map { "\($0.city), \($0.name), \(code)" } ?? code)
+                        Button(
+                            end == .from ? String(localized: "Clear departure airport") : String(localized: "Clear destination"),
+                            systemImage: "xmark.circle.fill"
+                        ) {
+                            setAirport(end, nil)
+                            focus = end
+                        }
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(FlyColor.muted)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                        // The 44 pt target reaches past the box instead of making it taller.
+                        .padding(.vertical, -11)
+                        .padding(.trailing, -8)
+                        .disabled(store.state.isTracking)
+                    }
+                } else {
+                    TextField(name, text: query(end), prompt: Text(end == .from
+                        ? String(localized: "City, airport or code") : String(localized: "Any airport")))
+                        .focused($focus, equals: end)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        // Return picks the best match.
+                        .onSubmit { if let first = suggestions(end).first { pick(end, first) } }
+                        .disabled(store.state.isTracking)
                 }
-            )
+            }
+            if typing {
+                suggestionList(end, matches)
+            }
         }
     }
 
-    private func airportButton(_ end: RouteEnd, code: String?) -> some View {
-        let label = end == .from ? String(localized: "route.from", defaultValue: "From") : String(localized: "route.to", defaultValue: "To")
-        return Button { picking = end } label: {
-            HStack {
-                Text(label).foregroundStyle(FlyColor.muted)
-                Spacer()
-                if let code, let airport = airports[code] {
-                    Text(verbatim: "\(airport.city) · \(code)").font(FlyFont.sans(17, weight: .medium, relativeTo: .body))
-                } else if let code {
-                    Text(verbatim: code).font(FlyFont.sans(17, weight: .medium, relativeTo: .body))
-                } else {
-                    Text(end == .from ? String(localized: "Choose airport") : String(localized: "Any airport"))
-                        .foregroundStyle(FlyColor.muted)
+    private func suggestionList(_ end: RouteEnd, _ matches: [CatalogAirport]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if airports.isEmpty {
+                Text(String(localized: "The airport list could not be loaded."))
+                    .padding(12)
+            } else if matches.isEmpty {
+                Text(String(localized: "No airport matches. Try the city name or the three-letter code."))
+                    .padding(12)
+            }
+            ForEach(Array(matches.enumerated()), id: \.element.id) { index, airport in
+                if index > 0 { Hairline() }
+                Button { pick(end, airport) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: airport.city)
+                                .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
+                                .foregroundStyle(FlyColor.ink)
+                            Text(verbatim: airport.name)
+                                .font(FlyFont.sans(13, relativeTo: .footnote))
+                                .foregroundStyle(FlyColor.muted)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(verbatim: airport.iata)
+                            .numeralFont(16)
+                            .foregroundStyle(FlyColor.ink)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(verbatim: "\(airport.city), \(airport.name), \(airport.iata)"))
+            }
+        }
+        .font(FlyFont.sans(14, relativeTo: .subheadline))
+        .foregroundStyle(FlyColor.muted)
+        .background(FlyColor.paper, in: .rect(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(FlyColor.outlineVariant, lineWidth: 1))
+    }
+
+    private func airportErrorText(_ error: RouteFormError) -> String? {
+        switch error {
+        case .missingFrom: String(localized: "Choose the airport you fly from.")
+        case .sameAirports: String(localized: "From and to must be different airports.")
+        case .badAirline: nil
+        }
+    }
+
+    // MARK: date
+
+    /// Today / Tomorrow / Other date, as the Flight number tab and Android. Days outside the search window are left out.
+    private var dateInput: some View {
+        let state = store.state
+        let shortcuts = [
+            DateShortcut(title: String(localized: "Today"), day: state.today),
+            DateShortcut(title: String(localized: "Tomorrow"), day: state.today.adding(days: 1)),
+        ].filter { state.isSelectable($0.day) }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "Date"))
+                .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+                .foregroundStyle(FlyColor.muted)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { dateChips(shortcuts) }
+                VStack(alignment: .leading, spacing: 8) { dateChips(shortcuts) }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private func dateChips(_ shortcuts: [DateShortcut]) -> some View {
+        let state = store.state
+        let isOther = !shortcuts.contains { $0.day == state.date }
+        ForEach(shortcuts, id: \.day) { shortcut in
+            DayChip(title: shortcut.title, selected: state.date == shortcut.day, disabled: state.isTracking) {
+                store.model.setDate(shortcut.day)
+            }
+        }
+        // "Other date" opens the calendar; once picked it shows that day.
+        DayChip(
+            title: isOther ? FlightTimeFormat.weekdayDayMonth(state.date) : String(localized: "Other date"),
+            selected: isOther, disabled: state.isTracking, systemImage: "calendar"
+        ) { pickingDate = true }
+    }
+
+    private var datePickerSheet: some View {
+        NavigationStack {
+            VStack {
+                // Dates are calendar days: shown and read in UTC so the day never shifts with the phone's zone.
+                DatePicker(String(localized: "Date"), selection: Binding(
+                    get: { store.state.date.startOfDayUTC() },
+                    set: { store.model.setDate(FlightTimeFormat.localDate($0, tz: "UTC")) }
+                ), in: store.state.firstSelectableDate.startOfDayUTC()...store.state.lastSelectableDate.startOfDayUTC(), displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+                .padding(.horizontal)
+                Spacer(minLength: 0)
+            }
+            .navigationTitle(String(localized: "Date"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(String(localized: "Done")) { pickingDate = false }
                 }
             }
         }
-        .hitTarget()
-        .disabled(store.state.isTracking)
-        .accessibilityLabel(label)
-        .accessibilityValue(code.flatMap { airports[$0]?.name ?? $0 } ?? String(localized: "Not chosen"))
     }
+
+    // MARK: results
 
     @ViewBuilder
     private var results: some View {
         switch store.state.search {
         case .idle: EmptyView()
-        case .searching: ProgressView(String(localized: "Searching…"))
-        case .results(_, let legs):
-            Text(String(localized: "\(legs.count) departures")).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
-            ForEach(legs, id: \.id) { leg in
-                RouteResultRow(
-                    leg: leg,
-                    tracked: store.state.trackedFlightIds.contains(leg.id),
-                    busy: store.state.trackingFlightId == leg.id,
-                    notice: store.state.trackNotice?.flightId == leg.id ? store.state.trackNotice?.problem : nil,
-                    track: { Task { await store.model.track(flightId: leg.id) } },
-                    openPaywall: openPaywall
-                )
+        case .searching:
+            Section {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text(String(localized: "Searching…")).font(FlyFont.sans(15, relativeTo: .body))
+                }
+                .padding(.vertical, 6)
             }
-        case .notFound: Text(String(localized: "No departures found for that day."))
-        case .rateLimited: Text(String(localized: "You've used today's searches. Linking Google raises the limit."))
+            .listRowBackground(FlyColor.paperRaised)
+        case .results(_, let legs):
+            Section {
+                ForEach(Array(legs.enumerated()), id: \.element.id) { index, leg in
+                    RouteResultCard(
+                        leg: leg,
+                        tracked: store.state.trackedFlightIds.contains(leg.id),
+                        busy: store.state.trackingFlightId == leg.id,
+                        disabled: store.state.isTracking,
+                        notice: store.state.trackNotice?.flightId == leg.id ? store.state.trackNotice?.problem : nil,
+                        track: { Task { await store.model.track(flightId: leg.id) } },
+                        openPaywall: openPaywall
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
+                    .listRowSeparator(.hidden)
+                    .riseIn(delay: Double(min(index, 4)) * 0.06)
+                }
+            } header: {
+                Text(String(localized: "\(legs.count) departures"))
+                    .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .textCase(nil)
+            }
+        case .notFound: notice(String(localized: "No departures found for that day."), systemImage: "magnifyingglass")
+        case .rateLimited:
+            notice(String(localized: "You've used today's searches. Linking Google raises the limit."), systemImage: "hourglass", color: FlyColor.delayed)
         case .providerBudget:
             // Launch core A.9: lookups are paused on the server. The Search departures button above tries again.
-            InlineNotice(
-                title: String(localized: "Flight lookups are paused"),
-                message: String(localized: "We can't look up flights right now. Please try again in a little while."),
-                systemImage: "pause.circle", color: FlyColor.muted
-            )
-        case .providerError: Text(String(localized: "The flight service did not answer. Try again in a moment."))
-        case .offline: Text(FlyStateText.offline)
-        case .notConfigured: Text(String(localized: "Backend not configured."))
-        case .rejected: Text(String(localized: "The server rejected that search."))
+            Section {
+                InlineNotice(
+                    title: String(localized: "Flight lookups are paused"),
+                    message: String(localized: "We can't look up flights right now. Please try again in a little while."),
+                    systemImage: "pause.circle", color: FlyColor.muted
+                )
+            }
+            .listRowBackground(FlyColor.paperRaised)
+        case .providerError: notice(String(localized: "The flight service did not answer. Try again in a moment."))
+        case .offline: notice(FlyStateText.offline, systemImage: "wifi.slash", color: FlyColor.muted)
+        case .notConfigured: notice(String(localized: "Backend not configured."), systemImage: "bolt.horizontal.circle", color: FlyColor.delayed)
+        case .rejected: notice(String(localized: "The server rejected that search."))
         }
     }
 
-    private func formErrorText(_ error: RouteFormError) -> String {
-        switch error {
-        case .missingFrom: String(localized: "Choose the airport you fly from.")
-        case .sameAirports: String(localized: "From and to must be different airports.")
-        case .badAirline: String(localized: "An airline code has two letters or digits, such as 6E.")
+    private func notice(_ title: String, systemImage: String = "exclamationmark.circle", color: Color = FlyColor.cancelled) -> some View {
+        Section {
+            InlineNotice(title: title, systemImage: systemImage, color: color)
         }
+        .listRowBackground(FlyColor.paperRaised)
     }
 }
 
-private struct RouteResultRow: View {
+/// One departure: the time large on the left, flight and airline with the route under it, and a Track pill.
+private struct RouteResultCard: View {
     let leg: Flight
     let tracked: Bool
     let busy: Bool
+    let disabled: Bool
     let notice: TrackProblem?
     let track: () -> Void
     var openPaywall: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(leg.designator).font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                Spacer()
-                if let dep = leg.bestDeparture {
-                    Text(FlightTimeFormat.time(dep, tz: leg.depTz)).numeralFont(20)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                HStack(alignment: .center, spacing: 14) {
+                    Group {
+                        if let dep = leg.bestDeparture {
+                            Text(verbatim: FlightTimeFormat.time(dep, tz: leg.depTz)).numeralFont(26)
+                        } else {
+                            Text(verbatim: "—").numeralFont(26).foregroundStyle(FlyColor.muted)
+                        }
+                    }
+                    .frame(minWidth: 72, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: ([leg.designator, leg.airlineName] as [String?]).compactMap { $0 }.joined(separator: " · "))
+                            .font(FlyFont.sans(16, weight: .medium, relativeTo: .headline))
+                            .lineLimit(2)
+                        Text(verbatim: "\(leg.depIata) → \(leg.arrIata)")
+                            .font(FlyFont.sans(14, relativeTo: .subheadline).monospacedDigit())
+                            .foregroundStyle(FlyColor.muted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .accessibilityElement(children: .combine)
+                trackButton
             }
-            Text(verbatim: "\(leg.depIata) → \(leg.arrIata)").numeralFont(17)
-            if let airline = leg.airlineName { Text(airline).font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted) }
-            Button(tracked ? String(localized: "Open") : (busy ? String(localized: "Adding…") : String(localized: "Track")), action: track)
-                .hitTarget()
-                .disabled(busy)
             if let notice {
                 // Pro tiers: the free plan's limit is not an error (accent colour, "See Pro plans").
                 let upsell = notice.offersPro ? openPaywall : nil
-                Text(routeTrackText(notice, upsellsHidden: openPaywall == nil))
+                Label(routeTrackText(notice, upsellsHidden: openPaywall == nil), systemImage: upsell == nil ? "exclamationmark.circle" : "star.circle")
+                    .font(FlyFont.sans(14, relativeTo: .footnote))
                     .foregroundStyle(upsell == nil ? FlyColor.cancelled : FlyColor.accent)
                 if let upsell {
                     Button(String(localized: "See Pro plans"), action: upsell)
+                        .buttonStyle(.borderless)
                         .hitTarget()
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .padding(14)
+        .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlyColor.outlineVariant, lineWidth: 1))
+    }
+
+    /// "Track" filled, "Open" outlined once tracked, "Adding…" while it saves.
+    @ViewBuilder private var trackButton: some View {
+        let title = tracked ? String(localized: "Open") : (busy ? String(localized: "Adding…") : String(localized: "Track"))
+        let text = Text(title)
+            .font(FlyFont.sans(15, weight: .semibold, relativeTo: .subheadline))
+            .padding(.horizontal, 4)
+        if tracked {
+            Button(action: track) { text }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.ink)
+                .disabled(disabled)
+                .hitTarget()
+        } else {
+            Button(action: track) { text }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.paper)
+                .disabled(disabled)
+                .hitTarget()
+        }
     }
 }
 
@@ -191,54 +427,5 @@ private func routeTrackText(_ problem: TrackProblem, upsellsHidden: Bool) -> Str
     case .flightGone: String(localized: "That flight is no longer available. Search again.")
     case .notConfigured: String(localized: "Backend not configured.")
     case .invalidDetails, .detailsNotSaved, .failed: FlyStateText.error
-    }
-}
-
-/// Searchable list over the bundled airports. A blank query lists the airports of the phone's country.
-struct AirportPickerSheet: View {
-    let title: String
-    let airports: AirportList
-    /// "Any airport" row (for the optional destination).
-    let allowsAny: Bool
-    let pick: (String?) -> Void
-    @State private var query = ""
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if allowsAny && query.isEmpty {
-                    Button(String(localized: "Any airport")) { pick(nil) }.hitTarget()
-                }
-                ForEach(airports.search(query, limit: 40)) { airport in
-                    Button { pick(airport.iata) } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(verbatim: airport.iata).numeralFont(17).frame(width: 48, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: airport.city).font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
-                                Text(verbatim: "\(airport.name), \(airport.country)")
-                                    .font(FlyFont.sans(13, relativeTo: .footnote))
-                                    .foregroundStyle(FlyColor.muted)
-                            }
-                        }
-                    }
-                    .hitTarget()
-                    .accessibilityLabel(Text(verbatim: "\(airport.city), \(airport.name), \(airport.iata)"))
-                }
-                if airports.isEmpty {
-                    Text(String(localized: "The airport list could not be loaded.")).foregroundStyle(FlyColor.muted)
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(FlyColor.paper)
-            .searchable(text: $query, prompt: String(localized: "City, airport or code"))
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(String(localized: "Cancel")) { dismiss() }
-                }
-            }
-        }
     }
 }

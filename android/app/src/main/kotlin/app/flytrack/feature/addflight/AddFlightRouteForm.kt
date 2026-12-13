@@ -9,15 +9,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,9 +23,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,21 +33,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,7 +54,6 @@ import app.flytrack.feature.airports.AirportCatalog
 import app.flytrack.feature.airports.AirportList
 import app.flytrack.feature.airports.CatalogAirport
 import app.flytrack.feature.airports.search
-import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.IconAction
 import app.flytrack.ui.components.LoadingState
@@ -102,7 +92,7 @@ internal fun AddFlightModeTabs(mode: AddFlightMode, enabled: Boolean, onModeChan
 internal fun RouteSearchForm(
     state: AddFlightUiState,
     route: RouteForm,
-    onFromChange: (CatalogAirport) -> Unit,
+    onFromChange: (CatalogAirport?) -> Unit,
     onToChange: (CatalogAirport?) -> Unit,
     onSwap: () -> Unit,
     onAirlineChange: (String) -> Unit,
@@ -111,8 +101,8 @@ internal fun RouteSearchForm(
     modifier: Modifier = Modifier,
 ) {
     val editable = !state.isTracking
-    var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val airports by hiltViewModel<AirportSuggestionsViewModel>().airports.collectAsStateWithLifecycle()
 
     Column(modifier.fillMaxWidth()) {
         state.prefillNotice?.let { notice ->
@@ -131,13 +121,16 @@ internal fun RouteSearchForm(
             RouteInputError.SAME_AIRPORT -> stringResource(R.string.search_route_error_same)
             else -> null
         }
-        AirportField(
+        AirportBox(
             label = stringResource(R.string.search_route_from),
             airport = route.from,
-            placeholder = stringResource(R.string.search_route_choose),
-            error = fromError,
+            airports = airports,
+            placeholder = stringResource(R.string.search_airport_query_hint),
+            clearDescription = stringResource(R.string.search_route_clear_from),
+            errorText = fromError,
             enabled = editable,
-            onClick = { picking = PICK_FROM },
+            onPick = onFromChange,
+            onClear = { onFromChange(null) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             IconAction(
@@ -147,14 +140,16 @@ internal fun RouteSearchForm(
                 enabled = editable && route.from != null && route.to != null,
             )
         }
-        AirportField(
+        AirportBox(
             label = stringResource(R.string.search_route_to),
             airport = route.to,
+            airports = airports,
             placeholder = stringResource(R.string.search_route_any_destination),
-            error = null,
+            clearDescription = stringResource(R.string.search_route_clear_to),
+            errorText = null,
             enabled = editable,
-            onClick = { picking = PICK_TO },
-            onClear = if (route.to != null && editable) ({ onToChange(null) }) else null,
+            onPick = onToChange,
+            onClear = { onToChange(null) },
         )
         Spacer(Modifier.height(20.dp))
 
@@ -220,32 +215,8 @@ internal fun RouteSearchForm(
             loading = state.isSearching,
             icon = painterResource(R.drawable.ic_search),
         )
-        Text(
-            stringResource(R.string.search_route_cost_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 
-    when (picking) {
-        PICK_FROM -> AirportPickerDialog(
-            title = stringResource(R.string.search_route_from),
-            onPick = {
-                picking = null
-                onFromChange(it)
-            },
-            onDismiss = { picking = null },
-        )
-        PICK_TO -> AirportPickerDialog(
-            title = stringResource(R.string.search_route_to),
-            onPick = {
-                picking = null
-                onToChange(it)
-            },
-            onDismiss = { picking = null },
-        )
-    }
     if (showDatePicker) {
         DepartureDatePickerDialog(
             selected = route.date,
@@ -260,71 +231,108 @@ internal fun RouteSearchForm(
     }
 }
 
-private const val PICK_FROM = "from"
-private const val PICK_TO = "to"
 private const val ROUTE_SEARCH_DAYS = 30
 
-/** A tappable field showing "DEL · Delhi" (or the placeholder); opens the airport picker. */
+/** How many airports list under a box while typing. */
+private const val SUGGESTION_LIMIT = 6
+
+/**
+ * A box to type a code, city or airport name into. Matching airports list right under it while typing; once one is
+ * picked the box reads "Delhi · DEL" with a clear button.
+ */
 @Composable
-private fun AirportField(
+private fun AirportBox(
     label: String,
     airport: CatalogAirport?,
+    airports: AirportList?,
     placeholder: String,
-    error: String?,
+    clearDescription: String,
+    errorText: String?,
     enabled: Boolean,
-    onClick: () -> Unit,
-    onClear: (() -> Unit)? = null,
+    onPick: (CatalogAirport) -> Unit,
+    onClear: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val value = airport?.let { stringResource(R.string.search_airport_value, it.iata, it.city) } ?: placeholder
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val typing = airport == null && query.isNotBlank()
+    val suggestions = remember(airports, query, typing) {
+        if (typing) airports?.search(query, limit = SUGGESTION_LIMIT).orEmpty() else emptyList()
+    }
+    val pick = { picked: CatalogAirport ->
+        query = ""
+        focusManager.clearFocus()
+        onPick(picked)
+    }
     Column {
-        FieldLabel(label)
-        Spacer(Modifier.height(4.dp))
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.dp, if (error != null) colors.error else colors.outline),
+        OutlinedTextField(
+            value = airport?.let { stringResource(R.string.search_airport_value, it.city, it.iata) } ?: query,
+            onValueChange = { if (airport == null) query = it.take(MAX_QUERY_LENGTH) },
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = "$label: $value"
-                },
-        ) {
-            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (airport == null) colors.onSurfaceVariant else colors.onSurface,
-                    modifier = Modifier.weight(1f).padding(vertical = 16.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (onClear != null) {
+                .focusRequester(focus)
+                .semantics { if (errorText != null) error(errorText) },
+            enabled = enabled,
+            readOnly = airport != null,
+            label = { Text(label) },
+            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingIcon = if (enabled && (airport != null || query.isNotEmpty())) {
+                {
                     IconAction(
                         icon = painterResource(R.drawable.ic_close),
-                        contentDescription = stringResource(R.string.search_route_clear_to),
-                        onClick = onClear,
+                        contentDescription = clearDescription,
+                        onClick = {
+                            query = ""
+                            if (airport != null) onClear()
+                            runCatching { focus.requestFocus() }
+                        },
                     )
                 }
+            } else {
+                null
+            },
+            supportingText = errorText?.let { { Text(it) } },
+            isError = errorText != null,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            // Done picks the best match.
+            keyboardActions = KeyboardActions(onDone = { suggestions.firstOrNull()?.let(pick) }),
+            shape = MaterialTheme.shapes.small,
+        )
+        if (typing) {
+            Spacer(Modifier.height(4.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column {
+                    if (airports == null) {
+                        LoadingState()
+                    } else if (suggestions.isEmpty()) {
+                        Text(
+                            stringResource(R.string.search_airport_none),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                    suggestions.forEachIndexed { index, suggestion ->
+                        if (index > 0) HairlineDivider()
+                        AirportRow(suggestion, onClick = { pick(suggestion) })
+                    }
+                }
             }
-        }
-        if (error != null) {
-            Text(
-                error,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.error,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            )
         }
     }
 }
 
-/** Holds the bundled catalog for the picker. */
+private const val MAX_QUERY_LENGTH = 40
+
+/** Holds the bundled catalog for the airport boxes' suggestions. */
 @HiltViewModel
-class AirportPickerViewModel @Inject constructor(catalog: AirportCatalog) : ViewModel() {
+class AirportSuggestionsViewModel @Inject constructor(catalog: AirportCatalog) : ViewModel() {
     private val _airports = MutableStateFlow<AirportList?>(null)
     val airports: StateFlow<AirportList?> = _airports.asStateFlow()
 
@@ -333,56 +341,7 @@ class AirportPickerViewModel @Inject constructor(catalog: AirportCatalog) : View
     }
 }
 
-/** Full-screen search over the bundled airports (code, city or name). */
-@Composable
-internal fun AirportPickerDialog(title: String, onPick: (CatalogAirport) -> Unit, onDismiss: () -> Unit) {
-    val viewModel = hiltViewModel<AirportPickerViewModel>()
-    val airports by viewModel.airports.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().imePadding()) {
-                FlyTrackTopBar(title = title, onBack = onDismiss)
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it.take(40) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).focusRequester(focus),
-                    label = { Text(stringResource(R.string.search_airport_query)) },
-                    placeholder = { Text(stringResource(R.string.search_airport_query_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-                    shape = MaterialTheme.shapes.small,
-                )
-                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-                val list = airports
-                if (list == null) {
-                    LoadingState()
-                } else {
-                    val results = remember(list, query) { list.search(query) }
-                    if (results.isEmpty()) {
-                        Text(
-                            stringResource(R.string.search_airport_none),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(20.dp),
-                        )
-                    }
-                    LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-                        items(results, key = { it.iata }) { airport ->
-                            AirportRow(airport, onClick = { onPick(airport) })
-                            HairlineDivider(Modifier.padding(horizontal = 20.dp))
-                        }
-                    }
-                }
-                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End).padding(8.dp)) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        }
-    }
-}
-
+/** One suggestion: city over the airport's name, the code on the right. */
 @Composable
 private fun AirportRow(airport: CatalogAirport, onClick: () -> Unit) {
     Row(
@@ -390,13 +349,13 @@ private fun AirportRow(airport: CatalogAirport, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .defaultMinSize(minHeight = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(airport.iata, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(56.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.search_airport_city_country, airport.city, airport.country),
+                airport.city,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -409,6 +368,8 @@ private fun AirportRow(airport: CatalogAirport, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(12.dp))
+        Text(airport.iata, style = MaterialTheme.typography.titleMedium)
     }
 }
 

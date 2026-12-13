@@ -563,24 +563,6 @@ struct AddFlightScreen: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         }
         Section {
-            LabeledInput(
-                label: String(localized: "PNR (optional)"),
-                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
-                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
-            ) {
-                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
-                          prompt: Text(verbatim: "QX7RTL"))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-            }
-            if store.state.canAddPastFlights {
-                Toggle(String(localized: "Add a past flight (for Air Time)"), isOn: Binding(
-                    get: { store.state.pastMode },
-                    set: { store.model.setPastMode($0); store.pull() }
-                ))
-                .disabled(store.state.isTracking)
-                .hitTarget()
-            }
             if let notice = store.state.prefillNotice {
                 Text(prefillText(notice)).font(FlyFont.text(.headline, weight: .semibold))
             }
@@ -600,6 +582,16 @@ struct AddFlightScreen: View {
                 .onSubmit { Task { await store.search() } }
             }
             dateInput(store)
+            LabeledInput(
+                label: String(localized: "PNR (optional)"),
+                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
+                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
+            ) {
+                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
+                          prompt: Text(verbatim: "QX7RTL"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
         }
         .listRowBackground(FlyColor.paperRaised)
         // Seat is edited on the flight in My flights. The field shows only when a scanned boarding pass filled it (or it
@@ -622,51 +614,41 @@ struct AddFlightScreen: View {
             .listRowBackground(FlyColor.paperRaised)
         }
         Section {
-            Button {
+            SearchActionButton(
+                title: String(localized: "Search flight"),
+                busy: store.state.isSearching,
+                disabled: store.state.normalisedFlight == nil || store.state.isSearching || store.state.isTracking
+            ) {
                 Task { await store.search() }
-            } label: {
-                HStack(spacing: 8) {
-                    // The magnifier morphs into a spinner in the same slot and the label cross-fades, so the
-                    // button keeps its size while it searches.
-                    ZStack {
-                        if store.state.isSearching {
-                            ProgressView().tint(FlyColor.paper)
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
-                        } else {
-                            Image(systemName: "magnifyingglass")
-                                .accessibilityHidden(true)
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
-                        }
-                    }
-                    .frame(width: 22, height: 22)
-                    Text(store.state.isSearching ? String(localized: "Searching…") : String(localized: "Search flight"))
-                        .contentTransition(.opacity)
-                }
-                .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .motionAnimation(FlyMotion.standard, value: store.state.isSearching)
             }
-            .buttonStyle(.borderedProminent)
-            // 6 pt corners for buttons (docs/design-brief.md "Shapes"), as Android's full-width Search flight.
-            .buttonBorderShape(.roundedRectangle(radius: 6))
-            .controlSize(.large)
-            .foregroundStyle(FlyColor.paper)
-            .disabled(store.state.normalisedFlight == nil || store.state.isSearching || store.state.isTracking)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            // The past-flight switch, quiet and right under the button: it moves the date range to the past year.
+            if store.state.canAddPastFlights {
+                Toggle(isOn: Binding(
+                    get: { store.state.pastMode },
+                    set: { store.model.setPastMode($0); store.pull() }
+                )) {
+                    Text(String(localized: "Already flew? Add a past flight"))
+                        .font(FlyFont.sans(14, relativeTo: .subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                .disabled(store.state.isTracking)
+                .hitTarget()
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 0, trailing: 4))
+                .listRowSeparator(.hidden)
+            }
         }
         searchResults(store)
         if prefill.isEmpty && !store.state.pastMode {
             Section {
-                Button(String(localized: "Find flights in my calendar"), systemImage: "calendar") {
-                    shell.path.append(Route.calendarImport)
-                }
-                .hitTarget()
-            } footer: {
                 Text(String(localized: "Have a PDF ticket or a boarding pass? Use Import a ticket or Scan boarding pass at the top."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
-            .listRowBackground(FlyColor.paperRaised)
         }
     }
 
@@ -708,23 +690,8 @@ struct AddFlightScreen: View {
 
     private func dateShortcuts(_ shortcuts: [DateShortcut], _ store: AddStore) -> some View {
         ForEach(shortcuts, id: \.day) { shortcut in
-            // Bordered, or a tap anywhere in the Form row fires every button in it. The picked day is filled
-            // (Android's selected chip); PaperScreen's ink foreground would otherwise win over the tint.
-            if store.state.date == shortcut.day {
-                Button(shortcut.title) { store.setDate(shortcut.day) }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(FlyColor.paper)
-                    .font(FlyFont.sans(15, weight: .semibold, relativeTo: .subheadline))
-                    .disabled(store.state.isTracking)
-                    .accessibilityAddTraits(.isSelected)
-            } else {
-                Button(shortcut.title) { store.setDate(shortcut.day) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(FlyColor.ink)
-                    .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
-                    .disabled(store.state.isTracking)
+            DayChip(title: shortcut.title, selected: store.state.date == shortcut.day, disabled: store.state.isTracking) {
+                store.setDate(shortcut.day)
             }
         }
     }
@@ -858,8 +825,8 @@ struct AddFlightScreen: View {
     }
 }
 
-/// "Yesterday" / "Today" / "Tomorrow" under the Add flight date picker.
-private struct DateShortcut: Hashable {
+/// A date chip of Add flight: "Yesterday" / "Today" / "Tomorrow" (Flight number), "Today" / "Tomorrow" (By route).
+struct DateShortcut: Hashable {
     let title: String
     let day: LocalDate
 }
