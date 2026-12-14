@@ -391,6 +391,11 @@ final class AppShell: ObservableObject {
             if !dismiss { self?.openedFromLink = true }
             self?.openGmailSuggestion(id, dismiss: dismiss)
         }
+        GoogleSession.shared.connectedScopes = { [weak self] in
+            guard let self else { return [] }
+            return (await settings.gmailAccountEmail() != nil ? [gmailScope] : [])
+                + (calendarImport.googleEmail != nil ? [googleCalendarScope] : [])
+        }
         auth.onUserDataWiped = { [weak self] in
             self?.pickupReminders.retain(owner: nil)
             await AirportCab.clear()
@@ -481,12 +486,14 @@ final class AppShell: ObservableObject {
         if GmailNotice.leftoversNeedWipe(importEnabled: AppConfig.isGmailImportEnabled, accountEmail: await settings.gmailAccountEmail()) {
             await clearGmailLocal()
         }
+        // The same for Google Calendar (e.g. a build without the switch over an owner test build).
+        if !AppConfig.isGoogleCalendarEnabled { Task { await calendarImport.disconnectGoogle() } }
         _ = await auth.ensureSignedIn()
         session = await auth.session()
         await saveAccount.refreshAccount()
         guard hasAccount else { return }
         Task { await refreshFamilyPickupsIfNeeded() }
-        // Cold launch: the scene became active before the session was known, so its check returned early.
+        // Cold launch: the scene became active before the session was known, so its checks returned early.
         Task { await checkCabPrompt() }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
@@ -496,6 +503,9 @@ final class AppShell: ObservableObject {
         }
         if session != .notConfigured {
             _ = await flights.refresh()
+            // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
+            // would look new.
+            Task { await CalendarAutoPickup.appOpened(shell: self) }
             _ = await profiles.refresh()
             await reloadDisplayName()
             await p3.refresh()

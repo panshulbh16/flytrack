@@ -43,10 +43,16 @@ public enum CalendarAuthorization: Sendable, Equatable {
 }
 
 public enum DeviceCalendarRead: Sendable, Equatable {
-    /// `truncated`: the reader stopped at its cap.
-    case events([CalendarEvent], truncated: Bool)
+    /// `truncated`: the reader stopped at its cap. `google`: how the connected Google account did (`CombinedCalendar`).
+    case events([CalendarEvent], truncated: Bool, google: GoogleCalendarStatus = .notConnected)
     case noPermission
     case unavailable
+
+    /// False when Google failed and the iPhone gave nothing either: nobody's calendar was checked.
+    var wasRead: Bool {
+        guard case .events(let events, _, let google) = self else { return false }
+        return !events.isEmpty || google == .ok || google == .notConnected
+    }
 }
 
 @MainActor
@@ -100,6 +106,8 @@ public struct CalendarResults: Hashable, Sendable {
     public var finds: CalendarFinds
     public var eventsRead: Int
     public var truncated: Bool
+    /// How the connected Google account did in this scan.
+    public var google: GoogleCalendarStatus
     /// Row status by find id, kept after a run ("Review the rest").
     public var statuses: [String: CalendarRowStatus]
     /// Non-nil while a run is going.
@@ -110,12 +118,13 @@ public struct CalendarResults: Hashable, Sendable {
     public var finish: CalendarFinish?
 
     public init(
-        finds: CalendarFinds, eventsRead: Int, truncated: Bool, statuses: [String: CalendarRowStatus] = [:],
-        run: CalendarRunProgress? = nil, stopping: Bool = false, finish: CalendarFinish? = nil
+        finds: CalendarFinds, eventsRead: Int, truncated: Bool, google: GoogleCalendarStatus = .notConnected,
+        statuses: [String: CalendarRowStatus] = [:], run: CalendarRunProgress? = nil, stopping: Bool = false, finish: CalendarFinish? = nil
     ) {
         self.finds = finds
         self.eventsRead = eventsRead
         self.truncated = truncated
+        self.google = google
         self.statuses = statuses
         self.run = run
         self.stopping = stopping
@@ -246,6 +255,7 @@ public final class CalendarImportModel {
         if case .results(let r) = state, r.isRunning { return }
         set(.scanning)
         let now = clock.now()
+        let owner = pickup?.scanOwner
         let span = Double(Self.scanDays) * 86_400
         let read = await calendar.events(from: now.addingTimeInterval(-span), to: now.addingTimeInterval(span))
         switch read {
@@ -253,7 +263,7 @@ public final class CalendarImportModel {
             set(.permissionDenied(restricted: false))
         case .unavailable:
             set(.unavailable)
-        case .events(let events, let truncated):
+        case .events(let events, let truncated, let google):
             let catalog = await airports.load()
             let tracked = await flights.trackedFlights().map(\.flight)
             let today = clock.today(tz: homeTimeZone)
@@ -264,8 +274,13 @@ public final class CalendarImportModel {
             }
             let known = await logbook.myLogbook().value?.known ?? .empty
             let finds = await parse.value.withKnown(known)
-            pickup?.update(today: today) { $0 = $0.withFullScan(finds.all, now: Int64(now.timeIntervalSince1970)) }
-            set(.results(CalendarResults(finds: finds, eventsRead: events.count, truncated: truncated)))
+            // Signed out, or another Google account, while reading: these flights belong to nobody here now.
+            guard pickup?.scanOwner == owner else {
+                set(.intro)
+                return
+            }
+            pickup?.update(today: today) { $0 = $0.withFullScan(finds.all, now: Int64(now.timeIntervalSince1970), wasRead: read.wasRead) }
+            set(.results(CalendarResults(finds: finds, eventsRead: events.count, truncated: truncated, google: google)))
         }
     }
 

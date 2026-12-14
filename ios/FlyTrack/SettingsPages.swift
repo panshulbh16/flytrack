@@ -138,7 +138,7 @@ struct SettingsScreen: View {
         case .imports:
             let center = shell.calendarImport
             let sources = importsSummary(
-                calendarAutoCheck: center.pickup.autoPickup && center.hasAccess,
+                calendarAutoCheck: center.pickup.autoPickup && center.hasSource,
                 gmailConnected: gmail?.state.email != nil,
                 tripItConnected: false,
                 emailForwarding: false

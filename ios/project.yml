@@ -143,6 +143,7 @@ targets:
         GoogleIOSClientID: $(GOOGLE_IOS_CLIENT_ID)
         GoogleWebClientID: $(GOOGLE_WEB_CLIENT_ID)
         GmailImportEnabled: $(GMAIL_IMPORT_ENABLED)
+        GoogleCalendarImportEnabled: $(GOOGLE_CALENDAR_IMPORT_ENABLED)
         RevenueCatAPIKey: $(REVENUECAT_IOS_KEY)
         ShareBaseURL: $(SHARE_BASE_URL)
         LSApplicationQueriesSchemes:

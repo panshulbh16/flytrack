@@ -44,6 +44,8 @@ struct CalendarImportScreen: View {
                 shell.calendarImport.reload()
             }
         }
+        // A scan may have found that Google needs reconnecting, or works again.
+        .onChange(of: googleStatus) { _, _ in shell.calendarImport.reload() }
         .navigationTitle(String(localized: "From your calendar"))
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -66,11 +68,21 @@ struct CalendarImportScreen: View {
         }
     }
 
+    private var googleStatus: GoogleCalendarStatus? {
+        if case .results(let results) = store?.state { return results.google }
+        return nil
+    }
+
+    /// After Google is connected: list what both calendars hold.
+    private func scan(_ store: CalendarImportStore) -> () -> Void {
+        { Task { await store.model.scan() } }
+    }
+
     @ViewBuilder
     private func content(_ store: CalendarImportStore) -> some View {
         switch store.state {
         case .intro:
-            CalendarExplainer { Task { await store.model.scanTapped() } }
+            CalendarExplainer(center: shell.calendarImport, find: { Task { await store.model.scanTapped() } }, connected: scan(store))
         case .permissionDenied(let restricted):
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -89,6 +101,7 @@ struct CalendarImportScreen: View {
                         .foregroundStyle(FlyColor.paper)
                         .hitTarget()
                     }
+                    GoogleCalendarConnect(center: shell.calendarImport, connected: scan(store))
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -129,7 +142,9 @@ struct CalendarImportScreen: View {
 
 /// "Find your flights": what happens, the privacy line, and the one button that asks for access.
 private struct CalendarExplainer: View {
+    @ObservedObject var center: CalendarImportCenter
     let find: () -> Void
+    let connected: () -> Void
 
     var body: some View {
         ScrollView {
@@ -167,8 +182,109 @@ private struct CalendarExplainer: View {
                 .controlSize(.large)
                 .foregroundStyle(FlyColor.paper)
                 .hitTarget()
+                GoogleCalendarConnect(center: center, connected: connected)
             }
             .padding(24)
+        }
+    }
+}
+
+// MARK: - Google Calendar
+
+/// "Connect Google Calendar" (or Reconnect) with what it reads. Nothing in a build without the switch, or while a
+/// working account is connected.
+struct GoogleCalendarConnect: View {
+    @ObservedObject var center: CalendarImportCenter
+    /// A plain row in Settings, as its neighbours; a full-width button elsewhere.
+    var inSettings = false
+    let connected: () -> Void
+    @State private var failed = false
+
+    var body: some View {
+        if AppConfig.isGoogleCalendarEnabled && (center.googleEmail == nil || center.googleNeedsReconnect) {
+            VStack(alignment: .leading, spacing: 8) {
+                if center.googleNeedsReconnect {
+                    Text(String(localized: "FlightNudge can no longer read this Google Calendar."))
+                        .font(FlyFont.sans(15, relativeTo: .subheadline))
+                }
+                if inSettings {
+                    button
+                } else {
+                    button
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 6))
+                        .controlSize(.large)
+                        .tint(FlyColor.primary)
+                }
+                Text(String(localized: "Read-only. Your events are read on this phone and never sent to FlightNudge."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if failed {
+                    Text(String(localized: "Google Calendar could not be connected. Try again."))
+                        .font(FlyFont.sans(14, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.cancelled)
+                }
+            }
+        }
+    }
+
+    private var button: some View {
+        Button {
+            Task {
+                failed = false
+                let result = await center.connectGoogle()
+                failed = result == .failed
+                if result == .connected { connected() }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if center.googleBusy { ProgressView() }
+                Text(title)
+            }
+            .frame(maxWidth: inSettings ? nil : .infinity)
+        }
+        .disabled(center.googleBusy)
+        .hitTarget()
+    }
+
+    private var title: String {
+        if center.googleBusy { return String(localized: "Connecting…") }
+        return center.googleNeedsReconnect ? String(localized: "Reconnect Google Calendar") : String(localized: "Connect Google Calendar")
+    }
+}
+
+/// Settings → Imports & calendar: connect, or the connected address with Disconnect.
+private struct GoogleCalendarSettings: View {
+    @ObservedObject var shell: AppShell
+    @ObservedObject var center: CalendarImportCenter
+    @State private var confirmDisconnect = false
+
+    var body: some View {
+        if let email = center.googleEmail {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "Google Calendar"))
+                Text(email)
+                    .font(FlyFont.sans(14, relativeTo: .subheadline))
+                    .foregroundStyle(FlyColor.muted)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        GoogleCalendarConnect(center: center, inSettings: true) { shell.path.append(Route.calendarImport) }
+        if center.googleEmail != nil {
+            Button(String(localized: "Disconnect Google Calendar"), role: .destructive) { confirmDisconnect = true }
+                // PaperScreen's ink foreground would otherwise hide the destructive red.
+                .foregroundStyle(FlyColor.cancelled)
+                .disabled(center.googleBusy)
+                .hitTarget()
+                .confirmationDialog(
+                    String(localized: "Disconnect Google Calendar?"), isPresented: $confirmDisconnect, titleVisibility: .visible
+                ) {
+                    Button(String(localized: "Disconnect Google Calendar"), role: .destructive) { Task { await center.disconnectGoogle() } }
+                    Button(String(localized: "Cancel"), role: .cancel) {}
+                } message: {
+                    Text(String(localized: "Flights you already added stay. Google access also ends on your other devices."))
+                }
         }
     }
 }
@@ -184,6 +300,7 @@ private struct CalendarResultsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
                 summary
+                googleNotice
                 if results.finds.isEmpty {
                     noResults
                 } else {
@@ -212,22 +329,41 @@ private struct CalendarResultsView: View {
         .motionAnimation(FlyMotion.standard, value: results.statuses)
     }
 
+    /// Google was connected but not read: say so, or an empty list would look like "you have no flights".
+    @ViewBuilder
+    private var googleNotice: some View {
+        switch results.google {
+        case .notConnected, .ok:
+            EmptyView()
+        case .unavailable:
+            InlineNotice(title: String(localized: "Google Calendar could not be read. Try again later."))
+        case .needsReconnect:
+            GoogleCalendarConnect(center: shell.calendarImport) { Task { await store.model.scan() } }
+                // As "Scan again": the scan after connecting would not start during a run.
+                .disabled(results.isRunning)
+                .flyCard(padding: 14)
+        }
+    }
+
     /// Nothing found (docs/UI_LIVELY_SPEC.md 5.6): a centred block with what was read, then the ways forward.
     private var noResults: some View {
         VStack(spacing: 14) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(FlyColor.accentLine)
-                .accessibilityHidden(true)
-            Text(String(localized: "No flights in your calendar"))
-                .font(FlyFont.text(.title2, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
-                .font(FlyFont.sans(15, relativeTo: .body))
-                .foregroundStyle(FlyColor.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            // Google was not read: the notice above says so, and "no flights" would not be true.
+            if results.google != .unavailable && results.google != .needsReconnect {
+                Image(systemName: "calendar.badge.exclamationmark")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(FlyColor.accentLine)
+                    .accessibilityHidden(true)
+                Text(String(localized: "No flights in your calendar"))
+                    .font(FlyFont.text(.title2, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
+                    .font(FlyFont.sans(15, relativeTo: .body))
+                    .foregroundStyle(FlyColor.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button {
                 shell.path.append(Route.add(AddFlightPrefill()))
             } label: {
@@ -254,6 +390,17 @@ private struct CalendarResultsView: View {
             .buttonBorderShape(.capsule)
             .tint(FlyColor.primary)
             .disabled(results.isRunning)
+            if results.google == .notConnected {
+                VStack(alignment: .leading, spacing: 14) {
+                    GoogleCalendarConnect(center: shell.calendarImport) { Task { await store.model.scan() } }
+                    Text(String(localized: "Using Outlook or another calendar? Add its account in iPhone Settings → Apps → Calendar → Calendar Accounts, then scan again."))
+                        .font(FlyFont.sans(14, relativeTo: .footnote))
+                        .foregroundStyle(FlyColor.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 10)
+            }
         }
         .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
         .frame(maxWidth: .infinity)
@@ -865,11 +1012,12 @@ struct CalendarImportSettingsSection: View {
                         .foregroundStyle(FlyColor.muted)
                 }
             }
-            if center.hasAccess {
+            if center.hasSource {
                 Text(lastChecked)
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                     .foregroundStyle(FlyColor.muted)
-            } else {
+            }
+            if !center.hasAccess {
                 Text(String(localized: "Calendar access is off"))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                     .foregroundStyle(FlyColor.muted)
@@ -885,6 +1033,7 @@ struct CalendarImportSettingsSection: View {
                 }
                 .hitTarget()
             }
+            GoogleCalendarSettings(shell: shell, center: center)
             Button(String(localized: "Scan again"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
                 .hitTarget()
         } header: {

@@ -63,7 +63,12 @@ final class UserDefaultsCalendarPickupStore: CalendarPickupStoring {
         defaults.set(data, forKey: Self.stateKey)
     }
 
-    func clear() { defaults.removeObject(forKey: Self.stateKey) }
+    private(set) var wipes = 0
+
+    func clear() {
+        defaults.removeObject(forKey: Self.stateKey)
+        wipes += 1
+    }
 }
 
 /// What the Flights screen, Settings and Passport need of calendar import. Owned by `AppShell`.
@@ -71,7 +76,11 @@ final class UserDefaultsCalendarPickupStore: CalendarPickupStoring {
 final class CalendarImportCenter: ObservableObject {
     let logbook: LiveLogbook
     let pickupStore: UserDefaultsCalendarPickupStore
+    /// The iPhone's calendars only: what "Allow calendar access" is about.
     let calendar: DeviceCalendar
+    /// The iPhone's calendars plus the connected Google account: what both scans read.
+    private let sources: CombinedCalendar
+    private let googleAuth: GoogleCalendarAuth
     let airports: BundledAirports
     private let flights: LiveFlightRepository
     private let clock: FlyClock
@@ -90,6 +99,8 @@ final class CalendarImportCenter: ObservableObject {
     @Published private(set) var bannerMessage: String?
     /// The message is the free plan's limit: the banner offers "See Pro plans" under it.
     @Published private(set) var bannerOffersPro = false
+    /// Google's sign-in window is open.
+    @Published private(set) var googleBusy = false
 
     init(calendar: DeviceCalendar, airports: BundledAirports, flights: LiveFlightRepository, backend: Wave2Backend, clock: FlyClock) {
         self.calendar = calendar
@@ -99,21 +110,31 @@ final class CalendarImportCenter: ObservableObject {
         logbook = LiveLogbook(backend: backend)
         let store = UserDefaultsCalendarPickupStore()
         pickupStore = store
+        let googleAuth = GoogleCalendarAuth(store: store)
+        self.googleAuth = googleAuth
+        let sources = CombinedCalendar(device: calendar, google: GoogleCalendarReader.live(store: store, auth: googleAuth, clock: clock))
+        self.sources = sources
         auto = CalendarAutoPickupModel(
-            calendar: calendar, airports: airports, flights: flights, store: store, clock: clock,
-            homeTimeZone: TimeZone.current.identifier
+            calendar: sources, airports: airports, flights: flights, store: store, clock: clock,
+            homeTimeZone: TimeZone.current.identifier, trackedKeys: { await flights.trackedKeys() }
         )
         pickup = store.load()
         authorization = calendar.authorization()
     }
 
     var today: LocalDate { clock.today(tz: TimeZone.current.identifier) }
+    /// The iPhone's calendars are readable.
     var hasAccess: Bool { authorization == .fullAccess }
+    /// The connected Google account, also while it needs reconnecting. Nil in a build with the switch off.
+    var googleEmail: String? { AppConfig.isGoogleCalendarEnabled ? pickup.googleEmail : nil }
+    var googleNeedsReconnect: Bool { googleEmail != nil && pickup.googleNeedsReconnect == true }
+    /// There is a calendar to scan.
+    var hasSource: Bool { hasAccess || googleEmail != nil }
 
     /// A new screen model for the "Find my flights" screen.
     func importModel(passport: PassportSource?) -> CalendarImportModel {
         CalendarImportModel(
-            calendar: calendar, airports: airports, flights: flights, logbook: logbook, passport: passport, pickup: pickupStore,
+            calendar: sources, airports: airports, flights: flights, logbook: logbook, passport: passport, pickup: pickupStore,
             clock: clock, homeTimeZone: TimeZone.current.identifier
         )
     }
@@ -226,8 +247,40 @@ final class CalendarImportCenter: ObservableObject {
         return granted
     }
 
-    /// Sign-out or a switch of user: the whole store goes (section 6.1).
+    enum GoogleConnection { case connected, cancelled, failed }
+
+    /// "Connect Google Calendar", or Reconnect. When connected the caller shows what was found.
+    func connectGoogle() async -> GoogleConnection {
+        guard !googleBusy else { return .cancelled }
+        googleBusy = true
+        defer { googleBusy = false }
+        let wipes = pickupStore.wipes
+        let (email, cancelled) = await googleAuth.connect()
+        guard let email else { return cancelled ? .cancelled : .failed }
+        // Signed out while Google's window was open: this account is not the next user's.
+        guard pickupStore.wipes == wipes else {
+            await GoogleSession.shared.revokeIfUnused(email: email)
+            return .cancelled
+        }
+        pickup = pickupStore.update(today: today) { $0 = $0.connectingGoogle(email) }
+        await refreshBanner()
+        return .connected
+    }
+
+    /// Forgets the account and its waiting flights at once, then ends Google's access unless Gmail import uses it.
+    /// Flights already added stay.
+    func disconnectGoogle() async {
+        guard let email = pickupStore.load().googleEmail else { return }
+        pickup = pickupStore.update(today: today) { $0 = $0.withoutGoogle() }
+        await refreshBanner()
+        await GoogleSession.shared.revokeIfUnused(email: email)
+    }
+
+    /// Sign-out or a switch of user: the whole store goes (section 6.1), and Google's access with it.
     func clear() {
+        if let email = pickupStore.load().googleEmail {
+            Task { await GoogleSession.shared.revokeIfUnused(email: email) }
+        }
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil

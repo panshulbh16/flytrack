@@ -40,7 +40,8 @@ struct FlightsScreen: View {
                 HStack(spacing: 8) {
                     if refreshNeedsSource {
                         Button {
-                            shell.path.append(AppConfig.isGmailImportEnabled ? Route.gmailImport : Route.calendarImport)
+                            let gmail = AppConfig.isGmailImportEnabled && !shell.calendarImport.googleNeedsReconnect
+                            shell.path.append(gmail ? Route.gmailImport : Route.calendarImport)
                         } label: {
                             Text(refreshSummary)
                                 .font(FlyFont.text(.footnote))
@@ -74,6 +75,10 @@ struct FlightsScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileMenuButton(shell: shell)
             }
+        }
+        // Reconnected or disconnected since: the line must not ask for it any more.
+        .onChange(of: shell.calendarImport.googleNeedsReconnect) { _, needs in
+            if !needs && refreshNeedsSource { refreshSummary = nil }
         }
         .task {
             if store == nil {
@@ -310,7 +315,7 @@ struct FlightsScreen: View {
             await gmail?.refresh()
         }
         // Nothing to scan: say so on the result line; tapping it opens the import screen (no jump on its own).
-        if gmail?.state.email == nil && !shell.calendarImport.hasAccess {
+        if gmail?.state.email == nil && !shell.calendarImport.hasSource {
             refreshSummary = flightsFailed
                 ? String(localized: "Couldn't update flights. Connect Gmail or your calendar to find new bookings.")
                 : String(localized: "Flights updated. Connect Gmail or your calendar to find new bookings.")
@@ -330,13 +335,20 @@ struct FlightsScreen: View {
             default: results.append(String(localized: "Gmail scan pending"))
             }
         }
-        if shell.calendarImport.hasAccess {
-            switch await shell.calendarImport.appOpened(manual: true) {
-            case .scanned(let added):
-                results.append(added == 0 ? String(localized: "Calendar: no new flights")
-                                          : String(localized: "Calendar: \(added) new to review"))
-            case .unreadable: results.append(String(localized: "Calendar unavailable"))
-            case .skipped: results.append(String(localized: "Calendar scan pending"))
+        if shell.calendarImport.hasSource {
+            let outcome = await shell.calendarImport.appOpened(manual: true)
+            for part in calendarRefetchParts(outcome, shell.calendarImport.bannerEntries.count) {
+                switch part {
+                case .toReview(let count): results.append(String(localized: "Calendar: \(count) to review"))
+                case .nothingNew: results.append(String(localized: "Calendar: no new flights"))
+                case .unavailable: results.append(String(localized: "Calendar unavailable"))
+                case .pending: results.append(String(localized: "Calendar scan pending"))
+                case .googleUnavailable: results.append(String(localized: "Google Calendar unavailable"))
+                case .googleNeedsReconnect:
+                    results.append(String(localized: "Reconnect Google Calendar"))
+                    // Tapping the line opens "From your calendar", which has the button.
+                    refreshNeedsSource = true
+                }
             }
         }
         refreshSummary = results.joined(separator: " · ")

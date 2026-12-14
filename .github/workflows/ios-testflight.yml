@@ -1,6 +1,11 @@
 name: iOS TestFlight
 on:
   workflow_dispatch:
+    inputs:
+      google_calendar_test:
+        description: 'Owner test build with Google Calendar on. Never submit it to the App Store.'
+        type: boolean
+        default: false
   push:
     tags: ['ios-v*']
 permissions:
@@ -66,6 +71,7 @@ jobs:
       GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
       GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
       SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL }}
+      GOOGLE_CALENDAR_TEST: ${{ inputs.google_calendar_test }}
     steps:
       - uses: actions/checkout@v7
       - name: Write Config/Secrets.xcconfig
@@ -79,6 +85,9 @@ jobs:
           done > Config/Secrets.xcconfig
           if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
             echo "REVERSED_GOOGLE_CLIENT_ID = com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}" >> Config/Secrets.xcconfig
+          fi
+          if [ "$GOOGLE_CALENDAR_TEST" = "true" ]; then
+            echo "GOOGLE_CALENDAR_IMPORT_ENABLED = TEST" >> Config/Secrets.xcconfig
           fi
       - name: Build and upload to TestFlight
         working-directory: ios
