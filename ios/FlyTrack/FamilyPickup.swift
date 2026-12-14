@@ -118,7 +118,7 @@ struct FamilyPickupScreen: View {
                     pickupSection(shared.flight)
                 }
                 .scrollContentBackground(.hidden)
-                .refreshable { await load() }
+                .pullToRefresh { await load() }
             } else if let unavailable {
                 ContentUnavailableView {
                     Label("Family flight unavailable", systemImage: "airplane")

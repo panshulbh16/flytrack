@@ -419,7 +419,7 @@ struct ConnectionsScreen: View {
                 }
                 .padding(20)
             }
-            .refreshable { await store?.load() }
+            .pullToRefresh { await store?.load() }
         }
         .navigationTitle(String(localized: "Connections"))
         .task {

@@ -105,7 +105,7 @@ struct FriendsScreen: View {
             if !store.state.friends.isEmpty || store.state.load != .loaded { friendsSection(store) }
         }
         .scrollContentBackground(.hidden)
-        .refreshable {
+        .pullToRefresh {
             await store.load()
             await flights.load()
         }

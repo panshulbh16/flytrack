@@ -149,7 +149,7 @@ struct FlightsScreen: View {
                     }
                 }
             }
-            .refreshable { await refreshFlights(store) }
+            .pullToRefresh { await refreshFlights(store) }
         } else {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -205,7 +205,7 @@ struct FlightsScreen: View {
                 // The visible height between the bars, so the footer can sit at the bottom of a short list.
                 // The scroll view's own frame already leaves out the bars (its content insets would count them twice).
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
-                .refreshable { await refreshFlights(store) }
+                .pullToRefresh { await refreshFlights(store) }
             }
         }
     }
@@ -946,7 +946,7 @@ struct DetailScreen: View {
                     .motionAnimation(FlyMotion.standard, value: detail.card.arrivalMoment.isActive)
                 }
                 // "Pull down to try again" (docs/UI_FRIENDLY_PASS.md 6.2).
-                .refreshable { await store.refresh() }
+                .pullToRefresh { await store.refresh() }
                 .confirmationDialog(
                     String(localized: "Stop tracking this flight?"), isPresented: $confirmStop, titleVisibility: .visible
                 ) {

@@ -216,7 +216,7 @@ struct RouteMapScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 AirTimePinnedChips(shell: shell, gutter: gutter)
             }
-            .refreshable {
+            .pullToRefresh {
                 await store.refresh()
                 await loadLogbook()
             }

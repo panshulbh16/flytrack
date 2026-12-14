@@ -183,6 +183,14 @@ extension View {
     func hitTarget() -> some View { modifier(HitTarget()) }
 }
 
+extension View {
+    /// `.refreshable` that runs to the end. iOS cancels the action's task when the action redraws the screen (a
+    /// "refreshing" flag is enough), which cancelled the request and read as "Couldn't update flights".
+    func pullToRefresh(_ action: @escaping @MainActor () async -> Void) -> some View {
+        refreshable { await Task { await action() }.value }
+    }
+}
+
 struct PaperScreen<Content: View>: View {
     @ViewBuilder var content: () -> Content
 

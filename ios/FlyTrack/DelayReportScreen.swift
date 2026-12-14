@@ -50,7 +50,7 @@ struct DelayReportScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 AirTimePinnedChips(shell: shell, gutter: gutter)
             }
-            .refreshable { await store.refresh() }
+            .pullToRefresh { await store.refresh() }
         }
         .navigationTitle(String(localized: "Delay report"))
         .navigationBarTitleDisplayMode(.inline)

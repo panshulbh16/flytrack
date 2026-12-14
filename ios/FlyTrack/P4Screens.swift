@@ -945,7 +945,7 @@ struct MyGiftsScreen: View {
                 if let store { content(store) }
             }
             .scrollContentBackground(.hidden)
-            .refreshable { await store?.model.load() }
+            .pullToRefresh { await store?.model.load() }
         }
         .navigationTitle(String(localized: "My gifts"))
         .task {
