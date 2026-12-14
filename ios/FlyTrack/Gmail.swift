@@ -1,10 +1,9 @@
 import FlyTrackCore
 import Foundation
-import GoogleSignIn
 import SwiftData
 import UIKit
 
-private let gmailScope = "https://www.googleapis.com/auth/gmail.readonly"
+let gmailScope = "https://www.googleapis.com/auth/gmail.readonly"
 
 /// Gmail's REST API on URLSession. It sends only `Authorization: Bearer <Google token>` and never touches
 /// Supabase, so Gmail import works without backend keys. Nothing from a reply is logged.
@@ -62,33 +61,6 @@ final class GmailAPIClient: GmailAPI {
     }
 }
 
-/// A GoogleSignIn callback reduced to Sendable values inside the callback.
-private enum SignedIn: Sendable {
-    case user(token: String, email: String?, hasGmail: Bool)
-    case refused(GmailTokenResult)
-
-    init(_ user: GIDGoogleUser?, _ error: Error?) {
-        if let user {
-            self = .user(
-                token: user.accessToken.tokenString,
-                email: user.profile?.email,
-                hasGmail: user.grantedScopes?.contains(gmailScope) ?? false
-            )
-            return
-        }
-        guard let error = error as NSError? else { self = .refused(.failed); return }
-        let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError
-        if error.domain == NSURLErrorDomain || underlying?.domain == NSURLErrorDomain {
-            self = .refused(.offline)
-        } else if error.domain == GIDSignInError.errorDomain || error.domain == "org.openid.appauth.oauth_token" {
-            // No saved sign-in, a cancelled sheet, or a revoked or expired grant: the user has to act.
-            self = .refused(.needsUser)
-        } else {
-            self = .refused(.failed)
-        }
-    }
-}
-
 /// Read-only Gmail access through the GoogleSignIn user. The app stores no token: GoogleSignIn keeps it in
 /// the keychain. GoogleSignIn holds one current user, so linking a different Google account to FlightNudge
 /// replaces the Gmail user. The scope and email checks then return `.needsUser` ("Reconnect Gmail").
@@ -105,14 +77,7 @@ final class GmailAuth: GmailTokenProviding {
     /// Google's sign-in with the Gmail scope. On success stores the address and clears "needs reconnect".
     /// Cancelling, or unticking Gmail on the consent screen, returns `.needsUser`.
     func connect(presenting presenter: UIViewController? = nil) async -> GmailTokenResult {
-        guard GoogleConfig.configure() else { return .notConfigured }
-        guard let presenter = presenter ?? topController() else { return .failed }
-        let signedIn: SignedIn = await withCheckedContinuation { continuation in
-            GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: nil, additionalScopes: [gmailScope]) { result, error in
-                continuation.resume(returning: SignedIn(result?.user, error))
-            }
-        }
-        let (result, email) = await check(signedIn)
+        let (result, email) = await check(await GoogleSession.shared.signIn(adding: gmailScope, presenting: presenter).answer)
         guard case .granted = result, let email else { return result }
         if let previous = await settings.gmailAccountEmail(), previous.caseInsensitiveCompare(email) != .orderedSame {
             await settings.setGmailLastCheck(nil) // a different mailbox starts with the 180-day scan
@@ -123,9 +88,8 @@ final class GmailAuth: GmailTokenProviding {
     }
 
     func silentToken() async -> GmailTokenResult {
-        guard GoogleConfig.configure() else { return .notConfigured }
         guard let stored = await settings.gmailAccountEmail() else { return .needsUser }
-        let (result, email) = await check(await restore())
+        let (result, email) = await check(await GoogleSession.shared.restore())
         return GmailAccount.silentResult(result, restoredEmail: email, storedEmail: stored)
     }
 
@@ -133,34 +97,19 @@ final class GmailAuth: GmailTokenProviding {
     /// unexpired token gets a second 401, and the scanner then treats that as access lost, as the spec intends.
     func refresh() async -> GmailTokenResult { await silentToken() }
 
-    /// Revokes the grant only while GoogleSignIn still holds `storedEmail`, the Gmail account the caller captured
-    /// before it wiped local state (AppShell.clearGmail() or GmailImportModel.disconnect()). After a GoogleLinker
-    /// switch, or offline, it does nothing (the user can remove the grant at myaccount.google.com).
-    func disconnect(storedEmail stored: String) async {
-        guard GoogleConfig.configure() else { return }
-        guard case .user(_, let email?, _) = await restore(), email.caseInsensitiveCompare(stored) == .orderedSame else { return }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            GIDSignIn.sharedInstance.disconnect { _ in continuation.resume() }
-        }
-    }
-
-    private func restore() async -> SignedIn {
-        await withCheckedContinuation { continuation in
-            if let user = GIDSignIn.sharedInstance.currentUser {
-                user.refreshTokensIfNeeded { user, error in continuation.resume(returning: SignedIn(user, error)) }
-            } else {
-                GIDSignIn.sharedInstance.restorePreviousSignIn { user, error in continuation.resume(returning: SignedIn(user, error)) }
-            }
-        }
-    }
+    /// Ends Google's access for `storedEmail`, the Gmail account the caller captured before it wiped local state
+    /// (AppShell.clearGmail() or GmailImportModel.disconnect()), unless Google Calendar still uses it.
+    func disconnect(storedEmail stored: String) async { await GoogleSession.shared.revokeIfUnused(email: stored) }
 
     /// `.granted` plus the account's address (from the ID token, else users.getProfile), or why not.
-    private func check(_ signedIn: SignedIn) async -> (result: GmailTokenResult, email: String?) {
-        switch signedIn {
+    private func check(_ answer: GoogleAnswer) async -> (result: GmailTokenResult, email: String?) {
+        switch answer {
         case .refused(let result):
             return (result, nil)
-        case .user(let token, let email, let hasGmail):
-            guard hasGmail else { return (.needsUser, nil) }
+        case .cancelled:
+            return (.needsUser, nil)
+        case .user(let token, _, let email, let scopes):
+            guard scopes.contains(gmailScope) else { return (.needsUser, nil) }
             if let email { return (.granted(token), email) }
             do {
                 return (.granted(token), try await api.profile(token: token).emailAddress)

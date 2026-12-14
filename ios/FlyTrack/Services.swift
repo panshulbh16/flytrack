@@ -418,27 +418,18 @@ enum GoogleConfig {
 }
 
 enum GoogleLinker {
+    /// The access token goes to our server with the ID token, so it is left out when it can read more than the user's
+    /// name and address (Gmail or Google Calendar is connected): those tokens never leave the phone.
     @MainActor
     static func token(nonce: String? = nil) async -> Result<(idToken: String, accessToken: String?), GoogleFailure> {
-        guard GoogleConfig.configure() else { return .failure(.notConfigured) }
-        #if canImport(GoogleSignIn)
-        guard let presenter = topController() else { return .failure(.failed) }
-        return await withCheckedContinuation { continuation in
-            GIDSignIn.sharedInstance.signIn(withPresenting: presenter, hint: nil, additionalScopes: nil, nonce: nonce, claims: nil) { result, error in
-                if let error, (error as NSError).code == GIDSignInError.Code.canceled.rawValue {
-                    continuation.resume(returning: .failure(.cancelled))
-                    return
-                }
-                guard let user = result?.user, let idToken = user.idToken?.tokenString else {
-                    continuation.resume(returning: .failure(.missingCredential))
-                    return
-                }
-                continuation.resume(returning: .success((idToken, user.accessToken.tokenString)))
-            }
+        guard AppConfig.isGoogleConfigured else { return .failure(.notConfigured) }
+        guard topController() != nil else { return .failure(.failed) }
+        let (answer, extraScopes) = await GoogleSession.shared.signIn(nonce: nonce)
+        switch answer {
+        case .user(let token, let idToken?, _, _): return .success((idToken, extraScopes ? nil : token))
+        case .cancelled: return .failure(.cancelled)
+        case .user, .refused: return .failure(.missingCredential)
         }
-        #else
-        return .failure(.notConfigured)
-        #endif
     }
 
     enum GoogleFailure: Error { case cancelled, missingCredential, notConfigured, failed }

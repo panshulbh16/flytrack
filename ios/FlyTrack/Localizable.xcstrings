@@ -336,7 +336,7 @@
     "Calendar unavailable" : {
 
     },
-    "Calendar: %lld new to review" : {
+    "Calendar: %lld to review" : {
 
     },
     "Calendar: no new flights" : {
@@ -348,13 +348,28 @@
     "Clear destination" : {
 
     },
+    "Connect Google Calendar" : {
+
+    },
     "Couldn't update flights" : {
 
     },
     "Couldn't update flights. Connect Gmail or your calendar to find new bookings." : {
 
     },
+    "Disconnect Google Calendar" : {
+
+    },
+    "Disconnect Google Calendar?" : {
+
+    },
+    "FlightNudge can no longer read this Google Calendar." : {
+
+    },
     "Flights updated. Connect Gmail or your calendar to find new bookings." : {
+
+    },
+    "Flights you already added stay. Google access also ends on your other devices." : {
 
     },
     "Gmail has more to scan" : {
@@ -372,6 +387,18 @@
     "Gmail: no new flights" : {
 
     },
+    "Google Calendar" : {
+
+    },
+    "Google Calendar could not be connected. Try again." : {
+
+    },
+    "Google Calendar could not be read. Try again later." : {
+
+    },
+    "Google Calendar unavailable" : {
+
+    },
     "No airport matches. Try the city name or the three-letter code." : {
 
     },
@@ -379,6 +406,12 @@
 
     },
     "Other date" : {
+
+    },
+    "Read-only. Your events are read on this phone and never sent to FlightNudge." : {
+
+    },
+    "Reconnect Google Calendar" : {
 
     },
     "Save your account" : {
@@ -391,6 +424,9 @@
           }
         }
       }
+    },
+    "Using Outlook or another calendar? Add its account in iPhone Settings → Apps → Calendar → Calendar Accounts, then scan again." : {
+
     },
     "You're a guest. Save your account so your flights stay with you if you reinstall or change phones." : {
       "extractionState" : "manual",

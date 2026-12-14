@@ -414,6 +414,12 @@ due = autoPickup
 3. Append the new finds to `pending` and add them to `seen`. Set `lastScanAt`.
 4. Also add to `seen` every find the full results screen shows (any kind, any state) when it shows them. A full scan also removes from `pending` every entry whose key it lists.
 
+**iOS since 2026-12-14** (Android keeps the rules above):
+
+* A scan also runs on a cold start, once the session is known; the 12-hour rule still applies.
+* Re-fetch (a manual scan) ignores `seen`: a flight listed before but never added is offered again. Both kinds of scan skip what is in `dismissed` or already in `pending`.
+* With Google Calendar connected, both scans read the iPhone's calendars and the Google account through `CombinedCalendar`. See `docs/superpowers/specs/2026-12-14-google-calendar-import-design.md`. The store then also holds `googleEmail` and `googleNeedsReconnect`.
+
 ### 6.4 Banner on the Flights screen
 
 * Visible entries = `pending` filtered to `date ≥ today` and not tracked now (the v1 tracked rule). Hidden when there are none.

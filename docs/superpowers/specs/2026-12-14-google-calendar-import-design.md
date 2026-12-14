@@ -1,6 +1,6 @@
 # Connect Google Calendar (iPhone): design
 
-Date: 2026-12-14. Status: waiting for the owner's review. Nothing is built yet.
+Date: 2026-12-14. Status: approved by the owner on 2026-12-14.
 
 ## 1. What the owner asked for
 
@@ -70,8 +70,8 @@ The Google part is added after the first part, for example "Calendar: 2 to revie
 
 Google's library holds one current account, used for signing in to FlightNudge, Gmail import and now the calendar. All three will go through one small helper:
 
-- **One at a time.** Overlapping silent token requests share one call, and none starts while a Google sign-in window is open. Otherwise the library can lose an answer and Re-fetch would spin forever.
-- **Permissions are kept.** Every sign-in asks for the permissions of whichever of Calendar and Gmail is connected, plus the new one, with that address suggested. Without this, "Continue with Google" would drop the calendar permission.
+- **One at a time.** Calls to Google's library wait for the one before them, and none starts while a Google sign-in window is open. Otherwise the library can lose an answer and Re-fetch would spin forever.
+- **Permissions are kept.** Every sign-in asks for the permissions of whichever of Calendar and Gmail is connected, plus the new one. Without this, "Continue with Google" would drop the calendar permission. No address is suggested, so the user can still pick another account. A token that can read the calendar or Gmail is never passed to our server, as a plain sign-in token is.
 - **A different Google account** takes over: the earlier feature shows "Reconnect", as Gmail does today.
 - **Disconnect** removes waiting banner flights that came from Google. It ends Google's access only if the other feature is not connected. Google ends it for the user's other devices too, and the confirmation says so.
 - **Signing out of FlightNudge** ends Google's access once, if either feature was connected. Today that happens only for Gmail.

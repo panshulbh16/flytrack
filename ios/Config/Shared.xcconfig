@@ -14,6 +14,11 @@ SHARE_BASE_URL = https:/$()/flightnudge.com/f/
 // Gmail import: on in Debug, off in Release until Google's restricted-scope verification passes.
 GMAIL_IMPORT_ENABLED = NO
 GMAIL_IMPORT_ENABLED[config=Debug] = YES
+// Google Calendar: on in Debug, off in Release until Google approves the calendar permission. TEST turns it on in one
+// owner test build and marks its version line: never submit that build to the App Store
+// (docs/google-calendar-release-checklist.md).
+GOOGLE_CALENDAR_IMPORT_ENABLED = NO
+GOOGLE_CALENDAR_IMPORT_ENABLED[config=Debug] = YES
 // Version and build for the app and every extension (docs/ACCOUNTS_RELEASE_SPEC.md B.3). ios/scripts/testflight.sh
 // overrides both on the xcodebuild command line: MARKETING_VERSION from its env or this file, CURRENT_PROJECT_VERSION
 // from BUILD_NUMBER (default: the UTC time as yymmdd.HHMM, always increasing).
