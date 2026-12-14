@@ -102,6 +102,8 @@ struct AirTimeScreen: View {
     /// True as the root of the Air Time tab: it carries the profile button.
     var isTabRoot = true
     @State private var screenSize: CGSize = .zero
+    /// Of the pinned year chips; they grow with the text size.
+    @State private var chipsHeight: CGFloat = 52
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
     /// The full-screen globe (section 6), a cover over the tab.
@@ -131,12 +133,19 @@ struct AirTimeScreen: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                AirTimePinnedChips(shell: shell, gutter: gutter)
-            }
             .refreshable { await store.refresh() }
+            // The chips sit above the scroll view, not as an inset over it: while the dark globe scrolled under the bar,
+            // iOS turned the clock and title white on paper. An overlay, so that this stays the first scroll view, the
+            // one a second tap on the tab takes back to the top.
+            .padding(.top, chipsHeight)
+            .overlay(alignment: .top) {
+                AirTimePinnedChips(shell: shell, gutter: gutter)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { chipsHeight = $0 }
+            }
         }
         .navigationTitle(String(localized: "Air Time"))
+        // Inline: the pinned chips' background covers a large title and leaves an empty gap above them.
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // Share (hidden while there is nothing to share), then the profile button.
             if let airTime = state.airTime, !airTime.isEmpty {

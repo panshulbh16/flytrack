@@ -187,6 +187,8 @@ struct FriendsScreen: View {
             .tint(FlyColor.primary)
             .foregroundStyle(FlyColor.paper)
             .disabled(store.state.isCreatingInvite)
+            // Or the divider starts at the button's text.
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Button("Enter invite code") { shell.path.append(Route.acceptInvite(nil)) }
                 .hitTarget()
             // Gets the open code (or a new one) and copies it; only a "Code copied" pop-up shows, never the code.
