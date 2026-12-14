@@ -145,6 +145,23 @@ class AirTimeViewModelTest {
     }
 
     @Test
+    fun `the last answer stays for the map while a chip loads, but not for another account`() = runTest {
+        val vm = slowVm()
+        assertNull(vm.uiState.value.lastAirTime)
+        advanceUntilIdle()
+        val overview = vm.uiState.value.airTime
+        vm.select(2025)
+        assertEquals(AirTimeContent.Loading, vm.uiState.value.content)
+        assertEquals(overview, vm.uiState.value.lastAirTime)
+        advanceUntilIdle()
+        assertEquals(vm.uiState.value.airTime, vm.uiState.value.lastAirTime)
+
+        auth.setSession(SessionState.SignedIn("someone-else", isAnonymous = false, email = "other@example.com"))
+        assertEquals(AirTimeContent.Loading, vm.uiState.value.content)
+        assertNull("nothing of the previous account is drawn", vm.uiState.value.lastAirTime)
+    }
+
+    @Test
     fun `selecting the chip that is already selected asks nothing`() = runTest {
         val vm = vm()
         vm.select(null)

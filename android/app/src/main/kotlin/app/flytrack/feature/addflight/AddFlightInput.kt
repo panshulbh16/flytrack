@@ -6,6 +6,8 @@ import app.flytrack.core.model.normalizePnr
 import app.flytrack.core.time.PastSearchWindow
 import app.flytrack.core.time.RouteSearchWindow
 import app.flytrack.core.time.SearchWindow
+import app.flytrack.feature.airports.AirportList
+import app.flytrack.feature.airports.search
 import kotlinx.datetime.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -46,6 +48,32 @@ fun checkFlightInput(input: String): FlightInputCheck {
 
 /** The flight field keeps this much: room for any valid spelling (" 6E - 2341A ") and enough of a pasted airline name to show why it is wrong. */
 const val MAX_FLIGHT_INPUT_LENGTH = 24
+
+/** The From and To boxes keep this much typed text. */
+const val MAX_AIRPORT_QUERY_LENGTH = 40
+
+/**
+ * The form with text that was typed but not picked turned into its best match in [airports], the same one Done picks.
+ * Text that matches nothing stays and gets the box's error, so it is never searched as "any airport".
+ */
+fun RouteForm.withTypedAirports(airports: AirportList): RouteForm {
+    fun match(query: String) = if (query.isBlank()) null else airports.search(query, limit = 1).firstOrNull()
+    val newFrom = from ?: match(fromQuery)
+    val newTo = to ?: match(toQuery)
+    val resolved = copy(
+        from = newFrom,
+        to = newTo,
+        fromQuery = if (newFrom == null) fromQuery else "",
+        toQuery = if (newTo == null) toQuery else "",
+    )
+    return resolved.copy(
+        error = when {
+            !resolved.hasUnpickedText -> null
+            newFrom == null && fromQuery.isNotBlank() -> RouteInputError.FROM_NOT_FOUND
+            else -> RouteInputError.TO_NOT_FOUND
+        },
+    )
+}
 
 /** The database accepts `^[A-Z0-9]{5,8}$`; anything else a user or OCR adds (spaces, dashes, lower case) is noise. */
 const val MIN_PNR_LENGTH = 5

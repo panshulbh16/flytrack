@@ -15,6 +15,7 @@ import app.flytrack.testing.FakeGmailSuggestionStore
 import app.flytrack.testing.FakeProfileRepository
 import app.flytrack.testing.MainDispatcherRule
 import app.flytrack.testing.TestData
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -88,6 +89,17 @@ class AddFlightP3Test {
     }
 
     @Test
+    fun `clearing the departure box asks for an airport again`() {
+        val vm = viewModel()
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromChange(catalog["DEL"]!!)
+        vm.onRouteFromChange(null)
+        assertNull(vm.state.route!!.from)
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_REQUIRED, vm.state.route!!.error)
+    }
+
+    @Test
     fun `a one-character airline code is not searched`() {
         val vm = viewModel()
         vm.onModeChange(AddFlightMode.ROUTE)
@@ -117,6 +129,55 @@ class AddFlightP3Test {
         assertEquals("DEL → BOM", results.query.flight)
         assertEquals("DEL", results.query.route?.dep)
         assertTrue(flights.searches.isEmpty())
+    }
+
+    @Test
+    fun `leaving a search started from typed text drops its late answer`() {
+        val vm = viewModel()
+        val gate = CompletableDeferred<Unit>()
+        flights.routeSearchGate = gate
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromQueryChange("DEL")
+        vm.onSearch()
+        assertEquals(1, flights.routeSearches.size)
+        vm.onModeChange(AddFlightMode.FLIGHT_NUMBER)
+        gate.complete(Unit)
+        assertEquals(SearchUiState.Idle, vm.state.search)
+    }
+
+    @Test
+    fun `typed text is picked or rejected before searching`() {
+        val vm = viewModel()
+        vm.onModeChange(AddFlightMode.ROUTE)
+        vm.onRouteFromChange(catalog["DEL"]!!)
+        vm.onRouteToQueryChange("bom")
+        vm.onSearch()
+        assertEquals("a typed code is searched, not dropped", listOf("BOM"), flights.routeSearches.map { it.arr })
+        assertEquals("BOM", vm.state.route!!.to?.iata)
+        assertEquals("", vm.state.route!!.toQuery)
+
+        vm.onRouteToChange(null)
+        vm.onRouteToQueryChange("qqqq")
+        vm.onSearch()
+        assertEquals(RouteInputError.TO_NOT_FOUND, vm.state.route!!.error)
+        assertEquals("qqqq", vm.state.route!!.toQuery)
+        assertEquals("nothing matched, so nothing is searched", 1, flights.routeSearches.size)
+
+        vm.onRouteToQueryChange("DEL")
+        assertNull("typing clears the error", vm.state.route!!.error)
+        vm.onSearch()
+        assertEquals(RouteInputError.SAME_AIRPORT, vm.state.route!!.error)
+
+        vm.onRouteToChange(null)
+        vm.onRouteFromChange(null)
+        vm.onRouteFromQueryChange("zzzz")
+        vm.onRouteToQueryChange("Mumbai")
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_NOT_FOUND, vm.state.route!!.error)
+        vm.onRouteFromQueryChange(" ")
+        vm.onSearch()
+        assertEquals(RouteInputError.FROM_REQUIRED, vm.state.route!!.error)
+        assertEquals(1, flights.routeSearches.size)
     }
 
     @Test

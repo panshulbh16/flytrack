@@ -317,9 +317,15 @@ final class InviteCodeFixtureTests: XCTestCase {
     }
 
     func testInputAndLinks() throws {
-        XCTAssertEqual(inviteInput("Follow my flights on FlightNudge: ABCD-EFGH"), "ABCD-EFGH")
-        XCTAssertEqual(inviteInput("abcd-ef"), "ABCD-EF")
-        XCTAssertEqual(inviteInput("abcdefghjkmnpq"), "ABCDEFGHJKMN")
+        XCTAssertEqual(inviteInput("Follow my flights on FlightNudge: ABCD-EFGH"), "ABCDEFGH")
+        XCTAssertEqual(inviteInput("abcd-ef"), "ABCDEF")
+        XCTAssertEqual(["0", "b", "1", "-", "c", " "].reduce("A") { inviteInput($0 + $1, replacing: $0) ?? "nil" }, "ABC", "typed characters a code never uses are dropped")
+        XCTAssertEqual(inviteInput("ABCDEFGHX", replacing: "ABCDEFGH"), "ABCDEFGH")
+        XCTAssertEqual(inviteInput("ABCDK7MN-P2QR", replacing: "ABCD"), "K7MNP2QR", "a code pasted after a half-typed one")
+        XCTAssertEqual(inviteInput("ABCDEFGH", replacing: "ABCD"), "ABCDEFGH")
+        XCTAssertEqual(inviteInput("Ab0", replacing: "A"), "AB", "fast typing arrives two characters at once")
+        XCTAssertNil(inviteInput("abcdefghjkmnpq"))
+        XCTAssertNil(inviteInput("Meet me"))
         XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend?code=abcd-efgh"))), "ABCDEFGH")
         XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend/ABCDEFGH"))), "ABCDEFGH")
         XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://import"))))
@@ -512,8 +518,9 @@ final class AcceptInviteModelTests: XCTestCase {
         XCTAssertEqual(model.state.error, .invalidCode)
         XCTAssertTrue(repo.accepted.isEmpty, "text that cannot be a code is never sent")
 
-        model.setInput("My FlightNudge code is k7mn-p2qr")
-        XCTAssertEqual(model.state.input, "K7MN-P2QR")
+        XCTAssertTrue(model.setInput("My FlightNudge code is k7mn-p2qr"), "a complete code connects at once")
+        XCTAssertEqual(model.state.input, "K7MNP2QR")
+        XCTAssertFalse(model.setInput("K7MNP2QRX"), "the same code again does not connect twice")
         XCTAssertNil(model.state.error)
         repo.acceptResult = .ownCode
         await model.submit()
@@ -525,6 +532,44 @@ final class AcceptInviteModelTests: XCTestCase {
         await model.submit()
         XCTAssertEqual(model.state.accepted, friend)
         XCTAssertFalse(model.state.canSubmit)
+    }
+
+    func testTextPastedAfterAHalfTypedCodeNeverCompletesIt() {
+        XCTAssertNil(inviteInput("K7MNMeet me at the gate", replacing: "K7MN"))
+        XCTAssertNil(inviteInput("ABCD2Bee was here", replacing: "ABCD2"))
+        XCTAssertNil(inviteInput("K7MN-best deal", replacing: "K7MN"))
+        XCTAssertNil(inviteInput("K7MNP2QR hello there", replacing: "K7MNP2QR"))
+        XCTAssertEqual(inviteInput("ABCD-efgh", replacing: "ABCD"), "ABCDEFGH")
+    }
+
+    func testPastedTextWithoutACodeKeepsTheBoxes() {
+        let model = AcceptInviteModel(repository: FakeFriends())
+        model.setInput("K7M")
+        for text in ["Meet me at the gate", "K7MNP"] {
+            XCTAssertFalse(model.paste(text))
+            XCTAssertEqual(model.state.input, "K7M")
+            XCTAssertEqual(model.state.error, .invalidCode)
+        }
+        XCTAssertFalse(model.setInput("K7M"), "the field reporting its corrected text back is not an edit")
+        XCTAssertEqual(model.state.error, .invalidCode)
+        XCTAssertTrue(model.paste("flightnudge://friend?code=ABCDEFGH"))
+        XCTAssertEqual(model.state.input, "ABCDEFGH")
+        XCTAssertNil(model.state.error)
+    }
+
+    func testInputIsIgnoredWhileConnecting() async {
+        let repo = FakeFriends()
+        let model = AcceptInviteModel(repository: repo)
+        XCTAssertTrue(model.setInput("ABCDEFGH"))
+        model.onChange = { [unowned model] state in
+            guard state.isSubmitting else { return }
+            XCTAssertFalse(model.setInput("ABCDEFG"))
+            XCTAssertFalse(model.paste("K7MN-P2QR"))
+        }
+        await model.submit()
+        XCTAssertEqual(model.state.input, "ABCDEFGH")
+        XCTAssertEqual(model.state.error, .invalidCode)
+        XCTAssertEqual(repo.accepted, ["ABCDEFGH"])
     }
 
     func testPrefillOnlyIntoAnEmptyField() {

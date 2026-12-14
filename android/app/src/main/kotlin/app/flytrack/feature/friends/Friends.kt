@@ -34,18 +34,35 @@ fun normalizeInviteCode(input: String): String? {
 }
 
 /**
- * Finds a friend code in pasted text, such as the whole invite message ("... code ABCD-EFGH ..."). A bare
- * code wins; then the first "ABCD-EFGH" group (the form the invite message uses); then the first 8-character
- * word made only of the alphabet that also contains a digit, so ordinary words like "TRAVELER" are not
- * taken for a code. Matching is case-insensitive.
+ * Finds a friend code in pasted text, such as the whole invite message ("... code ABCD-EFGH ..."). Text that is
+ * only a code wins; then an invite link; then the first "ABCD-EFGH" group (the form the invite message uses); then
+ * the first 8-character word made only of the alphabet that also contains a digit, so ordinary words like
+ * "TRAVELER" are not taken for a code. Matching is case-insensitive.
  */
 fun extractInviteCode(text: String): String? {
-    normalizeInviteCode(text)?.let { return it }
-    val upper = text.uppercase()
-    DASHED_CODE.find(upper)?.let { return it.value.replace("-", "") }
+    val upper = text.trim().uppercase()
+    if (BARE_CODE.matches(upper)) return normalizeInviteCode(upper)
+    (LINK_CODE.find(upper)?.groupValues?.get(1) ?: DASHED_CODE.find(upper)?.value)?.let { return it.replace("-", "") }
     return PLAIN_CODE.findAll(upper).map { it.value }.firstOrNull { candidate -> candidate.any { it.isDigit() } }
 }
 
+/**
+ * What the code field holds after [value] replaces [current], one character per box. Typing keeps only the characters
+ * a code uses (no dashes, spaces, 0/O/1/I/L). A pasted code replaces everything, and pasted text without one gives
+ * null, so ordinary words never turn into a code. Fast typing can arrive as 2 or 3 characters at once; more is a paste.
+ */
+fun inviteInput(value: String, current: String = ""): String? {
+    val upper = value.uppercase()
+    val added = upper.removePrefix(current)
+    // Typed and pasted text together count only when all of it is a code, or a half-typed code plus "Meet" would be one.
+    (extractInviteCode(added) ?: upper.trim().takeIf(BARE_CODE::matches)?.let(::normalizeInviteCode))?.let { return it }
+    val kept = upper.filter { it in INVITE_ALPHABET }
+    if (added.length > 3 && (kept.length > INVITE_CODE_LENGTH || added.any { it !in INVITE_ALPHABET && it != '-' })) return null
+    return kept.take(INVITE_CODE_LENGTH)
+}
+
+private val BARE_CODE = Regex("[$INVITE_ALPHABET]{4}[\\s-]*[$INVITE_ALPHABET]{4}")
+private val LINK_CODE = Regex("FLIGHTNUDGE://FRIEND(?:/?\\?(?:[^\\s#]*&)?CODE=|/)([$INVITE_ALPHABET]{4}-?[$INVITE_ALPHABET]{4})(?![A-Z0-9-])")
 private val DASHED_CODE = Regex("(?<![A-Z0-9-])[$INVITE_ALPHABET]{4}-[$INVITE_ALPHABET]{4}(?![A-Z0-9-])")
 private val PLAIN_CODE = Regex("(?<![A-Z0-9-])[$INVITE_ALPHABET]{8}(?![A-Z0-9-])")
 

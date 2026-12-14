@@ -1043,8 +1043,8 @@ Notes that bind:
   iOS bundle, add it under `ios/FlyTrack/Resources` (copy of Android's asset; it is data, not a dependency).
 - **D4.** Exactly `AIR_TIME_SPEC` 6: `fullScreenCover`, MapKit `Map` with imagery, geodesic `MapPolyline`s,
   the sheet with three detents, **no auto-spin**, Reduce Motion sets the camera directly (no opening move, no
-  re-centre animation), the Apple Maps legal label stays visible. The toolbar button "Open globe" is added to
-  the Air Time tab only when D4 is complete.
+  re-centre animation), the Apple Maps legal label stays visible. The globe is now the first thing on the Air
+  Time tab, inline, with an "Open globe" expand button for the full-screen view (`AIR_TIME_SPEC` 2.2).
 - Android has nothing to build for D2 to D4.
 
 Tests: D1 pure function on both platforms; D2 / D3 pure projection + content-model tests in `FlyTrackCore`

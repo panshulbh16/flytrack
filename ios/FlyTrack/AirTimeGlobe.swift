@@ -3,12 +3,14 @@ import MapKit
 import SwiftUI
 import UIKit
 
-// The globe (docs/AIR_TIME_SPEC.md section 6, iOS only): a full-screen view of every route of the selected chip,
-// behind a draggable sheet with the numbers. Opened from the Air Time tab's leading toolbar button with a
-// `fullScreenCover`. The globe never spins by itself; with Reduce Motion the camera is set directly.
+// The globe (docs/AIR_TIME_SPEC.md section 6, iOS only): every route of the selected chip. It is the first thing on
+// the Air Time tab (`AirTimeGlobeCard`); its expand button opens the full-screen globe (`AirTimeGlobeScreen`, a
+// `fullScreenCover` behind a draggable sheet with the numbers). The globe never spins by itself; with Reduce Motion
+// the camera is set directly.
 
 private let globeDistance: CLLocationDistance = 20_000_000
-private let globeOpeningDistance: CLLocationDistance = 30_000_000
+/// Inline on the tab the card is wider than tall, so the camera sits further out to fit the whole globe.
+private let globeInlineDistance: CLLocationDistance = 26_000_000
 /// The smallest sheet detent: the chips and one line.
 private let globeSmallDetent: CGFloat = 132
 
@@ -76,98 +78,70 @@ private struct GlobeControl: View {
     }
 }
 
-struct AirTimeGlobeScreen: View {
+/// The globe itself: every route of the selected chip as arcs, every airport as a dot. Used full screen by
+/// `AirTimeGlobeScreen` and inline at the top of the Air Time tab by `AirTimeGlobeCard`.
+struct AirTimeGlobeMap: View {
     @ObservedObject var shell: AppShell
+    var flat: Bool
+    private let distance: CLLocationDistance
+    private let hint: String
+    private let loads: Bool
     @State private var position: MapCameraPosition
     @State private var layers = GlobeLayers()
-    @State private var flat = false
-    @State private var showsSheet = true
-    @State private var detent: PresentationDetent = .medium
     @State private var opened = false
-    @Environment(\.dismiss) private var dismiss
+    /// The centre the camera was last sent to for an answer; nil until there is one.
+    @State private var shownCentre: GeoPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(shell: AppShell) {
+    /// `inline`: the smaller card on the Air Time tab. It sits a little further out so the whole globe fits the
+    /// wide card, and it does not load Air Time itself (the tab does).
+    init(shell: AppShell, flat: Bool, inline: Bool) {
         _shell = ObservedObject(wrappedValue: shell)
+        self.flat = flat
+        distance = inline ? globeInlineDistance : globeDistance
+        hint = inline
+            ? String(localized: "Drag to look around. Your numbers are below the map.")
+            : String(localized: "The numbers are in the sheet below")
+        loads = !inline
         // Reduce Motion: no opening move, so the camera starts where it stays.
-        let distance = UIAccessibility.isReduceMotionEnabled ? globeDistance : globeOpeningDistance
-        _position = State(initialValue: globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: distance))
+        let start = UIAccessibility.isReduceMotionEnabled ? distance : distance * 1.5
+        _position = State(initialValue: globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: start))
     }
 
     var body: some View {
         let state = shell.airTimeStore.state
         let routes = state.airTime?.routes ?? []
-        let centre = globeCentre(state.airTime)
-        GeometryReader { geometry in
-            map(routesTotal: max(state.airTime?.routesTotal ?? 0, routes.count))
-                // The map fills the screen; its bottom safe area is the smallest detent, so the camera's centre and
-                // the Apple Maps legal label stay above the sheet.
-                .safeAreaPadding(.bottom, geometry.safeAreaInsets.bottom + globeSmallDetent)
-                .ignoresSafeArea()
-        }
-        .overlay(alignment: .top) {
-            HStack {
-                GlobeControl(title: String(localized: "Close"), systemImage: "xmark") { close() }
-                Spacer(minLength: 16)
-                GlobeControl(
-                    title: flat ? String(localized: "Globe") : String(localized: "Flat map"),
-                    systemImage: flat ? "globe" : "map"
-                ) {
-                    flat.toggle()
+        let next = globeRecentre(state.airTime, shown: shownCentre)
+        map(routesTotal: max(state.airTime?.routesTotal ?? 0, routes.count))
+            .onChange(of: routes, initial: true) {
+                layers = GlobeLayers(routes: routes)
+            }
+            .onChange(of: next) { _, next in
+                // The answer of another chip arrived: re-centre once. Never a spin, and no move while it loads.
+                guard let next else { return }
+                shownCentre = next
+                if reduceMotion {
+                    position = globeCamera(next, distance: distance)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.6)) {
+                        position = globeCamera(next, distance: distance)
+                    }
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            // Close and the toggle come first in the VoiceOver order, then the map, then the sheet.
-            .accessibilitySortPriority(1)
-        }
-        .background(Color.black.ignoresSafeArea())
-        // VoiceOver's escape gesture closes the globe like the Close button.
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { close() }
-        .onChange(of: routes, initial: true) {
-            layers = GlobeLayers(routes: routes)
-        }
-        .onChange(of: centre) { _, next in
-            // The chip changed (or its answer arrived): re-centre once. Never a spin.
-            if reduceMotion {
-                position = globeCamera(next, distance: globeDistance)
-            } else {
-                withAnimation(.easeInOut(duration: 0.6)) {
-                    position = globeCamera(next, distance: globeDistance)
+            .task {
+                if loads { await shell.airTimeStore.load() }
+                guard !opened else { return }
+                opened = true
+                shownCentre = globeRecentre(shell.airTimeStore.state.airTime, shown: nil)
+                // The one opening move: from 1.5 times further out to the resting distance. Not with Reduce Motion.
+                if !reduceMotion {
+                    withAnimation(.easeInOut(duration: 1.2)) {
+                        position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: distance)
+                    }
+                } else {
+                    position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: distance)
                 }
             }
-        }
-        .task {
-            await shell.airTimeStore.load()
-            guard !opened else { return }
-            opened = true
-            // The one opening move: from 30,000 km out to 20,000 km. Not with Reduce Motion.
-            if !reduceMotion {
-                withAnimation(.easeInOut(duration: 1.2)) {
-                    position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: globeDistance)
-                }
-            } else {
-                position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: globeDistance)
-            }
-        }
-        // Closing the cover dismisses the sheet first: the sheet goes, then its `onDismiss` closes the cover.
-        .sheet(isPresented: $showsSheet, onDismiss: { dismiss() }) {
-            GlobeSheet(shell: shell, compact: detent == .height(globeSmallDetent)) { close() }
-                .presentationDetents([.height(globeSmallDetent), .medium, .large], selection: $detent)
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                .presentationDragIndicator(.visible)
-                .presentationBackground(FlyColor.paperRaised)
-                .interactiveDismissDisabled()
-        }
-    }
-
-    private func close() {
-        if showsSheet {
-            showsSheet = false
-        } else {
-            dismiss()
-        }
     }
 
     /// Imagery on a globe, or the flat muted map at the same centre. Pan, zoom and rotate; one VoiceOver element.
@@ -198,8 +172,105 @@ struct AirTimeGlobeScreen: View {
         .mapControlVisibility(.hidden)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Globe with your routes: \(routesTotal) routes between \(layers.dots.count) airports"))
-        .accessibilityHint(String(localized: "The numbers are in the sheet below"))
+        .accessibilityHint(hint)
     }
+}
+
+/// The globe as the first thing on the Air Time tab: a rounded card with the Flat map/Globe toggle and a button that
+/// opens the full-screen globe. Both controls sit at the top right, clear of the Apple Maps legal label (bottom left).
+struct AirTimeGlobeCard: View {
+    @ObservedObject var shell: AppShell
+    var height: CGFloat
+    var expand: () -> Void
+    @State private var flat = false
+
+    var body: some View {
+        AirTimeGlobeMap(shell: shell, flat: flat, inline: true)
+            .frame(height: height)
+            .background(Color.black)
+            .clipShape(.rect(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(FlyColor.outlineVariant, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 8) {
+                    GlobeControl(
+                        title: flat ? String(localized: "Globe") : String(localized: "Flat map"),
+                        systemImage: flat ? "globe" : "map"
+                    ) {
+                        flat.toggle()
+                    }
+                    GlobeControl(
+                        title: String(localized: "Open globe"),
+                        systemImage: "arrow.up.left.and.arrow.down.right",
+                        action: expand
+                    )
+                }
+                .padding(10)
+            }
+            .accessibilityElement(children: .contain)
+    }
+}
+
+struct AirTimeGlobeScreen: View {
+    @ObservedObject var shell: AppShell
+    @State private var flat = false
+    @State private var showsSheet = true
+    @State private var detent: PresentationDetent = .medium
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        GeometryReader { geometry in
+            AirTimeGlobeMap(shell: shell, flat: flat, inline: false)
+                // The map fills the screen; its bottom safe area is the smallest detent, so the camera's centre and
+                // the Apple Maps legal label stay above the sheet.
+                .safeAreaPadding(.bottom, geometry.safeAreaInsets.bottom + globeSmallDetent)
+                .ignoresSafeArea()
+        }
+        .overlay(alignment: .top) {
+            HStack {
+                GlobeControl(title: String(localized: "Close"), systemImage: "xmark") { close() }
+                Spacer(minLength: 16)
+                GlobeControl(
+                    title: flat ? String(localized: "Globe") : String(localized: "Flat map"),
+                    systemImage: flat ? "globe" : "map"
+                ) {
+                    flat.toggle()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            // Close and the toggle come first in the VoiceOver order, then the map, then the sheet.
+            .accessibilitySortPriority(1)
+        }
+        .background(Color.black.ignoresSafeArea())
+        // VoiceOver's escape gesture closes the globe like the Close button.
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { close() }
+        // Closing the cover dismisses the sheet first: the sheet goes, then its `onDismiss` closes the cover.
+        .sheet(isPresented: $showsSheet, onDismiss: { dismiss() }) {
+            GlobeSheet(shell: shell, compact: detent == .height(globeSmallDetent)) { close() }
+                .presentationDetents([.height(globeSmallDetent), .medium, .large], selection: $detent)
+                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDragIndicator(.visible)
+                .presentationBackground(FlyColor.paperRaised)
+                .interactiveDismissDisabled()
+        }
+    }
+
+    private func close() {
+        if showsSheet {
+            showsSheet = false
+        } else {
+            dismiss()
+        }
+    }
+}
+
+/// "53 flights · 196,901 km · 11d 15h": under the globe on the tab and in the globe's sheet.
+func airTimeSummaryLine(_ airTime: AirTime) -> String {
+    let flights = String(localized: "\(airTime.base.flights) flights")
+    let distance = String(localized: "\(airTime.base.distanceKm.formatted()) km")
+    let time = airTimeDisplay(airTime.base.airborneMinutes)
+    return String(localized: "\(flights) · \(distance) · \(time)")
 }
 
 /// The sheet over the globe: the year chips, one line of numbers, then the summary fields and the countries.
@@ -251,11 +322,12 @@ private struct GlobeSheet: View {
                     .foregroundStyle(FlyColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(verbatim: summaryLine(airTime))
+                Text(verbatim: airTimeSummaryLine(airTime))
                     .font(FlyFont.text(.headline))
                     .foregroundStyle(FlyColor.ink)
                     .monospacedDigit()
-                    .lineLimit(1)
+                    // The smallest detent has room for one line only.
+                    .lineLimit(compact ? 1 : nil)
                     .minimumScaleFactor(0.7)
                 if !compact {
                     AirTimeFieldGrid(fields: airTimeFields(airTime, crewMode: shell.p3.crewMode, includesTime: true))
@@ -284,14 +356,6 @@ private struct GlobeSheet: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(String(localized: "Loading…"))
         }
-    }
-
-    /// "53 flights · 196,901 km · 11d 15h".
-    private func summaryLine(_ airTime: AirTime) -> String {
-        let flights = String(localized: "\(airTime.base.flights) flights")
-        let distance = String(localized: "\(airTime.base.distanceKm.formatted()) km")
-        let time = airTimeDisplay(airTime.base.airborneMinutes)
-        return String(localized: "\(flights) · \(distance) · \(time)")
     }
 
     private func emptyText(_ airTime: AirTime) -> String {

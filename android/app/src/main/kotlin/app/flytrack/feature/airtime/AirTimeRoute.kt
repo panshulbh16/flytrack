@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -38,11 +40,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -51,8 +55,11 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalProState
+import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.profile.ProfileButton
 import app.flytrack.ui.components.BackendNotConfiguredState
 import app.flytrack.ui.components.EmptyState
@@ -71,11 +79,13 @@ import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.IconAction
 import app.flytrack.ui.components.OfflineState
+import app.flytrack.ui.components.SectionCaption
 import app.flytrack.ui.motion.RollingText
 import app.flytrack.ui.nav.LocalBottomBarClearance
 import app.flytrack.ui.nav.LocalShellChrome
 import app.flytrack.ui.theme.FlyTrackTheme
 import kotlinx.coroutines.flow.drop
+import java.text.NumberFormat
 import java.util.Locale
 
 /** Entry point of the Air Time tab (docs/AIR_TIME_SPEC.md section 2). */
@@ -109,9 +119,15 @@ fun AirTimeRoute(
         onNoticeShown = viewModel::noticeShown,
         onShare = { airTime -> share.share(ShareCardKind.SUMMARY, airTime) },
         profileAction = { ProfileButton() },
+        map = { routes, airports, description, modifier -> RouteMapView(routes, airports, description, modifier) },
     )
 }
 
+/**
+ * The tab without the map engine: [map] draws the routes and dots (MapLibre in the app; previews pass a plain
+ * stand-in, since the native map cannot run in a unit test). The map comes first; the cards sit under "Your stats",
+ * closed unless [initiallyExpanded] (screenshots) or the user opened it.
+ */
 @Composable
 fun AirTimeScreen(
     state: AirTimeUiState,
@@ -127,7 +143,11 @@ fun AirTimeScreen(
     onNoticeShown: () -> Unit = {},
     onShare: (AirTime) -> Unit = {},
     profileAction: @Composable () -> Unit = {},
+    initiallyExpanded: Boolean = false,
+    map: @Composable (routes: List<FlownRoute>, airports: List<RouteAirport>, description: String, modifier: Modifier) -> Unit,
 ) {
+    var statsExpanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val mapHeight = airTimeMapHeight(LocalConfiguration.current.screenHeightDp)
     val snackbars = remember { SnackbarHostState() }
     AirTimeNoticeSnackbar(state.notice, snackbars, onRetry = onRefresh, onShown = onNoticeShown)
     val clearance = LocalBottomBarClearance.current
@@ -162,21 +182,49 @@ fun AirTimeScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             // The chips stay pinned under the title while the cards scroll.
             YearChips(state.chips(isPro), state.selectedYear, onSelect, known = state.chipsKnown || state.content !is AirTimeContent.Loading)
-            AirTimeStates(state, onRefresh, scrollClearance = clearance, scroll = scroll, skeleton = { AirTimeSkeleton() }) { airTime ->
-                val limited = airTime.core.proLimited && !isPro
+            val skeleton: @Composable ColumnScope.() -> Unit = {
+                SkeletonBlock(width = null, height = mapHeight, shape = RoundedCornerShape(20.dp))
+                if (statsExpanded) AirTimeSkeleton()
+            }
+            // A chip without numbers loads: the map stays (with the last routes) instead of being torn down and
+            // built again when the answer arrives; only what is below it turns into skeletons.
+            val loadingOver = state.lastAirTime.takeIf { state.content is AirTimeContent.Loading }
+            val shown = if (loadingOver != null) state.copy(content = AirTimeContent.Loaded(loadingOver)) else state
+            AirTimeStates(shown, onRefresh, scrollClearance = clearance, scroll = scroll, skeleton = skeleton) { airTime ->
+                // Owner decision O3: no globe on Android; the flat offline route map stands in for it.
+                RouteMapBox(airTime, mapHeight, map)
+                if (loadingOver != null) {
+                    SkeletonBlock(width = 220.dp, height = 20.dp)
+                    StatsHeader(statsExpanded) { statsExpanded = !statsExpanded }
+                    if (statsExpanded) AirTimeSkeleton()
+                    return@AirTimeStates
+                }
+                if (!airTime.isEmpty) SummaryLine(airTime)
+                if (airTime.core.proLimited && !isPro) AirTimeProLine(onUpgrade)
                 if (airTime.isEmpty) {
-                    if (limited) AirTimeProPrompt(onUpgrade)
                     AirTimeEmpty(state, onAddFlight)
                 } else {
-                    if (limited) AirTimeProPrompt(onUpgrade)
-                    SummaryCard(airTime, onShare = { onShare(airTime) }, onOpenRouteMap = onOpenRouteMap)
-                    DelayCard(airTime, onOpenDelayReport)
-                    PlaneCard(airTime)
-                    FlightLogPreview(state.preview, onOpenFlightLog, onOpenFlight)
+                    StatsHeader(statsExpanded) { statsExpanded = !statsExpanded }
+                    if (statsExpanded) {
+                        SummaryCard(airTime, onShare = { onShare(airTime) }, onOpenRouteMap = onOpenRouteMap)
+                        DelayCard(airTime, onOpenDelayReport)
+                        PlaneCard(airTime)
+                        FlightLogPreview(state.preview, onOpenFlightLog, onOpenFlight)
+                    }
                 }
             }
         }
     }
+}
+
+/**
+ * 340dp, or 260dp on short phones. In landscape and small split-screen windows 0.4 × the height, so the line of
+ * numbers starts above the bottom bar; there a drag on the map scrolls the page ([scrollPageOnShortWindows]).
+ */
+internal fun airTimeMapHeight(screenHeightDp: Int): Dp = when {
+    screenHeightDp < SHORT_WINDOW_DP -> (screenHeightDp * 0.4f).dp.coerceAtLeast(140.dp)
+    screenHeightDp < 700 -> 260.dp
+    else -> 340.dp
 }
 
 /** Gutter: 16dp, 20dp on screens 400dp wide and up. */
@@ -200,17 +248,19 @@ fun AirTimeStates(
 ) {
     val fill = modifier.fillMaxSize()
     val gutter = airTimeGutter()
+    // "Try again" has to be reachable in landscape too.
+    val page = fill.verticalScroll(scroll).padding(bottom = scrollClearance)
     when (val content = state.content) {
         AirTimeContent.Loading -> Column(
-            fill.padding(horizontal = gutter, vertical = 8.dp),
+            page.padding(horizontal = gutter, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = skeleton,
         )
-        AirTimeContent.Offline -> OfflineState(fill, onRetry = onRefresh)
-        AirTimeContent.NotConfigured -> BackendNotConfiguredState(fill)
+        AirTimeContent.Offline -> OfflineState(page, onRetry = onRefresh)
+        AirTimeContent.NotConfigured -> BackendNotConfiguredState(page)
         AirTimeContent.Failed -> ErrorState(
             title = stringResource(R.string.passport_error_title),
-            modifier = fill,
+            modifier = page,
             retryLabel = stringResource(R.string.action_retry),
             onRetry = onRefresh,
         )
@@ -306,6 +356,68 @@ private fun AirTimeEmpty(state: AirTimeUiState, onAddFlight: () -> Unit) {
         actionLabel = stringResource(R.string.action_add_flight),
         onAction = onAddFlight,
     )
+}
+
+/** "53 flights · 196,901 km · 11d 15h" under the map, so the key numbers show while "Your stats" is closed. */
+@Composable
+private fun SummaryLine(airTime: AirTime) {
+    val numbers = remember { NumberFormat.getIntegerInstance() }
+    val core = airTime.core
+    Text(
+        stringResource(
+            R.string.airtime_summary_line,
+            pluralStringResource(R.plurals.airtime_flights_count, core.flights, core.flights),
+            stringResource(R.string.airtime_distance_km, numbers.format(core.distanceKm)),
+            airTimeText(core.airborneMinutes, rememberAirTimeWords()),
+        ),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+/** The free plan covers the last 12 months (2.7): one line under the map that opens the plans. Hidden in crew mode. */
+@Composable
+private fun AirTimeProLine(onUpgrade: () -> Unit) {
+    if (LocalUpsellsHidden.current) return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.passport_pro_action), onClick = onUpgrade),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.airtime_pro_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = FlyTrackTheme.accentText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = FlyTrackTheme.accentText)
+    }
+}
+
+/** "Your stats": closed by default, with a chevron that turns when open (like Past flights on My flights). */
+@Composable
+private fun StatsHeader(expanded: Boolean, onToggle: () -> Unit) {
+    val stateText = stringResource(if (expanded) R.string.flights_section_expanded else R.string.flights_section_collapsed)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics(mergeDescendants = true) { stateDescription = stateText },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionCaption(stringResource(R.string.airtime_stats_title), Modifier.weight(1f))
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.rotate(if (expanded) 90f else 0f),
+        )
+    }
 }
 
 // ---- cards ---------------------------------------------------------------------------------------------

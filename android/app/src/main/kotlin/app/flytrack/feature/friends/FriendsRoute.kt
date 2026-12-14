@@ -104,7 +104,7 @@ private fun InviteShareEffect(request: InviteShareRequest?, onHandled: (InviteSh
         val code = formatInviteCode(request.code)
         val target = request.target
         if (target == null) {
-            copyText(context, copyLabel, code, R.string.friends_code_copied)
+            copyText(context, copyLabel, code, R.string.friends_code_copied, sensitive = true)
         } else {
             val text = inviteMessage(english, request.code)
             if (!shareFlightText(context, text, subject, chooserTitle, target)) {
@@ -238,20 +238,7 @@ private fun InviteCard(state: FriendsUiState, onInvite: (ShareTarget?) -> Unit, 
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            state.inviteCode?.let { code ->
-                Spacer(Modifier.height(12.dp))
-                SectionCaption(stringResource(R.string.friends_code_label))
-                Text(
-                    formatInviteCode(code),
-                    style = FlyTrackTheme.type.numeralSmall,
-                    modifier = Modifier.semantics { contentDescription = code.toCharArray().joinToString(" ") },
-                )
-                Text(
-                    stringResource(R.string.friends_code_expiry),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // The code itself is never shown: Copy puts it on the clipboard, the share buttons send it.
             Spacer(Modifier.height(12.dp))
             PrimaryButton(
                 text = stringResource(R.string.friends_action_invite_whatsapp),
@@ -274,6 +261,12 @@ private fun InviteCard(state: FriendsUiState, onInvite: (ShareTarget?) -> Unit, 
                     enabled = !state.isCreatingInvite,
                 )
             }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.friends_code_expiry),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = onEnterCode) { Text(stringResource(R.string.friends_action_enter_code)) }
         }

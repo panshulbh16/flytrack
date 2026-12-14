@@ -534,10 +534,47 @@ final class RouteSearchModelTests: XCTestCase {
         XCTAssertEqual(model.state.airlineInput, "6E")
         model.setDate(LocalDate(year: 2027, month: 6, day: 1))
         XCTAssertEqual(model.state.date, LocalDate(year: 2026, month: 11, day: 26), "outside the 30-day window")
+        XCTAssertEqual(model.state.today, model.state.date)
+        XCTAssertTrue(model.state.isSelectable(model.state.today.adding(days: 1)))
+        XCTAssertFalse(model.state.isSelectable(LocalDate(year: 2027, month: 6, day: 1)))
         search.routeResult = .rateLimited
         await model.search()
         XCTAssertEqual(model.state.search, .rateLimited)
         XCTAssertEqual(search.routeQueries.last?.airline, "6E")
+    }
+
+    func testTypedTextIsPickedOrRejectedBeforeSearching() async {
+        let search = FakeP3Search()
+        let model = RouteSearchModel(routes: search, flights: RecordingSourceFlights(), clock: clock, homeTimeZone: "Asia/Kolkata", backendConfigured: true)
+        model.setFrom("DEL")
+        model.setToText("bom")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(search.routeQueries.map(\.arr), ["BOM"], "a typed code is searched, not dropped")
+        XCTAssertEqual(model.state.to, "BOM")
+        XCTAssertEqual(model.state.toText, "")
+
+        model.setTo(nil)
+        model.setToText("qqqq")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .toNotFound)
+        XCTAssertEqual(model.state.toText, "qqqq")
+        XCTAssertEqual(search.routeQueries.count, 1, "nothing matched, so nothing is searched")
+
+        model.setToText("DEL")
+        XCTAssertNil(model.state.formError, "typing clears the error")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .sameAirports)
+
+        model.setTo(nil)
+        model.setFrom(nil)
+        model.setFromText("zzzz")
+        model.setToText("Mumbai")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .fromNotFound)
+        model.setFromText(" ")
+        await model.search(in: bundledCatalog)
+        XCTAssertEqual(model.state.formError, .missingFrom)
+        XCTAssertEqual(search.routeQueries.count, 1)
     }
 
     func testTrackingLimitUsesTheSameRulesAsAddFlight() async {

@@ -429,7 +429,7 @@ due = autoPickup
 
 1. **Flights empty state.** Under the existing text, add a primary-style button "Find my flights" (`calendarimport_cta_find`, calendar icon) with the hint `calendarimport_empty_hint` above it. The existing Add flight, Import ticket and Scan boarding pass buttons stay.
 2. **First-launch card** on the Flights screen (there is no onboarding flow, so this card is the onboarding). Shown when `promoDone == false`, the calendar permission is **not** granted and the list is **not** empty (the empty state already has its button). Title `calendarimport_promo_title`, body `calendarimport_promo_body`, buttons "Find my flights" and "Not now" (`calendarimport_promo_dismiss`). Either button sets `promoDone = true`. The card is placed like the Gmail card.
-3. **Add flight.** The existing "Import from calendar" button (Android `ImportPrompt`) and "Find flights in my calendar" row (iOS) stay, free for all. Text: Android keeps `calendarimport_action_open`; iOS keeps its key.
+3. **Add flight.** No calendar button since the Add flight redesign (Dec 2026): calendar import is reached from Re-fetch on My flights, Settings and the My flights cards.
 4. **Settings** (7.6).
 
 Every entry opens the calendar import screen. When the permission is already granted, it starts scanning at once. Otherwise it shows the explainer (7.2).

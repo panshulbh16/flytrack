@@ -164,6 +164,9 @@ class FakeFlightRepository : FlightRepository {
     /** Result of [searchPast] and [searchRoute]; null = the same as [searchResult]. */
     var pastSearchResult: SearchResult? = null
     var routeSearchResult: SearchResult? = null
+
+    /** When set, [searchRoute] answers only once this completes. */
+    var routeSearchGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     val pastSearches = mutableListOf<Pair<String, LocalDate>>()
     val routeSearches = mutableListOf<RouteSearchQuery>()
 
@@ -174,6 +177,7 @@ class FakeFlightRepository : FlightRepository {
 
     override suspend fun searchRoute(query: RouteSearchQuery): SearchResult {
         routeSearches += query
+        routeSearchGate?.await()
         return cacheFound(routeSearchResult ?: searchResult)
     }
 

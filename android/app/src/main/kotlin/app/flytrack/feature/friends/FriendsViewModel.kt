@@ -170,16 +170,34 @@ class AcceptInviteViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AcceptInviteUiState())
     val uiState: StateFlow<AcceptInviteUiState> = _uiState.asStateFlow()
 
-    /** A code from outside (the route argument); used once, while the field is empty. */
+    /** A code from outside (the route argument); used once, while the field is empty. It waits for Connect. */
     fun prefill(code: String?) {
         if (code.isNullOrBlank() || _uiState.value.input.isNotEmpty()) return
-        onInput(code)
+        setInput(code)
     }
 
+    /** The field changed (typing, or the keyboard's own paste): a complete new code connects at once. */
     fun onInput(value: String) {
-        // A pasted invite message is shrunk to the code it contains.
-        val code = if (value.length > INVITE_CODE_LENGTH + 1) extractInviteCode(value)?.let(::formatInviteCode) else null
-        _uiState.update { it.copy(input = (code ?: value.uppercase()).take(MAX_INPUT), error = null) }
+        if (setInput(value)) submit()
+    }
+
+    /** The Paste button: only a code fills the boxes. */
+    fun onPaste(text: String) {
+        if (put(extractInviteCode(text))) submit()
+    }
+
+    private fun setInput(value: String): Boolean {
+        val before = _uiState.value.input
+        // The field also reports a moved cursor: the same text is not an edit and keeps the error.
+        return value != before && put(inviteInput(value, before))
+    }
+
+    /** Null is text without a code: the boxes stay. True when this completed a new code. Ignored while connecting. */
+    private fun put(input: String?): Boolean {
+        val before = _uiState.value
+        if (before.isSubmitting) return false
+        _uiState.update { if (input == null) it.copy(error = AcceptError.INVALID_CODE) else it.copy(input = input, error = null) }
+        return input != null && input != before.input && input.length == INVITE_CODE_LENGTH
     }
 
     fun submit() {
@@ -205,10 +223,5 @@ class AcceptInviteViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private companion object {
-        /** "ABCD-EFGH" plus a little slack for stray spaces. */
-        const val MAX_INPUT = 12
     }
 }

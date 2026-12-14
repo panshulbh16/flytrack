@@ -18,6 +18,7 @@ struct FlightsScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var screenWidth: CGFloat = 0
+    @State private var viewportHeight: CGFloat = 0
     /// "Not now" on the save card (seconds since 1970; 0 = never). On this phone only.
     /// docs/UI_FRIENDLY_PASS.md 7: the first-run tour, over this screen (the navigation stack is unchanged).
     @State private var showsTour = false
@@ -150,42 +151,62 @@ struct FlightsScreen: View {
             }
             .refreshable { await refreshFlights(store) }
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
-                    if showsDeveloperBanner {
-                        banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        LazyVStack(alignment: .leading, spacing: 16) {
+                            if showsDeveloperBanner {
+                                banner(String(localized: "This build has no server address. Add SUPABASE_URL and SUPABASE_ANON_KEY to ios/Config/Secrets.xcconfig."))
+                            }
+                            // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
+                            if shell.providerStatus.state != .ok {
+                                ProviderStatusNotice(state: shell.providerStatus.state)
+                            }
+                            if showsSkeleton(store.state) {
+                                // First load: placeholder cards with a light sweep instead of a spinner.
+                                FlightListSkeleton()
+                                    .transition(.opacity)
+                            }
+                            // Same sections as Android: the hero is never past, so it leads Today or Upcoming flights.
+                            let next = store.state.next
+                            flightSection(String(localized: "Today"),
+                                          next: next.flatMap { $0.card.isToday ? $0 : nil },
+                                          cards: store.state.upcoming.filter(\.isToday))
+                            flightSection(String(localized: "Upcoming flights"),
+                                          next: next.flatMap { $0.card.isToday ? nil : $0 },
+                                          cards: store.state.upcoming.filter { !$0.isToday })
+                            if hasBookingSuggestions { bookingSuggestions(store) }
+                        }
+                        // Past flights is always the footer: at the bottom of the screen, just above the tab bar, while the
+                        // list is short (also with no current flights), and the last thing in the scroll when it is long.
+                        Spacer(minLength: 0)
+                        flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
+                                      next: nil, cards: store.state.past, isPast: true) {
+                            // At the end of a long list the rows open below the screen: bring them into view.
+                            Task { @MainActor in
+                                // Once the open rows are laid out; sooner, the scroll stops at the old end.
+                                try? await Task.sleep(for: .milliseconds(60))
+                                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                                    proxy.scrollTo(Self.pastHeaderID, anchor: .top)
+                                }
+                            }
+                        }
                     }
-                    // Launch core A.9: live updates are slower or paused on the server. Nothing while all is well.
-                    if shell.providerStatus.state != .ok {
-                        ProviderStatusNotice(state: shell.providerStatus.state)
-                    }
-                    if showsSkeleton(store.state) {
-                        // First load: placeholder cards with a light sweep instead of a spinner.
-                        FlightListSkeleton()
-                            .transition(.opacity)
-                    }
-                    // Same sections as Android: the hero is never past, so it leads Today or Upcoming flights.
-                    let next = store.state.next
-                    flightSection(String(localized: "Today"),
-                                  next: next.flatMap { $0.card.isToday ? $0 : nil },
-                                  cards: store.state.upcoming.filter(\.isToday))
-                    flightSection(String(localized: "Upcoming flights"),
-                                  next: next.flatMap { $0.card.isToday ? nil : $0 },
-                                  cards: store.state.upcoming.filter { !$0.isToday })
-                    flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
-                                  next: nil, cards: store.state.past, isPast: true)
-                    if hasBookingSuggestions { bookingSuggestions(store) }
+                    .padding(.horizontal, horizontalGutter)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                    .frame(minHeight: viewportHeight, alignment: .top)
+                    // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
+                    .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
+                    // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
+                    .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
+                    .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
                 }
-                .padding(.horizontal, horizontalGutter)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
-                // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
-                .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
-                // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
-                .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
-                .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
+                // The visible height between the bars, so the footer can sit at the bottom of a short list.
+                // The scroll view's own frame already leaves out the bars (its content insets would count them twice).
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
+                .refreshable { await refreshFlights(store) }
             }
-            .refreshable { await refreshFlights(store) }
         }
     }
 
@@ -221,10 +242,11 @@ struct FlightsScreen: View {
     /// Only Past flights collapses (`expanded`); Today and Upcoming flights are plain titles, always open.
     @ViewBuilder
     private func flightSection(_ title: String, expanded: Binding<Bool>? = nil, next: NextFlight?,
-                               cards: [FlightCard], isPast: Bool = false) -> some View {
+                               cards: [FlightCard], isPast: Bool = false, onOpen: @escaping () -> Void = {}) -> some View {
         if next != nil || !cards.isEmpty {
             if let expanded {
-                sectionToggle(title, expanded: expanded)
+                sectionToggle(title, expanded: expanded, onOpen: onOpen)
+                    .id(Self.pastHeaderID)
             } else {
                 Text(title)
                     .font(FlyFont.text(.title2, weight: .semibold))
@@ -245,11 +267,14 @@ struct FlightsScreen: View {
         }
     }
 
-    private func sectionToggle(_ title: String, expanded: Binding<Bool>) -> some View {
+    private static let pastHeaderID = "past-header"
+
+    private func sectionToggle(_ title: String, expanded: Binding<Bool>, onOpen: @escaping () -> Void) -> some View {
         Button {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                 expanded.wrappedValue.toggle()
             }
+            if expanded.wrappedValue { onOpen() }
         } label: {
             HStack {
                 Text(title).font(FlyFont.text(.title2, weight: .semibold))
@@ -461,27 +486,29 @@ struct AddFlightScreen: View {
     var body: some View {
         PaperScreen {
             if let store {
-                Form {
-                    Section {
-                        Picker(String(localized: "Search by"), selection: $tab) {
-                            // By route on the left, Flight number on the right.
-                            Text(String(localized: "By route")).tag(AddFlightTab.route)
-                            Text(String(localized: "Flight number")).tag(AddFlightTab.number)
+                ScrollViewReader { scroll in
+                    Form {
+                        Section {
+                            Picker(String(localized: "Search by"), selection: $tab) {
+                                // By route on the left, Flight number on the right.
+                                Text(String(localized: "By route")).tag(AddFlightTab.route)
+                                Text(String(localized: "Flight number")).tag(AddFlightTab.number)
+                            }
+                            .pickerStyle(.segmented)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
+                        .listRowBackground(FlyColor.paperRaised)
+                        if tab == .route, let route {
+                            RouteSearchSection(
+                                store: route, airports: airports, scroll: scroll,
+                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            )
+                        } else {
+                            numberTab(store)
+                        }
                     }
-                    .listRowBackground(FlyColor.paperRaised)
-                    if tab == .route, let route {
-                        RouteSearchSection(
-                            store: route, airports: airports,
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
-                        )
-                    } else {
-                        numberTab(store)
-                    }
+                    .scrollContentBackground(.hidden)
                 }
-                .scrollContentBackground(.hidden)
             }
         }
         .navigationTitle(String(localized: "Add flight"))
@@ -563,24 +590,6 @@ struct AddFlightScreen: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         }
         Section {
-            LabeledInput(
-                label: String(localized: "PNR (optional)"),
-                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
-                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
-            ) {
-                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
-                          prompt: Text(verbatim: "QX7RTL"))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-            }
-            if store.state.canAddPastFlights {
-                Toggle(String(localized: "Add a past flight (for Air Time)"), isOn: Binding(
-                    get: { store.state.pastMode },
-                    set: { store.model.setPastMode($0); store.pull() }
-                ))
-                .disabled(store.state.isTracking)
-                .hitTarget()
-            }
             if let notice = store.state.prefillNotice {
                 Text(prefillText(notice)).font(FlyFont.text(.headline, weight: .semibold))
             }
@@ -600,6 +609,16 @@ struct AddFlightScreen: View {
                 .onSubmit { Task { await store.search() } }
             }
             dateInput(store)
+            LabeledInput(
+                label: String(localized: "PNR (optional)"),
+                helper: String(localized: "Booking reference, 5 to 8 letters and numbers"),
+                error: store.state.pnrInvalid ? String(localized: "A PNR is 5 to 8 letters and numbers.") : nil
+            ) {
+                TextField(String(localized: "PNR (optional)"), text: Binding(get: { store.state.pnrInput }, set: { store.setPnr($0) }),
+                          prompt: Text(verbatim: "QX7RTL"))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+            }
         }
         .listRowBackground(FlyColor.paperRaised)
         // Seat is edited on the flight in My flights. The field shows only when a scanned boarding pass filled it (or it
@@ -622,51 +641,41 @@ struct AddFlightScreen: View {
             .listRowBackground(FlyColor.paperRaised)
         }
         Section {
-            Button {
+            SearchActionButton(
+                title: String(localized: "Search flight"),
+                busy: store.state.isSearching,
+                disabled: store.state.normalisedFlight == nil || store.state.isSearching || store.state.isTracking
+            ) {
                 Task { await store.search() }
-            } label: {
-                HStack(spacing: 8) {
-                    // The magnifier morphs into a spinner in the same slot and the label cross-fades, so the
-                    // button keeps its size while it searches.
-                    ZStack {
-                        if store.state.isSearching {
-                            ProgressView().tint(FlyColor.paper)
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
-                        } else {
-                            Image(systemName: "magnifyingglass")
-                                .accessibilityHidden(true)
-                                .transition(.opacity.combined(with: .scale(scale: 0.6)))
-                        }
-                    }
-                    .frame(width: 22, height: 22)
-                    Text(store.state.isSearching ? String(localized: "Searching…") : String(localized: "Search flight"))
-                        .contentTransition(.opacity)
-                }
-                .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .motionAnimation(FlyMotion.standard, value: store.state.isSearching)
             }
-            .buttonStyle(.borderedProminent)
-            // 6 pt corners for buttons (docs/design-brief.md "Shapes"), as Android's full-width Search flight.
-            .buttonBorderShape(.roundedRectangle(radius: 6))
-            .controlSize(.large)
-            .foregroundStyle(FlyColor.paper)
-            .disabled(store.state.normalisedFlight == nil || store.state.isSearching || store.state.isTracking)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+            // The past-flight switch, quiet and right under the button: it moves the date range to the past year.
+            if store.state.canAddPastFlights {
+                Toggle(isOn: Binding(
+                    get: { store.state.pastMode },
+                    set: { store.model.setPastMode($0); store.pull() }
+                )) {
+                    Text(String(localized: "Already flew? Add a past flight"))
+                        .font(FlyFont.sans(14, relativeTo: .subheadline))
+                        .foregroundStyle(FlyColor.muted)
+                }
+                .disabled(store.state.isTracking)
+                .hitTarget()
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 0, trailing: 4))
+                .listRowSeparator(.hidden)
+            }
         }
         searchResults(store)
         if prefill.isEmpty && !store.state.pastMode {
             Section {
-                Button(String(localized: "Find flights in my calendar"), systemImage: "calendar") {
-                    shell.path.append(Route.calendarImport)
-                }
-                .hitTarget()
-            } footer: {
                 Text(String(localized: "Have a PDF ticket or a boarding pass? Use Import a ticket or Scan boarding pass at the top."))
+                    .font(FlyFont.sans(13, relativeTo: .footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
-            .listRowBackground(FlyColor.paperRaised)
         }
     }
 
@@ -708,23 +717,8 @@ struct AddFlightScreen: View {
 
     private func dateShortcuts(_ shortcuts: [DateShortcut], _ store: AddStore) -> some View {
         ForEach(shortcuts, id: \.day) { shortcut in
-            // Bordered, or a tap anywhere in the Form row fires every button in it. The picked day is filled
-            // (Android's selected chip); PaperScreen's ink foreground would otherwise win over the tint.
-            if store.state.date == shortcut.day {
-                Button(shortcut.title) { store.setDate(shortcut.day) }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(FlyColor.paper)
-                    .font(FlyFont.sans(15, weight: .semibold, relativeTo: .subheadline))
-                    .disabled(store.state.isTracking)
-                    .accessibilityAddTraits(.isSelected)
-            } else {
-                Button(shortcut.title) { store.setDate(shortcut.day) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .foregroundStyle(FlyColor.ink)
-                    .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
-                    .disabled(store.state.isTracking)
+            DayChip(title: shortcut.title, selected: store.state.date == shortcut.day, disabled: store.state.isTracking) {
+                store.setDate(shortcut.day)
             }
         }
     }
@@ -858,8 +852,8 @@ struct AddFlightScreen: View {
     }
 }
 
-/// "Yesterday" / "Today" / "Tomorrow" under the Add flight date picker.
-private struct DateShortcut: Hashable {
+/// A date chip of Add flight: "Yesterday" / "Today" / "Tomorrow" (Flight number), "Today" / "Tomorrow" (By route).
+struct DateShortcut: Hashable {
     let title: String
     let day: LocalDate
 }

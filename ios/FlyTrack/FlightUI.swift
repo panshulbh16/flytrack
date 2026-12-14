@@ -638,6 +638,85 @@ struct LabeledInput<Field: View>: View {
     }
 }
 
+/// The full-width search button of both Add flight tabs ("Search flight", "Search departures"). Put it in a list row
+/// with a clear background and no insets.
+struct SearchActionButton: View {
+    var title: String
+    var busy: Bool
+    var disabled: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                // The magnifier morphs into a spinner in the same slot and the label cross-fades, so the
+                // button keeps its size while it searches.
+                ZStack {
+                    if busy {
+                        ProgressView().tint(FlyColor.paper)
+                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    } else {
+                        Image(systemName: "magnifyingglass")
+                            .accessibilityHidden(true)
+                            .transition(.opacity.combined(with: .scale(scale: 0.6)))
+                    }
+                }
+                .frame(width: 22, height: 22)
+                Text(busy ? String(localized: "Searching…") : title)
+                    .contentTransition(.opacity)
+            }
+            .font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .motionAnimation(FlyMotion.standard, value: busy)
+        }
+        .buttonStyle(.borderedProminent)
+        // 6 pt corners for buttons (docs/design-brief.md "Shapes"), as Android's full-width search buttons.
+        .buttonBorderShape(.roundedRectangle(radius: 6))
+        .controlSize(.large)
+        .foregroundStyle(FlyColor.paper)
+        .disabled(disabled)
+    }
+}
+
+/// One date chip of Add flight ("Today", "Tomorrow", "Other date"). Bordered, or a tap anywhere in the Form row fires
+/// every button in it. The picked day is filled (Android's selected chip); PaperScreen's ink foreground would
+/// otherwise win over the tint.
+struct DayChip: View {
+    var title: String
+    var selected: Bool
+    var disabled: Bool
+    var systemImage: String?
+    var action: () -> Void
+
+    var body: some View {
+        if selected {
+            Button(action: action) { label }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.paper)
+                .font(FlyFont.sans(15, weight: .semibold, relativeTo: .subheadline))
+                .disabled(disabled)
+                .accessibilityAddTraits(.isSelected)
+        } else {
+            Button(action: action) { label }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .foregroundStyle(FlyColor.ink)
+                .font(FlyFont.sans(15, weight: .medium, relativeTo: .subheadline))
+                .disabled(disabled)
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        if let systemImage {
+            Label(title, systemImage: systemImage)
+        } else {
+            Text(title)
+        }
+    }
+}
+
 /// One search result (Android "Is this your flight?"): route, cities, departs / arrives, terminal, aircraft and
 /// status, with a primary Track button.
 struct SearchResultCard: View {

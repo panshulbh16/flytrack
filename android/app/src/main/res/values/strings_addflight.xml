@@ -79,6 +79,8 @@
     <string name="addflight_leg_track_description">Track %1$s from %2$s to %3$s</string>
     <string name="addflight_leg_tracked">Tracking</string>
     <string name="addflight_leg_open">Open</string>
+    <!-- The Track button while the flight is being added -->
+    <string name="addflight_leg_adding">Adding…</string>
     <string name="addflight_leg_open_description">Open %1$s from %2$s to %3$s</string>
 
     <!-- Plain-language status of a leg -->

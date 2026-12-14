@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,12 +28,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.flytrack.R
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.statusTone
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.feature.airtime.isLargeText
 import app.flytrack.feature.billing.ui.LocalPaywallLauncher
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.importticket.ScanBoardingPassButton
@@ -62,13 +65,12 @@ internal fun SearchOutcome(
     onOpenSettings: () -> Unit,
     onShowMyFlights: () -> Unit,
     modifier: Modifier = Modifier,
-    onImportCalendar: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         when (val search = state.search) {
             SearchUiState.Idle -> when {
                 !state.isBackendConfigured -> BackendNotConfiguredState()
-                !state.isFromTicket && state.mode == AddFlightMode.FLIGHT_NUMBER -> ImportPrompt(onImportTicket, onImportCalendar)
+                !state.isFromTicket && state.mode == AddFlightMode.FLIGHT_NUMBER -> ImportPrompt(onImportTicket)
             }
 
             is SearchUiState.Searching -> {
@@ -144,7 +146,7 @@ private fun QueryCaption(query: SearchQuery, state: AddFlightUiState) {
 }
 
 @Composable
-private fun ImportPrompt(onImportTicket: () -> Unit, onImportCalendar: (() -> Unit)?) {
+private fun ImportPrompt(onImportTicket: () -> Unit) {
     Column(modifier = Modifier.padding(top = 20.dp)) {
         Text(
             text = stringResource(R.string.addflight_import_hint),
@@ -158,14 +160,6 @@ private fun ImportPrompt(onImportTicket: () -> Unit, onImportCalendar: (() -> Un
             icon = painterResource(R.drawable.ic_ticket),
         )
         ScanBoardingPassButton()
-        if (onImportCalendar != null) {
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton(
-                text = stringResource(R.string.calendarimport_action_open),
-                onClick = onImportCalendar,
-                icon = painterResource(R.drawable.ic_calendar),
-            )
-        }
     }
 }
 
@@ -207,9 +201,25 @@ private fun Results(
         )
     }
     Spacer(Modifier.height(12.dp))
-    legs.forEach { leg ->
-        HairlineDivider()
-        LegRow(
+    if (results.query.route != null) {
+        legs.forEach { leg ->
+            RouteLegCard(
+                flight = leg,
+                isTracked = state.isTracked(leg.id),
+                isBusy = state.trackingFlightId == leg.id,
+                enabled = !state.isTracking,
+                problem = state.trackNotice?.takeIf { it.flightId == leg.id }?.problem,
+                onTrack = { onTrack(leg.id) },
+                onOpen = { onOpenTracked(leg.id) },
+                onSearchAgain = onSearchAgain,
+                onShowMyFlights = onShowMyFlights,
+            )
+            Spacer(Modifier.height(10.dp))
+        }
+    } else {
+        legs.forEach { leg ->
+            HairlineDivider()
+            LegRow(
             flight = leg,
             isTracked = state.isTracked(leg.id),
             isBusy = state.trackingFlightId == leg.id,
@@ -218,12 +228,13 @@ private fun Results(
             onTrack = { onTrack(leg.id) },
             onOpen = { onOpenTracked(leg.id) },
             onSearchAgain = onSearchAgain,
-            onShowMyFlights = onShowMyFlights,
-            past = past,
-        )
+                onShowMyFlights = onShowMyFlights,
+                past = past,
+            )
+        }
+        HairlineDivider()
+        Spacer(Modifier.height(10.dp))
     }
-    HairlineDivider()
-    Spacer(Modifier.height(10.dp))
     Text(
         text = stringResource(R.string.addflight_results_times_note),
         style = MaterialTheme.typography.bodySmall,
@@ -345,6 +356,108 @@ private fun LegRow(
         if (problem != null) {
             Spacer(Modifier.height(12.dp))
             TrackProblemNotice(problem, onSearchAgain, onShowMyFlights)
+        }
+    }
+}
+
+/**
+ * One departure of a route search, as its own card: the time large on the left, flight and airline with the route
+ * under it, and a Track pill ("Open" once tracked, "Adding…" while it saves).
+ */
+@Composable
+private fun RouteLegCard(
+    flight: Flight,
+    isTracked: Boolean,
+    isBusy: Boolean,
+    enabled: Boolean,
+    problem: TrackProblem?,
+    onTrack: () -> Unit,
+    onOpen: () -> Unit,
+    onSearchAgain: () -> Unit,
+    onShowMyFlights: () -> Unit,
+) {
+    val depCity = flight.depAirport?.displayCity ?: flight.depIata
+    val arrCity = flight.arrAirport?.displayCity ?: flight.arrIata
+    // Beside large text the button would leave no room for the flight number, so it goes on its own line.
+    val largeText = isLargeText()
+    val button = @Composable { modifier: Modifier ->
+        if (isTracked) {
+            val description = stringResource(R.string.addflight_leg_open_description, flight.designator, depCity, arrCity)
+            SecondaryButton(
+                text = stringResource(R.string.addflight_leg_open),
+                onClick = onOpen,
+                modifier = modifier.semantics { contentDescription = description },
+                enabled = enabled,
+                loading = isBusy,
+            )
+        } else {
+            val description = stringResource(R.string.addflight_leg_track_description, flight.designator, depCity, arrCity)
+            PrimaryButton(
+                text = stringResource(if (isBusy) R.string.addflight_leg_adding else R.string.addflight_leg_track),
+                onClick = onTrack,
+                modifier = modifier.semantics { contentDescription = description },
+                enabled = enabled,
+                loading = isBusy,
+            )
+        }
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // One TalkBack stop for the facts; the button is a second stop.
+                Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                    val departure = flight.listedDeparture
+                    if (departure != null) {
+                        NumeralTimeText(
+                            time = FlightTimeFormat.time(departure, flight.depTz),
+                            style = FlyTrackTheme.type.numeralSmall,
+                            modifier = Modifier.widthIn(min = 72.dp),
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.addflight_leg_time_unknown),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.widthIn(min = 72.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        val airline = flight.airlineName?.takeIf { it.isNotBlank() }
+                        Text(
+                            text = if (airline == null) flight.designator else stringResource(R.string.addflight_leg_meta_two, flight.designator, airline),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = if (largeText) Int.MAX_VALUE else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val routeDescription = stringResource(R.string.addflight_leg_route_description, depCity, arrCity)
+                        Text(
+                            text = stringResource(R.string.addflight_leg_route, flight.depIata, flight.arrIata),
+                            modifier = Modifier.semantics { contentDescription = routeDescription },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (!largeText) {
+                    Spacer(Modifier.width(8.dp))
+                    button(Modifier)
+                }
+            }
+            if (largeText) {
+                Spacer(Modifier.height(12.dp))
+                button(Modifier.fillMaxWidth())
+            }
+            if (problem != null) {
+                Spacer(Modifier.height(12.dp))
+                TrackProblemNotice(problem, onSearchAgain, onShowMyFlights)
+            }
         }
     }
 }
