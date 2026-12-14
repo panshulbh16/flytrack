@@ -46,6 +46,7 @@ class AirTimeScreenTest {
         lastAirTime = airTime,
     )
     private var state by mutableStateOf(loaded)
+    private lateinit var mapView: View
     private var mapsBuilt = 0
     private var mapsGone = 0
 
@@ -59,6 +60,7 @@ class AirTimeScreenTest {
                 View(context).apply {
                     isClickable = true
                     scrollPageOnShortWindows()
+                    mapView = this
                 }
             },
             modifier = modifier.testTag("map"),
@@ -97,6 +99,16 @@ class AirTimeScreenTest {
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
     fun `a drag on the map scrolls the page in landscape`() {
         show()
+        val before = statsTop()
+        dragUpOnMap()
+        assertTrue("${statsTop()} is above $before", statsTop() < before - 50.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun `the first drag on a new map scrolls the page in landscape too`() {
+        show()
+        compose.runOnIdle { mapView.parent.requestDisallowInterceptTouchEvent(true) } // how a new MapView starts
         val before = statsTop()
         dragUpOnMap()
         assertTrue("${statsTop()} is above $before", statsTop() < before - 50.dp)

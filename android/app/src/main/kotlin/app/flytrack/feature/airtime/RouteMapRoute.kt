@@ -360,8 +360,9 @@ internal const val SHORT_WINDOW_DP = 600
  * sideways drags and pinches reach the map.
  */
 internal fun View.scrollPageOnShortWindows() = setOnTouchListener { v, event ->
-    if (event.actionMasked == MotionEvent.ACTION_DOWN && v.resources.configuration.screenHeightDp >= SHORT_WINDOW_DP) {
-        v.parent?.requestDisallowInterceptTouchEvent(true)
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+        // Also says false out loud: a new MapView's first drag starts with the page held back (seen on an emulator).
+        v.parent?.requestDisallowInterceptTouchEvent(v.resources.configuration.screenHeightDp >= SHORT_WINDOW_DP)
     }
     false
 }
