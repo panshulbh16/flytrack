@@ -411,7 +411,9 @@ due = autoPickup
 
 1. Read `[now − 1 day, now + 366 days)`, parse, `buildCalendarFinds` with the tracked flights and an empty `known`. Keep only **UPCOMING, CONFIDENT, state NEW** finds (numbered by definition).
 2. A find is **new** when its `id` is not in `seen` or `dismissed`, **and** its `key` is not in `seen` or `dismissed`. The key check means an event whose time was edited (so its `id` changed) is not new again.
-3. Append the new finds to `pending` and add them to `seen`. Set `lastScanAt`.
+   * **Re-fetch** (a manual scan, Android `scanNow`) ignores `seen`: a flight listed before but never added is offered again.
+   * Both kinds of scan also skip what is already in `pending` and every flight the user already added, archived ones included (same flight number and date).
+3. Append the new finds to `pending` and add them to `seen` (once per `id` and `key`). Set `lastScanAt`. The Re-fetch line counts every flight now waiting on the banner (6.4), earlier finds included: "Calendar: 1 to review".
 4. Also add to `seen` every find the full results screen shows (any kind, any state) when it shows them. A full scan also removes from `pending` every entry whose key it lists.
 
 ### 6.4 Banner on the Flights screen

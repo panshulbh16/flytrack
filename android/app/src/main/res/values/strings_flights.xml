@@ -26,7 +26,7 @@
     <string name="flights_refetch_gmail_to_review">Gmail: %1$d to review</string>
     <string name="flights_refetch_gmail_no_new">Gmail: no new flights</string>
     <string name="flights_refetch_gmail_pending">Gmail scan pending</string>
-    <string name="flights_refetch_calendar_new">Calendar: %1$d new to review</string>
+    <string name="flights_refetch_calendar_to_review">Calendar: %1$d to review</string>
     <string name="flights_refetch_calendar_no_new">Calendar: no new flights</string>
     <string name="flights_refetch_calendar_unavailable">Calendar unavailable</string>
     <string name="flights_empty_title">Where to next?</string>

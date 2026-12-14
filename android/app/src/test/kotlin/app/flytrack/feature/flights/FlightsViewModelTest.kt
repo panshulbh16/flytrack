@@ -61,7 +61,7 @@ class FlightsViewModelTest {
     private var trackedKeys = emptySet<TrackedKey>()
     private var sourcesScans = 0
     private var refreshesBeforeScan = -1
-    private val sourcesSummary = RefetchSummary(listOf(RefetchPart.GmailNoNew, RefetchPart.CalendarNew(2)))
+    private val sourcesSummary = RefetchSummary(listOf(RefetchPart.GmailNoNew, RefetchPart.CalendarToReview(2)))
 
     /** The phone's date at [app.flytrack.testing.TestData.NOW]. */
     private val today = LocalDate(2026, 11, 22)

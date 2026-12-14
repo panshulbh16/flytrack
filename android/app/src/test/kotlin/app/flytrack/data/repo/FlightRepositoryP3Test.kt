@@ -150,6 +150,7 @@ class FlightRepositoryP3Test {
         assertEquals(clock.now().toString(), api.serverUserFlights.single().archivedAt)
         assertTrue("an archived flight is not in the active list", repo.observeTrackedFlights().first().isEmpty())
         assertNotNull(repo.observeTrackedFlight(main.id).first())
+        assertEquals("but the user did add it", listOf(main.id), repo.allTrackedFlights().map { it.flight.id })
     }
 
     @Test

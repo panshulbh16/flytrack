@@ -22,6 +22,9 @@ interface FlightRepository {
     /** Non-archived tracked flights with flight and airports, soonest departure first. */
     fun observeTrackedFlights(): Flow<List<TrackedFlightDetails>>
 
+    /** Every tracked flight, archived included, in no order: what the user already added. */
+    suspend fun allTrackedFlights(): List<TrackedFlightDetails>
+
     /** One tracked flight (archived included). Emits null while it is not tracked or not cached yet. */
     fun observeTrackedFlight(flightId: String): Flow<TrackedFlightDetails?>
 

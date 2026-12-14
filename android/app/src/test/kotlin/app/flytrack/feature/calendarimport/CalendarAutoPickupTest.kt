@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -174,12 +175,13 @@ class CalendarAutoPickupTest {
 
     // ---- the foreground hook ----------------------------------------------------------------------
 
-    private class Calendar(var granted: Boolean, val events: List<CalendarEvent>) : DeviceCalendar {
+    private class Calendar(var granted: Boolean, val events: List<CalendarEvent>, val readable: Boolean = true) : DeviceCalendar {
         var reads = 0
         override fun hasPermission(): Boolean = granted
         override suspend fun events(from: Instant, to: Instant, limit: Int, newestFirst: Boolean): DeviceCalendarResult {
             // One scan reads the part ahead of now first (and the part before now, newest first, second).
             if (!newestFirst) reads++
+            if (!readable) return DeviceCalendarResult.Unavailable
             return DeviceCalendarResult.Events(events, truncated = false)
         }
     }
@@ -201,7 +203,7 @@ class CalendarAutoPickupTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val scanner = CalendarScanner(calendar, catalog, FakeFlightRepository(), clock, HomeTimeZone { "Asia/Kolkata" }, UnconfinedTestDispatcher(testScheduler))
         val store = InMemoryCalendarImportStore()
-        val pickup = CalendarAutoPickup(scanner, store, clock, CoroutineScope(dispatcher))
+        val pickup = CalendarAutoPickup(scanner, store, flights, clock, CoroutineScope(dispatcher))
 
         pickup.onForeground()
         advanceUntilIdle()
@@ -223,6 +225,100 @@ class CalendarAutoPickupTest {
         pickup.onForeground()
         advanceUntilIdle()
         assertEquals(2, calendar.reads)
+    }
+
+    // ---- Re-fetch (scanNow) -----------------------------------------------------------------------
+
+    private val store = InMemoryCalendarImportStore()
+    private val flights = FakeFlightRepository()
+    private val booked = LocalDate.parse("2026-12-12")
+
+    private fun TestScope.pickup(
+        calendar: DeviceCalendar = Calendar(
+            granted = true,
+            events = listOf(
+                CalendarEvent(id = "e1", summary = "6E 2341 DEL → BOM", start = EventTime(dateTime = "2026-12-12T06:00:00+05:30"), end = EventTime(dateTime = "2026-12-12T08:00:00+05:30")),
+            ),
+        ),
+    ): CalendarAutoPickup {
+        val catalog = object : AirportCatalog {
+            override suspend fun load(): AirportList = CalendarFlightParserTest.catalog
+        }
+        val clock = FakeClock(Instant.parse("2026-12-01T04:30:00Z"))
+        val scanner = CalendarScanner(calendar, catalog, flights, clock, HomeTimeZone { "Asia/Kolkata" }, UnconfinedTestDispatcher(testScheduler))
+        return CalendarAutoPickup(scanner, store, flights, clock, CoroutineScope(StandardTestDispatcher(testScheduler)))
+    }
+
+    /** "Find my flights" listed the booked flight and the user did not add it. */
+    private suspend fun listOnce() {
+        store.update(today) { it.withFullScan(listOf(find("device:e1", "2341")), now) }
+        assertEquals(1, store.current.seen.size)
+    }
+
+    @Test
+    fun `re-fetch offers a flight that was listed but not added`() = runTest {
+        listOnce()
+        assertEquals(1, pickup().scanNow())
+        assertEquals(listOf("6E 2341"), store.current.pending.map { it.flight })
+        assertEquals(1, store.current.seen.size)
+    }
+
+    @Test
+    fun `the quiet scan does not offer a listed flight again`() = runTest {
+        listOnce()
+        pickup().onForeground()
+        advanceUntilIdle()
+        assertEquals("the scan ran", now, store.current.lastAutoScanAt)
+        assertTrue(store.current.pending.isEmpty())
+    }
+
+    @Test
+    fun `re-fetch twice keeps one entry and still counts it`() = runTest {
+        val pickup = pickup()
+        assertEquals(1, pickup.scanNow())
+        assertEquals("still waiting on the banner", 1, pickup.scanNow())
+        assertEquals(1, store.current.pending.size)
+        assertEquals(1, store.current.seen.size)
+    }
+
+    @Test
+    fun `re-fetch does not offer again an event whose flight number changed while it waits`() {
+        val waiting = CalendarPickupState().withAutoScan(listOf(find("a", "1")), now)
+        assertTrue(newCalendarFinds(listOf(find("a", "9")), waiting, manual = true).isEmpty())
+    }
+
+    @Test
+    fun `re-fetch never offers a dismissed flight`() = runTest {
+        val pickup = pickup()
+        pickup.scanNow()
+        store.update(today) { it.dismiss(it.pending) }
+        assertEquals(0, pickup.scanNow())
+        assertTrue(store.current.pending.isEmpty())
+    }
+
+    @Test
+    fun `re-fetch does not count a waiting flight that was tracked another way`() = runTest {
+        val pickup = pickup()
+        pickup.scanNow()
+        flights.setTracked(TestData.tracked(flight = TestData.flight(flightDate = booked))) // 6E 2341
+        assertEquals(0, pickup.scanNow())
+    }
+
+    @Test
+    fun `no scan offers an archived flight`() = runTest {
+        flights.setTracked(
+            TestData.tracked(flight = TestData.flight(flightDate = booked), tracking = TestData.tracking(archivedAt = TestData.NOW)),
+        )
+        pickup().onForeground()
+        advanceUntilIdle()
+        assertTrue(store.current.pending.isEmpty())
+        assertEquals(0, pickup().scanNow())
+        assertTrue(store.current.pending.isEmpty())
+    }
+
+    @Test
+    fun `re-fetch says when the calendar could not be read`() = runTest {
+        assertNull(pickup(Calendar(granted = true, events = emptyList(), readable = false)).scanNow())
     }
 
     @Test

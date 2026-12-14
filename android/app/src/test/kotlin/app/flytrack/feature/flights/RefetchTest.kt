@@ -10,35 +10,35 @@ import org.junit.Test
 class RefetchTest {
     @Test
     fun `nothing connected asks to connect, and nothing else`() {
-        val summary = refetchSummary(gmail = null, gmailToReview = 0, calendarGranted = false, calendarAdded = null)
+        val summary = refetchSummary(gmail = null, gmailToReview = 0, calendarGranted = false, calendarToReview = null)
         assertTrue(summary.asksToConnect)
         assertTrue(summary.parts.isEmpty())
     }
 
     @Test
     fun `gmail and calendar both report`() {
-        val summary = refetchSummary(ScanResult.Completed, gmailToReview = 0, calendarGranted = true, calendarAdded = 2)
+        val summary = refetchSummary(ScanResult.Completed, gmailToReview = 0, calendarGranted = true, calendarToReview = 2)
         assertFalse(summary.asksToConnect)
-        assertEquals(listOf(RefetchPart.GmailNoNew, RefetchPart.CalendarNew(2)), summary.parts)
+        assertEquals(listOf(RefetchPart.GmailNoNew, RefetchPart.CalendarToReview(2)), summary.parts)
     }
 
     @Test
     fun `gmail only leaves the calendar out`() {
         assertEquals(
             listOf(RefetchPart.GmailToReview(3)),
-            refetchSummary(ScanResult.Completed, gmailToReview = 3, calendarGranted = false, calendarAdded = null).parts,
+            refetchSummary(ScanResult.Completed, gmailToReview = 3, calendarGranted = false, calendarToReview = null).parts,
         )
     }
 
     @Test
     fun `calendar only leaves gmail out`() {
-        assertEquals(listOf(RefetchPart.CalendarNoNew), refetchSummary(null, 0, calendarGranted = true, calendarAdded = 0).parts)
-        assertEquals(listOf(RefetchPart.CalendarUnavailable), refetchSummary(null, 0, calendarGranted = true, calendarAdded = null).parts)
+        assertEquals(listOf(RefetchPart.CalendarNoNew), refetchSummary(null, 0, calendarGranted = true, calendarToReview = 0).parts)
+        assertEquals(listOf(RefetchPart.CalendarUnavailable), refetchSummary(null, 0, calendarGranted = true, calendarToReview = null).parts)
     }
 
     @Test
     fun `each gmail outcome has its own words`() {
-        fun gmail(result: ScanResult) = refetchSummary(result, 0, calendarGranted = true, calendarAdded = 0).parts.first()
+        fun gmail(result: ScanResult) = refetchSummary(result, 0, calendarGranted = true, calendarToReview = 0).parts.first()
         assertEquals(RefetchPart.GmailReconnect, gmail(ScanResult.NeedsReconnect))
         assertEquals(RefetchPart.GmailUnavailable, gmail(ScanResult.Offline))
         assertEquals(RefetchPart.GmailMoreToScan, gmail(ScanResult.Partial))

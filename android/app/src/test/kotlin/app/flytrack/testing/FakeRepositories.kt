@@ -146,6 +146,8 @@ class FakeFlightRepository : FlightRepository {
     override fun observeTrackedFlights(): Flow<List<TrackedFlightDetails>> =
         tracked.map { list -> list.filterNot { it.tracking.isArchived } }.distinctUntilChanged()
 
+    override suspend fun allTrackedFlights(): List<TrackedFlightDetails> = tracked.value
+
     override fun observeTrackedFlight(flightId: String): Flow<TrackedFlightDetails?> =
         tracked.map { list -> list.firstOrNull { it.flight.id == flightId } }.distinctUntilChanged()
 
