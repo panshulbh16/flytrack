@@ -133,7 +133,7 @@ struct AirTimeScreen: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .refreshable { await store.refresh() }
+            .pullToRefresh { await store.refresh() }
             // The chips sit above the scroll view, not as an inset over it: while the dark globe scrolled under the bar,
             // iOS turned the clock and title white on paper. An overlay, so that this stays the first scroll view, the
             // one a second tap on the tab takes back to the top.

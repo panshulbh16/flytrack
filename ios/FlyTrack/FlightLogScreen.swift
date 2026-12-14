@@ -64,7 +64,7 @@ struct FlightLogScreen: View {
                 }
                 .background(FlyColor.paper)
             }
-            .refreshable { await store?.refresh() }
+            .pullToRefresh { await store?.refresh() }
         }
         .navigationTitle(String(localized: "Flight log"))
         .navigationBarTitleDisplayMode(.inline)

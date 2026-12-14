@@ -72,7 +72,7 @@ struct FriendCompareScreen: View {
                     .padding(16)
                 }
             }
-            .refreshable { await store?.model.load() }
+            .pullToRefresh { await store?.model.load() }
         }
         .navigationTitle(String(localized: "You vs \(name(store?.state.displayName ?? friendName))"))
         .navigationBarTitleDisplayMode(.inline)
@@ -310,7 +310,7 @@ struct FamilyScreen: View {
                 if let store { content(store) }
             }
             .scrollContentBackground(.hidden)
-            .refreshable { await store?.model.load() }
+            .pullToRefresh { await store?.model.load() }
         }
         .navigationTitle(String(localized: "Pro family plan"))
         .task {

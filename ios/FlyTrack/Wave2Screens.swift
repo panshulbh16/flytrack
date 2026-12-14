@@ -471,7 +471,7 @@ struct ForwardingScreen: View {
                 }
                 .padding(20)
             }
-            .refreshable { await store?.model.reload() }
+            .pullToRefresh { await store?.model.reload() }
         }
         .navigationTitle(String(localized: "Import by email"))
         .toolbar {
