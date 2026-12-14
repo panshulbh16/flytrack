@@ -78,13 +78,14 @@ private struct GoogleEventsPage: Decodable {
 
 private let googleEventPrefix = "google:"
 
-/// Google's reply in the parser's shape, ids marked as Google's. Nil when it is not the JSON we asked for.
+/// Google's reply in the parser's shape, ids marked as Google's and, as the iPhone reader's, with the start: Google
+/// keeps an event's id when it moves, and a flight on another day is a new find. Nil when it is not the JSON we asked for.
 public func parseGoogleEvents(_ data: Data) -> (events: [CalendarEvent], next: String?)? {
     guard let page = try? JSONDecoder().decode(GoogleEventsPage.self, from: data) else { return nil }
     let events = (page.items ?? []).compactMap { item in
         item.id.map {
             CalendarEvent(
-                id: googleEventPrefix + $0, summary: item.summary, description: item.description, location: item.location,
+                id: "\(googleEventPrefix)\($0):\(item.start?.dateTime ?? item.start?.date ?? "")", summary: item.summary, description: item.description, location: item.location,
                 start: item.start?.event, end: item.end?.event, status: item.status, eventType: item.eventType
             )
         }
@@ -96,7 +97,7 @@ public func parseGoogleEvents(_ data: Data) -> (events: [CalendarEvent], next: S
 @MainActor
 public final class GoogleCalendarReader: GoogleCalendarReading {
     /// As the iPhone reader: more than this is cut, and the screen says so.
-    static let maxEvents = 10_000
+    private let maxEvents: Int
     /// Pages can come back short or empty, so this is more than `maxEvents` needs. It only stops a list that never ends.
     static let maxPages = 10
 
@@ -108,13 +109,14 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
 
     /// `fetch` answers with the body and the HTTP status.
     public init(
-        store: CalendarPickupStoring, tokens: GmailTokenProviding, clock: FlyClock, isEnabled: Bool,
+        store: CalendarPickupStoring, tokens: GmailTokenProviding, clock: FlyClock, isEnabled: Bool, maxEvents: Int = 10_000,
         fetch: @escaping @MainActor (URLRequest) async throws -> (Data, Int)
     ) {
         self.store = store
         self.tokens = tokens
         self.clock = clock
         self.isEnabled = isEnabled
+        self.maxEvents = maxEvents
         self.fetch = fetch
     }
 
@@ -144,26 +146,31 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
         return answer
     }
 
-    /// From now forward first, then the past, so the cap can only drop past events.
+    /// From now forward first, then the past, so the cap drops the oldest past events first, as the iPhone reader does.
     private func read(from: Date, to: Date) async throws -> GoogleCalendarRead {
         var token = try granted(await tokens.silentToken())
-        var found: [CalendarEvent] = []
         var ids = Set<String>()
         var truncated = false
-        let now = clock.now()
-        for (start, end) in [(max(from, now), to), (from, min(now, to))] where start < end {
+        func half(_ start: Date, _ end: Date) async throws -> [CalendarEvent] {
+            var found: [CalendarEvent] = []
+            guard start < end else { return found }
             var next: String?
-            var pages = 0
-            repeat {
-                if pages == Self.maxPages || found.count >= Self.maxEvents { truncated = true; break }
+            for _ in 0..<Self.maxPages {
                 let page = try await page(&token, from: start, to: end, pageToken: next)
                 // An event going on now is in both halves.
                 found += page.events.filter { ids.insert($0.id).inserted }
                 next = page.next
-                pages += 1
-            } while next != nil
+                if next == nil { return found }
+            }
+            truncated = true
+            return found
         }
-        return .events(Array(found.prefix(Self.maxEvents)), truncated: truncated || found.count > Self.maxEvents)
+        let now = clock.now()
+        let coming = try await half(max(from, now), to)
+        let past = try await half(from, min(now, to))
+        // Google lists the oldest first.
+        let events = coming.prefix(maxEvents) + past.suffix(max(0, maxEvents - coming.count))
+        return .events(Array(events), truncated: truncated || events.count < coming.count + past.count)
     }
 
     /// One page. After a 401 it asks for a token again and retries once.
@@ -246,12 +253,14 @@ extension CalendarPickupState {
         return copy
     }
 
-    /// Disconnected: the address and the waiting flights that came from Google go; everything else stays.
+    /// Disconnected: the address and the flights that came from Google go. Dismissed ones stay dismissed.
     public func withoutGoogle() -> CalendarPickupState {
         var copy = self
         copy.googleEmail = nil
         copy.googleNeedsReconnect = nil
-        copy.pending.removeAll { $0.id.hasPrefix(CalendarFlightParser.deviceSourcePrefix + googleEventPrefix) }
+        let prefix = CalendarFlightParser.deviceSourcePrefix + googleEventPrefix
+        copy.pending.removeAll { $0.id.hasPrefix(prefix) }
+        copy.seen.removeAll { $0.id.hasPrefix(prefix) }
         return copy
     }
 }

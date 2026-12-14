@@ -419,14 +419,17 @@ enum GoogleConfig {
 
 enum GoogleLinker {
     /// The access token goes to our server with the ID token, so it is left out when it can read more than the user's
-    /// name and address (Gmail or Google Calendar is connected): those tokens never leave the phone.
+    /// name and address: those tokens never leave the phone. Google adds what the account allowed before, perhaps on
+    /// another phone, so what was granted counts as well as what was asked.
     @MainActor
     static func token(nonce: String? = nil) async -> Result<(idToken: String, accessToken: String?), GoogleFailure> {
         guard AppConfig.isGoogleConfigured else { return .failure(.notConfigured) }
         guard topController() != nil else { return .failure(.failed) }
         let (answer, extraScopes) = await GoogleSession.shared.signIn(nonce: nonce)
         switch answer {
-        case .user(let token, let idToken?, _, _): return .success((idToken, extraScopes ? nil : token))
+        case .user(let token, let idToken?, _, let granted):
+            let plain = !extraScopes && granted.isDisjoint(with: [gmailScope, googleCalendarScope])
+            return .success((idToken, plain ? token : nil))
         case .cancelled: return .failure(.cancelled)
         case .user, .refused: return .failure(.missingCredential)
         }

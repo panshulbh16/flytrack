@@ -195,7 +195,10 @@ private struct CalendarExplainer: View {
 /// working account is connected.
 struct GoogleCalendarConnect: View {
     @ObservedObject var center: CalendarImportCenter
+    /// A plain row in Settings, as its neighbours; a full-width button elsewhere.
+    var inSettings = false
     let connected: () -> Void
+    @State private var failed = false
 
     var body: some View {
         if AppConfig.isGoogleCalendarEnabled && (center.googleEmail == nil || center.googleNeedsReconnect) {
@@ -204,27 +207,45 @@ struct GoogleCalendarConnect: View {
                     Text(String(localized: "FlightNudge can no longer read this Google Calendar."))
                         .font(FlyFont.sans(15, relativeTo: .subheadline))
                 }
-                Button {
-                    Task { if await center.connectGoogle() { connected() } }
-                } label: {
-                    HStack(spacing: 8) {
-                        if center.googleBusy { ProgressView() }
-                        Text(title)
-                    }
+                if inSettings {
+                    button
+                } else {
+                    button
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.roundedRectangle(radius: 6))
+                        .controlSize(.large)
+                        .tint(FlyColor.primary)
                 }
-                .disabled(center.googleBusy)
-                .hitTarget()
                 Text(String(localized: "Read-only. Your events are read on this phone and never sent to FlightNudge."))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if center.googleConnectFailed {
+                if failed {
                     Text(String(localized: "Google Calendar could not be connected. Try again."))
                         .font(FlyFont.sans(14, relativeTo: .footnote))
                         .foregroundStyle(FlyColor.cancelled)
                 }
             }
         }
+    }
+
+    private var button: some View {
+        Button {
+            Task {
+                failed = false
+                let result = await center.connectGoogle()
+                failed = result == .failed
+                if result == .connected { connected() }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                if center.googleBusy { ProgressView() }
+                Text(title)
+            }
+            .frame(maxWidth: inSettings ? nil : .infinity)
+        }
+        .disabled(center.googleBusy)
+        .hitTarget()
     }
 
     private var title: String {
@@ -249,7 +270,7 @@ private struct GoogleCalendarSettings: View {
             }
             .accessibilityElement(children: .combine)
         }
-        GoogleCalendarConnect(center: center) { shell.path.append(Route.calendarImport) }
+        GoogleCalendarConnect(center: center, inSettings: true) { shell.path.append(Route.calendarImport) }
         if center.googleEmail != nil {
             Button(String(localized: "Disconnect Google Calendar"), role: .destructive) { confirmDisconnect = true }
                 // PaperScreen's ink foreground would otherwise hide the destructive red.
@@ -318,6 +339,8 @@ private struct CalendarResultsView: View {
             InlineNotice(title: String(localized: "Google Calendar could not be read. Try again later."))
         case .needsReconnect:
             GoogleCalendarConnect(center: shell.calendarImport) { Task { await store.model.scan() } }
+                // As "Scan again": the scan after connecting would not start during a run.
+                .disabled(results.isRunning)
                 .flyCard(padding: 14)
         }
     }
@@ -325,19 +348,22 @@ private struct CalendarResultsView: View {
     /// Nothing found (docs/UI_LIVELY_SPEC.md 5.6): a centred block with what was read, then the ways forward.
     private var noResults: some View {
         VStack(spacing: 14) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 34, weight: .light))
-                .foregroundStyle(FlyColor.accentLine)
-                .accessibilityHidden(true)
-            Text(String(localized: "No flights in your calendar"))
-                .font(FlyFont.text(.title2, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
-                .font(FlyFont.sans(15, relativeTo: .body))
-                .foregroundStyle(FlyColor.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+            // Google was not read: the notice above says so, and "no flights" would not be true.
+            if results.google != .unavailable && results.google != .needsReconnect {
+                Image(systemName: "calendar.badge.exclamationmark")
+                    .font(.system(size: 34, weight: .light))
+                    .foregroundStyle(FlyColor.accentLine)
+                    .accessibilityHidden(true)
+                Text(String(localized: "No flights in your calendar"))
+                    .font(FlyFont.text(.title2, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(String(localized: "We read \(results.eventsRead) events from the last and next 12 months and none looked like a flight."))
+                    .font(FlyFont.sans(15, relativeTo: .body))
+                    .foregroundStyle(FlyColor.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button {
                 shell.path.append(Route.add(AddFlightPrefill()))
             } label: {

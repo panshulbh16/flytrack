@@ -495,7 +495,6 @@ final class AppShell: ObservableObject {
         Task { await refreshFamilyPickupsIfNeeded() }
         // Cold launch: the scene became active before the session was known, so its checks returned early.
         Task { await checkCabPrompt() }
-        Task { await CalendarAutoPickup.appOpened(shell: self) }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -504,6 +503,9 @@ final class AppShell: ObservableObject {
         }
         if session != .notConfigured {
             _ = await flights.refresh()
+            // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
+            // would look new.
+            Task { await CalendarAutoPickup.appOpened(shell: self) }
             _ = await profiles.refresh()
             await reloadDisplayName()
             await p3.refresh()

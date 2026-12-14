@@ -416,8 +416,9 @@ due = autoPickup
 
 **iOS since 2026-12-14** (Android keeps the rules above):
 
-* A scan also runs on a cold start, once the session is known; the 12-hour rule still applies.
-* Re-fetch (a manual scan) ignores `seen`: a flight listed before but never added is offered again. Both kinds of scan skip what is in `dismissed` or already in `pending`.
+* A scan also runs on a cold start, after the flights refresh; the 12-hour rule still applies.
+* Re-fetch (a manual scan) ignores `seen`: a flight listed before but never added is offered again. Both kinds of scan skip what is in `dismissed`, already in `pending`, or already added, archived flights included.
+* `lastScanAt` does not move when no calendar could be read.
 * With Google Calendar connected, both scans read the iPhone's calendars and the Google account through `CombinedCalendar`. See `docs/superpowers/specs/2026-12-14-google-calendar-import-design.md`. The store then also holds `googleEmail` and `googleNeedsReconnect`.
 
 ### 6.4 Banner on the Flights screen

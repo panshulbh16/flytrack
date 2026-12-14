@@ -47,6 +47,12 @@ public enum DeviceCalendarRead: Sendable, Equatable {
     case events([CalendarEvent], truncated: Bool, google: GoogleCalendarStatus = .notConnected)
     case noPermission
     case unavailable
+
+    /// False when Google failed and the iPhone gave nothing either: nobody's calendar was checked.
+    var wasRead: Bool {
+        guard case .events(let events, _, let google) = self else { return false }
+        return !events.isEmpty || google == .ok || google == .notConnected
+    }
 }
 
 @MainActor
@@ -273,7 +279,7 @@ public final class CalendarImportModel {
                 set(.intro)
                 return
             }
-            pickup?.update(today: today) { $0 = $0.withFullScan(finds.all, now: Int64(now.timeIntervalSince1970)) }
+            pickup?.update(today: today) { $0 = $0.withFullScan(finds.all, now: Int64(now.timeIntervalSince1970), wasRead: read.wasRead) }
             set(.results(CalendarResults(finds: finds, eventsRead: events.count, truncated: truncated, google: google)))
         }
     }

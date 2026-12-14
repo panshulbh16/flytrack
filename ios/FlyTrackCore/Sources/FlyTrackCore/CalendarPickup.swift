@@ -250,24 +250,25 @@ public func newCalendarFinds(_ finds: [CalendarFind], state: CalendarPickupState
 
 extension CalendarPickupState {
     /// Section 6.3 step 3: an auto scan found `finds`; the new ones go to pending and to seen.
-    public func withAutoScan(_ finds: [CalendarFind], now: Int64, manual: Bool = false) -> CalendarPickupState {
+    /// `wasRead`: false when no calendar could be read, which is not a "last checked".
+    public func withAutoScan(_ finds: [CalendarFind], now: Int64, manual: Bool = false, wasRead: Bool = true) -> CalendarPickupState {
         let fresh = newCalendarFinds(finds, state: self, manual: manual)
         let known = Set(seen)
         var copy = self
         copy.pending += fresh.compactMap(\.pendingFind)
         copy.seen += fresh.map(\.pickupEntry).filter { !known.contains($0) }
-        copy.lastScanAt = now
+        if wasRead { copy.lastScanAt = now }
         return copy
     }
 
     /// Section 6.3 step 4: the results screen showed `finds`; they are seen, and their keys leave pending.
-    public func withFullScan(_ finds: [CalendarFind], now: Int64) -> CalendarPickupState {
+    public func withFullScan(_ finds: [CalendarFind], now: Int64, wasRead: Bool = true) -> CalendarPickupState {
         let keys = Set(finds.map(\.pickupKey))
         let seenIds = Set(seen.map(\.id))
         var copy = self
         copy.seen += finds.filter { !seenIds.contains($0.id) }.map(\.pickupEntry)
         copy.pending.removeAll { keys.contains($0.key) }
-        copy.lastScanAt = now
+        if wasRead { copy.lastScanAt = now }
         return copy
     }
 
@@ -314,11 +315,14 @@ public final class CalendarAutoPickupModel {
     private let store: CalendarPickupStoring
     private let clock: FlyClock
     private let homeTimeZone: String
+    private let trackedKeys: () async -> Set<TrackedKey>
     private var running = false
 
+    /// `trackedKeys`: every flight the user added, archived (Passport) ones included, which `flights` leaves out.
     public init(
         calendar: DeviceCalendarReading, airports: AirportCatalogLoading, flights: FlightRepository,
-        store: CalendarPickupStoring, clock: FlyClock, homeTimeZone: String
+        store: CalendarPickupStoring, clock: FlyClock, homeTimeZone: String,
+        trackedKeys: @escaping () async -> Set<TrackedKey> = { [] }
     ) {
         self.calendar = calendar
         self.airports = airports
@@ -326,6 +330,7 @@ public final class CalendarAutoPickupModel {
         self.store = store
         self.clock = clock
         self.homeTimeZone = homeTimeZone
+        self.trackedKeys = trackedKeys
     }
 
     public func runIfDue(manual: Bool = false) async -> CalendarAutoScanOutcome {
@@ -352,10 +357,15 @@ public final class CalendarAutoPickupModel {
             let parser = CalendarFlightParser(catalog: catalog)
             return buildCalendarFinds(events.flatMap(parser.candidates), trackedUpcoming: tracked, known: .empty, today: today)
         }.value
+        let added = await trackedKeys()
         // A sign-out or another Google account while reading: the next user starts clean.
         guard store.scanOwner == owner else { return .skipped }
         let before = store.load().pending.count
-        let saved = store.update(today: today) { $0 = $0.withAutoScan(finds.upcoming, now: epoch, manual: manual) }
+        let new = finds.upcoming.filter { find in
+            guard let carrier = find.carrier, let number = find.number else { return true }
+            return !added.contains(TrackedKey(flightCompact: GmailSuggestions.compact(carrier + number), date: find.date))
+        }
+        let saved = store.update(today: today) { $0 = $0.withAutoScan(new, now: epoch, manual: manual, wasRead: read.wasRead) }
         return .scanned(added: max(0, saved.pending.count - before), google: google)
     }
 }

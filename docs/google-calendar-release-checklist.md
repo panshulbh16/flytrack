@@ -32,7 +32,7 @@ Use the project that holds the iOS OAuth client (`GOOGLE_IOS_CLIENT_ID`).
   >
   > Your events are fetched straight from Google and read on your phone only. No event, or anything taken from one, is sent to FlightNudge's servers or to anyone else, unless you choose to add a flight. Then we receive what we receive for any flight you add from a calendar: its flight number, airports, date and time. The app keeps on your phone the connected address and, for each flight it found, its flight number, airports, date, time and event ID. It never stores event titles or notes.
   >
-  > The app checks when you open it, at most about twice a day, and when you tap Re-fetch. You can disconnect at any time in Settings → Imports & calendar → Disconnect Google Calendar. This removes the address and its waiting flights from your phone and, when you're online, ends FlightNudge's access. Signing out or deleting your account does the same.
+  > The app checks when you open it, at most about twice a day, and when you tap Re-fetch. You can disconnect at any time in Settings → Imports & calendar → Disconnect Google Calendar. This removes the address and the flights it found from your phone and, when you're online, ends FlightNudge's access. Flights you added stay, and a flight you dismissed is remembered until two days after its date so that it isn't suggested again. Signing out or deleting your account does the same.
 
 - [ ] Extend the page's existing Google API Limited Use statement from Gmail to Google Calendar.
 - [ ] Update "What we collect" and the retention list, and the website's "Does FlightNudge read my calendar or email?" answer.

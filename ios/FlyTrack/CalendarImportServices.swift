@@ -101,7 +101,6 @@ final class CalendarImportCenter: ObservableObject {
     @Published private(set) var bannerOffersPro = false
     /// Google's sign-in window is open.
     @Published private(set) var googleBusy = false
-    @Published private(set) var googleConnectFailed = false
 
     init(calendar: DeviceCalendar, airports: BundledAirports, flights: LiveFlightRepository, backend: Wave2Backend, clock: FlyClock) {
         self.calendar = calendar
@@ -117,7 +116,7 @@ final class CalendarImportCenter: ObservableObject {
         self.sources = sources
         auto = CalendarAutoPickupModel(
             calendar: sources, airports: airports, flights: flights, store: store, clock: clock,
-            homeTimeZone: TimeZone.current.identifier
+            homeTimeZone: TimeZone.current.identifier, trackedKeys: { await flights.trackedKeys() }
         )
         pickup = store.load()
         authorization = calendar.authorization()
@@ -248,26 +247,24 @@ final class CalendarImportCenter: ObservableObject {
         return granted
     }
 
-    /// "Connect Google Calendar", or Reconnect. True when connected; the caller then shows what was found.
-    func connectGoogle() async -> Bool {
-        guard !googleBusy else { return false }
+    enum GoogleConnection { case connected, cancelled, failed }
+
+    /// "Connect Google Calendar", or Reconnect. When connected the caller shows what was found.
+    func connectGoogle() async -> GoogleConnection {
+        guard !googleBusy else { return .cancelled }
         googleBusy = true
-        googleConnectFailed = false
         defer { googleBusy = false }
         let wipes = pickupStore.wipes
         let (email, cancelled) = await googleAuth.connect()
-        guard let email else {
-            googleConnectFailed = !cancelled
-            return false
-        }
+        guard let email else { return cancelled ? .cancelled : .failed }
         // Signed out while Google's window was open: this account is not the next user's.
         guard pickupStore.wipes == wipes else {
             await GoogleSession.shared.revokeIfUnused(email: email)
-            return false
+            return .cancelled
         }
         pickup = pickupStore.update(today: today) { $0 = $0.connectingGoogle(email) }
         await refreshBanner()
-        return true
+        return .connected
     }
 
     /// Forgets the account and its waiting flights at once, then ends Google's access unless Gmail import uses it.
@@ -275,7 +272,6 @@ final class CalendarImportCenter: ObservableObject {
     func disconnectGoogle() async {
         guard let email = pickupStore.load().googleEmail else { return }
         pickup = pickupStore.update(today: today) { $0 = $0.withoutGoogle() }
-        googleConnectFailed = false
         await refreshBanner()
         await GoogleSession.shared.revokeIfUnused(email: email)
     }
@@ -285,7 +281,6 @@ final class CalendarImportCenter: ObservableObject {
         if let email = pickupStore.load().googleEmail {
             Task { await GoogleSession.shared.revokeIfUnused(email: email) }
         }
-        googleConnectFailed = false
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil

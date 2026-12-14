@@ -76,6 +76,10 @@ struct FlightsScreen: View {
                 ProfileMenuButton(shell: shell)
             }
         }
+        // Reconnected or disconnected since: the line must not ask for it any more.
+        .onChange(of: shell.calendarImport.googleNeedsReconnect) { _, needs in
+            if !needs && refreshNeedsSource { refreshSummary = nil }
+        }
         .task {
             if store == nil {
                 let model = FlightsModel(flights: shell.flights, clock: shell.clock)

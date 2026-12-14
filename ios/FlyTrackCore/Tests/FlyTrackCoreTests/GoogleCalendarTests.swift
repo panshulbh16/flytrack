@@ -102,7 +102,7 @@ final class GoogleCalendarReaderTests: XCTestCase {
         """
         let reply = try XCTUnwrap(parseGoogleEvents(Data(body.utf8)))
         XCTAssertEqual(reply.next, "p2")
-        XCTAssertEqual(reply.events.map(\.id), ["google:a", "google:b", "google:c"])
+        XCTAssertEqual(reply.events.map(\.id), ["google:a:2026-12-28T06:00:00+05:30", "google:b:2026-12-28", "google:c:"])
         XCTAssertEqual(reply.events[0].eventType, "fromGmail")
         XCTAssertEqual(reply.events[0].start?.timeZone, "Asia/Kolkata")
         XCTAssertEqual(reply.events[1].start?.date, "2026-12-28")
@@ -115,7 +115,7 @@ final class GoogleCalendarReaderTests: XCTestCase {
         let server = GoogleServer([(200, page([item("a")], next: "p2")), (200, page([], next: "p3")), (200, page([item("b")]))])
         let answer = await read(reader(server))
         guard case .events(let events, let truncated) = answer else { return XCTFail("\(answer)") }
-        XCTAssertEqual(events.map(\.id), ["google:a", "google:b"])
+        XCTAssertEqual(events.map(name), ["a", "b"])
         XCTAssertFalse(truncated)
         XCTAssertEqual(server.requests.map { query($0, "pageToken") }, [[], ["p2"], ["p3"]])
     }
@@ -124,10 +124,27 @@ final class GoogleCalendarReaderTests: XCTestCase {
         let server = GoogleServer([(200, page([item("now"), item("later")])), (200, page([item("old"), item("now")]))])
         let answer = await read(reader(server), from: now.addingTimeInterval(-86_400), to: now.addingTimeInterval(86_400))
         guard case .events(let events, _) = answer else { return XCTFail("\(answer)") }
-        XCTAssertEqual(events.map(\.id), ["google:now", "google:later", "google:old"])
+        XCTAssertEqual(events.map(name), ["now", "later", "old"])
         XCTAssertEqual(query(server.requests[0], "timeMin"), ["2026-12-14T04:00:00Z"])
         XCTAssertEqual(query(server.requests[1], "timeMin"), ["2026-12-13T04:00:00Z"])
         XCTAssertEqual(query(server.requests[1], "timeMax"), ["2026-12-14T04:00:00Z"])
+    }
+
+    /// Google's own id, without our prefix and the start.
+    private func name(_ event: CalendarEvent) -> String { String(event.id.split(separator: ":")[1]) }
+
+    func testTheCapDropsTheOldestPastEvents() async {
+        let past = (0..<6).map { "p\($0)" }
+        let server = GoogleServer([
+            (200, page([item("f1"), item("f2")])), (200, page(past.prefix(3).map { item($0) }, next: "2")),
+            (200, page(past.suffix(3).map { item($0) })),
+        ])
+        let reader = GoogleCalendarReader(
+            store: store, tokens: tokens, clock: ManualClock(now), isEnabled: true, maxEvents: 5, fetch: { try await server.answer($0) })
+        let answer = await read(reader, from: now.addingTimeInterval(-86_400), to: now.addingTimeInterval(86_400))
+        guard case .events(let events, let truncated) = answer else { return XCTFail("\(answer)") }
+        XCTAssertEqual(events.map(name), ["f1", "f2", "p3", "p4", "p5"])
+        XCTAssertTrue(truncated)
     }
 
     func testAnEndlessListStops() async {
@@ -325,6 +342,33 @@ final class CombinedCalendarTests: XCTestCase {
         XCTAssertEqual(results.finds.upcoming.count, 1)
     }
 
+    /// Google keeps an event's id when the airline moves the flight.
+    func testAFlightThatMovedDayIsOfferedAgain() async throws {
+        let store = InMemoryCalendarPickupStore()
+        func reply(_ day: String) throws -> GoogleCalendarRead {
+            .events(try XCTUnwrap(parseGoogleEvents(Data(page([item("a")]).replacingOccurrences(of: "2026-12-28", with: day).utf8))).events, truncated: false)
+        }
+        google.read = try reply("2026-12-28")
+        _ = await quietScan(store).runIfDue(manual: true)
+        store.update(today: today) { $0 = $0.dismissing($0.pending) }
+        google.read = try reply("2026-12-29")
+        let outcome = await quietScan(store).runIfDue(manual: true)
+        XCTAssertEqual(outcome, .scanned(added: 1, google: .ok))
+        XCTAssertEqual(store.state.pending.map(\.date), [LocalDate(year: 2026, month: 12, day: 29)])
+    }
+
+    func testAScanThatReadNothingIsNotTheLastCheck() async {
+        for read in [GoogleCalendarRead.unavailable, .needsReconnect] {
+            google.read = read
+            let store = InMemoryCalendarPickupStore()
+            store.state.lastScanAt = 7
+            _ = await quietScan(store).runIfDue()
+            XCTAssertEqual(store.state.lastScanAt, 7)
+            await fullScan(store).start()
+            XCTAssertEqual(store.state.lastScanAt, 7)
+        }
+    }
+
     func testGoogleDownDuringTheQuietScan() async {
         device.auth = .fullAccess
         device.read = .events([event("d1")], truncated: false)
@@ -401,6 +445,26 @@ final class GooglePickupRulesTests: XCTestCase {
         XCTAssertEqual(again, .scanned(added: 0))
         XCTAssertEqual(store.state.pending.count, 1)
         XCTAssertEqual(store.state.seen.count, 1)
+    }
+
+    /// Added to the Passport (archived): the list of tracked flights leaves it out.
+    func testRefetchNeverOffersAnArchivedFlight() async {
+        let outcome = await CalendarAutoPickupModel(
+            calendar: device, airports: FixedCatalog(), flights: FakeFlights(), store: store, clock: clock, homeTimeZone: "Asia/Kolkata",
+            trackedKeys: { [TrackedKey(flightCompact: "6E2341", date: LocalDate(year: 2026, month: 12, day: 28))] }
+        ).runIfDue(manual: true)
+        XCTAssertEqual(outcome, .scanned(added: 0))
+    }
+
+    /// The iPhone's calendar may hold the same flight: the next quiet check must be free to offer it.
+    func testDisconnectingForgetsWhatGoogleFound() {
+        let day = LocalDate(year: 2026, month: 12, day: 28)
+        var state = CalendarPickupState()
+        state.seen = [CalendarPickupEntry(id: "device:google:1:x", key: "a", date: day), CalendarPickupEntry(id: "device:ABC:1", key: "b", date: day)]
+        state.dismissed = [CalendarPickupEntry(id: "device:google:2:x", key: "c", date: day)]
+        let after = state.connectingGoogle("me@example.com").withoutGoogle()
+        XCTAssertEqual(after.seen.map(\.key), ["b"])
+        XCTAssertEqual(after.dismissed.map(\.key), ["c"], "dismissed stays dismissed")
     }
 
     func testRefetchNeverOffersADismissedFlight() async {
