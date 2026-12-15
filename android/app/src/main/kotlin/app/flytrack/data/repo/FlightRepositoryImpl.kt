@@ -78,6 +78,8 @@ class FlightRepositoryImpl @Inject constructor(
     override fun observeTrackedFlights(): Flow<List<TrackedFlightDetails>> =
         trackedDao.observeActive().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged().flowOn(io)
 
+    override suspend fun allTrackedFlights(): List<TrackedFlightDetails> = withContext(io) { trackedDao.all().map { it.toDomain() } }
+
     override fun observeTrackedFlight(flightId: String): Flow<TrackedFlightDetails?> =
         trackedDao.observeByFlightId(flightId).map { it?.toDomain() }.distinctUntilChanged().flowOn(io)
 

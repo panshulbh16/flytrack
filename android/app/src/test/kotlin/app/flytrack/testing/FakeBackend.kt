@@ -28,6 +28,7 @@ import app.flytrack.data.remote.dto.UserFlightInsertDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.builtins.ListSerializer
@@ -349,6 +350,8 @@ private class InMemoryTrackedFlightDao(private val db: InMemoryDatabase) : Track
                 .thenBy { it.flight.flight.flightNumber },
         )
     }
+
+    override suspend fun all(): List<TrackedFlightWithFlight> = joined().first()
 
     override fun observeByFlightId(flightId: String): Flow<TrackedFlightWithFlight?> =
         joined().map { rows -> rows.firstOrNull { it.tracking.flightId == flightId } }

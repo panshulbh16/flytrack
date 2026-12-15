@@ -55,6 +55,11 @@ interface TrackedFlightDao {
     )
     fun observeActive(): Flow<List<TrackedFlightWithFlight>>
 
+    /** Every tracked flight, archived included; not the ones whose flight is not cached. */
+    @Transaction
+    @Query("SELECT uf.* FROM user_flights uf JOIN flights f ON f.id = uf.flight_id")
+    suspend fun all(): List<TrackedFlightWithFlight>
+
     /** The user's tracking of one flight (archived included), null when not tracked or not cached. */
     @Transaction
     @Query(

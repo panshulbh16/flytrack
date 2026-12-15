@@ -662,7 +662,7 @@ private fun refetchPartText(part: RefetchPart): String = when (part) {
     is RefetchPart.GmailToReview -> stringResource(R.string.flights_refetch_gmail_to_review, part.count)
     RefetchPart.GmailNoNew -> stringResource(R.string.flights_refetch_gmail_no_new)
     RefetchPart.GmailPending -> stringResource(R.string.flights_refetch_gmail_pending)
-    is RefetchPart.CalendarNew -> stringResource(R.string.flights_refetch_calendar_new, part.count)
+    is RefetchPart.CalendarToReview -> stringResource(R.string.flights_refetch_calendar_to_review, part.count)
     RefetchPart.CalendarNoNew -> stringResource(R.string.flights_refetch_calendar_no_new)
     RefetchPart.CalendarUnavailable -> stringResource(R.string.flights_refetch_calendar_unavailable)
 }

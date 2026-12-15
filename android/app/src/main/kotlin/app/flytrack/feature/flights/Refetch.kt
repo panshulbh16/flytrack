@@ -31,7 +31,7 @@ sealed interface RefetchPart {
     data class GmailToReview(val count: Int) : RefetchPart
     data object GmailNoNew : RefetchPart
     data object GmailPending : RefetchPart
-    data class CalendarNew(val count: Int) : RefetchPart
+    data class CalendarToReview(val count: Int) : RefetchPart
     data object CalendarNoNew : RefetchPart
     data object CalendarUnavailable : RefetchPart
 }
@@ -46,9 +46,10 @@ data class RefetchSummary(val parts: List<RefetchPart>, val flightsFailed: Boole
 
 /**
  * The text decision. [gmail] is null when Gmail is not connected; [gmailToReview] counts the suggestions waiting on the
- * Found in Gmail card; [calendarAdded] is null when the calendar could not be read.
+ * Found in Gmail card; [calendarToReview] counts the flights waiting on the calendar banner, earlier finds included, so
+ * the line never says "no new flights" under a banner that has one. It is null when the calendar could not be read.
  */
-fun refetchSummary(gmail: ScanResult?, gmailToReview: Int, calendarGranted: Boolean, calendarAdded: Int?): RefetchSummary {
+fun refetchSummary(gmail: ScanResult?, gmailToReview: Int, calendarGranted: Boolean, calendarToReview: Int?): RefetchSummary {
     if (gmail == null && !calendarGranted) return RefetchSummary(emptyList())
     val gmailPart = when (gmail) {
         null -> null
@@ -64,9 +65,9 @@ fun refetchSummary(gmail: ScanResult?, gmailToReview: Int, calendarGranted: Bool
     }
     val calendarPart = when {
         !calendarGranted -> null
-        calendarAdded == null -> RefetchPart.CalendarUnavailable
-        calendarAdded == 0 -> RefetchPart.CalendarNoNew
-        else -> RefetchPart.CalendarNew(calendarAdded)
+        calendarToReview == null -> RefetchPart.CalendarUnavailable
+        calendarToReview == 0 -> RefetchPart.CalendarNoNew
+        else -> RefetchPart.CalendarToReview(calendarToReview)
     }
     return RefetchSummary(listOfNotNull(gmailPart, calendarPart))
 }
