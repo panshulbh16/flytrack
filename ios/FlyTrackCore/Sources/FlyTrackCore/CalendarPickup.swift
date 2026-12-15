@@ -266,9 +266,13 @@ extension CalendarPickupState {
     /// event, so it counts as moved only when no find has its own id.
     public func withoutMoved(_ finds: [CalendarFind]) -> CalendarPickupState {
         let ids = Set(finds.map(\.id))
+        let keys = Set(finds.map(\.pickupKey))
         let events = Set(finds.compactMap { calendarEventIdentity($0.id) })
         var copy = self
-        copy.pending.removeAll { p in !ids.contains(p.id) && calendarEventIdentity(p.id).map(events.contains) == true }
+        // A new time on the same day, or the same flight kept from another event, keeps the key: not a move.
+        copy.pending.removeAll { p in
+            !ids.contains(p.id) && !keys.contains(p.key) && calendarEventIdentity(p.id).map(events.contains) == true
+        }
         return copy
     }
 

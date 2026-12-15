@@ -275,7 +275,7 @@ public final class CalendarImportModel {
                 return buildCalendarFinds(events.flatMap(parser.candidates), trackedUpcoming: tracked, known: .empty, today: today)
             }
             let known = await logbook.myLogbook().value?.known ?? .empty
-            let finds = await parse.value.withKnown(known).withAdded(await trackedKeys())
+            let finds = await parse.value.withKnown(known).withAdded(await trackedKeys(), today: today)
             // Signed out, or another Google account, while reading: these flights belong to nobody here now.
             guard pickup?.scanOwner == owner else {
                 set(.intro)

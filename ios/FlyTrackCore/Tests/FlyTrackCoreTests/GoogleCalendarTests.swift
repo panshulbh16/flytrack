@@ -398,6 +398,27 @@ final class CombinedCalendarTests: XCTestCase {
         XCTAssertEqual(store.state.pending.count, 2)
     }
 
+    /// A new time on the same day, or the same flight now kept from another event, is not a move.
+    func testASameDayChangeKeepsItsEntry() async {
+        google.read = .notConnected
+        device.auth = .fullAccess
+        let first = event("ABC:1798424400")
+        let second = event("ABC:1799029200", from: "2027-01-04T06:00:00+05:30", to: "2027-01-04T08:10:00+05:30")
+        let laterTime = event("ABC:1798426200", from: "2026-12-28T06:30:00+05:30", to: "2026-12-28T08:40:00+05:30")
+        let otherEvent = event("AAA:1798424400")
+        for changed in [[laterTime, second], [first, second, otherEvent]] {
+            device.read = .events([first, second], truncated: false)
+            let store = InMemoryCalendarPickupStore()
+            _ = await quietScan(store).runIfDue(manual: true)
+            device.read = .events(changed, truncated: false)
+            let later = CalendarAutoPickupModel(
+                calendar: both, airports: FixedCatalog(), flights: FakeFlights(), store: store,
+                clock: ManualClock(now.addingTimeInterval(13 * 3600)), homeTimeZone: "Asia/Kolkata")
+            _ = await later.runIfDue()
+            XCTAssertEqual(store.state.pending.map(\.date), [LocalDate(year: 2026, month: 12, day: 28), LocalDate(year: 2027, month: 1, day: 4)])
+        }
+    }
+
     func testAScanThatReadNothingIsNotTheLastCheck() async {
         for read in [GoogleCalendarRead.unavailable, .needsReconnect] {
             google.read = read
@@ -505,8 +526,10 @@ final class GooglePickupRulesTests: XCTestCase {
             clock: clock, homeTimeZone: "Asia/Kolkata", trackedKeys: { added })
         await model.start()
         guard case .results(let results) = model.state else { return XCTFail("\(model.state)") }
-        XCTAssertEqual(results.finds.upcoming.map(\.state), [.inPassport])
-        XCTAssertEqual(results.finds.upcoming.map(\.selected), [false])
+        XCTAssertEqual(results.finds.upcoming.map(\.state), [.new], "a later flight they hid stays new: Track brings it back")
+        let flown = results.finds.withAdded(added, today: LocalDate(year: 2026, month: 12, day: 28))
+        XCTAssertEqual(flown.upcoming.map(\.state), [.inPassport])
+        XCTAssertEqual(flown.upcoming.map(\.selected), [false])
 
         let waiting = CalendarPendingFind(
             id: "device:d1", key: "n:6E2341:2026-12-28", flight: "6E 2341", carrier: "6E", number: "2341", fromIata: "DEL",
