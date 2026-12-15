@@ -444,7 +444,7 @@ private struct CalendarResultsView: View {
             Spacer()
             if !selectable.isEmpty {
                 let allOn = selectable.allSatisfy(\.selected)
-                Button(allOn ? String(localized: "Select none") : String(localized: "Select all")) {
+                Button(allOn ? String(localized: "Unselect all") : String(localized: "Select all")) {
                     store.model.setAll(kind, selected: !allOn)
                 }
                 .font(FlyFont.sans(14, weight: .medium, relativeTo: .subheadline))

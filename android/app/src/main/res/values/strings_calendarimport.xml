@@ -50,7 +50,7 @@
     <string name="calendarimport_section_upcoming">Upcoming</string>
     <string name="calendarimport_section_past">Past · for your Air Time</string>
     <string name="calendarimport_select_all">Select all</string>
-    <string name="calendarimport_select_none">Select none</string>
+    <string name="calendarimport_select_none">Unselect all</string>
     <string name="calendarimport_row_in_passport">In your Air Time</string>
     <string name="calendarimport_row_unsure">Check the details before adding</string>
     <string name="calendarimport_row_needs_details">Needs details · tap to add</string>

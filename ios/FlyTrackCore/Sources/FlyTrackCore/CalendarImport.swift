@@ -313,7 +313,7 @@ public final class CalendarImportModel {
         }
     }
 
-    /// "Select all" / "Select none" of one list (selectable rows only).
+    /// "Select all" / "Unselect all" of one list (selectable rows only).
     public func setAll(_ kind: CalendarFindKind, selected: Bool) {
         mutate { r in
             guard !r.isRunning else { return }
