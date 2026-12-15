@@ -80,6 +80,10 @@ struct FlightsScreen: View {
         .onChange(of: shell.calendarImport.googleNeedsReconnect) { _, needs in
             if !needs && refreshNeedsSource { refreshSummary = nil }
         }
+        // The line asked to connect a calendar, and one is connected now.
+        .onChange(of: shell.calendarImport.hasSource) { _, has in
+            if has && refreshNeedsSource { refreshSummary = nil }
+        }
         .task {
             if store == nil {
                 let model = FlightsModel(flights: shell.flights, clock: shell.clock)

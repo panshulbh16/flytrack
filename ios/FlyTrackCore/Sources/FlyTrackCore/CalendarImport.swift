@@ -188,13 +188,15 @@ public final class CalendarImportModel {
     private let clock: FlyClock
     private let homeTimeZone: String
     private let runner: CalendarBulkRunner
+    private let trackedKeys: () async -> Set<TrackedKey>
     private var stopRequested = false
 
     public init(
         calendar: DeviceCalendarReading, airports: AirportCatalogLoading, flights: FlightRepository,
         logbook: LogbookRepository, passport: PassportSource? = nil, pickup: CalendarPickupStoring? = nil,
-        clock: FlyClock, homeTimeZone: String
+        clock: FlyClock, homeTimeZone: String, trackedKeys: @escaping () async -> Set<TrackedKey> = { [] }
     ) {
+        self.trackedKeys = trackedKeys
         self.calendar = calendar
         self.airports = airports
         self.flights = flights
@@ -273,7 +275,7 @@ public final class CalendarImportModel {
                 return buildCalendarFinds(events.flatMap(parser.candidates), trackedUpcoming: tracked, known: .empty, today: today)
             }
             let known = await logbook.myLogbook().value?.known ?? .empty
-            let finds = await parse.value.withKnown(known)
+            let finds = await parse.value.withKnown(known).withAdded(await trackedKeys())
             // Signed out, or another Google account, while reading: these flights belong to nobody here now.
             guard pickup?.scanOwner == owner else {
                 set(.intro)
