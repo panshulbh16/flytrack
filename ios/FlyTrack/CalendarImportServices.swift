@@ -135,7 +135,7 @@ final class CalendarImportCenter: ObservableObject {
     func importModel(passport: PassportSource?) -> CalendarImportModel {
         CalendarImportModel(
             calendar: sources, airports: airports, flights: flights, logbook: logbook, passport: passport, pickup: pickupStore,
-            clock: clock, homeTimeZone: TimeZone.current.identifier
+            clock: clock, homeTimeZone: TimeZone.current.identifier, trackedKeys: { [flights] in await flights.trackedKeys() }
         )
     }
 
@@ -164,7 +164,7 @@ final class CalendarImportCenter: ObservableObject {
     func refreshBanner() async {
         pickup = pickupStore.load()
         let tracked = await flights.trackedFlights().map(\.flight)
-        bannerEntries = visibleCalendarBannerEntries(pickup.pending, today: today, tracked: tracked)
+        bannerEntries = visibleCalendarBannerEntries(pickup.pending, today: today, tracked: tracked, added: await flights.trackedKeys())
     }
 
     func setAutoPickup(_ on: Bool) {

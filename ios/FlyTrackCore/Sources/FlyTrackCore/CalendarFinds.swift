@@ -346,6 +346,21 @@ extension CalendarFinds {
         return copy
     }
 
+    /// Today's finds the user already added and archived (Air Time counts them), which `withTracked` cannot see.
+    /// A later flight they archived (hid) stays new, so Track can bring it back.
+    public func withAdded(_ added: Set<TrackedKey>, today: LocalDate) -> CalendarFinds {
+        if added.isEmpty { return self }
+        var copy = self
+        copy.upcoming = upcoming.map { f in
+            guard f.state == .new, f.date <= today, f.trackedKey.map(added.contains) == true else { return f }
+            var t = f
+            t.state = .inPassport
+            t.selected = false
+            return t
+        }
+        return copy
+    }
+
     /// Re-applies the past state with `known`.
     public func withKnown(_ known: LogbookKnown) -> CalendarFinds {
         if known == .empty { return self }

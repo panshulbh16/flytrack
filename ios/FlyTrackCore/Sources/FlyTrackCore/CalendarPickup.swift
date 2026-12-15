@@ -261,11 +261,26 @@ extension CalendarPickupState {
         return copy
     }
 
+    /// Waiting entries whose calendar event is still among `finds`, but not at their time any more: the airline moved
+    /// the flight, and the entry would track the wrong day. An occurrence of a repeating iPhone event has the same
+    /// event, so it counts as moved only when no find has its own id.
+    public func withoutMoved(_ finds: [CalendarFind]) -> CalendarPickupState {
+        let ids = Set(finds.map(\.id))
+        let keys = Set(finds.map(\.pickupKey))
+        let events = Set(finds.compactMap { calendarEventIdentity($0.id) })
+        var copy = self
+        // A new time on the same day, or the same flight kept from another event, keeps the key: not a move.
+        copy.pending.removeAll { p in
+            !ids.contains(p.id) && !keys.contains(p.key) && calendarEventIdentity(p.id).map(events.contains) == true
+        }
+        return copy
+    }
+
     /// Section 6.3 step 4: the results screen showed `finds`; they are seen, and their keys leave pending.
     public func withFullScan(_ finds: [CalendarFind], now: Int64, wasRead: Bool = true) -> CalendarPickupState {
         let keys = Set(finds.map(\.pickupKey))
         let seenIds = Set(seen.map(\.id))
-        var copy = self
+        var copy = withoutMoved(finds)
         copy.seen += finds.filter { !seenIds.contains($0.id) }.map(\.pickupEntry)
         copy.pending.removeAll { keys.contains($0.key) }
         if wasRead { copy.lastScanAt = now }
@@ -288,11 +303,48 @@ extension CalendarPickupState {
     }
 }
 
-/// Section 6.4: pending entries from today on that are not tracked now.
-public func visibleCalendarBannerEntries(_ pending: [CalendarPendingFind], today: LocalDate, tracked: [Flight]) -> [CalendarPendingFind] {
+/// Section 6.4: pending entries from today on that are not tracked now. `added`: every flight the user added, archived
+/// ones included, which `tracked` leaves out.
+public func visibleCalendarBannerEntries(
+    _ pending: [CalendarPendingFind], today: LocalDate, tracked: [Flight], added: Set<TrackedKey> = []
+) -> [CalendarPendingFind] {
     pending.filter { p in
         p.date >= today && !tracked.contains { $0.matchesCalendar(flight: p.flight, from: p.fromIata, to: p.toIata, date: p.date) }
+            && !added.contains(TrackedKey(carrier: p.carrier, number: p.number, date: p.date))
     }
+}
+
+extension TrackedKey {
+    /// The flight number and date, as `LiveFlightRepository.trackedKeys()` writes them.
+    public init(carrier: String, number: String, date: LocalDate) {
+        self.init(flightCompact: GmailSuggestions.compact(carrier + number), date: date)
+    }
+}
+
+extension CalendarFind {
+    /// Nil without a flight number.
+    var trackedKey: TrackedKey? {
+        guard let carrier, let number else { return nil }
+        return TrackedKey(carrier: carrier, number: number, date: date)
+    }
+}
+
+/// The calendar event behind a find id, without the occurrence: "device:ABC" for "device:ABC:1798424400:leg2", and
+/// "device:google:x" for "device:google:x:2026-12-28T06:00:00+05:30". Nil for an id of another shape.
+func calendarEventIdentity(_ id: String) -> String? {
+    var id = Substring(id)
+    if let leg = id.range(of: ":leg", options: .backwards), id[leg.upperBound...].allSatisfy(\.isNumber) {
+        id = id[..<leg.lowerBound]
+    }
+    let google = CalendarFlightParser.deviceSourcePrefix + "google:"
+    if id.hasPrefix(google) {
+        // Google's ids have no colon; its start does.
+        return id.dropFirst(google.count).split(separator: ":").first.map { google + $0 }
+    }
+    guard let colon = id.lastIndex(of: ":"), id.index(after: colon) < id.endIndex,
+          id[id.index(after: colon)...].allSatisfy(\.isNumber), id[..<colon].count > CalendarFlightParser.deviceSourcePrefix.count
+    else { return nil }
+    return String(id[..<colon])
 }
 
 // MARK: - the quiet scan
@@ -360,12 +412,11 @@ public final class CalendarAutoPickupModel {
         let added = await trackedKeys()
         // A sign-out or another Google account while reading: the next user starts clean.
         guard store.scanOwner == owner else { return .skipped }
-        let before = store.load().pending.count
-        let new = finds.upcoming.filter { find in
-            guard let carrier = find.carrier, let number = find.number else { return true }
-            return !added.contains(TrackedKey(flightCompact: GmailSuggestions.compact(carrier + number), date: find.date))
+        let before = Set(store.load().pending.map(\.id))
+        let new = finds.upcoming.filter { $0.trackedKey.map(added.contains) != true }
+        let saved = store.update(today: today) {
+            $0 = $0.withoutMoved(finds.upcoming).withAutoScan(new, now: epoch, manual: manual, wasRead: read.wasRead)
         }
-        let saved = store.update(today: today) { $0 = $0.withAutoScan(new, now: epoch, manual: manual, wasRead: read.wasRead) }
-        return .scanned(added: max(0, saved.pending.count - before), google: google)
+        return .scanned(added: saved.pending.filter { !before.contains($0.id) }.count, google: google)
     }
 }

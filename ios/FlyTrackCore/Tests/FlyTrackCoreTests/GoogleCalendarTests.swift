@@ -357,6 +357,68 @@ final class CombinedCalendarTests: XCTestCase {
         XCTAssertEqual(store.state.pending.map(\.date), [LocalDate(year: 2026, month: 12, day: 29)])
     }
 
+    /// The airline moved the flight before the user reviewed it: only the new day waits.
+    func testAMovedFlightReplacesItsWaitingEntry() async throws {
+        func reply(_ day: String) throws -> GoogleCalendarRead {
+            .events(try XCTUnwrap(parseGoogleEvents(Data(page([item("a")]).replacingOccurrences(of: "2026-12-28", with: day).utf8))).events, truncated: false)
+        }
+        let day29 = LocalDate(year: 2026, month: 12, day: 29)
+        let quiet = InMemoryCalendarPickupStore()
+        google.read = try reply("2026-12-28")
+        _ = await quietScan(quiet).runIfDue(manual: true)
+        google.read = try reply("2026-12-29")
+        let outcome = await quietScan(quiet).runIfDue(manual: true)
+        XCTAssertEqual(outcome, .scanned(added: 1, google: .ok))
+        XCTAssertEqual(quiet.state.pending.map(\.date), [day29])
+
+        let full = InMemoryCalendarPickupStore()
+        google.read = try reply("2026-12-28")
+        _ = await quietScan(full).runIfDue(manual: true)
+        google.read = try reply("2026-12-29")
+        await fullScan(full).start()
+        XCTAssertTrue(full.state.pending.isEmpty, "the list showed the new day; the old one must not come back")
+    }
+
+    /// Every occurrence of a repeating iPhone event has the same identifier: the next one is not a move.
+    func testEachOccurrenceOfARepeatingEventKeepsItsEntry() async {
+        google.read = .notConnected
+        device.auth = .fullAccess
+        let first = event("ABC:1798424400", from: "2026-12-28T06:00:00+05:30", to: "2026-12-28T08:10:00+05:30")
+        let second = event("ABC:1799029200", from: "2027-01-04T06:00:00+05:30", to: "2027-01-04T08:10:00+05:30")
+        device.read = .events([first, second], truncated: false)
+        let store = InMemoryCalendarPickupStore()
+        _ = await quietScan(store).runIfDue(manual: true)
+        XCTAssertEqual(store.state.pending.count, 2)
+        // The quiet check, 13 hours on, offers nothing again: what it removed would stay removed.
+        let later = CalendarAutoPickupModel(
+            calendar: both, airports: FixedCatalog(), flights: FakeFlights(), store: store,
+            clock: ManualClock(now.addingTimeInterval(13 * 3600)), homeTimeZone: "Asia/Kolkata")
+        let outcome = await later.runIfDue()
+        XCTAssertEqual(outcome, .scanned(added: 0))
+        XCTAssertEqual(store.state.pending.count, 2)
+    }
+
+    /// A new time on the same day, or the same flight now kept from another event, is not a move.
+    func testASameDayChangeKeepsItsEntry() async {
+        google.read = .notConnected
+        device.auth = .fullAccess
+        let first = event("ABC:1798424400")
+        let second = event("ABC:1799029200", from: "2027-01-04T06:00:00+05:30", to: "2027-01-04T08:10:00+05:30")
+        let laterTime = event("ABC:1798426200", from: "2026-12-28T06:30:00+05:30", to: "2026-12-28T08:40:00+05:30")
+        let otherEvent = event("AAA:1798424400")
+        for changed in [[laterTime, second], [first, second, otherEvent]] {
+            device.read = .events([first, second], truncated: false)
+            let store = InMemoryCalendarPickupStore()
+            _ = await quietScan(store).runIfDue(manual: true)
+            device.read = .events(changed, truncated: false)
+            let later = CalendarAutoPickupModel(
+                calendar: both, airports: FixedCatalog(), flights: FakeFlights(), store: store,
+                clock: ManualClock(now.addingTimeInterval(13 * 3600)), homeTimeZone: "Asia/Kolkata")
+            _ = await later.runIfDue()
+            XCTAssertEqual(store.state.pending.map(\.date), [LocalDate(year: 2026, month: 12, day: 28), LocalDate(year: 2027, month: 1, day: 4)])
+        }
+    }
+
     func testAScanThatReadNothingIsNotTheLastCheck() async {
         for read in [GoogleCalendarRead.unavailable, .needsReconnect] {
             google.read = read
@@ -454,6 +516,26 @@ final class GooglePickupRulesTests: XCTestCase {
             trackedKeys: { [TrackedKey(flightCompact: "6E2341", date: LocalDate(year: 2026, month: 12, day: 28))] }
         ).runIfDue(manual: true)
         XCTAssertEqual(outcome, .scanned(added: 0))
+    }
+
+    /// Added with "Already flew? Add a past flight": not new in "Find my flights", not on the banner.
+    func testAnArchivedFlightIsAlreadyAdded() async {
+        let added: Set<TrackedKey> = [TrackedKey(flightCompact: "6E2341", date: LocalDate(year: 2026, month: 12, day: 28))]
+        let model = CalendarImportModel(
+            calendar: device, airports: FixedCatalog(), flights: FakeFlights(), logbook: FakeLogbook(), pickup: store,
+            clock: clock, homeTimeZone: "Asia/Kolkata", trackedKeys: { added })
+        await model.start()
+        guard case .results(let results) = model.state else { return XCTFail("\(model.state)") }
+        XCTAssertEqual(results.finds.upcoming.map(\.state), [.new], "a later flight they hid stays new: Track brings it back")
+        let flown = results.finds.withAdded(added, today: LocalDate(year: 2026, month: 12, day: 28))
+        XCTAssertEqual(flown.upcoming.map(\.state), [.inPassport])
+        XCTAssertEqual(flown.upcoming.map(\.selected), [false])
+
+        let waiting = CalendarPendingFind(
+            id: "device:d1", key: "n:6E2341:2026-12-28", flight: "6E 2341", carrier: "6E", number: "2341", fromIata: "DEL",
+            toIata: "BOM", date: LocalDate(year: 2026, month: 12, day: 28), departTime: "06:00")
+        XCTAssertEqual(visibleCalendarBannerEntries([waiting], today: today, tracked: []).count, 1)
+        XCTAssertTrue(visibleCalendarBannerEntries([waiting], today: today, tracked: [], added: added).isEmpty)
     }
 
     /// The iPhone's calendar may hold the same flight: the next quiet check must be free to offer it.
