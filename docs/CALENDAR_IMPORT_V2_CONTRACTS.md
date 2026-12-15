@@ -326,7 +326,7 @@ The results screen has one sticky primary button at the bottom. With U = selecte
 | > 0 | > 0 | "Add all (U + P)" | `calendarimport_add_all` |
 | 0 | 0 | "Choose flights to add" (disabled) | `calendarimport_nothing_selected` |
 
-Each list header has a "Select all" / "Select none" text button (`calendarimport_select_all`, `calendarimport_select_none`) that toggles the selectable rows of that list only.
+Each list header has a "Select all" / "Unselect all" text button (`calendarimport_select_all`, `calendarimport_select_none`) that toggles the selectable rows of that list only.
 
 ### 5.2 Order of a run
 
@@ -464,7 +464,7 @@ The existing loading state with `calendarimport_scanning`. Then, in parallel: tr
   * only past: `calendarimport_summary_only_past` (plural);
   * both empty: the existing empty state, with the new text of `calendarimport_empty_message`.
 * `calendarimport_truncated` under the summary when truncated.
-* Section "Upcoming" (`calendarimport_section_upcoming`), then "Past · for your Passport" (`calendarimport_section_past`). Each header has Select all / Select none.
+* Section "Upcoming" (`calendarimport_section_upcoming`), then "Past · for your Passport" (`calendarimport_section_past`). Each header has Select all / Unselect all.
 * A row: checkbox (Android `Checkbox`, iOS a checkmark-circle toggle, both at least 48 dp / 44 pt, labelled for TalkBack/VoiceOver with the row title); title (v1 `calendarimport_title_*` formats, or the flight number); details line (date · departs time · flight number, as v1); "Leg n of m" when split; one issue line (v1 `issueText`).
   * `TRACKED`: no checkbox, check icon + `calendarimport_tracked`.
   * `IN_PASSPORT`: no checkbox, check icon + `calendarimport_row_in_passport`.
@@ -548,7 +548,7 @@ iOS: the existing "Scan my calendar", "Looking for flights…", "Scan again", "L
 | `calendarimport_section_upcoming` | "Upcoming" (already exists on iOS; reuse) | Upcoming | आने वाली |
 | `calendarimport_section_past` | "Past · for your Passport" | Past · for your Passport | पुरानी · आपके पासपोर्ट के लिए |
 | `calendarimport_select_all` | "Select all" | Select all | सभी चुनें |
-| `calendarimport_select_none` | "Select none" | Select none | कोई नहीं |
+| `calendarimport_select_none` | "Unselect all" | Unselect all | सभी का चयन हटाएँ |
 | `calendarimport_row_in_passport` | "In your Passport" | In your Passport | आपके पासपोर्ट में है |
 | `calendarimport_row_unsure` | "Check the details before adding" | Check the details before adding | जोड़ने से पहले जानकारी जाँच लें |
 | `calendarimport_row_needs_details` | "Needs details · tap to add" | Needs details · tap to add | जानकारी अधूरी है · जोड़ने के लिए टैप करें |

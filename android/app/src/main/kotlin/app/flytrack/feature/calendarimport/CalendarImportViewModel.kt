@@ -174,7 +174,7 @@ class CalendarImportViewModel @Inject constructor(
         s.copy(upcoming = s.upcoming.flip(), past = s.past.flip())
     }
 
-    /** "Select all" / "Select none" of one list. */
+    /** "Select all" / "Unselect all" of one list. */
     fun selectAll(kind: FindKind, select: Boolean) = updateResults { s ->
         fun List<CalendarFind>.set() = map { if (s.canSelect(it)) it.copy(selected = select) else it }
         if (kind == FindKind.UPCOMING) s.copy(upcoming = s.upcoming.set()) else s.copy(past = s.past.set())

@@ -11,7 +11,6 @@ struct FlightsScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightsStore?
     @SceneStorage("flightnudge.past.expanded") private var pastExpanded = false
-    @State private var reviewingBookings = false
     @State private var gmail: GmailImportStore?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.flightZoomNamespace) private var zoomNamespace
@@ -223,28 +222,15 @@ struct FlightsScreen: View {
         !(gmail?.state.suggestions.isEmpty ?? true) || !shell.calendarImport.bannerEntries.isEmpty
     }
 
+    /// Found bookings show openly (the owner's call): each card has its own Track and Dismiss.
     private func bookingSuggestions(_ store: FlightsStore) -> some View {
-        DisclosureGroup(isExpanded: $reviewingBookings) {
-            VStack(alignment: .leading, spacing: 12) {
-                if let gmail, !gmail.state.suggestions.isEmpty {
-                    FoundInGmailCard(shell: shell, store: gmail) { await store.reload(session: shell.session) }
-                    if !shell.calendarImport.bannerEntries.isEmpty { Divider() }
-                }
-                if !shell.calendarImport.bannerEntries.isEmpty { calendarBanner(store) }
+        VStack(alignment: .leading, spacing: 12) {
+            if let gmail, !gmail.state.suggestions.isEmpty {
+                FoundInGmailCard(shell: shell, store: gmail) { await store.reload(session: shell.session) }
+                if !shell.calendarImport.bannerEntries.isEmpty { Divider() }
             }
-            .padding(.top, 4)
-        } label: {
-            HStack(spacing: 8) {
-                Label("Review bookings", systemImage: "tray")
-                    .font(FlyFont.text(.subheadline, weight: .semibold))
-                Spacer()
-                Text((gmail?.state.suggestions.count ?? 0) + shell.calendarImport.bannerEntries.count, format: .number)
-                    .font(FlyFont.text(.subheadline).monospacedDigit())
-                    .foregroundStyle(FlyColor.muted)
-            }
-            .frame(minHeight: 44)
+            if !shell.calendarImport.bannerEntries.isEmpty { calendarBanner(store) }
         }
-        .tint(FlyColor.primary)
         .flyCard(padding: 12)
     }
 
