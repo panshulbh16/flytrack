@@ -222,7 +222,7 @@ final class ViewModelTests: XCTestCase {
         model.setFlightInput("6E 2341")
         await model.track(flightId: "f1")
         // Pro tiers: the free plan's limit (5) is an upsell to Pro.
-        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 1, proLimit: 300))
         XCTAssertTrue(model.state.trackNotice?.problem.offersPro == true)
     }
 
@@ -243,7 +243,7 @@ final class ViewModelTests: XCTestCase {
         // No hint (an old server): the profile decides.
         repo.trackResult = .trackingLimitReached(nil)
         await model.track(flightId: "f1")
-        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 1, proLimit: 300))
         model.noteProfile(lifetime)
         await model.track(flightId: "f1")
         XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
@@ -255,7 +255,7 @@ final class ViewModelTests: XCTestCase {
         // An expired trip pass is the free plan again.
         model.noteProfile(UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: parseInstant("2026-11-01T00:00:00Z")))
         await model.track(flightId: "f1")
-        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 1, proLimit: 300))
     }
 
     func testPrefillSearches() async {

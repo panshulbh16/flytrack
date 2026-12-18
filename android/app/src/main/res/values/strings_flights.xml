@@ -290,8 +290,8 @@
 
     <!-- Pro tiers: restoring or re-tracking hit the free plan's limit. %1$d is the free limit -->
     <plurals name="flights_message_tracking_limit_free">
-        <item quantity="one">The free plan tracks %1$d flight at a time. Hide one from your list or go Pro.</item>
-        <item quantity="other">The free plan tracks %1$d flights at a time. Hide one from your list or go Pro.</item>
+        <item quantity="one">Free includes %1$d live flight per month. Try next month or go Pro.</item>
+        <item quantity="other">Free includes %1$d live flights per month. Try next month or go Pro.</item>
     </plurals>
     <string name="turbulence_forecast">Check turbulence with HeyTurbulence</string>
     <string name="turbulence_browser_unavailable">Install a browser to open the turbulence forecast.</string>

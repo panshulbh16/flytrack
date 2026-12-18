@@ -896,7 +896,7 @@ struct DetailScreen: View {
                         }
                         if let message = store.state.message {
                             HStack(alignment: .top) {
-                                Text(detailMessage(message, freePlan: !shell.pro.state.isPro && !shell.p3.crewMode)).font(FlyFont.sans(14, relativeTo: .footnote))
+                                Text(detailMessage(message, freePlan: !shell.pro.state.isPro, upsellsHidden: shell.p3.crewMode)).font(FlyFont.sans(14, relativeTo: .footnote))
                                 Spacer()
                                 // Offline or a failed update: one clear way to try again (docs/UI_FRIENDLY_PASS.md 6.2).
                                 if message == .offline || message == .refreshFailed {
@@ -1641,13 +1641,13 @@ private func cabinName(_ cabin: Cabin) -> String {
 }
 
 /// `freePlan`: the user is not Pro and crew mode does not hide upsells (docs/PRO_TIERS.md section 4.2).
-private func detailMessage(_ message: FlightDetailMessage, freePlan: Bool) -> String {
+private func detailMessage(_ message: FlightDetailMessage, freePlan: Bool, upsellsHidden: Bool) -> String {
     switch message {
     case .offline: String(localized: "You're offline. Connect to the internet and try again.")
     case .refreshFailed: String(localized: "Couldn't update this flight. Pull down to try again.")
     case .actionFailed: String(localized: "Something went wrong on our side. Try again in a minute.")
     case .trackingLimitReached where freePlan:
-        String(localized: "The free plan tracks \(UserProfile.freeTrackingLimit) flights at a time. Stop tracking one or go Pro.")
+        trackingLimitUpsellText(upsellsHidden: upsellsHidden)
     case .trackingLimitReached: String(localized: "You're tracking the most flights one account can track. Stop tracking one first.")
     case .shareFailed: String(localized: "Couldn't create the link. Please try again.")
     case .shareNotTracked: String(localized: "Track this flight first to share it.")
@@ -1665,8 +1665,8 @@ struct ProSettingsSection: View {
                 // "Pro via {owner}'s family" for family members (P3 B13) comes from the Pro state itself.
                 ProStatusView(state: state)
             } else if !shell.p3.crewMode {
-                // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan tracks a few flights at a time.
-                Text(String(localized: "Free plan: up to \(UserProfile.freeTrackingLimit) upcoming flights at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."))
+                // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan includes one live flight per month.
+                Text(String(localized: "Free plan: 1 live flight per month and 5 searches per day. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
             }
             // P3 B12: crew mode hides Pro upsells.
@@ -1930,14 +1930,14 @@ private func prefillText(_ notice: PrefillNotice) -> String {
 
 /// Pro tiers (docs/PRO_TIERS.md section 4.1): the free plan's limit on a Track button, an upsell rather than an error.
 /// Also used by the route search.
-func trackingLimitUpsellText(_ limit: Int) -> String {
-    String(localized: "You're tracking \(limit) flights") + "\n"
-        + String(localized: "The free plan tracks up to \(limit) upcoming flights at a time. A place opens up when a flight lands or you stop tracking one. Go Pro to track all your trips.")
+func trackingLimitUpsellText(upsellsHidden: Bool) -> String {
+    if upsellsHidden { return String(localized: "You’ve used your free flight this month. Try again next month.") }
+    return String(localized: "You’ve used your free flight this month. Try next month or go Pro.")
 }
 
 private func trackText(_ problem: TrackProblem?, upsellsHidden: Bool) -> String {
     switch problem {
-    case .limitReached(let limit, let proLimit) where proLimit != nil && !upsellsHidden: trackingLimitUpsellText(limit)
+    case .limitReached(_, let proLimit) where proLimit != nil: trackingLimitUpsellText(upsellsHidden: upsellsHidden)
     case .limitReached: String(localized: "You're tracking the most flights allowed. Stop tracking one you no longer need, then try again.")
     case .offline: FlyStateText.offline
     case .flightGone: String(localized: "That flight is no longer available. Search again.")

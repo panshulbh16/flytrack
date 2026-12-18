@@ -725,13 +725,13 @@ class AddFlightViewModelTest {
     }
 
     @Test
-    fun `the free limit names 5 and offers Pro`() = runTest {
-        assertEquals(TrackProblem.LimitReached(limit = 5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
+    fun `the free limit names 1 and offers Pro`() = runTest {
+        assertEquals(TrackProblem.LimitReached(limit = 1, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
     }
 
     @Test
     fun `an old server without a hint is the free limit for a free profile`() = runTest {
-        assertEquals(TrackProblem.LimitReached(limit = 5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(limit = 1, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
     }
 
     @Test
@@ -770,18 +770,18 @@ class AddFlightViewModelTest {
     @Test
     fun `an expired pro plan counts as free, and so does an unknown profile`() = runTest {
         profiles.profile.value = TestData.profile(plan = Plan.PRO, proUntil = TestData.NOW - 1.days)
-        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
+        assertEquals(TrackProblem.LimitReached(1, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
 
         profiles.profile.value = null
-        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
+        assertEquals(TrackProblem.LimitReached(1, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached()))
     }
 
     @Test
-    fun `a grandfathered free user over the limit still sees the free limit of 5`() = runTest {
+    fun `a grandfathered free user over the limit still sees the free limit of 1`() = runTest {
         val active = (1..7).map { i -> TestData.tracked(TestData.flight(id = "active-$i", flightNumber = "$i")) }
         fake.setTracked(*active.toTypedArray())
 
-        assertEquals(TrackProblem.LimitReached(5, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
+        assertEquals(TrackProblem.LimitReached(1, canUpgrade = true), problemFor(TrackResult.TrackingLimitReached("free_limit")))
     }
 
     @Test

@@ -454,7 +454,7 @@ private struct RouteResultCard: View {
 
 private func routeTrackText(_ problem: TrackProblem, upsellsHidden: Bool) -> String {
     switch problem {
-    case .limitReached(let limit, let proLimit) where proLimit != nil && !upsellsHidden: trackingLimitUpsellText(limit)
+    case .limitReached(_, let proLimit) where proLimit != nil: trackingLimitUpsellText(upsellsHidden: upsellsHidden)
     case .limitReached: String(localized: "You're tracking the most flights allowed. Stop tracking one you no longer need, then try again.")
     case .offline: FlyStateText.offline
     case .flightGone: String(localized: "That flight is no longer available. Search again.")

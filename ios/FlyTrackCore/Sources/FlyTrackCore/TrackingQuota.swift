@@ -1,11 +1,11 @@
 import Foundation
 
-// Pro tiers (docs/PRO_TIERS.md): the free plan follows `UserProfile.freeTrackingLimit` active flights at a time, Pro
-// up to the anti-abuse cap. The server decides (`enforce_tracking_limit`, migration 40); the app only reads its answer.
+// Migration 51 counts monthly live flight additions for Free and active flights for Pro.
+// The server enforces both limits.
 
 /// The machine-readable `hint` of a `tracking_limit_reached` refusal (migration 40).
 public enum TrackingLimitHint {
-    /// The free plan's active-flight limit is reached: Pro lifts it.
+    /// The free plan's monthly limit is reached: Pro lifts it.
     public static let freeLimit = "free_limit"
     /// The Pro anti-abuse cap is reached: only archiving helps.
     public static let abuseCap = "abuse_cap"

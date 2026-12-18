@@ -414,8 +414,8 @@ final class CalendarImportModelTests: XCTestCase {
 
 final class P3LimitsAndWindowsTests: XCTestCase {
     func testFreePlanLimitAndProAntiAbuseCap() {
-        // Pro tiers (docs/PRO_TIERS.md): free follows 5 active flights, Pro up to the anti-abuse cap.
-        XCTAssertEqual(UserProfile.freeTrackingLimit, 5)
+        // Pro tiers (docs/PRO_TIERS.md): free follows 1 live flight per month, Pro up to the anti-abuse cap.
+        XCTAssertEqual(UserProfile.freeTrackingLimit, 1)
         XCTAssertEqual(UserProfile.proTrackingLimit, 300)
         XCTAssertEqual(TrackSource.calendar.wire, "calendar")
         XCTAssertEqual(TrackSource.fromWire("calendar"), .calendar)
@@ -583,7 +583,7 @@ final class RouteSearchModelTests: XCTestCase {
         let model = RouteSearchModel(routes: FakeP3Search(), flights: flights, clock: clock, homeTimeZone: "Asia/Kolkata", backendConfigured: true)
         await model.start()
         await model.track(flightId: "a")
-        XCTAssertEqual(model.state.trackNotice, TrackNotice(flightId: "a", problem: .limitReached(limit: 5, proLimit: 300)))
+        XCTAssertEqual(model.state.trackNotice, TrackNotice(flightId: "a", problem: .limitReached(limit: 1, proLimit: 300)))
         XCTAssertTrue(model.state.trackNotice?.problem.offersPro == true, "the free plan's limit is an upsell")
 
         flights.trackResult = .trackingLimitReached(TrackingLimitHint.abuseCap)
@@ -597,7 +597,7 @@ final class RouteSearchModelTests: XCTestCase {
         XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 300, proLimit: nil))
         model.noteProfile(UserProfile(id: "u", displayName: nil, plan: .free, proUntil: nil))
         await model.track(flightId: "a")
-        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 5, proLimit: 300))
+        XCTAssertEqual(model.state.trackNotice?.problem, .limitReached(limit: 1, proLimit: 300))
     }
 
     func testAlreadyTrackedResultOpensWithoutInsert() async {

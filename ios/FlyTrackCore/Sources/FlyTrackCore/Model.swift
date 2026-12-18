@@ -427,10 +427,8 @@ public func normalizePnr(_ input: String?) -> String? {
 }
 
 public struct UserProfile: Hashable, Sendable {
-    /// Pro tiers (docs/PRO_TIERS.md, migration 40): the free plan follows this many active (upcoming or in-progress,
-    /// not archived) flights at a time; Pro follows up to `proTrackingLimit`, an anti-abuse cap. The server enforces
-    /// both (`enforce_tracking_limit`); the app only names them.
-    public static let freeTrackingLimit = 5
+    /// Migration 51 counts new live flights per month for Free and concurrent active flights for Pro.
+    public static let freeTrackingLimit = 1
     public static let proTrackingLimit = 300
 
     public var id: String

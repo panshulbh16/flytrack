@@ -52,7 +52,7 @@ struct PaywallScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             // Pro tiers (docs/PRO_TIERS.md section 4.5).
             benefit("list.bullet", String(localized: "Track every trip"),
-                    String(localized: "The free plan tracks \(UserProfile.freeTrackingLimit) flights at a time. Pro tracks all of them."))
+                    String(localized: "Free includes 1 live flight per month and 5 searches per day. Pro tracks all your trips."))
             benefit("bolt", String(localized: "Faster updates"),
                     String(localized: "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner."))
             benefit("airplane.arrival", String(localized: "Where's my plane"),
