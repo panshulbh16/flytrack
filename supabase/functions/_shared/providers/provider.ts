@@ -1,4 +1,4 @@
-import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
+import type { BudgetDecision, ProviderCallContext } from "../budget-policy.ts";
 import type { FlightKey, FlightSnapshot } from "../types.ts";
 
 /** Thrown by adapters so the poller can back off correctly. */

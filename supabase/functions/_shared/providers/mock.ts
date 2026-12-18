@@ -1,4 +1,5 @@
-import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
+import { shiftDate } from "../domain/dates.ts";
+import type { BudgetDecision, ProviderCallContext } from "../budget-policy.ts";
 import type { FlightKey, FlightSnapshot, FlightStatus, LivePosition } from "../types.ts";
 import { type AircraftInfo, type FlightDataProvider, ProviderError, type ProviderCallInfo } from "./provider.ts";
 
@@ -316,8 +317,9 @@ export class MockProvider implements FlightDataProvider {
     iata: string,
     fromLocal: string,
     toLocal: string,
-    _opts?: { signal?: AbortSignal },
+    opts?: { signal?: AbortSignal },
   ): Promise<FlightSnapshot[]> {
+    opts?.signal?.throwIfAborted();
     await this.record("airport_departures");
     const from = parseLocalIst(fromLocal), to = parseLocalIst(toLocal);
     if (from == null || to == null || to < from) {
@@ -355,7 +357,4 @@ function parseLocalIst(v: string): number | null {
   return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - IST_OFFSET_MIN * MIN;
 }
 
-export function shiftDate(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
+export { shiftDate } from "../domain/dates.ts";

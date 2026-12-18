@@ -5,6 +5,7 @@ import app.flytrack.core.model.Plan
 import app.flytrack.core.result.ActionResult
 import app.flytrack.core.result.AuthResult
 import app.flytrack.data.remote.BackendException
+import app.flytrack.data.remote.BackendEntitlementSync
 import app.flytrack.data.remote.FlyTrackJson
 import app.flytrack.data.repo.SessionState
 import app.flytrack.testing.FakeAuthRepository
@@ -28,9 +29,9 @@ class ProRepositoryTest {
     private val auth = FakeAuthRepository()
     private val api = FakeBackendApi()
     private val clock = FakeClock()
-    private val syncResponse = """{"plan":"pro","pro_until":"2027-11-22T10:00:00Z","trial_flight_id":null}"""
+    private val syncResponse = """{"plan":"pro","pro_until":"2027-11-22T10:00:00Z","trial_flight_id":null,"via_family":null}"""
 
-    private fun repo() = ProRepository(billing, profiles, auth, api, FlyTrackJson, clock, UnconfinedTestDispatcher())
+    private fun repo() = ProRepository(billing, profiles, auth, BackendEntitlementSync(api, FlyTrackJson), clock, UnconfinedTestDispatcher())
 
     private val syncCalls get() = api.calls.count { it.startsWith("invokeFunction(${BillingContract.FUNCTION_SYNC_ENTITLEMENT}") }
 
@@ -140,6 +141,16 @@ class ProRepositoryTest {
             assertTrue(awaitItem().isPro)
             auth.setSession(SessionState.SignedIn("22222222-2222-4222-8222-222222222222", isAnonymous = true, email = null))
             assertFalse(awaitItem().isPro)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test fun observeIgnoresPreviousAccountsProfileAndTrial() = runTest {
+        profiles.profile.value = TestData.profile(plan = Plan.PRO).copy(trialFlightId = "old-flight")
+        repo().observe().test {
+            assertTrue(awaitItem().isPro)
+            auth.setSession(SessionState.SignedIn("other-user", isAnonymous = true, email = null))
+            assertEquals(ProState.Free, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }

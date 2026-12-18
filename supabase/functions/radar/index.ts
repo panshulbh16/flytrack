@@ -3,7 +3,7 @@
 // (75 km). Coordinates are rounded to 0.05° first; results are cached 10 s per (mode, cell) in this
 // isolate; 60 requests per user per 10 minutes (radar_quota). The feed comes from RADAR_FEED and is only
 // used with RADAR_FEED_LICENSED=true.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, log } from "../_shared/http.ts";
 import { feedFromEnv } from "../_shared/positions.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
@@ -35,9 +35,7 @@ Deno.serve(async (req) => {
         async authUser(authorization) {
           const jwt = authorization.replace(/^Bearer\s+/i, "");
           if (!jwt) return null;
-          const client = createClient(url, key, { auth: { persistSession: false } });
-          const { data: { user }, error } = await client.auth.getUser(jwt);
-          return error || !user ? null : user.id;
+          return (await authenticateAccount(jwt, url, key))?.id ?? null;
         },
         async isPro(userId) {
           const { data, error } = await db.rpc("is_pro", { p_user: userId });

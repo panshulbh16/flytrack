@@ -148,7 +148,7 @@ class FriendsViewModel @Inject constructor(
 }
 
 /** Why a code was not accepted; null while the input is fine. */
-enum class AcceptError { INVALID_CODE, OWN_CODE, ALREADY_FRIENDS, FRIEND_LIMIT, OFFLINE, FAILED }
+enum class AcceptError { INVALID_CODE, OWN_CODE, ALREADY_FRIENDS, FRIEND_LIMIT, RATE_LIMITED, OFFLINE, FAILED }
 
 data class AcceptInviteUiState(
     val input: String = "",
@@ -216,6 +216,7 @@ class AcceptInviteViewModel @Inject constructor(
                     AcceptInviteResult.InvalidCode -> it.copy(isSubmitting = false, error = AcceptError.INVALID_CODE)
                     AcceptInviteResult.OwnCode -> it.copy(isSubmitting = false, error = AcceptError.OWN_CODE)
                     AcceptInviteResult.AlreadyFriends -> it.copy(isSubmitting = false, error = AcceptError.ALREADY_FRIENDS)
+                    AcceptInviteResult.RateLimited -> it.copy(isSubmitting = false, error = AcceptError.RATE_LIMITED)
                     AcceptInviteResult.FriendLimit -> it.copy(isSubmitting = false, error = AcceptError.FRIEND_LIMIT)
                     AcceptInviteResult.Offline -> it.copy(isSubmitting = false, error = AcceptError.OFFLINE)
                     AcceptInviteResult.NotConfigured -> it.copy(isSubmitting = false)

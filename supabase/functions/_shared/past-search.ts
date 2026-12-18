@@ -5,7 +5,7 @@
 // the provider has actual times (or it was cancelled). The apps then track it with source 'manual' and
 // archived_at = now(), so it lands straight in Passport (archived rows don't count against the tracking cap,
 // don't take the Pro trial and don't restart polling).
-import { ProviderBudgetError } from "./budget.ts";
+import { ProviderBudgetError } from "./budget-policy.ts";
 import {
   budgetSearchError,
   type Deps,

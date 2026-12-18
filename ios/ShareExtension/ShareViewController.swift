@@ -35,10 +35,9 @@ final class ShareViewController: UIViewController {
         }
         writeManifest(files: files, text: text, mime: mime)
         if let url = URL(string: "flightnudge://import") {
-            extensionContext?.open(url) { _ in self.finish() }
-        } else {
-            finish()
+            _ = await extensionContext?.open(url)
         }
+        finish()
     }
 
     private func loadFile(_ provider: NSItemProvider, type: String) async -> String? {

@@ -19,7 +19,7 @@ interface GiftRepository {
 
     /**
      * After a purchase: asks `my_gifts()` a few times until a code appears that was not in [before]
-     * (RevenueCat's webhook usually arrives within seconds). Null when it has not arrived yet.
+     * (the billing backend usually arrives within seconds). Null when it has not arrived yet.
      */
     suspend fun awaitNewCode(before: Set<String>, product: GiftProduct): Gift?
 }

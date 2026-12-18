@@ -120,7 +120,7 @@ declare
   i int;
   n int := 0;
   ok boolean;
-  conn_str text := format('dbname=%s', current_database());
+  conn_str text := format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user);
   user_id uuid := '00000000-0000-0000-0000-0000000007a4';
 begin
   for i in 1..12 loop

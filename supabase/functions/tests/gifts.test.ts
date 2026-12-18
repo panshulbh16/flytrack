@@ -16,7 +16,7 @@ import {
   type RcSubscriber,
   type RedeemedGift,
   type VoidGiftResult,
-} from "../_shared/billing.ts";
+} from "./legacy/billing.ts";
 
 const NOW = Date.parse("2026-11-27T10:00:00Z");
 const DAY = 86_400_000;
@@ -370,4 +370,27 @@ Deno.test("gifts: TRANSFER with recorded store events moves only the subscriptio
   await send({ type: "TRANSFER", transferred_from: [FRIEND], transferred_to: [BUYER] });
   assertEquals(store.profiles.get(BUYER)!.proUntil!.getTime(), NOW + 100 * DAY, "the subscription moves");
   assertEquals(store.profiles.get(FRIEND)!.proUntil!.getTime(), NOW + 7 * DAY, "the gift's own days stay");
+});
+
+Deno.test("single flight: verified consumable and refund never write global Pro", async () => {
+  const { deps, send, store, rcCalls } = setup({});
+  const calls: unknown[] = [];
+  deps.store.recordSingleFlight = (key, owner, refund) => {
+    calls.push([key, owner, refund]);
+    return Promise.resolve();
+  };
+  const purchase = {
+    type: "NON_RENEWING_PURCHASE", product_id: "flightnudge_single_flight",
+    transaction_id: "txn1", store: "APP_STORE", environment: "SANDBOX", app_user_id: BUYER,
+  };
+  await send({ ...purchase, transaction_id: null });
+  await send({ ...purchase, app_user_id: "anonymous" });
+  await send({ ...purchase, type: "RENEWAL" });
+  assertEquals(calls.length, 0);
+  await send({ ...purchase, id: "same-event" });
+  await send({ ...purchase, id: "same-event" });
+  await send({ ...purchase, type: "CANCELLATION" });
+  assertEquals(calls, [["APP_STORE:SANDBOX:txn1", BUYER, false], ["APP_STORE:SANDBOX:txn1", BUYER, true]]);
+  assertEquals(store.profiles.get(BUYER)?.plan, "free");
+  assertEquals(rcCalls, []);
 });

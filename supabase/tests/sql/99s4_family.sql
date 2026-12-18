@@ -93,10 +93,7 @@ do $$ declare c1 text; c2 text; f jsonb; begin
   assert f ->> 'role' = 'owner' and jsonb_array_length(f -> 'members') = 0, 'owner, no members yet';
   assert (f ->> 'can_invite')::boolean and f -> 'invite' ->> 'code' = c1, 'owner sees the code';
   assert (f ->> 'max_members')::int = 5 and (f ->> 'owner_pro')::boolean and not (f ->> 'pro_via_family')::boolean, 'flags';
-  begin
-    perform public.accept_family_invite(c1);
-    raise exception 'FAIL: owner accepted own code';
-  exception when invalid_parameter_value then assert sqlerrm = 'own_code', sqlerrm; end;
+  assert (public.accept_family_invite(c1)->>'message') = 'own_code', 'expected committed own_code refusal';
   -- clients never write the tables
   begin
     insert into public.family_members (family_id, user_id) values ((f ->> 'family_id')::uuid, auth.uid());
@@ -122,10 +119,7 @@ do $$ declare r jsonb; f jsonb; c text := (select v from t_fam where k = 'code')
   assert (select prediction is not null from public.flight_view where id = '99a4a4a4-0000-0000-0000-000000000001'),
          'flight_view shows Pro fields to the member';
   -- the code is single-use
-  begin
-    perform public.accept_family_invite(c);
-    raise exception 'FAIL: code reused';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
+  assert (public.accept_family_invite(c)->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
   -- a member can never start a family of their own (Pro is not passed on)
   begin
     perform public.create_family_invite();
@@ -186,18 +180,9 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000099a4a6"}';
 do $$ begin
-  begin
-    perform public.accept_family_invite('FVWFAM22');
-    raise exception 'FAIL: 6th member joined';
-  exception when raise_exception then assert sqlerrm = 'family_full', sqlerrm; end;
-  begin
-    perform public.accept_family_invite('ZZZZZZZZ');
-    raise exception 'FAIL: unknown code';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
-  begin
-    perform public.accept_family_invite('bad');
-    raise exception 'FAIL: malformed code';
-  exception when no_data_found then null; end;
+  assert (public.accept_family_invite('FVWFAM22')->>'message') = 'family_full', 'expected committed family_full refusal';
+  assert (public.accept_family_invite('ZZZZZZZZ')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
+  assert (public.accept_family_invite('bad')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
 end $$;
 rollback;
 
@@ -272,10 +257,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000099a4a6"}';
 do $$ begin
-  begin
-    perform public.accept_family_invite('APSED222');
-    raise exception 'FAIL: joined a lapsed family';
-  exception when raise_exception then assert sqlerrm = 'family_inactive', sqlerrm; end;
+  assert (public.accept_family_invite('APSED222')->>'message') = 'family_inactive', 'expected committed family_inactive refusal';
 end $$;
 rollback;
 update public.profiles set pro_until = now() + interval '300 days' where id = '00000000-0000-0000-0000-00000099a4a0';
@@ -329,10 +311,7 @@ do $$ declare c text; begin
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000099a4b3"}', true);
   c := public.create_family_invite();
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000099a4a0"}', true);
-  begin
-    perform public.accept_family_invite(c);
-    raise exception 'FAIL: owner with members joined another family';
-  exception when unique_violation then assert sqlerrm = 'already_in_family', sqlerrm; end;
+  assert (public.accept_family_invite(c)->>'message') = 'already_in_family', 'expected committed already_in_family refusal';
 end $$;
 rollback;
 

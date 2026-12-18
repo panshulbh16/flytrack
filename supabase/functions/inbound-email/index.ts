@@ -1,15 +1,9 @@
-// Email forwarding import (docs/P2_WAVE2_CONTRACTS.md section 2). verify_jwt = false: called by the
-// inbound-mail provider, authenticated with the secret INBOUND_EMAIL_SECRET (constant-time) either in the
-// x-inbound-secret header (our own adapters) or as the HTTP Basic auth password (Postmark's inbound
-// webhook URL https://postmark:<secret>@<project>.supabase.co/functions/v1/inbound-email).
-// POST { to, from, subject, text, html, attachments: [{ filename, content_type, content_base64 }] }, or
-// Postmark's inbound JSON as is (detected by its shape; the inbox token is its MailboxHash).
-// The Cloudflare Email Worker (cloudflare/email-worker) signs its requests instead: x-inbound-source: cloudflare,
-// x-inbound-timestamp, x-inbound-signature = "v1=" + HMAC-SHA256(INBOUND_EMAIL_SECRET, timestamp + "." + body).
-// Flights are found by the rule parsers first; the model is only asked when they find nothing and
-// ANTHROPIC_API_KEY is set. Gmail's forwarding confirmation is stored for the app (my_forwarding_status).
-// Always 200 for a well-formed request (unknown recipient, not Pro and too large are "ignored" / recorded),
-// so the provider never retries an email we have already seen. The email itself is never stored or logged.
+// Receiving-MX email import. verify_jwt=false: the Cloudflare worker authenticates exact body bytes
+// with a dedicated INBOUND_EMAIL_WORKER_SIGNING_SECRET and includes sender-domain attestation.
+// Legacy INBOUND_EMAIL_SECRET authenticates only a legacy HTTP adapter; it never grants the
+// receiving worker's original-sender authority. Missing/weak/reused worker keys fail closed.
+// Rule parsers run before optional model extraction. Terminal outcomes ACK; transient failures
+// return503 with bounded/idempotent recovery. Bodies/addresses are never persisted or logged.
 import { buildDeps } from "../_shared/deps.ts";
 import {
   type EmailImportRow,
@@ -23,6 +17,7 @@ import { pusherFromEnv } from "../_shared/fcm.ts";
 import { log } from "../_shared/http.ts";
 import { DAILY_LIMIT, parseTicket } from "../_shared/parse-ticket.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
+import { supabaseEmailAdmission } from "../_shared/supabase-email-admission.ts";
 import { withSearchQuota } from "../search-flight/view.ts";
 
 /** Searches an import may start per user and day (shared with search-flight's quota). */
@@ -48,6 +43,8 @@ async function reserve(userId: string): Promise<boolean> {
 Deno.serve((req) =>
   handleInboundEmail(req, {
     secret: Deno.env.get("INBOUND_EMAIL_SECRET") || undefined,
+    workerSigningSecret: Deno.env.get("INBOUND_EMAIL_WORKER_SIGNING_SECRET") || undefined,
+    admission: supabaseEmailAdmission(db()),
 
     async findUser(token) {
       const { data, error } = await db().rpc("inbound_email_user", { p_token: token });

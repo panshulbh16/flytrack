@@ -46,6 +46,24 @@ final class EntitlementRulesTests: XCTestCase {
         XCTAssertFalse(EntitlementRules.resolve(profile: nil, store: store, currentUserId: nil, now: now).isPro)
     }
 
+    func testPreviousAccountsProfileAndTrialAreIgnored() {
+        let profile = UserProfile(id: "old-user", displayName: nil, plan: .pro, proUntil: nil, trialFlightId: "old-flight")
+        for current in ["u1", nil] as [String?] {
+            let state = EntitlementRules.resolve(profile: profile, store: nil, currentUserId: current, now: now)
+            XCTAssertEqual(state, .free)
+            XCTAssertEqual(state.access(for: "old-flight"), .locked)
+        }
+    }
+
+    func testStaleProfileCannotConfirmCurrentUsersOptimisticPurchase() {
+        let profile = UserProfile(id: "old-user", displayName: nil, plan: .pro, proUntil: nil)
+        let store = StoreEntitlement(appUserId: "u1", proEntitlementActive: true, proExpiresAt: nil)
+        let state = EntitlementRules.resolve(profile: profile, store: store, currentUserId: "u1", now: now)
+        XCTAssertTrue(state.isPro)
+        XCTAssertEqual(state.source, .subscription)
+        XCTAssertFalse(state.confirmedByServer)
+    }
+
     func testTripPassLastsSevenDaysFromLatestPurchase() {
         let purchases = [
             StorePurchase(productId: "flightnudge_trip_pass", purchasedAt: now.addingTimeInterval(-10 * day)),
@@ -183,6 +201,22 @@ final class PaywallModelTests: XCTestCase {
         await model.load()
         XCTAssertEqual(model.state.phase, .comingSoon)
         XCTAssertTrue(billing.identified.isEmpty)
+        XCTAssertFalse(model.canRestore)
+    }
+
+    func testRestoreWithoutAvailablePlans() async {
+        for offer in [OfferResult.notAvailable, .available([]), .failed(nil)] {
+            let billing = FakeBilling()
+            billing.offer = offer
+            let sync = FakeSync()
+            let model = make(billing, sync)
+            await model.load()
+            XCTAssertTrue(model.state.plans.isEmpty)
+            XCTAssertTrue(model.canRestore)
+            await model.restore()
+            XCTAssertEqual(model.state.message, .restored)
+            XCTAssertEqual(sync.calls, 1)
+        }
     }
 
     func testPlansComeFromTheOfferingInFixedOrder() async {
@@ -636,5 +670,51 @@ final class FlightDetailP1Tests: XCTestCase {
         let other = makeModel(untracked, sharing: sharing)
         await other.share()
         XCTAssertEqual(other.state.message, .shareNotTracked)
+    }
+}
+
+
+@MainActor
+private final class SwitchingEntitlementProfiles: ProfileRepository {
+    let auth: FakeAuth
+    var refreshCalls = 0
+    init(auth: FakeAuth) { self.auth = auth }
+    func profile() async -> UserProfile? {
+        auth.current = .signedIn(userId: "other-user", isAnonymous: true, email: nil)
+        return UserProfile(id: "user-1", displayName: nil, plan: .pro, proUntil: nil, trialFlightId: "old-flight")
+    }
+    func refresh() async -> ActionResult { refreshCalls += 1; return .success }
+}
+
+@MainActor
+final class EntitlementAccountBoundaryTests: XCTestCase {
+    func testSessionSwitchDuringSnapshotReadDropsPreviousAccountsState() async {
+        let auth = FakeAuth()
+        let profiles = SwitchingEntitlementProfiles(auth: auth)
+        let billing = FakeBilling()
+        billing.store = StoreEntitlement(appUserId: "user-1", proEntitlementActive: true, proExpiresAt: nil)
+        let service = ProService(billing: billing, profiles: profiles, auth: auth, sync: FakeSync(), clock: ManualClock(now))
+        let state = await service.proState()
+        XCTAssertEqual(state, .free)
+    }
+
+    func testAccountSwitchDuringRestoreDoesNotReportSuccess() async {
+        let auth = FakeAuth()
+        let sync = FakeSync()
+        sync.onSync = { auth.current = .signedIn(userId: "other-user", isAnonymous: true, email: nil) }
+        let service = ProService(billing: FakeBilling(), profiles: FakeProfiles(), auth: auth, sync: sync, clock: ManualClock(now))
+        let result = await service.restore()
+        guard case .failed = result else { return XCTFail("Switched account restored a prior user's purchase") }
+    }
+
+    func testSessionSwitchDuringReconciliationDoesNotRefreshNewAccountsProfile() async {
+        let auth = FakeAuth()
+        let profiles = SwitchingEntitlementProfiles(auth: auth)
+        let sync = FakeSync()
+        sync.onSync = { auth.current = .signedIn(userId: "other-user", isAnonymous: true, email: nil) }
+        let service = ProService(billing: FakeBilling(), profiles: profiles, auth: auth, sync: sync, clock: ManualClock(now))
+        let result = await service.syncEntitlement()
+        XCTAssertEqual(result, .failed("account changed"))
+        XCTAssertEqual(profiles.refreshCalls, 0)
     }
 }

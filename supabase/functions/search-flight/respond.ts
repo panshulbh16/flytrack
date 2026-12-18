@@ -2,7 +2,7 @@
 // one result list). Airports are joined in; Pro-only fields follow is_pro (family Pro included) or the
 // caller's first-flight trial, like flight_view.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { SupabaseBillingStore } from "../_shared/billing.ts";
+import { SupabaseBillingStore } from "../_shared/infrastructure/supabase-billing-store.ts";
 import type { FlightRow } from "../_shared/types.ts";
 import { AIRPORT_COLUMNS, type AirportInfo, toSearchFlight } from "./view.ts";
 

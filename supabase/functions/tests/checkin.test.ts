@@ -153,6 +153,7 @@ Deno.test("check-in: runs inside the poll cycle (after the sweeper), and an unpu
   // crash between insert and push: the event stays unpushed and the sweeper delivers it with its URL
   const ev = h.repo.events.find((e) => e.type === "CHECKIN_OPEN")!;
   ev.pushed = false;
+  h.repo.pushes = h.repo.pushes.filter((log) => log.eventId !== ev.id); // no acknowledgement existed at this crash point
   h.pusher.sent.length = 0;
   h.clock.advance(3);
   assertEquals(await sweepUnpushedEvents(h.deps), 1);

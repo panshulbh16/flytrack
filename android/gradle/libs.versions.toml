@@ -29,7 +29,7 @@ playServicesAuth = "21.6.0"
 mlkitText = "16.0.1"
 codeScanner = "16.1.0"
 desugar = "2.1.5"
-revenuecat = "11.4.3"
+playBilling = "9.1.0"
 glance = "1.2.0"
 # P3 B9 Wear OS (latest stable on Google Maven, Nov 2026). Used only by :wear, and play-services-wearable by :app.
 wearTiles = "1.6.2"
@@ -88,7 +88,7 @@ androidx-credentials-play = { module = "androidx.credentials:credentials-play-se
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
-revenuecat-purchases = { module = "com.revenuecat.purchases:purchases", version.ref = "revenuecat" }
+play-billing = { module = "com.android.billingclient:billing", version.ref = "playBilling" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 wear-tiles = { module = "androidx.wear.tiles:tiles", version.ref = "wearTiles" }

@@ -19,11 +19,14 @@ import {
   verifyInboundSignature,
 } from "../_shared/email-cloudflare.ts";
 import type { GmailConfirmation } from "../_shared/gmail-confirmation.ts";
+import { deliver } from "../../../cloudflare/email-worker/src/lib.js";
+import { supabaseEmailAdmission } from "../_shared/supabase-email-admission.ts";
 import GMAIL from "./fixtures/email/booking/gmail-forwarding-confirmation.ts";
 import { BOOKING_FIXTURES } from "./fixtures/email/booking/index.ts";
 import { POSTMARK_INDIGO, POSTMARK_TOKEN } from "./fixtures/email/postmark-inbound.ts";
 
 const SECRET = "test-secret-do-not-use";
+const WORKER_SECRET = "ab".repeat(32);
 const NOW = new Date("2026-12-02T10:00:00Z");
 const TS = String(Math.floor(NOW.getTime() / 1000));
 const TOKEN = "abcdefghjk";
@@ -47,6 +50,7 @@ function harness(over: Partial<InboundDeps> = {}): Harness {
   const h: Harness = { deps: null as unknown as InboundDeps, records: [], confirmations: [], searches: [], tracked: [], parsed: 0, logs: [], today: 0 };
   h.deps = {
     secret: SECRET,
+    workerSigningSecret: WORKER_SECRET,
     now: () => NOW,
     findUser: (t) => Promise.resolve(t === TOKEN || t === POSTMARK_TOKEN ? PRO : t === "freeuser22" ? FREE : null),
     parse: () => {
@@ -84,7 +88,7 @@ function harness(over: Partial<InboundDeps> = {}): Harness {
 async function signed(body: unknown, opts: { secret?: string; ts?: string; tamper?: (raw: string) => string; headers?: Record<string, string> } = {}) {
   const raw = typeof body === "string" ? body : JSON.stringify(body);
   const ts = opts.ts ?? TS;
-  const signature = await signInbound(opts.secret ?? SECRET, ts, raw);
+  const signature = await signInbound(opts.secret ?? WORKER_SECRET, ts, raw);
   return new Request("https://x.supabase.co/functions/v1/inbound-email", {
     method: "POST",
     headers: {
@@ -99,7 +103,7 @@ async function signed(body: unknown, opts: { secret?: string; ts?: string; tampe
 }
 
 function workerBody(over: Record<string, unknown> = {}) {
-  return {
+  const body = {
     v: 1,
     to: TO,
     token: TOKEN,
@@ -115,6 +119,9 @@ function workerBody(over: Record<string, unknown> = {}) {
     attachments_dropped: 0,
     ...over,
   };
+  const address = /<([^<>]+)>/.exec(String(body.from))?.[1] ?? String(body.from);
+  const domain = address.trim().split("@").at(-1)?.toLowerCase();
+  return { sender_address: address.trim().toLowerCase(), sender_auth: { v: 1, authserv_id: "mx.cloudflare.net", from_domain: domain, dmarc: "pass" }, ...body };
 }
 
 // ---------- signature ----------
@@ -210,35 +217,56 @@ Deno.test("inbound-email: stale timestamp, altered body, wrong secret and a miss
   assertEquals((await handleInboundEmail(await signed("not json"), harness().deps)).status, 400);
   assertEquals((await handleInboundEmail(await signed({ v: 1 }), harness().deps)).status, 400);
   // no secret configured → 503 whatever the headers
-  const off = harness({ secret: undefined });
+  const off = harness({ workerSigningSecret: undefined });
   assertEquals((await handleInboundEmail(await signed(workerBody()), off.deps)).status, 503);
 });
 
-Deno.test("inbound-email: the Postmark path is unchanged (Basic auth or the secret header)", async () => {
-  const basic = "Basic " + btoa(`postmark:${SECRET}`);
+Deno.test("inbound-email: legacy adapter credentials cannot bypass original-sender attestation", async () => {
+  const credentials: Record<string, string>[] = [{ authorization: "Basic " + btoa(`postmark:${SECRET}`) }, { "x-inbound-secret": SECRET }];
+  for (const headers of credentials) {
+    const h = harness();
+    const response = await handleInboundEmail(new Request("https://x/", { method: "POST", headers,
+      body: JSON.stringify({ ...POSTMARK_INDIGO, sender_auth: { v: 1, authserv_id: "mx.cloudflare.net", from_domain: "example.com", dmarc: "pass" } }) }), h.deps);
+    assertEquals(response.status, 403);
+    assertEquals(await response.json(), { error: "sender_unverified" });
+    assertEquals([h.records.length, h.tracked.length, h.confirmations.length], [0, 0, 0]);
+  }
+});
+
+Deno.test("sender proof: forged, missing, mismatched and downgraded proofs never import or confirm", async () => {
+  const valid = { v: 1, authserv_id: "mx.cloudflare.net", from_domain: "google.com", dmarc: "pass" };
+  for (const sender_auth of [undefined, null, true, {}, { ...valid, v: "1" }, { ...valid, dmarc: "fail" },
+    { ...valid, from_domain: "google.com.attacker.example" }, { ...valid, authserv_id: "attacker.example" }]) {
+    let admissions = 0;
+    const h = harness({ admission: { claim: () => { admissions++; return Promise.resolve({ outcome: "duplicate" as const }); }, finish: () => Promise.resolve() } });
+    const body = workerBody({ ...GMAIL, sender_auth, authentication_results: "mx.cloudflare.net; dmarc=pass header.from=google.com" });
+    const request = await signed(body, { headers: { "authentication-results": "mx.cloudflare.net; dmarc=pass header.from=google.com" } });
+    const response = await handleInboundEmail(request, h.deps);
+    assertEquals(response.status, 403);
+    assertEquals([admissions, h.records.length, h.tracked.length, h.confirmations.length], [0, 0, 0, 0]);
+  }
   const h = harness();
-  const res = await handleInboundEmail(
-    new Request("https://x/", { method: "POST", headers: { authorization: basic }, body: JSON.stringify(POSTMARK_INDIGO) }),
-    h.deps,
-  );
-  assertEquals(res.status, 200);
-  assertEquals((await res.json()).status, "added");
-  assertEquals([h.records[0].source, h.records[0].parser], ["postmark", "indigo"]);
-  assert(h.records[0].messageHash, "Postmark's MessageID is hashed for de-duplication");
+  const request = await signed(workerBody());
+  const headers = new Headers(request.headers); headers.delete("x-inbound-source");
+  assertEquals((await handleInboundEmail(new Request(request, { headers }), h.deps)).status, 403);
+});
 
-  // the neutral body with the secret header: source "other"
-  const o = harness();
-  const plain = await handleInboundEmail(
-    new Request("https://x/", { method: "POST", headers: { "x-inbound-secret": SECRET }, body: JSON.stringify({ to: TO, from: INDIGO.from, subject: INDIGO.subject, text: INDIGO.text }) }),
-    o.deps,
-  );
-  assertEquals((await plain.json()).status, "added");
-  assertEquals([o.records[0].source, o.records[0].messageHash], ["other", null]);
+Deno.test("sender authority: legacy credentials cannot sign proof and dedicated keys never fall back", async () => {
+  const legacySigned = await handleInboundEmail(await signed(workerBody(), { secret: SECRET }), harness().deps);
+  assertEquals(legacySigned.status, 401);
+  for (const workerSigningSecret of [undefined, "weak-key", SECRET, WORKER_SECRET]) {
+    const deps = harness({ workerSigningSecret, ...(workerSigningSecret === WORKER_SECRET ? { secret: WORKER_SECRET } : {}) }).deps;
+    const response = await handleInboundEmail(await signed(workerBody()), deps);
+    assertEquals(response.status, 503, "missing, weak or reused credential cannot authorize the receiving worker");
+  }
+  assertEquals((await handleInboundEmail(await signed(workerBody()), harness({ secret: undefined }).deps)).status, 200,
+    "a correctly configured worker does not need any legacy adapter credential");
+});
 
-  // no credentials at all: 401 with the Basic challenge, as before
-  const none = await handleInboundEmail(new Request("https://x/", { method: "POST", body: JSON.stringify(POSTMARK_INDIGO) }), harness().deps);
-  assertEquals(none.status, 401);
-  assert(none.headers.get("www-authenticate")?.startsWith("Basic"));
+Deno.test("sender canonical address preserves authenticated display names and rejects mismatched addr-spec", async () => {
+  const body = workerBody({ from: "Sample, Sam @ Example <sam@example.com>", sender_address: "sam@example.com" });
+  assertEquals((await handleInboundEmail(await signed(body), harness().deps)).status, 200);
+  assertEquals((await handleInboundEmail(await signed({ ...body, sender_address: "other@example.com" }), harness().deps)).status, 403);
 });
 
 Deno.test("inbound-email: token from the worker's field or the +tag; unknown recipients are ignored", async () => {
@@ -303,15 +331,16 @@ Deno.test("inbound-email: the same Message-ID twice is a duplicate; nothing is r
   // an import that ended in an error is not a duplicate: the same message can be forwarded again
   const failed = harness({ search: () => Promise.resolve({ ok: false as const, error: "provider_budget" as const }) });
   const f1 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
-  assertEquals(f1.status, "error");
+  assertEquals(f1.error, "temporarily_unavailable");
   failed.deps.search = harness().deps.search;
   const f2 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
   assertEquals(f2.status, "added", "a failed import may be forwarded again");
   const f3 = await (await handleInboundEmail(await signed(workerBody({ message_id: "<retry-1@example.com>" })), failed.deps)).json();
   assertEquals(f3.status, "duplicate", "once it worked, the same message is a duplicate again");
-  // a failing duplicate check never blocks an import
+  // A failed protection check must not allow an import to bypass deduplication.
   const broken = harness({ seenMessage: () => Promise.reject(new Error("db")) });
-  assertEquals((await (await handleInboundEmail(await signed(workerBody()), broken.deps)).json()).status, "added");
+  assertEquals((await handleInboundEmail(await signed(workerBody()), broken.deps)).status, 503);
+  assertEquals(broken.searches.length, 0);
 });
 
 Deno.test("inbound-email: the 31st email of the day is refused as sender_rate and nothing is parsed", async () => {
@@ -374,10 +403,11 @@ Deno.test("inbound-email: a confirmation whose link is on another host is not st
   assertEquals((await spoof.json()).status, "not_pro");
   assertEquals(f.confirmations, []);
 
-  // storing fails → an error is recorded, the request still answers 200
+  // Failed storage is recorded and the transport asks the worker to retry.
   const broken = harness({ storeConfirmation: () => Promise.reject(new Error("db down")) });
   const r = await handleInboundEmail(await signed(gmailBody()), broken.deps);
-  assertEquals(await r.json(), { ok: true, status: "error", flights_added: 0 });
+  assertEquals(r.status, 503);
+  assertEquals(await r.json(), { error: "temporarily_unavailable" });
   assertEquals(broken.records[0].error, "internal");
 });
 
@@ -387,7 +417,8 @@ Deno.test("inbound-email: provider_budget from the search is recorded as search_
   const h = harness({ search: () => Promise.resolve({ ok: false, error: "provider_budget" }) });
   const round = BOOKING_FIXTURES.find((f) => f.name === "indigo-roundtrip")!;
   const res = await handleInboundEmail(await signed(workerBody({ from: round.from, subject: round.subject, text: round.text })), h.deps);
-  assertEquals(await res.json(), { ok: true, status: "error", flights_added: 0 });
+  assertEquals(res.status, 503);
+  assertEquals(await res.json(), { error: "temporarily_unavailable" });
   assertEquals([h.records[0].status, h.records[0].error, h.records[0].parser], ["error", "search_provider_budget", "indigo"]);
 });
 
@@ -412,4 +443,204 @@ Deno.test("worker body: the additions are optional and ignored when absent", () 
   });
   const e = parseInboundEmail(workerBody({ attachments: [{ filename: "ticket.pdf", content_type: "application/pdf", content_base64: "AAAA" }] }))!;
   assertEquals([e.to, e.token, e.attachments.length, e.meta?.messageId], [TO, TOKEN, 1, "<CAF-0001@mail.example.com>"]);
+});
+
+Deno.test("inbound-email: quota database failures fail closed without import side effects", async () => {
+  const h = harness({ countToday: () => Promise.reject(new Error("database unavailable")) });
+  const response = await handleInboundEmail(await signed(workerBody()), h.deps);
+  assertEquals(response.status, 503);
+  assertEquals(response.headers.get("retry-after"), "60");
+  assertEquals([h.searches.length, h.tracked.length, h.records.length], [0, 0, 0]);
+});
+
+Deno.test("inbound-email: atomic admission prevents simultaneous duplicate work", async () => {
+  let claimed = false;
+  const finishes: [string, boolean][] = [];
+  const h = harness({
+    admission: {
+      claim: () => {
+        if (claimed) return Promise.resolve({ outcome: "in_progress" as const });
+        claimed = true;
+        return Promise.resolve({ outcome: "accepted" as const, leaseId: "lease-1" });
+      },
+      finish: (lease, retryable) => { finishes.push([lease, retryable]); return Promise.resolve(); },
+    },
+    seenMessage: () => { throw new Error("legacy read must not run"); },
+    countToday: () => { throw new Error("legacy read must not run"); },
+  });
+  const responses = await Promise.all([
+    handleInboundEmail(await signed(workerBody()), h.deps),
+    handleInboundEmail(await signed(workerBody()), h.deps),
+  ]);
+  assertEquals(responses.map((r) => r.status).sort(), [200, 503]);
+  assertEquals(h.searches.length, 1);
+  assertEquals(finishes, [["lease-1", false]]);
+});
+
+Deno.test("inbound-email: atomic admission outages and quotas block work; failed imports release lease", async () => {
+  for (const outcome of ["sender_rate", "failure"] as const) {
+    const h = harness({ admission: {
+      claim: () => outcome === "failure" ? Promise.reject(new Error("database unavailable")) : Promise.resolve({ outcome }),
+      finish: () => Promise.resolve(),
+    } });
+    const response = await handleInboundEmail(await signed(workerBody()), h.deps);
+    assertEquals(response.status, outcome === "failure" ? 503 : 200);
+    assertEquals([h.searches.length, h.tracked.length, h.records.length], [0, 0, 0]);
+  }
+  const finishes: boolean[] = [];
+  const h = harness({
+    admission: {
+      claim: () => Promise.resolve({ outcome: "accepted", leaseId: "lease-failed" }),
+      finish: (_lease, retryable) => { finishes.push(retryable); return Promise.resolve(); },
+    },
+    search: () => Promise.resolve({ ok: false, error: "provider_budget" }),
+  });
+  assertEquals((await handleInboundEmail(await signed(workerBody()), h.deps)).status, 503);
+  assertEquals(finishes, [true]);
+});
+
+Deno.test("inbound-email: completion storage failure keeps retryable response after notification", async () => {
+  const calls: string[] = [];
+  const h = harness({ admission: {
+    claim: () => Promise.resolve({ outcome: "accepted", leaseId: "lease" }),
+    finish: () => { calls.push("finish"); return Promise.reject(new Error("database unavailable")); },
+  }, notify: () => { calls.push("notify"); return Promise.resolve(); } });
+  const response = await handleInboundEmail(await signed(workerBody()), h.deps);
+  assertEquals(response.status, 503);
+  assertEquals(calls, ["notify", "finish"]);
+});
+
+Deno.test("inbound-email: transient import failures produce worker-retry status; terminal errors ACK", async () => {
+  for (const error of ["provider_error", "provider_budget"] as const) {
+    const h = harness({ search: () => Promise.resolve({ ok: false, error }) });
+    const response = await handleInboundEmail(await signed(workerBody()), h.deps);
+    assertEquals(response.status, 503);
+    assertEquals(response.headers.get("retry-after"), "60");
+  }
+  const parse = harness({ rules: () => null, parse: () => Promise.resolve({ ok: false, error: "provider_error" }) });
+  assertEquals((await handleInboundEmail(await signed(workerBody()), parse.deps)).status, 503);
+  const quota = harness({ search: () => Promise.resolve({ ok: false, error: "rate_limited" }) });
+  assertEquals((await handleInboundEmail(await signed(workerBody()), quota.deps)).status, 200);
+});
+
+
+Deno.test("signed worker retries a one-shot confirmation storage failure and persists one final outcome", async () => {
+  let state: "idle" | "running" | "done" = "idle";
+  let first = true;
+  const statuses: number[] = [];
+  const h = harness({
+    admission: {
+      claim: () => {
+        if (state === "done") return Promise.resolve({ outcome: "duplicate" as const });
+        if (state === "running") return Promise.resolve({ outcome: "in_progress" as const });
+        state = "running";
+        return Promise.resolve({ outcome: "accepted" as const, leaseId: "lease" });
+      },
+      finish: (_lease, retryable) => { state = retryable ? "idle" : "done"; return Promise.resolve(); },
+    },
+    storeConfirmation: (userId, c) => {
+      if (first) { first = false; return Promise.reject(new Error("database unavailable")); }
+      h.confirmations.push({ userId, c });
+      return Promise.resolve();
+    },
+  });
+  const body = JSON.stringify(gmailBody());
+  const result = await deliver({ url: "https://local.test/inbound-email", secret: WORKER_SECRET, body,
+    now: () => NOW.getTime(), sleep: () => Promise.resolve(), delays: [0],
+    fetch: async (input, init) => {
+      const response = await handleInboundEmail(new Request(input, init), h.deps);
+      statuses.push(response.status);
+      return response;
+    },
+  });
+  assertEquals(result.outcome, "delivered");
+  assertEquals(statuses, [503, 200]);
+  assertEquals(h.confirmations.length, 1);
+  assertEquals(h.records.filter((r) => r.error === "gmail_confirmation").length, 1);
+  assertEquals(h.records.filter((r) => r.error === "internal").length, 1, "failed attempt remains auditable");
+  assertEquals((await handleInboundEmail(await signed(gmailBody()), h.deps)).status, 200);
+  assertEquals(h.confirmations.length, 1, "completed delivery deduplicates provider retries");
+});
+
+Deno.test("signed worker retries a history write failure before completing its lease", async () => {
+  let failed = false;
+  const finishes: boolean[] = [];
+  const h = harness({
+    admission: { claim: () => Promise.resolve({ outcome: "accepted", leaseId: "lease" }),
+      finish: (_lease, retryable) => { finishes.push(retryable); return Promise.resolve(); } },
+    record: (row) => {
+      if (!failed) { failed = true; return Promise.reject(new Error("database unavailable")); }
+      h.records.push(row);
+      return Promise.resolve();
+    },
+  });
+  const result = await deliver({ url: "https://local.test/inbound-email", secret: WORKER_SECRET,
+    body: JSON.stringify(gmailBody()), now: () => NOW.getTime(), sleep: () => Promise.resolve(), delays: [0],
+    fetch: (input, init) => handleInboundEmail(new Request(input, init), h.deps),
+  });
+  assertEquals(result.outcome, "delivered");
+  assertEquals(result.attempts, 2);
+  assertEquals(finishes, [true, false]);
+  assertEquals(h.records.length, 1, "one durable final history record after storage recovers");
+});
+
+Deno.test("inbound-email: production admission adapter ACKs quota refusals with one atomic daily history row", async () => {
+  let refusalRecorded = false;
+  const history: { error: string; flightsAdded: number }[] = [];
+  const admission = supabaseEmailAdmission({ rpc: (name) => {
+    assertEquals(name, "claim_forwarded_email");
+    // The SQL contract owns this atomic marker/history pair; 99z9 exercises it with real sessions.
+    if (!refusalRecorded) { refusalRecorded = true; history.push({ error: "sender_rate", flightsAdded: 0 }); }
+    return Promise.resolve({ data: { outcome: "sender_rate" }, error: null });
+  } });
+  const h = harness({ admission, record: () => { throw new Error("must not duplicate atomic quota history"); } });
+  const responses = await Promise.all(Array.from({ length: 4 }, async (_, i) =>
+    handleInboundEmail(await signed(workerBody({ message_id: `<limited-${i}@example.com>` })), h.deps)));
+  for (const response of responses) {
+    assertEquals(response.status, 200);
+    assertEquals(await response.json(), { ok: true, status: "ignored", reason: "sender_rate" });
+  }
+  assertEquals(history, [{ error: "sender_rate", flightsAdded: 0 }]);
+  assertEquals(h.searches.length, 0);
+});
+
+Deno.test("signed worker retries a partial itinerary failure without tracking the successful leg twice", async () => {
+  let secondFailed = false;
+  const tracked = new Set<string>();
+  const h = harness({
+    rules: () => ({ parser: "test", confidence: "high", ticket: { pnr: null, flights: [
+      { flight: "6E 2341", date: "2026-12-03", from: null, to: null },
+      { flight: "6E 2342", date: "2026-12-04", from: null, to: null },
+    ] } }),
+    search: (_user, flight) => {
+      if (flight === "6E 2342" && !secondFailed) {
+        secondFailed = true;
+        return Promise.resolve({ ok: false, error: "provider_error" });
+      }
+      return Promise.resolve({ ok: true, legs: [{ id: flight, dep_iata: "DEL", arr_iata: "BOM" }] });
+    },
+    track: (_user, flightId) => {
+      if (tracked.has(flightId)) return Promise.resolve("exists");
+      tracked.add(flightId);
+      return Promise.resolve("added");
+    },
+    admission: { claim: () => Promise.resolve({ outcome: "accepted", leaseId: "lease" }), finish: () => Promise.resolve() },
+  });
+  const result = await deliver({ url: "https://local.test/inbound-email", secret: WORKER_SECRET,
+    body: JSON.stringify(workerBody()), now: () => NOW.getTime(), sleep: () => Promise.resolve(), delays: [0],
+    fetch: (input, init) => handleInboundEmail(new Request(input, init), h.deps),
+  });
+  assertEquals(result.attempts, 2);
+  assertEquals(result.outcome, "delivered");
+  assertEquals([...tracked].sort(), ["6E 2341", "6E 2342"]);
+});
+
+Deno.test("inbound-email: exhausted recovery returns retryable transport without provider work", async () => {
+  const h = harness({ admission: {
+    claim: () => Promise.resolve({ outcome: "recovery_exhausted" }),
+    finish: () => { throw new Error("exhausted claim must not finish a lease"); },
+  } });
+  const response = await handleInboundEmail(await signed(workerBody()), h.deps);
+  assertEquals(response.status, 503);
+  assertEquals([h.parsed, h.searches.length, h.records.length], [0, 0, 0]);
 });

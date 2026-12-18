@@ -206,12 +206,13 @@ class FlightDetailViewModelTest {
         val state = observe(FlightDetailViewModel(TestData.FLIGHT_ID, flights, profiles, clock, changes, shares, checkinRules, social))
         assertTrue(alert(state(), AlertGroup.INBOUND_AIRCRAFT).locked)
 
-        social.family.value = app.flytrack.feature.social.FamilyGrant(profile.id, "Asha")
+        social.setFamilyGrant(profile.id, app.flytrack.feature.social.FamilyGrant(profile.id, "Asha"))
         assertTrue("was ${state().detail?.proInsight}", state().detail?.proInsight is ProInsightUiModel.Details)
         assertFalse(alert(state(), AlertGroup.INBOUND_AIRCRAFT).locked)
 
         // A grant cached for another account on this device never counts.
-        social.family.value = app.flytrack.feature.social.FamilyGrant("someone-else", "Asha")
+        social.setFamilyGrant(profile.id, null)
+        social.setFamilyGrant("someone-else", app.flytrack.feature.social.FamilyGrant("someone-else", "Asha"))
         assertTrue(alert(state(), AlertGroup.INBOUND_AIRCRAFT).locked)
     }
 

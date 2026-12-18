@@ -73,13 +73,8 @@ export function isCriticalAlert(t: EventType): boolean {
 
 // ---- FCM HTTP v1 message builders -------------------------------------------------------------
 
-export interface FcmMessage {
-  token: string;
-  data?: Record<string, string>; // FCM data values must be strings
-  android?: Record<string, unknown>;
-  /** APNs config. FCM applies this only when the token belongs to an iOS app; Android ignores it. */
-  apns?: Record<string, unknown>;
-}
+export type { PushMessage as FcmMessage } from "./domain/notifications.ts";
+import type { PushMessage as FcmMessage } from "./domain/notifications.ts";
 
 /**
  * APNs collapse ids are at most 64 bytes. A flight UUID plus a short group stays under that.

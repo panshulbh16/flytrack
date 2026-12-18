@@ -7,7 +7,7 @@ import {
   type Tz,
   withFlightContext,
 } from "./notify.ts";
-import type { Pusher } from "./fcm.ts";
+import type { Pusher, PushResult } from "./domain/notifications.ts";
 import {
   BUDGET_MESSAGE,
   type BudgetClass,
@@ -19,10 +19,10 @@ import {
   type ProviderCallContext,
   stopsPollCycle,
   stretchFor,
-} from "./budget.ts";
+} from "./budget-policy.ts";
 import type { FlightDataProvider } from "./providers/provider.ts";
 import { ProviderError } from "./providers/provider.ts";
-import { shiftDate } from "./providers/mock.ts";
+import { shiftDate } from "./domain/dates.ts";
 import type { PushLogRow, Repo } from "./repo.ts";
 import { nextPollAt } from "./schedule.ts";
 import { decideCheckin } from "./checkin.ts";
@@ -245,6 +245,9 @@ export async function fanOut(
   target: { onlyUsers?: ReadonlySet<string> } = {},
 ) {
   const recipients = await deps.repo.getRecipients(row.id);
+  const settled = await deps.repo.getSettledAlertRecipients(events.map((event) => event.id));
+  const recipientKey = (eventId: string, deviceId: string, userId: string) => JSON.stringify([eventId, deviceId, userId]);
+  const completed = new Set(settled.map((recipient) => recipientKey(recipient.eventId, recipient.deviceId, recipient.userId)));
   // A Live Activity the user started keeps updating even if they muted notifications on that phone.
   const activities = sendSync ? await deps.repo.getLiveActivities(row.id) : [];
   if (!recipients.length && !activities.length) {
@@ -262,6 +265,7 @@ export async function fanOut(
 
   for (const e of events) {
     for (const r of recipients) {
+      if (completed.has(recipientKey(e.id, r.device_id, r.user_id))) continue;
       const friend = r.role === "friend";
       // Friends of a tracker get only the free milestone events (P2 wave 2 section 1), never Pro ones.
       if (friend ? !isFriendEvent(e) : e.proOnly && !r.is_pro) continue;
@@ -297,24 +301,38 @@ export async function fanOut(
   // Alerts first (they are what users feel), all in parallel.
   const rank = (k: PushLogRow["kind"]) => (k === "alert" ? 0 : 1);
   jobs.sort((a, b) => rank(a.kind) - rank(b.kind));
-  const results = await Promise.all(jobs.map((j) => deps.pusher.send(j.msg)));
-  const logs: PushLogRow[] = [];
+  const results = await Promise.all(jobs.map(async (job): Promise<PushResult> => {
+    let result: PushResult;
+    try {
+      result = await deps.pusher.send(job.msg);
+    } catch {
+      result = { ok: false, retryable: true, error: "push_transport_failure" };
+    }
+    // Persist each acknowledgement immediately. A later recipient/marker failure must not replay it.
+    await deps.repo.logPushes([{
+      eventId: job.eventId, deviceId: job.r.device_id, userId: job.r.user_id, kind: job.kind, result,
+    }]);
+    return result;
+  }));
+  const pendingEvents = new Set<string>();
   const dead = new Set<string>();
   const doneActivities: string[] = [];
   const ended = liveActivityDone(row);
   results.forEach((res, i) => {
     const j = jobs[i];
-    logs.push({ eventId: j.eventId, deviceId: j.r.device_id, userId: j.r.user_id, kind: j.kind, result: res });
+    if (j.kind === "alert" && j.eventId && !res.ok && !res.dryRun && !res.invalidToken && res.retryable !== false) {
+      pendingEvents.add(j.eventId);
+    }
     if (j.liveActivityId) {
       // A rejected token here is usually the activity's (dismissed on the phone), not the FCM token:
       // drop the activity, keep the device. A failed "end" stays for the next change to retry.
       if (res.invalidToken || (ended && res.ok)) doneActivities.push(j.liveActivityId);
     } else if (res.invalidToken) dead.add(j.r.fcm_token);
   });
-  await deps.repo.logPushes(logs);
   for (const t of dead) await deps.repo.deleteDeviceByToken(t);
   await deps.repo.deleteLiveActivities(doneActivities);
-  if (events.length) await deps.repo.markEventsPushed(events.map((e) => e.id));
+  const finished = events.filter((event) => !pendingEvents.has(event.id)).map((event) => event.id);
+  if (finished.length) await deps.repo.markEventsPushed(finished);
 }
 
 // ---------- polling ----------

@@ -28,6 +28,7 @@ import {
 const DOMAIN = "in.flightnudge.com";
 const TO = `trips+abcdefghjk@${DOMAIN}`;
 const SECRET = "test-secret-do-not-use";
+const WORKER_SECRET = "ab".repeat(32);
 
 // ---- signature ----------------------------------------------------------------------------------------
 
@@ -219,7 +220,7 @@ test("payload has exactly the C.4 keys", () => {
       attachments: [pdf(3)],
     },
   });
-  assert.deepEqual(Object.keys(p), ["v", "to", "token", "envelope_from", "from", "subject", "message_id", "date", "text", "html", "truncated", "attachments", "attachments_dropped"]);
+  assert.deepEqual(Object.keys(p), ["v", "sender_auth", "sender_address", "to", "token", "envelope_from", "from", "subject", "message_id", "date", "text", "html", "truncated", "attachments", "attachments_dropped"]);
   assert.equal(p.v, 1);
   assert.equal(p.to, TO);
   assert.equal(p.envelope_from, "someone@example.com");
@@ -261,7 +262,7 @@ test("retry decision table", () => {
   assert.equal(retryDecision(200), "done");
   assert.equal(retryDecision(202), "done");
   assert.equal(retryDecision(400), "drop");
-  assert.equal(retryDecision(401), "drop");
+  assert.equal(retryDecision(401), "retry");
   assert.equal(retryDecision(404), "drop");
   assert.equal(retryDecision(413), "drop");
   assert.equal(retryDecision(408), "retry");
@@ -286,7 +287,7 @@ function fakeFetch(statuses) {
 for (const [name, statuses, outcome, attempts, waits] of [
   ["2xx delivers at once", [200], "delivered", 1, []],
   ["400 drops at once", [400], "dropped", 1, []],
-  ["401 drops at once", [401], "dropped", 1, []],
+  ["401 retries rather than dropping rotation traffic", [401, 401, 401], "failed", 3, [1000, 4000]],
   ["429 then 200 delivers on the second attempt", [429, 200], "delivered", 2, [1000]],
   ["500 three times fails after 1 s and 4 s", [500, 500, 500], "failed", 3, [1000, 4000]],
   ["network error then 500 then 200 delivers", [null, 500, 200], "delivered", 3, [1000, 4000]],
@@ -316,7 +317,7 @@ const ENV = {
   INBOUND_DOMAIN: DOMAIN,
   INBOUND_URL: "https://example.supabase.co/functions/v1/inbound-email",
   MAX_RAW_BYTES: "5242880",
-  INBOUND_EMAIL_SECRET: SECRET,
+  INBOUND_EMAIL_WORKER_SIGNING_SECRET: WORKER_SECRET,
 };
 
 function fakeMessage(over = {}) {
@@ -325,6 +326,7 @@ function fakeMessage(over = {}) {
 }
 
 const parsed = {
+  headers: [{ key: "authentication-results", value: "mx.cloudflare.net; dmarc=pass header.from=example.com" }, { key: "from", value: "Asha Example <someone@example.com>" }],
   from: { name: "Asha Example", address: "someone@example.com" },
   subject: "Fwd: Your booking ABC123",
   messageId: "<msg-1@mail.example.com>",
@@ -356,7 +358,7 @@ test("handler: a valid email is signed and posted, nothing personal is logged", 
   assert.equal(r.calls.length, 1);
   const { url, init } = r.calls[0];
   assert.equal(url, ENV.INBOUND_URL);
-  assert.equal(init.headers["x-inbound-signature"], await sign(SECRET, "1796212800", init.body));
+  assert.equal(init.headers["x-inbound-signature"], await sign(WORKER_SECRET, "1796212800", init.body));
   const body = JSON.parse(init.body);
   assert.equal(body.token, "abcdefghjk");
   assert.equal(body.envelope_from, "someone@example.com");
@@ -393,29 +395,27 @@ test("handler: bounces are dropped silently", async () => {
   }
 });
 
-test("handler: backend down three times rejects with the temporary reason", async () => {
+test("handler: backend down throws a temporary SMTP failure after three attempts", async () => {
   const m = fakeMessage();
-  const r = await run(m, ENV, [503, 503, 503]);
-  assert.equal(r.outcome, "rejected_temporary");
-  assert.equal(m.rejected, REJECT_TEMPORARY);
-  assert.equal(r.calls.length, 3);
+  const f = fakeFetch([503, 503, 503]);
+  await assert.rejects(() => handleEmail(m, ENV, { parse: async () => parsed, fetch: f.fn, sleep: async () => {}, log: () => {} }), /temporarily unavailable/);
+  assert.equal(m.rejected, null, "setReject is permanent and must not suppress SMTP redelivery");
+  assert.equal(f.calls.length, 3);
 });
 
-test("handler: 401 from the backend is dropped, not bounced", async () => {
-  const m = fakeMessage();
-  const r = await run(m, ENV, [401]);
-  assert.equal(r.outcome, "dropped");
-  assert.equal(m.rejected, null);
-  assert.equal(r.calls.length, 1);
+test("handler: credential or sender-proof rollout mismatch defers rather than dropping mail", async () => {
+  for (const status of [401, 403]) {
+    const m = fakeMessage(); const f = fakeFetch([status, status, status]);
+    await assert.rejects(() => handleEmail(m, ENV, { parse: async () => parsed, fetch: f.fn, sleep: async () => {}, log: () => {} }), /temporarily unavailable/);
+    assert.equal(m.rejected, null); assert.equal(f.calls.length, 3);
+  }
 });
 
 test("handler: placeholder URL or missing secret refuses mail instead of losing it", async () => {
-  for (const env of [{ ...ENV, INBOUND_URL: "https://<project-ref>.supabase.co/functions/v1/inbound-email" }, { ...ENV, INBOUND_EMAIL_SECRET: "" }, { ...ENV, INBOUND_URL: "http://example.com" }]) {
+  for (const env of [{ ...ENV, INBOUND_URL: "https://<project-ref>.supabase.co/functions/v1/inbound-email" }, { ...ENV, INBOUND_EMAIL_WORKER_SIGNING_SECRET: "" }, { ...ENV, INBOUND_URL: "http://example.com" }]) {
     const m = fakeMessage();
-    const r = await run(m, env);
-    assert.equal(r.outcome, "rejected_not_configured");
-    assert.equal(m.rejected, REJECT_TEMPORARY);
-    assert.equal(r.calls.length, 0);
+    await assert.rejects(() => run(m, env), /temporarily unavailable/);
+    assert.equal(m.rejected, null);
   }
 });
 

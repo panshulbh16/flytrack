@@ -1,7 +1,7 @@
 // POST { "confirm": "DELETE", "platform"?: "ios" | "android" }  (Authorization: Bearer <user JWT>, anonymous OK)
 // Deletes the caller's account and everything in it (docs/LAUNCH_CORE_SPEC.md B.4). The function verifies
 // the JWT itself, like search-flight. Logic and tests: ../_shared/delete-account.ts.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { appleConfig, appleRevoker, providersOf } from "../_shared/apple-signin.ts";
 import { type DeleteAccountDeps, handleDeleteAccount } from "../_shared/delete-account.ts";
 import { log } from "../_shared/http.ts";
@@ -16,15 +16,13 @@ function depsFromEnv(): DeleteAccountDeps {
   const anon = publishableKey();
   const configured = !!url && !!anon && !!secretKey();
   const db = () => serviceClient();
-  const rcKey = Deno.env.get("REVENUECAT_SECRET_API_KEY")?.trim();
 
   const deps: DeleteAccountDeps = {
     configured,
 
     async getUser(jwt) {
-      const client = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: { user }, error } = await client.auth.getUser(jwt);
-      if (error || !user) return null;
+      const user = await authenticateAccount(jwt, url!, anon!);
+      if (!user) return null;
       return {
         id: user.id,
         isAnonymous: typeof user.is_anonymous === "boolean" ? user.is_anonymous : null,
@@ -98,17 +96,6 @@ function depsFromEnv(): DeleteAccountDeps {
     log,
   };
 
-  if (rcKey) {
-    deps.deleteStoreSubscriber = async (userId) => {
-      const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
-        method: "DELETE",
-        headers: { authorization: `Bearer ${rcKey}` },
-        signal: AbortSignal.timeout(8_000),
-      });
-      await res.body?.cancel().catch(() => {});
-      if (!res.ok && res.status !== 404) throw new Error(`revenuecat ${res.status}`);
-    };
-  }
   return deps;
 }
 

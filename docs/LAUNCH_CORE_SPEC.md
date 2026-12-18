@@ -742,7 +742,7 @@ Behaviour of `email(message, env, ctx)`:
 |---|---|
 | `x-inbound-source` | `cloudflare` |
 | `x-inbound-timestamp` | Unix seconds, decimal |
-| `x-inbound-signature` | `v1=` + lower-case hex of `HMAC-SHA256(key = INBOUND_EMAIL_SECRET (UTF-8), message = timestamp + "." + rawBody)` where `rawBody` is the exact bytes sent |
+| `x-inbound-signature` | `v1=` + lower-case hex of `HMAC-SHA256(key = INBOUND_EMAIL_WORKER_SIGNING_SECRET (UTF-8), message = timestamp + "." + rawBody)` where `rawBody` is the exact bytes sent |
 
 Test vector both sides must reproduce: secret `test-secret-do-not-use`, timestamp `1796212800`, body
 `{"v":1,"to":"trips+abcdefghjk@in.flightnudge.com"}` → signature
@@ -774,7 +774,7 @@ fields (`parseInboundEmail`), so the body parser needs only the additions `envel
 - When `x-inbound-signature` is present: require `x-inbound-timestamp` within ±300 s of now and a
   constant-time match of the HMAC over the raw body bytes (read the body once, verify, then parse). Failure →
   401 `{ "error": "unauthorized" }`. A valid signature is sufficient (no `x-inbound-secret` needed).
-- Otherwise the existing `x-inbound-secret` / Basic-auth check applies unchanged (Postmark keeps working).
+- Security amendment (11 December 2026): shared-secret / Basic auth still authenticates the HTTP adapter, but automatic import/confirmation additionally requires the receiving-MX worker's signed sender attestation. Raw legacy Postmark/provider-neutral requests without it fail closed with `403 sender_unverified`. See `cloudflare/email-worker/README.md` for worker-first migration.
 - A request with `x-inbound-source: cloudflare` but no signature is refused with 401.
 
 Responses stay as today (200 with `{ ok, status, … }` for every well-formed, authenticated request, so nothing
@@ -994,7 +994,7 @@ Worker (`node --test`): recipient parsing (valid, wrong domain, no tag, bad toke
 retry decision table (2xx / 400 / 401 / 429 / 500 / network).
 
 Deno: `email-cloudflare.test.ts`: the test vector; stale timestamp (301 s) refused; body altered refused;
-missing signature with `x-inbound-source: cloudflare` refused; Postmark path unchanged; duplicate
+missing signature with `x-inbound-source: cloudflare` refused; legacy Postmark/shared-secret requests without sender attestation refused; duplicate
 `message_id`; bounce ignored; 31st email of the day → `sender_rate`; Gmail confirmation stored before the Pro
 gate and for a free user; link on another host is not stored. `ticket-rules.test.ts`: every fixture of C.8
 yields exactly its `expect` (parser id, PNR, flights); no fixture needs a key; with a fake key the LLM is

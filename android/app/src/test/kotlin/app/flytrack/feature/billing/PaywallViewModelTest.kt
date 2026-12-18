@@ -1,5 +1,6 @@
 package app.flytrack.feature.billing
 
+import app.flytrack.data.remote.BackendEntitlementSync
 import app.flytrack.data.remote.FlyTrackJson
 import app.flytrack.feature.billing.ui.PaywallContent
 import app.flytrack.feature.billing.ui.PaywallMessage
@@ -28,9 +29,9 @@ class PaywallViewModelTest {
 
     private val billing = FakeBillingGateway()
     private val api = FakeBackendApi().apply {
-        functionHandlers[BillingContract.FUNCTION_SYNC_ENTITLEMENT] = { """{"plan":"pro","pro_until":null,"trial_flight_id":null}""" }
+        functionHandlers[BillingContract.FUNCTION_SYNC_ENTITLEMENT] = { """{"plan":"pro","pro_until":null,"trial_flight_id":null,"via_family":null}""" }
     }
-    private val repo = ProRepository(billing, FakeProfileRepository(), FakeAuthRepository(), api, FlyTrackJson, FakeClock(), UnconfinedTestDispatcher())
+    private val repo = ProRepository(billing, FakeProfileRepository(), FakeAuthRepository(), BackendEntitlementSync(api, FlyTrackJson), FakeClock(), UnconfinedTestDispatcher())
 
     private val plans = listOf(
         PlanOption(PlanKind.ANNUAL, BillingContract.PRODUCT_ANNUAL, StorePrice("A", 12_000_000, "INR")),
@@ -44,12 +45,21 @@ class PaywallViewModelTest {
         billing.isAvailable = false
         val vm = PaywallViewModel(repo)
         assertEquals(PaywallContent.ComingSoon, vm.state().content)
+        assertFalse(vm.state().canRestore)
+        vm.restore()
+        assertEquals(0, billing.restoreCalls)
         assertEquals(1, billing.startCalls)
     }
 
     @Test fun storeWithoutProductsIsComingSoonToo() = runTest {
         billing.offer = OfferResult.NotAvailable
-        assertEquals(PaywallContent.ComingSoon, PaywallViewModel(repo).state().content)
+        val vm = PaywallViewModel(repo)
+        val state = vm.state()
+        assertEquals(PaywallContent.ComingSoon, state.content)
+        assertEquals(true, state.canRestore)
+        vm.restore()
+        assertEquals(PaywallMessage.RESTORED, vm.uiState.first { it.message != null }.message)
+        assertEquals(1, billing.restoreCalls)
     }
 
     @Test fun plansComeFromTheStoreAndAnnualIsPreselected() = runTest {

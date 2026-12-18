@@ -1,6 +1,7 @@
 package app.flytrack.feature.billing
 
 import app.flytrack.core.model.Plan
+import app.flytrack.data.remote.BackendEntitlementSync
 import app.flytrack.data.remote.FlyTrackJson
 import app.flytrack.feature.social.FamilyGrant
 import app.flytrack.feature.social.InMemorySocialStore
@@ -10,6 +11,10 @@ import app.flytrack.testing.FakeClock
 import app.flytrack.testing.FakeProfileRepository
 import app.flytrack.testing.TestData
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import app.flytrack.core.result.ActionResult
+import app.flytrack.data.repo.SessionState
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -50,26 +55,70 @@ class FamilyEntitlementTest {
 
     @Test fun theRepositoryFollowsTheCachedGrant() = runTest {
         val social = InMemorySocialStore()
-        val repo = ProRepository(FakeBillingGateway(), FakeProfileRepository(), FakeAuthRepository(), FakeBackendApi(), FlyTrackJson, FakeClock(), UnconfinedTestDispatcher(), social)
+        val repo = ProRepository(FakeBillingGateway(), FakeProfileRepository(), FakeAuthRepository(), BackendEntitlementSync(FakeBackendApi(), FlyTrackJson), FakeClock(), UnconfinedTestDispatcher(), social)
         assertFalse(repo.observe().first().isPro)
-        social.family.value = FamilyGrant(user, null)
+        social.setFamilyGrant(user, FamilyGrant(user, null))
         val state = repo.observe().first()
         assertTrue(state.isViaFamily)
         assertNull(state.familyOwnerName)
     }
 
+    @Test fun syncResponseForPreviousAccountCannotGrantFamilyToNewAccount() = runTest {
+        val social = InMemorySocialStore()
+        val api = FakeBackendApi()
+        val auth = FakeAuthRepository()
+        val profiles = FakeProfileRepository()
+        val repo = ProRepository(FakeBillingGateway(), profiles, auth, BackendEntitlementSync(api, FlyTrackJson), FakeClock(), UnconfinedTestDispatcher(), social)
+        api.functionHandlers[BillingContract.FUNCTION_SYNC_ENTITLEMENT] = {
+            auth.setSession(app.flytrack.data.repo.SessionState.SignedIn("other-user", isAnonymous = true, email = null))
+            """{"plan":"pro","pro_until":null,"trial_flight_id":null,"via_family":{"owner_name":"Previous family"}}"""
+        }
+        assertTrue(repo.syncEntitlement() is app.flytrack.core.result.ActionResult.Failed)
+        assertNull(social.families.value[user])
+        assertEquals(0, profiles.refreshCalls)
+    }
+
+    @Test fun accountSwitchDuringSuspendedCacheWriteCannotReplaceOrClearNewUsersGrant() = runTest {
+        for (oldResponse in listOf(null, SyncedFamilyEntitlement("Old family"))) {
+            val social = InMemorySocialStore()
+            val auth = FakeAuthRepository()
+            val profiles = FakeProfileRepository()
+            val enteredWrite = CompletableDeferred<Unit>()
+            val finishWrite = CompletableDeferred<Unit>()
+            social.setFamilyGrant(user, FamilyGrant(user, "Original family"))
+            social.beforeFamilyWrite = { owner, _ ->
+                if (owner == user) {
+                    enteredWrite.complete(Unit)
+                    finishWrite.await()
+                }
+            }
+            val sync = EntitlementSyncing { EntitlementSyncResult(ActionResult.Success, oldResponse) }
+            val repo = ProRepository(FakeBillingGateway(), profiles, auth, sync, FakeClock(), UnconfinedTestDispatcher(testScheduler), social)
+            val request = async(UnconfinedTestDispatcher(testScheduler)) { repo.syncEntitlement() }
+            enteredWrite.await()
+            auth.setSession(SessionState.SignedIn("new-user", isAnonymous = true, email = null))
+            val newGrant = FamilyGrant("new-user", "New family")
+            social.setFamilyGrant("new-user", newGrant)
+            finishWrite.complete(Unit)
+            assertTrue(request.await() is ActionResult.Failed)
+            assertEquals(newGrant, social.families.value["new-user"])
+            assertEquals(0, profiles.refreshCalls)
+            assertEquals("New family", repo.observe().first().familyOwnerName)
+        }
+    }
+
     @Test fun syncEntitlementCachesViaFamily() = runTest {
         val social = InMemorySocialStore()
         val api = FakeBackendApi()
-        val repo = ProRepository(FakeBillingGateway(), FakeProfileRepository(), FakeAuthRepository(), api, FlyTrackJson, FakeClock(), UnconfinedTestDispatcher(), social)
+        val repo = ProRepository(FakeBillingGateway(), FakeProfileRepository(), FakeAuthRepository(), BackendEntitlementSync(api, FlyTrackJson), FakeClock(), UnconfinedTestDispatcher(), social)
         api.functionHandlers[BillingContract.FUNCTION_SYNC_ENTITLEMENT] = {
             """{"plan":"pro","pro_until":null,"trial_flight_id":null,"via_family":{"owner_name":"Asha"}}"""
         }
         repo.syncEntitlement()
-        assertEquals(FamilyGrant(user, "Asha"), social.family.value)
+        assertEquals(FamilyGrant(user, "Asha"), social.families.value[user])
 
         api.functionHandlers[BillingContract.FUNCTION_SYNC_ENTITLEMENT] = { """{"plan":"free","pro_until":null,"trial_flight_id":null,"via_family":null}""" }
         repo.syncEntitlement()
-        assertNull(social.family.value)
+        assertNull(social.families.value[user])
     }
 }

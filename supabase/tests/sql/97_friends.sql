@@ -68,10 +68,7 @@ do $$ declare c1 text; c2 text; begin
   assert (select expires_at from public.friend_invites where code = c1)
          between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour', 'expires in 7 days';
   -- own code
-  begin
-    perform public.accept_friend_invite(c1);
-    raise exception 'FAIL: accepted own code';
-  exception when invalid_parameter_value then assert sqlerrm = 'own_code', sqlerrm; end;
+  assert (public.accept_friend_invite(c1)->>'message') = 'own_code', 'expected committed own_code refusal';
   -- clients cannot write the tables
   begin
     insert into public.friend_invites (code, user_id) values ('ABCDEFGH', auth.uid());
@@ -92,14 +89,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097d1"}';
 do $$ begin
   assert (select count(*) from public.friend_invites) = 0, 'invites are private to their owner';
-  begin
-    perform public.accept_friend_invite('ZZZZZZZZ');
-    raise exception 'FAIL: unknown code accepted';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
-  begin
-    perform public.accept_friend_invite('not a code');
-    raise exception 'FAIL: malformed code accepted';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
+  assert (public.accept_friend_invite('ZZZZZZZZ')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
+  assert (public.accept_friend_invite('not a code')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
 end $$;
 rollback;
 
@@ -120,10 +111,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097c1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite((select code from t_codes where who = 'a'));
-    raise exception 'FAIL: used code accepted again';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
+  assert (public.accept_friend_invite((select code from t_codes where who = 'a'))->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
 end $$;
 rollback;
 
@@ -142,10 +130,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097b1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite((select code from t_codes where who = 'a'));
-    raise exception 'FAIL: became friends twice';
-  exception when unique_violation then assert sqlerrm = 'already_friends', sqlerrm; end;
+  assert (public.accept_friend_invite((select code from t_codes where who = 'a'))->>'message') = 'already_friends', 'expected committed already_friends refusal';
 end $$;
 rollback;
 
@@ -173,10 +158,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097d1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite('EXP2EXP2');
-    raise exception 'FAIL: expired code accepted';
-  exception when no_data_found then assert sqlerrm = 'invalid_code', sqlerrm; end;
+  assert (public.accept_friend_invite('EXP2EXP2')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
 end $$;
 rollback;
 
@@ -192,10 +174,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097d1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite('FWWW2345');
-    raise exception 'FAIL: 51st friend accepted';
-  exception when raise_exception then assert sqlerrm = 'friend_limit', sqlerrm; end;
+  assert (public.accept_friend_invite('FWWW2345')->>'message') = 'friend_limit', 'expected committed friend_limit refusal';
 end $$;
 rollback;
 -- the limit applies to the one accepting, too
@@ -203,10 +182,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097f1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite('EXP2EXP2');  -- expired → invalid_code comes first
-    raise exception 'FAIL';
-  exception when no_data_found then null; end;
+  assert (public.accept_friend_invite('EXP2EXP2')->>'message') = 'invalid_code', 'expected committed invalid_code refusal';
 end $$;
 rollback;
 update public.friend_invites set expires_at = now() + interval '1 day' where code = 'EXP2EXP2';
@@ -214,10 +190,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000097f1"}';
 do $$ begin
-  begin
-    perform public.accept_friend_invite('EXP2EXP2');
-    raise exception 'FAIL: accepter over the limit';
-  exception when raise_exception then assert sqlerrm = 'friend_limit', sqlerrm; end;
+  assert (public.accept_friend_invite('EXP2EXP2')->>'message') = 'friend_limit', 'expected committed friend_limit refusal';
 end $$;
 rollback;
 delete from public.friendships where user_low = '00000000-0000-0000-0000-0000000097f1' or user_high = '00000000-0000-0000-0000-0000000097f1';

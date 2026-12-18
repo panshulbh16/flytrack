@@ -50,6 +50,7 @@ import app.flytrack.feature.billing.BillingContract
 import app.flytrack.feature.billing.PlanKind
 import app.flytrack.feature.billing.ProSource
 import app.flytrack.feature.billing.ProState
+import app.flytrack.feature.gift.GIFT_SALES_ENABLED
 import app.flytrack.feature.gift.GiftShopPane
 import app.flytrack.feature.gift.GiftTabRequest
 import androidx.compose.material3.PrimaryTabRow
@@ -84,7 +85,7 @@ fun PaywallRoute(onBack: () -> Unit, viewModel: PaywallViewModel = hiltViewModel
         onRetry = viewModel::retry,
         onMessageShown = viewModel::messageShown,
         // P4 Gift Pro: a second tab that sells gift codes (feature/gift). Hidden in crew mode.
-        giftTab = if (LocalUpsellsHidden.current) null else { { GiftShopPane() } },
+        giftTab = if (!GIFT_SALES_ENABLED || LocalUpsellsHidden.current) null else { { GiftShopPane() } },
         startOnGiftTab = remember { GiftTabRequest.consume() },
     )
 }
@@ -156,11 +157,11 @@ fun PaywallScreen(
                 Spacer(Modifier.height(16.dp))
             }
             // An active subscription: selling another plan would bill the user twice.
-            if (!state.pro.subscriptionActive) PlanArea(state, onSelect, onPurchase, onRetry)
+            if (!state.pro.isPro) PlanArea(state, onSelect, onPurchase, onRetry)
             Spacer(Modifier.height(8.dp))
             TextButton(
                 onClick = onRestore,
-                enabled = !state.isBusy && state.content != PaywallContent.ComingSoon,
+                enabled = state.canRestore,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             ) {
                 Text(stringResource(R.string.billing_action_restore))

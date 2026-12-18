@@ -5,7 +5,7 @@
   "description": "Cloudflare Email Worker that passes forwarded booking emails to the FlightNudge inbound-email function.",
   "type": "module",
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
     "deploy": "wrangler deploy",
     "dry-run": "wrangler deploy --dry-run --outdir dist"
   },
@@ -13,7 +13,7 @@
     "postal-mime": "4.2.1"
   },
   "devDependencies": {
-    "wrangler": "4.163.0"
+    "wrangler": "4.173.1"
   },
   "engines": {
     "node": ">=22.12.0"

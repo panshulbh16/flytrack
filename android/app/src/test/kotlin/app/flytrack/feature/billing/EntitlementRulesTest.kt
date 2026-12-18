@@ -83,6 +83,24 @@ class EntitlementRulesTest {
         assertFalse(EntitlementRules.resolve(TestData.profile(), store(active = true, expires = now + 30.days), null, now).isPro)
     }
 
+    @Test fun previousAccountsProfileAndTrialAreIgnored() {
+        val profile = TestData.profile(plan = Plan.PRO).copy(trialFlightId = "old-flight")
+        for (current in listOf("other-user", null)) {
+            val state = EntitlementRules.resolve(profile, null, current, now)
+            assertEquals(ProState.Free, state)
+            assertEquals(FlightProAccess.LOCKED, state.accessFor("old-flight"))
+        }
+    }
+
+    @Test fun foreignProfileCannotConfirmCurrentUsersOptimisticPurchase() {
+        val state = EntitlementRules.resolve(
+            TestData.profile(id = "other-user", plan = Plan.PRO), store(active = true), user, now,
+        )
+        assertTrue(state.isPro)
+        assertEquals(ProSource.SUBSCRIPTION, state.source)
+        assertFalse(state.confirmedByServer)
+    }
+
     @Test fun tripPassGivesSevenDaysFromPurchase() {
         val bought = now - 2.days
         val state = EntitlementRules.resolve(

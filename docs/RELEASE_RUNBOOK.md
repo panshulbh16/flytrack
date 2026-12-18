@@ -143,7 +143,7 @@ Matches `ios/FlyTrack/PrivacyInfo.xcprivacy`.
    - User Content → **Other User Content** (tracked flights, booking references, forwarded emails)
    - Identifiers → **User ID** (the account id)
    - Identifiers → **Device ID** (the push token)
-   - Purchases → **Purchase History** (Pro, through RevenueCat)
+   - Purchases → **Purchase History** (Pro purchases and linked account entitlements)
 3. Do **not** tick Location: the location is rounded, used for one nearby-airport request and never stored.
 4. Publish. Tracking: none, so no App Tracking Transparency prompt.
 
@@ -319,8 +319,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
    - **Content rating:** questionnaire → category "Utility, productivity, communication or other" → all No.
    - **Target audience:** 18 and over (simplest; not designed for children).
    - **Data safety:**
-     - Collects data: **Yes**. Shared with third parties: **No** (processors such as Supabase, Firebase and
-       RevenueCat act for us and do not count as sharing). Encrypted in transit: **Yes**. Users can request
+     - Collects data: **Yes**. Review the actual data flows for Supabase, Firebase, store billing and the separate web checkout before declaring data sharing. Encrypted in transit: **Yes**. Users can request
        deletion: **Yes**, and in-app deletion exists.
      - **Account deletion URL:** `https://flightnudge.com/delete-account/`.
      - Data types, each "Collected" (not shared), purpose **App functionality**, plus **Account management**
@@ -349,9 +348,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
 
 ### GitHub (repo → **Settings → Secrets and variables → Actions → New repository secret**)
 
-Only needed for the release workflows: `ios-testflight.yml` (tag `ios-v*`), `android-play-internal.yml` (tag
-`android-v*`), `deploy-backend.yml` (every push to `main` that touches `supabase/`) and `deploy-email-worker.yml`
-(every push to `main` that touches `cloudflare/email-worker/`). PR CI needs none.
+The iOS and Android beta workflows can upload on `ios-v*` and `android-v*` tags. Production backend and email Worker deployment require manual dispatch on main with approval. GitHub Pages publishes `web/` on pushes to main, so coordinate the checkout cutover before merging. Follow [Direct payments](DIRECT_PAYMENTS.md) for provider secrets, the migration sequence and rollback.
 A workflow started without its required secrets stops at once (or skips) and lists the missing names.
 
 | Secret | Required by | Where the value comes from |
@@ -359,7 +356,6 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `ASC_KEY_ID` | iOS | App Store Connect API key, Key ID (a5) |
 | `ASC_ISSUER_ID` | iOS | App Store Connect API page, Issuer ID (a5) |
 | `ASC_KEY_P8` | iOS | the .p8 file's text, or `base64 -i AuthKey_YYYYYYYYYY.p8` (a5) |
-| `REVENUECAT_IOS_KEY` | iOS (optional) | RevenueCat → Project settings → API keys → Apple public SDK key |
 | `ANDROID_KEYSTORE_BASE64` | Android | `base64 -i upload.jks` (e2) |
 | `ANDROID_KEYSTORE_PASSWORD` | Android | keystore password (e2) |
 | `ANDROID_KEY_ALIAS` | Android | `upload` (e2) |
@@ -375,7 +371,7 @@ A workflow started without its required secrets stops at once (or skips) and lis
 
 Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend and email worker deploy),
 `DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),
-`GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`, `REVENUECAT_ANDROID_KEY`.
+`GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID` (d2, d3), `SHARE_BASE_URL`.
 
 ### Supabase function secrets (Dashboard → **Edge Functions → Secrets**, or `supabase secrets set`)
 
@@ -393,9 +389,9 @@ Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF`
 
 - `ios/Config/Secrets.xcconfig` (copy of `Secrets.xcconfig.example`): `DEVELOPMENT_TEAM` (paid Team ID),
   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`,
-  `REVERSED_GOOGLE_CLIENT_ID`, `REVENUECAT_IOS_KEY`.
+  `REVERSED_GOOGLE_CLIENT_ID`.
 - `android/local.properties`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_WEB_CLIENT_ID`,
-  `REVENUECAT_ANDROID_KEY`, and for local release builds the four `ANDROID_KEY…` lines of (e) e2.
+  and for local release builds the four `ANDROID_KEY…` lines of (e) e2.
 
 ---
 

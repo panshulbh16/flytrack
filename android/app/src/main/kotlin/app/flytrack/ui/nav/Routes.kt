@@ -52,7 +52,7 @@ data object ImportTicket
 @Serializable
 data object GmailImport
 
-/** FlightNudge Pro paywall (plans from Google Play via RevenueCat, restore). Opened through LocalPaywallLauncher. */
+/** FlightNudge Pro paywall (plans from Google Play, restore). Opened through LocalPaywallLauncher. */
 @Serializable
 data object Paywall
 

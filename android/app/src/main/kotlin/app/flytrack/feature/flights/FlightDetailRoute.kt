@@ -46,6 +46,11 @@ fun FlightDetailRoute(
         onShare = viewModel::share,
         onShareHandled = viewModel::shareHandled,
         // Launch core A.9: asked when the detail opens (at most once per ten minutes per app session).
-        notice = { ProviderStatusNotice() },
+        notice = {
+            ProviderStatusNotice()
+            if (state.detail?.trackingState == app.flytrack.feature.flights.presentation.TrackingState.TRACKED) {
+                SingleFlightPass(flightId, viewModel)
+            }
+        },
     )
 }

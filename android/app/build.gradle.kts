@@ -7,9 +7,9 @@ import java.util.Properties
 //   ANDROID_KEYSTORE_PASSWORD=...
 //   ANDROID_KEY_ALIAS=upload
 //   ANDROID_KEY_PASSWORD=...
-//   ANDROID_VERSION_CODE=42         (CI: the run number + 1; phone codes stay below 100001, see :wear)
+//   ANDROID_VERSION_CODE=42         (CI: the run number + 8; phone codes stay below 100001, see :wear)
 //   ANDROID_VERSION_NAME=0.1.0
-// plus the existing SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID, REVENUECAT_ANDROID_KEY.
+// plus the existing SUPABASE_URL, SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID.
 
 plugins {
     alias(libs.plugins.android.application)
@@ -54,8 +54,7 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(secret("GOOGLE_WEB_CLIENT_ID")))
         // Public page of shared flights; the token is appended as "#<token>". Not a secret.
         buildConfigField("String", "SHARE_BASE_URL", quoted(secret("SHARE_BASE_URL").ifEmpty { "https://flightnudge.com/f/" }))
-        // RevenueCat public Android SDK key ("goog_..."). Blank disables billing: the paywall says "Pro coming soon".
-        buildConfigField("String", "REVENUECAT_ANDROID_KEY", quoted(secret("REVENUECAT_ANDROID_KEY")))
+        buildConfigField("boolean", "PLAY_BILLING_ENABLED", "true")
     }
 
     // Upload-key signing only when the keystore is set. Otherwise release stays unsigned and debug uses the debug key.
@@ -74,6 +73,19 @@ android {
         // Gmail import needs Google's restricted-scope verification: off in release until it passes.
         debug {
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "true")
+        }
+        // Emulator-only rehearsal. Never reads production keys from local.properties/environment.
+        create("localStaging") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".localstaging"
+            versionNameSuffix = "-local"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("String", "SUPABASE_URL", quoted("http://127.0.0.1:54391"))
+            buildConfigField("String", "SUPABASE_ANON_KEY", quoted("local-staging-anon"))
+            buildConfigField("String", "SHARE_BASE_URL", quoted("http://127.0.0.1:54391/f/"))
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(""))
+            buildConfigField("boolean", "PLAY_BILLING_ENABLED", "false")
+            buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
         }
         release {
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
@@ -101,8 +113,15 @@ android {
     }
 
     // MigrationTestHelper reads Room's exported schemas from the test APK's assets.
+    // Opt-in installed-app Auth instrumentation; default device tests still target debug.
+    if (providers.gradleProperty("flytrack.localAuthInstrumentation").orNull == "true") {
+        testBuildType = "localStaging"
+    }
     sourceSets {
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        if (testBuildType == "localStaging") {
+            getByName("androidTest").kotlin.srcDir("src/localAuthAndroidTest/kotlin")
+        }
     }
 }
 
@@ -164,7 +183,7 @@ dependencies {
 
     implementation(libs.mlkit.text.recognition)
     implementation(libs.play.services.code.scanner)
-    implementation(libs.revenuecat.purchases)
+    implementation(libs.play.billing)
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     // P3 B9: publishes /next_flight to the Wear OS app over the Data Layer.

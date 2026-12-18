@@ -1,3 +1,5 @@
+> December 11 security follow-up: backend and email Worker production jobs now require an approved manual workflow dispatch; pushes run checks only. Before any release, follow the Android-first / dedicated-key / Worker-before-backend order in [the security completion status](architecture/security-completion-status.md). Historical deployment notes below are not approval to deploy.
+
 # Live backend (Supabase)
 
 Set up on 23 Nov 2026.
@@ -30,7 +32,7 @@ Set up on 23 Nov 2026.
 
 | JWT required | No JWT (each checks its own secret or is public) |
 |---|---|
-| `search-flight`, `parse-ticket`, `send-test-push`, `sync-entitlement`, `ack-push` | `poll-flights`, `provider-webhook`, `refresh-airport-weather` (cron secret); `revenuecat-webhook` (Authorization secret, refuses everything until it is set); `inbound-email` (`x-inbound-secret`, refuses until set); `shared-flight` and `calendar-feed` (public, token in URL) |
+| `search-flight`, `parse-ticket`, `send-test-push`, `sync-entitlement`, `ack-push` | `poll-flights`, `provider-webhook`, `refresh-airport-weather` (cron secret); `payment-webhook` (signed raw payload), `create-checkout` (verified account); `inbound-email` (worker HMAC plus receiving-MX sender attestation, refuses until configured); `shared-flight` and `calendar-feed` (public, token in URL) |
 
 **Auth:** anonymous sign-ins are on. The Google provider is not configured yet.
 
@@ -51,7 +53,7 @@ All of these passed in one run as a fresh anonymous user:
 * `my_forwarding_address`
 * `flight_forecast`
 * `sync-entitlement` (free, trial flight id returned)
-* `revenuecat-webhook` rejects a bad Authorization
+* `payment-webhook` rejects an invalid provider signature
 * users are refused direct access to `flights` and to `claim_due_flights`
 
 Also checked:
@@ -70,13 +72,10 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
    * Put `google-services.json` in `android/app/` (gitignored).
    * Set the `FCM_SERVICE_ACCOUNT_JSON` secret, then **remove** `PUSH_DRY_RUN`.
 3. **Payments:**
-   * Create the products in Play Console and App Store Connect: `flightnudge_pro_yearly` (₹4,999), `flightnudge_pro_monthly` (₹499), `flightnudge_trip_pass` (₹99, consumable).
-   * In RevenueCat, set up entitlement `pro` (without the trip pass) and offering `default`.
-   * Set the secrets `REVENUECAT_WEBHOOK_AUTH` (`openssl rand -hex 32`) and `REVENUECAT_SECRET_API_KEY`.
-   * Point the RevenueCat webhook at `/functions/v1/revenuecat-webhook`.
-   * Put `REVENUECAT_ANDROID_KEY` in `local.properties` and `REVENUECAT_IOS_KEY` in the xcconfig.
+   * Verify India prices for `flightnudge_pro_yearly` (₹1,999), `flightnudge_pro_monthly` (₹399) and `flightnudge_single_flight` (₹99 consumable). Leave the legacy seven-day SKU off sale.
+   * See [direct payments](DIRECT_PAYMENTS.md) for the sandbox configuration, store verification, and rollout gates.
 4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://flightnudge.com/f/`). Set `SHARE_BASE_URL` in both apps.
-5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Postmark still works as before.
+5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Legacy Postmark/shared-secret automatic imports now return `403 sender_unverified`; the Cloudflare receiving-MX worker must provide HMAC-covered sender attestation. Deploy the new worker before the enforcing backend after staging verification and owner approval.
 6. **Cloud ticket parsing:** `ANTHROPIC_API_KEY` is optional. Without it only the rule parsers run (`_shared/ticket-rules`); `parse-ticket` then answers with an empty ticket instead of `not_configured`.
 7. **Google sign-in:**
    * Enable the Google provider in Supabase Auth with a Web client ID and secret.
@@ -116,8 +115,8 @@ New or changed secrets (names only; all optional except where noted):
 | `OPS_ALERT_CHAT_ID` | `poll-flights` | Sent as `chat_id` in the alert body (Telegram needs it). |
 | `BUDGET_ENFORCE_MOCK` | every function that calls the provider | `true` makes the mock provider go through the budget too (staging tests). Default: the mock is not capped. |
 | `ADB_REMAINING_HEADER`, `ADB_LIMIT_HEADER` | the AeroDataBox adapter | Response headers that carry the plan's remaining quota and limit. Defaults `x-ratelimit-requests-remaining` / `x-ratelimit-requests-limit`. |
-| `INBOUND_EMAIL_SECRET` | `inbound-email` **and** the Cloudflare worker | Required for forwarding. One long random value, set in both places. The worker signs each request with it (HMAC-SHA256); it never travels. |
-| `REVENUECAT_SECRET_API_KEY` | `delete-account` (already used by billing) | When set, the RevenueCat subscriber is deleted with the account. |
+| `INBOUND_EMAIL_WORKER_SIGNING_SECRET` | `inbound-email` **and** the Cloudflare worker | Fresh dedicated `openssl rand -hex 32` value. Never reuse `INBOUND_EMAIL_SECRET`; weak/missing/reused keys fail closed. Covers original-sender proof and canonical mailbox in the HMAC payload. |
+| `INBOUND_EMAIL_SECRET` | legacy inbound HTTP adapters only | Adapter authentication only; cannot authorize original-sender proof or automatic import. |
 | `ANTHROPIC_API_KEY` | `inbound-email`, `parse-ticket` | Optional model fallback, asked only when the rule parsers find nothing. |
 
 ### A. Provider budget
@@ -163,8 +162,7 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
 
 ### C. Email forwarding through Cloudflare
 
-1. Choose one long random value and set it in both places: `supabase secrets set INBOUND_EMAIL_SECRET=…` and, in
-   `cloudflare/email-worker`, `npx wrangler secret put INBOUND_EMAIL_SECRET`.
+1. After approval, generate a fresh dedicated `openssl rand -hex 32` value, distinct from the legacy adapter credential. Preconfigure `INBOUND_EMAIL_WORKER_SIGNING_SECRET` in the backend and worker; deploy the new sender-attesting worker before the enforcing backend. Credential mismatches defer SMTP delivery while the endpoints are coordinated. See the worker README for the rollout checks.
 2. Fill `INBOUND_URL` in `cloudflare/email-worker/wrangler.toml` with `https://<project-ref>.supabase.co/functions/v1/inbound-email`,
    then `npx wrangler deploy`.
 3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain** `in.flightnudge.com` and let

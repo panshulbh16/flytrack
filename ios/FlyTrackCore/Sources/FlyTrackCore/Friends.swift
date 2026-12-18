@@ -222,6 +222,7 @@ public enum AcceptInviteResult: Sendable, Equatable {
     case alreadyFriends
     /// One of the two already has 50 friends (`friend_limit`, P0001).
     case friendLimit
+    case rateLimited
     case offline
     case notConfigured
     /// Technical English: log it, do not show it.
@@ -231,6 +232,7 @@ public enum AcceptInviteResult: Sendable, Equatable {
 /// Maps an `accept_friend_invite` error (contract codes, with the raised message as a second clue).
 public func acceptInviteError(code: String?, message: String?) -> AcceptInviteResult {
     let text = message ?? ""
+    if code == "PT429" || text == "invite_rate_limited" { return .rateLimited }
     if code == "P0002" || text.contains("invalid_code") { return .invalidCode }
     if code == "22023" || text.contains("own_code") { return .ownCode }
     if code == "23505" || text.contains("already_friends") { return .alreadyFriends }
@@ -437,7 +439,7 @@ public final class FriendsModel {
 
 /// Why a code was not accepted; nil while the input is fine.
 public enum AcceptError: String, Sendable, Equatable {
-    case invalidCode, ownCode, alreadyFriends, friendLimit, offline, failed
+    case invalidCode, ownCode, alreadyFriends, friendLimit, rateLimited, offline, failed
 }
 
 public struct AcceptInviteState: Equatable, Sendable {
@@ -511,6 +513,7 @@ public final class AcceptInviteModel {
         case .ownCode: state.error = .ownCode
         case .alreadyFriends: state.error = .alreadyFriends
         case .friendLimit: state.error = .friendLimit
+        case .rateLimited: state.error = .rateLimited
         case .offline: state.error = .offline
         case .notConfigured: break
         case .failed: state.error = .failed

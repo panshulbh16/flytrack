@@ -4,7 +4,7 @@
 // as JSON with three headers:
 //   x-inbound-source:    cloudflare
 //   x-inbound-timestamp: Unix seconds
-//   x-inbound-signature: "v1=" + hex(HMAC-SHA256(key = INBOUND_EMAIL_SECRET, message = timestamp + "." + rawBody))
+//   x-inbound-signature: "v1=" + hex(HMAC-SHA256(key = INBOUND_EMAIL_WORKER_SIGNING_SECRET, message = timestamp + "." + rawBody))
 // rawBody is the exact bytes sent. A valid signature is sufficient (no x-inbound-secret needed); the secret
 // itself never travels.
 //

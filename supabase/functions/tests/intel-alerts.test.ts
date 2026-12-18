@@ -254,7 +254,8 @@ Deno.test("sweeper: an unpushed CONNECTION_AT_RISK goes only to the trackers of 
   h.repo.connections = [{ ...base, buffer_min: -10, risk: "at_risk" }];
   assertEquals(await runConnectionAlerts(h.deps), 1);
   const ev = h.repo.events.find((e) => e.type === "CONNECTION_AT_RISK")!;
-  ev.pushed = false; // crash before the push was recorded
+  ev.pushed = false;
+  h.repo.pushes = h.repo.pushes.filter((log) => log.eventId !== ev.id); // no acknowledgement existed at this crash point
   h.pusher.sent.length = 0;
   h.clock.advance(3);
   assertEquals(await sweepUnpushedEvents(h.deps), 1);

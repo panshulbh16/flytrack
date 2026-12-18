@@ -1,5 +1,5 @@
 // Production wiring for the tripit-* Edge Functions (logic and tests live in ./tripit.ts).
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "./authenticate-account.ts";
 import { buildDeps } from "./deps.ts";
 import { SearchError, searchFlight } from "./engine.ts";
 import { log } from "./http.ts";
@@ -64,9 +64,7 @@ export async function userIdFromAuth(authorization: string | null): Promise<stri
   const url = Deno.env.get("SUPABASE_URL");
   const key = publishableKey();
   if (!jwt || !url || !key) return null;
-  const client = createClient(url, key, { auth: { persistSession: false } });
-  const { data: { user }, error } = await client.auth.getUser(jwt);
-  return error || !user ? null : user.id;
+  return (await authenticateAccount(jwt, url, key))?.id ?? null;
 }
 
 /** Where TripIt sends the browser back: TRIPIT_CALLBACK_URL, else this project's tripit-callback. */

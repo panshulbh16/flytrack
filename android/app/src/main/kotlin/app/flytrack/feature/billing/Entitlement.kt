@@ -5,10 +5,9 @@ import app.flytrack.feature.social.FamilyGrant
 import kotlin.time.Instant
 
 /**
- * What the store (RevenueCat CustomerInfo) says about one RevenueCat user. Pure Kotlin so the
- * entitlement rules can be unit-tested; `RevenueCatBilling` builds it from the SDK types.
+ * Optional legacy store snapshot. The native Play gateway relies on the server profile.
  *
- * @property appUserId the RevenueCat app user id this snapshot belongs to (= Supabase user id)
+ * @property appUserId the app user id this snapshot belongs to (= Supabase user id)
  * @property proEntitlementActive the `pro` entitlement is active right now
  * @property proExpiresAt expiry of the `pro` entitlement; null while active means lifetime
  * @property nonSubscriptionPurchases every one-time purchase (`nonSubscriptionTransactions`)
@@ -51,7 +50,7 @@ enum class ProSource {
  *   Server features (inbound prediction, Pro alerts) only start once this is true.
  * @property trialFlightId the free-trial flight (`profiles.trial_flight_id`), for non-Pro users
  * @property subscriptionActive the store reports an active `pro` subscription for this user (any
- *   store: RevenueCat entitlements are shared across platforms). The paywall then sells nothing,
+ *   store: server entitlements are shared across platforms). The paywall then sells nothing,
  *   because a second subscription product would be billed on top of the first.
  */
 data class ProState(
@@ -88,7 +87,7 @@ object EntitlementRules {
     /**
      * Combines the server profile with the store's optimistic view.
      *
-     * A store snapshot for another RevenueCat user (the moment between a sign-in switch and
+     * A store snapshot for another store user (the moment between a sign-in switch and
      * `logIn` finishing) is ignored, so one account's purchase never shows on another.
      */
     fun resolve(
@@ -98,17 +97,18 @@ object EntitlementRules {
         now: Instant,
         family: FamilyGrant? = null,
     ): ProState {
+        val ownProfile = profile?.takeIf { currentUserId != null && it.id == currentUserId }
         val ownStore = store?.takeIf { currentUserId != null && it.appUserId == currentUserId }
         val subscriptionActive = ownStore != null && ownStore.proEntitlementActive &&
             (ownStore.proExpiresAt == null || ownStore.proExpiresAt > now)
         val grants = buildList {
-            if (profile != null && profile.isPro(now)) add(Grant(ProSource.SERVER, profile.proUntil))
+            if (ownProfile != null && ownProfile.isPro(now)) add(Grant(ProSource.SERVER, ownProfile.proUntil))
             if (ownStore != null) {
                 if (subscriptionActive) add(Grant(ProSource.SUBSCRIPTION, ownStore.proExpiresAt))
                 tripPassUntil(ownStore.nonSubscriptionPurchases, now)?.let { add(Grant(ProSource.TRIP_PASS, it)) }
             }
         }
-        val trial = profile?.trialFlightId
+        val trial = ownProfile?.trialFlightId
         if (grants.isEmpty()) {
             // Own Pro always wins; a family's Pro (cached from my_family / sync-entitlement) only fills the gap.
             // The server checks family Pro itself (is_pro), so this only decides what the app shows.

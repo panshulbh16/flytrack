@@ -2,7 +2,7 @@
 // Returns { pnr, flights }. The file is never uploaded; only text the phone already extracted.
 // Rule parsers first (no model, no daily quota); the model only when they find nothing and ANTHROPIC_API_KEY
 // is set. Without a key the answer is the empty ticket { pnr: null, flights: [] } (200), never not_configured.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { DAILY_LIMIT, type ParseTicketDeps, parseTicketRulesFirst } from "../_shared/parse-ticket.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
@@ -33,12 +33,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   const auth = req.headers.get("authorization") ?? "";
-  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  });
-  const { data: { user }, error } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (error || !user) return json({ error: "unauthorized" }, 401);
+  const token = auth.replace(/^Bearer\s+/i, "");
+  const user = await authenticateAccount(token, Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
+  if (!user) return json({ error: "unauthorized" }, 401);
 
   let body: { text?: unknown };
   try {

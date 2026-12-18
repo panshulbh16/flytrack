@@ -1,6 +1,5 @@
 package app.flytrack.feature.family
 
-import app.flytrack.data.repo.AuthRepository
 import app.flytrack.feature.friends.RemoteResult
 import app.flytrack.feature.friends.Wave2Caller
 import app.flytrack.feature.friends.normalizeInviteCode
@@ -43,13 +42,15 @@ interface FamilyRepository {
 @Singleton
 class SupabaseFamilyRepository @Inject constructor(
     private val caller: Wave2Caller,
-    private val auth: AuthRepository,
     private val store: SocialStore,
 ) : FamilyRepository {
 
     override suspend fun myFamily(): FamilyResult<FamilyInfo?> {
-        val result = caller.call { api, _ -> parseFamily(api.rpc(RPC_MY_FAMILY)) }.toFamilyResult()
-        if (result is FamilyResult.Ok) syncGrant(result.value)
+        val result = caller.call { api, userId ->
+            val family = parseFamily(api.rpc(RPC_MY_FAMILY))
+            store.setFamilyGrant(userId, if (family != null && family.proViaFamily) FamilyGrant(userId, family.ownerName) else null)
+            family
+        }.toFamilyResult()
         return result
     }
 
@@ -67,23 +68,17 @@ class SupabaseFamilyRepository @Inject constructor(
     }
 
     override suspend fun leave(): FamilyResult<Unit> {
-        val result = caller.call { api, _ ->
+        return caller.call { api, userId ->
             api.rpc(RPC_LEAVE)
+            store.setFamilyGrant(userId, null)
             Unit
         }.toFamilyResult()
-        if (result is FamilyResult.Ok) store.setFamilyGrant(null)
-        return result
     }
 
     override suspend fun removeMember(userId: String): FamilyResult<Unit> = caller.call { api, _ ->
         api.rpc(RPC_REMOVE_MEMBER, buildJsonObject { put("p_user", userId) })
         Unit
     }.toFamilyResult()
-
-    private suspend fun syncGrant(family: FamilyInfo?) {
-        val userId = auth.currentUserId ?: return
-        store.setFamilyGrant(if (family != null && family.proViaFamily) FamilyGrant(userId, family.ownerName) else null)
-    }
 
     internal companion object {
         const val RPC_MY_FAMILY = "my_family"

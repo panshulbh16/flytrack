@@ -12,7 +12,7 @@ INBOUND_DOMAIN = "in.flightnudge.com"
 INBOUND_URL = "https://<project-ref>.supabase.co/functions/v1/inbound-email"
 MAX_RAW_BYTES = "5242880"
 
-# Secret, never in this file:  npx wrangler secret put INBOUND_EMAIL_SECRET
+# Secret, never in this file:  npx wrangler secret put INBOUND_EMAIL_WORKER_SIGNING_SECRET
 
 [observability]
 enabled = true

@@ -14,7 +14,7 @@
 //
 // The whole request runs inside a time budget (ROUTE_SEARCH_BUDGET_MS): the provider gets what is left minus
 // a reserve for the database round trips, then is aborted (stale cache if any, else provider_error).
-import { type BudgetDecision, type BudgetGate, ProviderBudgetError, type ProviderCallContext } from "./budget.ts";
+import { type BudgetDecision, type BudgetGate, ProviderBudgetError, type ProviderCallContext } from "./budget-policy.ts";
 import { budgetSearchError, SearchError, snapshotToPatch } from "./engine.ts";
 import { snapshotState } from "./diff.ts";
 import type { FlightRow, FlightSnapshot } from "./types.ts";

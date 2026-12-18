@@ -44,7 +44,10 @@ import {
   POSTMARK_TOKEN,
 } from "./fixtures/email/postmark-inbound.ts";
 
+import { signInbound } from "../_shared/email-cloudflare.ts";
+
 const SECRET = "s3cret-inbound-0123456789";
+const WORKER_SECRET = "ab".repeat(32);
 const TOKEN = "k7m2pq9xzt";
 const PRO: InboundUser = { userId: "user-pro", isPro: true, alertLanguage: "en" };
 const FREE: InboundUser = { userId: "user-free", isPro: false, alertLanguage: "hi" };
@@ -324,6 +327,7 @@ function harness(over: Partial<InboundDeps> = {}, opts: {
   };
   h.deps = {
     secret: SECRET,
+    workerSigningSecret: WORKER_SECRET,
     findUser: (t) => Promise.resolve(t === TOKEN ? PRO : t === "freeuser22" ? FREE : null),
     parse: (_u, text) => {
       h.parsed.push(text);
@@ -359,15 +363,22 @@ function harness(over: Partial<InboundDeps> = {}, opts: {
   return h;
 }
 
-function post(body: unknown, secret: string | null = SECRET, headers: Record<string, string> = {}): Request {
+async function post(body: unknown, secret: string | null = WORKER_SECRET, headers: Record<string, string> = {}): Promise<Request> {
+  let raw: string;
+  if (typeof body === "string") raw = body;
+  else {
+    const original = body as Record<string, unknown>;
+    const candidate = isPostmarkInbound(original) || original.from ? original : { ...original, from: "fixture@example.com" };
+    const from = parseInboundEmail(candidate)?.from ?? "fixture@example.com";
+    const address = /<([^<>]+)>/.exec(from)?.[1] ?? from;
+    raw = JSON.stringify({ ...candidate, sender_address: address.trim().toLowerCase(), sender_auth: { v: 1, authserv_id: "mx.cloudflare.net", dmarc: "pass", from_domain: address.trim().split("@").at(-1)?.toLowerCase() } });
+  }
+  const timestamp = String(Math.floor(Date.now() / 1000));
   return new Request("https://x/functions/v1/inbound-email", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ...(secret != null ? { "x-inbound-secret": secret } : {}),
-      ...headers,
-    },
-    body: typeof body === "string" ? body : JSON.stringify(body),
+    headers: { "content-type": "application/json", "x-inbound-source": "cloudflare", "x-inbound-timestamp": timestamp,
+      ...(secret ? { "x-inbound-signature": await signInbound(secret, timestamp, raw) } : {}), ...headers },
+    body: raw,
   });
 }
 
@@ -379,13 +390,13 @@ const EMAIL = {
   html: INDIGO_HTML,
 };
 
-Deno.test("inbound-email: the secret header is required", async () => {
+Deno.test("inbound-email: the worker signing key is required", async () => {
   const h = harness();
-  assertEquals((await handleInboundEmail(post(EMAIL, null), h.deps)).status, 401);
-  assertEquals((await handleInboundEmail(post(EMAIL, "wrong"), h.deps)).status, 401);
-  assertEquals((await handleInboundEmail(post(EMAIL, SECRET.slice(0, -1)), h.deps)).status, 401);
-  const unconfigured = harness({ secret: undefined });
-  assertEquals((await handleInboundEmail(post(EMAIL, ""), unconfigured.deps)).status, 503);
+  assertEquals((await handleInboundEmail(await post(EMAIL, null), h.deps)).status, 401);
+  assertEquals((await handleInboundEmail(await post(EMAIL, "wrong"), h.deps)).status, 401);
+  assertEquals((await handleInboundEmail(await post(EMAIL, SECRET.slice(0, -1)), h.deps)).status, 401);
+  const unconfigured = harness({ workerSigningSecret: undefined });
+  assertEquals((await handleInboundEmail(await post(EMAIL, ""), unconfigured.deps)).status, 503);
   assertEquals((await handleInboundEmail(new Request("https://x", { method: "GET" }), h.deps)).status, 405);
   assertEquals(h.records.length, 0);
   assertEquals(h.parsed.length, 0);
@@ -393,16 +404,16 @@ Deno.test("inbound-email: the secret header is required", async () => {
 
 Deno.test("inbound-email: malformed bodies are 400", async () => {
   const h = harness();
-  assertEquals((await handleInboundEmail(post("{not json"), h.deps)).status, 400);
-  assertEquals((await handleInboundEmail(post({ subject: "x" }), h.deps)).status, 400);
+  assertEquals((await handleInboundEmail(await post("{not json"), h.deps)).status, 400);
+  assertEquals((await handleInboundEmail(await post({ subject: "x" }), h.deps)).status, 400);
 });
 
 Deno.test("inbound-email: an unknown recipient is ignored without a record", async () => {
   const h = harness();
-  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+zzzzzzzzzz@in.flightnudge.com" }), h.deps);
+  const r = await handleInboundEmail(await post({ ...EMAIL, to: "trips+zzzzzzzzzz@in.flightnudge.com" }), h.deps);
   assertEquals(r.status, 200);
   assertEquals((await r.json()).status, "ignored");
-  const r2 = await handleInboundEmail(post({ ...EMAIL, to: "hello@in.flightnudge.com" }), h.deps);
+  const r2 = await handleInboundEmail(await post({ ...EMAIL, to: "hello@in.flightnudge.com" }), h.deps);
   assertEquals((await r2.json()).status, "ignored");
   assertEquals(h.records.length, 0);
   assertEquals(h.parsed.length, 0);
@@ -410,7 +421,7 @@ Deno.test("inbound-email: an unknown recipient is ignored without a record", asy
 
 Deno.test("inbound-email: free users are recorded as not_pro and never parsed", async () => {
   const h = harness();
-  const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+freeuser22@in.flightnudge.com" }), h.deps);
+  const r = await handleInboundEmail(await post({ ...EMAIL, to: "trips+freeuser22@in.flightnudge.com" }), h.deps);
   assertEquals(r.status, 200);
   assertEquals((await r.json()).status, "not_pro");
   assertEquals(h.parsed.length, 0);
@@ -424,7 +435,7 @@ Deno.test("inbound-email: emails over 5 MB are recorded as too_large and not par
   const h = harness();
   const big = "A".repeat(Math.ceil((MAX_EMAIL_BYTES + 10) * 4 / 3));
   const r = await handleInboundEmail(
-    post({ ...EMAIL, attachments: [{ filename: "x.pdf", content_type: "application/pdf", content_base64: big }] }),
+    await post({ ...EMAIL, attachments: [{ filename: "x.pdf", content_type: "application/pdf", content_base64: big }] }),
     h.deps,
   );
   assertEquals(r.status, 200);
@@ -433,10 +444,10 @@ Deno.test("inbound-email: emails over 5 MB are recorded as too_large and not par
   assertEquals(h.parsed.length, 0);
   // a body far over the request cap is not even parsed
   const r2 = await handleInboundEmail(
-    post({ ...EMAIL }, SECRET, { "content-length": String(64 * 1024 * 1024) }),
+    await post({ ...EMAIL, text: "x".repeat(9 * 1024 * 1024) }),
     h.deps,
   );
-  assertEquals((await r2.json()).reason, "too_large");
+  assertEquals(r2.status, 401, "oversized signed body cannot be authenticated");
 });
 
 Deno.test("inbound-email: flights are searched, tracked with the PNR, recorded and pushed once", async () => {
@@ -452,7 +463,7 @@ Deno.test("inbound-email: flights are searched, tracked with the PNR, recorded a
     },
   });
   const r = await handleInboundEmail(
-    post({ ...EMAIL, html: MMT_HTML, from: "MakeMyTrip <noreply@makemytrip.com>", subject: "Booking Confirmed" }),
+    await post({ ...EMAIL, html: MMT_HTML, from: "MakeMyTrip <noreply@makemytrip.com>", subject: "Booking Confirmed" }),
     h.deps,
   );
   assertEquals(await r.json(), { ok: true, status: "added", flights_added: 2 });
@@ -479,41 +490,41 @@ Deno.test("inbound-email: outcomes without new flights", async () => {
   const flights = [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }];
   // nothing found by the parser
   let h = harness();
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].error], ["no_flights", null]);
   assertEquals(h.pushes.length, 0);
   // already tracked
   h = harness({}, { ticket: { pnr: null, flights }, existing: new Set(["6E2341-2026-12-03"]) });
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].flightsAdded, h.records[0].error], ["added", 0, "already_tracked"]);
   assertEquals(h.pushes.length, 0);
   // tracking limit
   h = harness({}, { ticket: { pnr: null, flights }, limitAfter: 0 });
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].error], ["error", "tracking_limit"]);
   // provider has no such flight
   h = harness({ search: () => Promise.resolve({ ok: false, error: "not_found" }) }, { ticket: { pnr: null, flights } });
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].error], ["no_flights", "not_found"]);
   // search quota used up: stop searching
   let calls = 0;
   h = harness({ search: () => (calls++, Promise.resolve({ ok: false, error: "rate_limited" })) }, {
     ticket: { pnr: null, flights: [...flights, { flight: "6E 2342", date: "2026-12-04", from: null, to: null }] },
   });
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].error, calls], ["error", "search_rate_limited", 1]);
   // the parser fails (quota, no key, model down)
   h = harness({ parse: () => Promise.resolve({ ok: false, error: "rate_limited" }) });
-  await handleInboundEmail(post(EMAIL), h.deps);
+  await handleInboundEmail(await post(EMAIL), h.deps);
   assertEquals([h.records[0].status, h.records[0].error], ["error", "parse_rate_limited"]);
   // an empty email never reaches the parser
   h = harness();
-  await handleInboundEmail(post({ to: EMAIL.to, subject: "Fwd:" }), h.deps);
+  await handleInboundEmail(await post({ to: EMAIL.to, subject: "Fwd:" }), h.deps);
   assertEquals([h.records[0].status, h.records[0].error, h.parsed.length], ["no_flights", "empty", 0]);
-  // an unexpected failure is recorded as error and still answers 200
+  // An unexpected storage failure is recorded but must remain retryable to the delivery worker.
   h = harness({ track: () => Promise.reject(new Error("db down")) }, { ticket: { pnr: null, flights } });
-  const r = await handleInboundEmail(post(EMAIL), h.deps);
-  assertEquals(r.status, 200);
+  const r = await handleInboundEmail(await post(EMAIL), h.deps);
+  assertEquals(r.status, 503);
   assertEquals([h.records[0].status, h.records[0].error], ["error", "internal"]);
 });
 
@@ -521,8 +532,8 @@ Deno.test("inbound-email: a failing record does not lose the push", async () => 
   const h = harness({ record: () => Promise.reject(new Error("insert failed")) }, {
     ticket: { pnr: null, flights: [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }] },
   });
-  const r = await handleInboundEmail(post(EMAIL), h.deps);
-  assertEquals(r.status, 200);
+  const r = await handleInboundEmail(await post(EMAIL), h.deps);
+  assertEquals(r.status, 503);
   assertEquals(h.pushes.length, 1);
 });
 
@@ -607,7 +618,7 @@ Deno.test("inbound-email: IndiGo, MakeMyTrip and Air India emails end to end", a
       },
     });
     const r = await handleInboundEmail(
-      post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
+      await post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
       h.deps,
     );
     const out = await r.json();
@@ -623,7 +634,7 @@ Deno.test("inbound-email: IndiGo, MakeMyTrip and Air India emails end to end", a
 
     // the same email again: nothing new, no second push
     const again = await handleInboundEmail(
-      post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
+      await post({ to: `trips+${TOKEN}@in.flightnudge.com`, text: "", html: "", ...c.email }),
       h.deps,
     );
     assertEquals((await again.json()).flights_added, 0, c.name);
@@ -745,17 +756,16 @@ Deno.test("inbound-email: Postmark requests need Basic auth or the header; the b
   );
   assertEquals(h.records.length, 0);
   assertEquals(h.parsed.length, 0);
-  // the secret header still works with a Postmark body
-  const viaHeader = await handleInboundEmail(post(POSTMARK_INDIGO), h.deps);
-  assertEquals(viaHeader.status, 200);
-  assertEquals(h.records.length, 1);
+  const viaHeader = await handleInboundEmail(new Request("https://x", { method: "POST", headers: { "x-inbound-secret": SECRET }, body: JSON.stringify(POSTMARK_INDIGO) }), h.deps);
+  assertEquals(viaHeader.status, 403, "adapter authentication cannot attest the original sender");
+  assertEquals(h.records.length, 0);
 });
 
-Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are imported end to end", async () => {
+Deno.test("inbound-email: Postmark body shapes remain decodable behind the sender-attested receiving-MX adapter", async () => {
   const h = harness({}, {
     ticket: { pnr: "Q7XK2M", flights: [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }] },
   });
-  const r = await handleInboundEmail(postmarkPost(POSTMARK_INDIGO, basic("postmark", SECRET)), h.deps);
+  const r = await handleInboundEmail(await post(POSTMARK_INDIGO), h.deps);
   assertEquals(await r.json(), { ok: true, status: "added", flights_added: 1 });
   assertStringIncludes(h.parsed[0], "6E 2341 | Thu, 03 Dec 2026 | Delhi (DEL)", "the HTML part wins");
   assertFalse(h.parsed[0].includes("Please track this"), "StrippedTextReply is not used");
@@ -778,7 +788,7 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
       ],
     },
   });
-  const r2 = await handleInboundEmail(postmarkPost(POSTMARK_MMT_AUTOFORWARD, basic("pm", SECRET)), h2.deps);
+  const r2 = await handleInboundEmail(await post(POSTMARK_MMT_AUTOFORWARD), h2.deps);
   assertEquals(await r2.json(), { ok: true, status: "added", flights_added: 2 });
   assertStringIncludes(h2.parsed[0], "QP 1342");
   assertEquals(h2.records[0].fromDomain, "makemytrip.com");
@@ -786,21 +796,20 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
   // an unknown MailboxHash is ignored (200, no record) so Postmark does not retry
   const h3 = harness();
   const r3 = await handleInboundEmail(
-    postmarkPost(
+    await post(
       { ...POSTMARK_INDIGO, MailboxHash: "zzzzzzzzzz", OriginalRecipient: "", To: "", ToFull: [] },
-      basic("p", SECRET),
     ),
     h3.deps,
   );
   assertEquals(r3.status, 400, "no recipient at all is a bad body");
   const r4 = await handleInboundEmail(
-    postmarkPost({
+    await post({
       ...POSTMARK_INDIGO,
       MailboxHash: "zzzzzzzzzz",
       OriginalRecipient: "x+zzzzzzzzzz@inbound.postmarkapp.com",
       To: "",
       ToFull: [],
-    }, basic("p", SECRET)),
+    }),
     h3.deps,
   );
   assertEquals(await r4.json(), { ok: true, status: "ignored", reason: "unknown_recipient" });
@@ -809,7 +818,7 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
   // Pro only and the 5 MB cap still apply to Postmark bodies
   const free = harness();
   const r5 = await handleInboundEmail(
-    postmarkPost({ ...POSTMARK_INDIGO, MailboxHash: "freeuser22" }, basic("p", SECRET)),
+    await post({ ...POSTMARK_INDIGO, MailboxHash: "freeuser22" }),
     free.deps,
   );
   assertEquals((await r5.json()).status, "not_pro");
@@ -817,7 +826,7 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
   const big = harness();
   const huge = "A".repeat(Math.ceil((MAX_EMAIL_BYTES + 10) * 4 / 3));
   await handleInboundEmail(
-    postmarkPost({
+    await post({
       ...POSTMARK_INDIGO,
       Attachments: [{
         Name: "e.pdf",
@@ -825,7 +834,7 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
         ContentType: "application/pdf",
         ContentLength: MAX_EMAIL_BYTES + 10,
       }],
-    }, basic("p", SECRET)),
+    }),
     big.deps,
   );
   assertEquals([big.records[0].status, big.records[0].error], ["error", "too_large"]);

@@ -208,7 +208,7 @@ declare
   v_out    jsonb;
   v_answer text;
 begin
-  perform dblink_connect('z7m', format('dbname=%s', current_database()));
+  perform dblink_connect('z7m', format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user));
   select pid into v_pid from dblink('z7m', 'select pg_backend_pid()') as t(pid int);
   perform pg_advisory_lock(p_hold);
   perform dblink_send_query('z7m', p_sql);
@@ -288,8 +288,8 @@ declare
   r     text;
   m     jsonb;
 begin
-  perform dblink_connect('z7g', format('dbname=%s', current_database()));
-  perform dblink_connect('z7m', format('dbname=%s', current_database()));
+  perform dblink_connect('z7g', format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user));
+  perform dblink_connect('z7m', format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user));
   select pid into v_pid from dblink('z7m', 'select pg_backend_pid()') as t(pid int);
   perform dblink_exec('z7g', 'begin');
   perform dblink_exec('z7g', format('insert into public.user_flights (user_id, flight_id) values (%L, %L)',
@@ -329,8 +329,8 @@ declare
   r     text;
   m     jsonb;
 begin
-  perform dblink_connect('z7g', format('dbname=%s', current_database()));
-  perform dblink_connect('z7m', format('dbname=%s', current_database()));
+  perform dblink_connect('z7g', format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user));
+  perform dblink_connect('z7m', format('dbname=%L host=%L port=%s user=%L', current_database(), split_part(current_setting('unix_socket_directories'), ',', 1), current_setting('port'), current_user));
   select pid into v_pid from dblink('z7m', 'select pg_backend_pid()') as t(pid int);
   perform dblink_exec('z7g', 'begin');
   perform dblink_exec('z7g', format('insert into public.user_flights (user_id, flight_id, archived_at) values (%L, %L, now())',

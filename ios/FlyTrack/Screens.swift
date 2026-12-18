@@ -931,6 +931,7 @@ struct DetailScreen: View {
                             self.section(section, detail: detail, store: store)
                         }
                         if detail.trackingState == .tracked {
+                            SingleFlightOffer(shell: shell, store: store).id(flightId)
                             Button(String(localized: "Stop tracking"), role: .destructive) { confirmStop = true }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)

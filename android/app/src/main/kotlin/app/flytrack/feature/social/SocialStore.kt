@@ -24,8 +24,9 @@ data class CrewModeFlag(val userId: String, val enabled: Boolean)
 
 /** Device-local cache of the P3 social flags. The server stays the truth; this only answers quickly and offline. */
 interface SocialStore {
-    val familyGrant: Flow<FamilyGrant?>
-    suspend fun setFamilyGrant(grant: FamilyGrant?)
+    /** Grants are keyed by stable internal account id; delayed writes cannot affect another account. */
+    val familyGrants: Flow<Map<String, FamilyGrant>>
+    suspend fun setFamilyGrant(userId: String, grant: FamilyGrant?)
 
     val crewMode: Flow<CrewModeFlag?>
     suspend fun setCrewMode(flag: CrewModeFlag?)
@@ -39,18 +40,28 @@ class DataStoreSocialStore @Inject constructor(
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    override val familyGrant: Flow<FamilyGrant?> = preferences.map { p ->
-        p[FAMILY_USER]?.let { user -> FamilyGrant(user, p[FAMILY_OWNER_NAME]?.ifEmpty { null }) }
+    override val familyGrants: Flow<Map<String, FamilyGrant>> = preferences.map { p ->
+        buildMap {
+            // Read the old single slot until that account next writes; no user's cached access is lost.
+            p[FAMILY_USER]?.let { user -> put(user, FamilyGrant(user, p[FAMILY_OWNER_NAME]?.ifEmpty { null })) }
+            for ((key, value) in p.asMap()) {
+                if (key.name.startsWith(FAMILY_PREFIX) && value is String) {
+                    val user = key.name.removePrefix(FAMILY_PREFIX)
+                    put(user, FamilyGrant(user, value.ifEmpty { null }))
+                }
+            }
+        }
     }.distinctUntilChanged()
 
-    override suspend fun setFamilyGrant(grant: FamilyGrant?) {
+    override suspend fun setFamilyGrant(userId: String, grant: FamilyGrant?) {
+        require(userId.isNotBlank() && (grant == null || grant.userId == userId))
         dataStore.edit { p ->
-            if (grant == null) {
+            val key = stringPreferencesKey(FAMILY_PREFIX + userId)
+            if (grant == null) p.remove(key) else p[key] = grant.ownerName.orEmpty()
+            // Migrate/clear only this account's legacy slot. A delayed A write never removes B's slot.
+            if (p[FAMILY_USER] == userId) {
                 p.remove(FAMILY_USER)
                 p.remove(FAMILY_OWNER_NAME)
-            } else {
-                p[FAMILY_USER] = grant.userId
-                p[FAMILY_OWNER_NAME] = grant.ownerName.orEmpty()
             }
         }
     }
@@ -72,6 +83,7 @@ class DataStoreSocialStore @Inject constructor(
     }
 
     private companion object {
+        const val FAMILY_PREFIX = "p3_family_grant_by_user_"
         val FAMILY_USER = stringPreferencesKey("p3_family_grant_user")
         val FAMILY_OWNER_NAME = stringPreferencesKey("p3_family_grant_owner_name")
         val CREW_USER = stringPreferencesKey("p3_crew_mode_user")
@@ -81,8 +93,8 @@ class DataStoreSocialStore @Inject constructor(
 
 /** Nothing cached and nothing kept (defaults of constructors used by older tests and previews). */
 object NoSocialStore : SocialStore {
-    override val familyGrant: Flow<FamilyGrant?> = kotlinx.coroutines.flow.flowOf(null)
-    override suspend fun setFamilyGrant(grant: FamilyGrant?) = Unit
+    override val familyGrants: Flow<Map<String, FamilyGrant>> = kotlinx.coroutines.flow.flowOf(emptyMap())
+    override suspend fun setFamilyGrant(userId: String, grant: FamilyGrant?) = Unit
     override val crewMode: Flow<CrewModeFlag?> = kotlinx.coroutines.flow.flowOf(null)
     override suspend fun setCrewMode(flag: CrewModeFlag?) = Unit
 }

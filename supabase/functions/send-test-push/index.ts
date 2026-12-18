@@ -2,7 +2,7 @@
 // Sends a fixed test alert to that one device, through the same FCM sender and message settings as real
 // alerts, and logs it in push_log (kind 'test'). The device must belong to the caller, so the test answers
 // "do alerts reach THIS phone?" and nobody can push to a device that is not theirs.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { pusherFromEnv } from "../_shared/fcm.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { buildTestMessage } from "../_shared/notify.ts";
@@ -17,12 +17,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
   const auth = req.headers.get("authorization") ?? "";
-  const userClient = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  });
-  const { data: { user }, error } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (error || !user) return json({ error: "unauthorized" }, 401);
+  const accessToken = auth.replace(/^Bearer\s+/i, "");
+  const user = await authenticateAccount(accessToken, Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
+  if (!user) return json({ error: "unauthorized" }, 401);
 
   let body: { token?: unknown };
   try {

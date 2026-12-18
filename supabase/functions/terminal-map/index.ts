@@ -6,7 +6,7 @@
 // [timeout:30] with a 35 s client timeout; after a timeout the remaining attempts use the lite query).
 // Optional secret OVERPASS_URLS (comma-separated) overrides the instance list. Data © OpenStreetMap
 // contributors (ODbL); every response carries the attribution.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, log, safeEqual } from "../_shared/http.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
@@ -54,9 +54,7 @@ function buildDeps(): TerminalMapDeps {
     async authUser(authorization) {
       const jwt = authorization.replace(/^Bearer\s+/i, "");
       if (!jwt) return null;
-      const client = createClient(url, key, { auth: { persistSession: false } });
-      const { data: { user }, error } = await client.auth.getUser(jwt);
-      return error || !user ? null : user.id;
+      return (await authenticateAccount(jwt, url, key))?.id ?? null;
     },
     isPro: async (userId) => (await rpc<boolean>("is_pro", { p_user: userId })) === true,
     async airport(iata) {

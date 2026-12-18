@@ -15,7 +15,7 @@ import {
   syncEntitlement,
   TRIP_PASS_PRODUCT,
   TRIP_PASS_PRODUCTS,
-} from "../_shared/billing.ts";
+} from "./legacy/billing.ts";
 import { safeEqual } from "../_shared/http.ts";
 import { keyFromJson, publishableKey, secretKey } from "../_shared/supabase-keys.ts";
 import { SearchError, searchFlight } from "../_shared/engine.ts";
@@ -104,7 +104,7 @@ function setup(opts: { rc?: (id: string) => RcSubscriber | number } = {}) {
     const id = decodeURIComponent(url.split("/subscribers/")[1]);
     const r = opts.rc!(id);
     if (typeof r === "number") return Promise.resolve(new Response("{}", { status: r }));
-    return Promise.resolve(new Response(JSON.stringify({ subscriber: r }), { status: 200 }));
+    return Promise.resolve(new Response(JSON.stringify({ subscriber: { non_subscriptions: {}, ...r } }), { status: 200 }));
   };
   const deps: BillingDeps = {
     store,

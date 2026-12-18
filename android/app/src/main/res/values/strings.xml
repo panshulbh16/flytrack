@@ -76,4 +76,5 @@
         <string name="action_back_to_flights">Back to my flights</string>
     <string name="action_open_travel_tools">Open Travel tools</string>
     <string name="crew_pro_hidden_message">Crew mode hides Pro offers. You can turn crew mode off in Travel tools.</string>
+    <string name="invite_error_rate_limited">Too many invite attempts. Please try again later.</string>
 </resources>

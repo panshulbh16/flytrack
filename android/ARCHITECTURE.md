@@ -854,11 +854,11 @@ Contracts other features can rely on (docs/P3_CONTRACTS.md A1, A3, B5, B6, B10, 
   The manifest routes `flightnudge://tripit/*` to MainActivity, which calls `TripItDeepLinks.offer(intent.dataString)`; the NavHost
   then opens Settings and the section consumes the link (Connected → status refresh, flights refreshed after the server's
   first background sync). Hidden on `not_configured`. Flights added by the server have `TrackSource.TRIPIT`.
-* **Gift Pro (`feature/gift`).** `GiftStore` (`RevenueCatGiftStore` fetches `flightnudge_gift_year`/`flightnudge_gift_trip` by product id,
-  INAPP, after logging RevenueCat in as the Supabase user; `NoopGiftStore` without a key). The paywall shows a "Get Pro | Gift Pro"
-  tab row (`PaywallScreen(giftTab = …)`, hidden in crew mode; `GiftTabRequest.request()` opens it on the gift tab). After a
-  purchase `GiftRepository.awaitNewCode` polls `my_gifts()` (~25 s) for the webhook's code, then `GiftCodeCard` offers
-  WhatsApp / Share / Copy (English text). `redeem_gift` normalises like the server and refreshes the profile on success.
+* **Billing.** Native Google Play Billing lists monthly and annual subscriptions plus a consumable
+  on a specific flight. The signed-in backend must report `googleBillingReady` before checkout.
+  Only a verified server response permits acknowledgement or consumption. Local staging disables checkout.
+* **Gift Pro.** New gift sales are disabled pending a dedicated product catalog and verifier.
+  Existing codes remain redeemable through `redeem_gift`.
 * **Terminal maps (`feature/terminalmap`).** `TerminalMapRepository` reads `assets/terminal-maps/{IATA}.geojson` (parsed once per
   process); the style reads the asset directly (`asset://terminal-maps/…`). `AirportMapButtons` under the departure and arrival
   blocks of flight detail ("Terminal map" for airports with a file or in `PLANNED_AIRPORTS`, "Ground radar"). The user's gate

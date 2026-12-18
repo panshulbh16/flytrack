@@ -5,7 +5,7 @@
 // 200 { stored: false, reason: "not_configured" } and logs a notice; without APPLE_TOKEN_KEY it stores nothing
 // (503 token_key_missing); a code whose Apple ID is not one of the caller's Apple identities is refused
 // (400 apple_mismatch / 409 apple_unverified). Logic and tests: ../_shared/apple-signin.ts.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import {
   appleConfig,
   appleSubjectsOf,
@@ -30,9 +30,8 @@ function depsFromEnv(): AppleTokenDeps {
     fetch,
 
     async getUser(jwt) {
-      const client = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: { user }, error } = await client.auth.getUser(jwt);
-      if (error || !user) return null;
+      const user = await authenticateAccount(jwt, url!, anon!);
+      if (!user) return null;
       return { id: user.id, providers: providersOf(user), appleSubjects: appleSubjectsOf(user) };
     },
 

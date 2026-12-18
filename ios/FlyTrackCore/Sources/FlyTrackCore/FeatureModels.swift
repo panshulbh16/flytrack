@@ -227,6 +227,7 @@ public struct FlightDetailState: Equatable, Sendable {
 public final class FlightDetailScreenModel {
     public private(set) var state = FlightDetailState()
     public var onChange: ((FlightDetailState) -> Void)?
+    public var passOwner: String?
     public let flightId: String
 
     private let flights: FlightRepository
@@ -440,7 +441,9 @@ public final class FlightDetailScreenModel {
     private func render() async {
         let now = clock.now()
         let access: FlightProAccess
-        if let pro {
+        if let passOwner, await profiles.profile()?.id == passOwner {
+            access = .pro
+        } else if let pro {
             access = await pro.proState().access(for: flightId)
         } else {
             let profile = await profiles.profile()

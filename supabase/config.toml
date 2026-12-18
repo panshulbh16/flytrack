@@ -44,8 +44,14 @@ verify_jwt = true
 verify_jwt = true
 # Secret ANTHROPIC_API_KEY (supabase secrets set, or supabase/functions/.env). Never log ticket text.
 
-[functions.revenuecat-webhook]
-verify_jwt = false # protected by the Authorization secret REVENUECAT_WEBHOOK_AUTH (called by RevenueCat)
+[functions.reconcile-payments]
+verify_jwt = false # service scheduler uses x-cron-secret
+
+[functions.payment-webhook]
+verify_jwt = false # authenticated by provider signatures on the raw body
+
+[functions.create-checkout]
+verify_jwt = false # authenticateAccount validates user tokens and rejects guests
 
 [functions.sync-entitlement]
 verify_jwt = true

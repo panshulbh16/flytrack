@@ -275,6 +275,7 @@ private fun acceptErrorText(error: AcceptError): String = stringResource(
         AcceptError.INVALID_CODE -> R.string.friends_error_invalid_code
         AcceptError.OWN_CODE -> R.string.friends_error_own_code
         AcceptError.ALREADY_FRIENDS -> R.string.friends_error_already_friends
+        AcceptError.RATE_LIMITED -> R.string.invite_error_rate_limited
         AcceptError.FRIEND_LIMIT -> R.string.friends_error_limit
         AcceptError.OFFLINE -> R.string.friends_message_offline
         AcceptError.FAILED -> R.string.friends_message_failed

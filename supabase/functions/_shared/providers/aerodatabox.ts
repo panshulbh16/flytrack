@@ -1,4 +1,4 @@
-import type { BudgetDecision, ProviderCallContext } from "../budget.ts";
+import type { BudgetDecision, ProviderCallContext } from "../budget-policy.ts";
 import type { FlightKey, FlightSnapshot, FlightStatus } from "../types.ts";
 import {
   type AircraftInfo,
@@ -368,6 +368,7 @@ export class AeroDataBoxProvider implements FlightDataProvider {
     toLocal: string,
     opts: { signal?: AbortSignal } = {},
   ): Promise<FlightSnapshot[]> {
+    opts?.signal?.throwIfAborted();
     const code = iata.trim().toUpperCase();
     if (!/^[A-Z0-9]{3}$/.test(code)) throw new ProviderError("bad airport code", null, false);
     const q = "withLeg=true&direction=Departure&withCancelled=true&withCodeshared=false&withCargo=false" +

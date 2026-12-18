@@ -257,3 +257,7 @@ Until verification passes, only test users can connect Gmail, up to 100 accounts
 * Users can't change their own `plan`, and `claim_due_flights` and recipients are service-role only.
 * `poll-flights` is protected by `x-cron-secret`, and `provider-webhook` by a URL token compared in constant time.
 * Free users can track at most 10 active flights (Pro: 50), and searches are rate-limited per user. Both protect the API bill.
+
+## Forwarding sender security
+
+Automatic email import and Gmail forwarding confirmation require Cloudflare's receiving-MX sender attestation inside the worker's signed payload. Legacy shared-secret/Postmark webhooks without original-sender proof are rejected. For the worker-first rollout, tests, SMTP redelivery behavior and compatibility details, see [email worker setup](cloudflare/email-worker/README.md#sender-authentication-trust-boundary). Manual/on-device imports remain available. No production deployment is implied by these repository changes.

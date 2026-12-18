@@ -445,6 +445,7 @@ private fun familyMessageText(message: FamilyMessage): String = when (message) {
     FamilyMessage.Failed -> stringResource(R.string.family_message_failed)
     is FamilyMessage.Refused -> stringResource(
         when (message.error) {
+            FamilyError.RATE_LIMITED -> R.string.invite_error_rate_limited
             FamilyError.REQUIRES_YEARLY -> R.string.family_error_requires_yearly
             FamilyError.ALREADY_IN_FAMILY -> R.string.family_error_already
             FamilyError.INVALID_CODE -> R.string.family_error_invalid_code

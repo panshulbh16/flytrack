@@ -71,6 +71,8 @@ public struct FamilyInfo: Hashable, Sendable {
 
 /// Why a family RPC refused (the raised message, as in the migration's header).
 public enum FamilyError: String, Sendable, Equatable {
+    /// Shared friend/family acceptance budget (HTTP 429).
+    case rateLimited
     /// `family_requires_yearly` (42501): only a yearly or lifetime Pro owner can create a family.
     case requiresYearly
     /// `already_in_family` (23505).
@@ -92,6 +94,7 @@ public enum FamilyError: String, Sendable, Equatable {
 /// Maps a refusal: the raised message decides first, the SQLSTATE only where it is unique.
 public func familyError(code: String?, message: String?) -> FamilyError? {
     let text = message ?? ""
+    if code == "PT429" || text == "invite_rate_limited" { return .rateLimited }
     if text.contains("family_requires_yearly") { return .requiresYearly }
     if text.contains("already_in_family") { return .alreadyInFamily }
     if text.contains("invalid_code") { return .invalidCode }

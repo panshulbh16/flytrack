@@ -1,5 +1,6 @@
 package app.flytrack.feature.billing
 
+import app.flytrack.data.remote.BackendEntitlementSync
 import app.flytrack.BuildConfig
 import dagger.Module
 import dagger.Provides
@@ -13,14 +14,15 @@ import javax.inject.Singleton
 object BillingModule {
     @Provides
     @Singleton
-    fun provideBillingConfig(): BillingConfig = BillingConfig(revenueCatAndroidKey = BuildConfig.REVENUECAT_ANDROID_KEY)
+    fun provideEntitlementSync(adapter: BackendEntitlementSync): EntitlementSyncing = adapter
 
-    /** RevenueCat only with a key; otherwise the SDK is never touched. */
+    @Provides
+    fun providePlayReceipts(adapter: BackendEntitlementSync): PlayReceipts = adapter
+
     @Provides
     @Singleton
     fun provideBillingGateway(
-        config: BillingConfig,
-        revenueCat: Provider<RevenueCatBilling>,
+        play: Provider<PlayBilling>,
         noop: NoopBilling,
-    ): BillingGateway = if (config.isConfigured) revenueCat.get() else noop
+    ): BillingGateway = if (BuildConfig.PLAY_BILLING_ENABLED) play.get() else noop
 }

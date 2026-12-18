@@ -225,7 +225,7 @@ class SettingsViewModelTest {
         runCurrent()
         assertTrue(locked())
 
-        social.family.value = app.flytrack.feature.social.FamilyGrant(TestData.USER_ID, "Asha")
+        social.setFamilyGrant(TestData.USER_ID, app.flytrack.feature.social.FamilyGrant(TestData.USER_ID, "Asha"))
         runCurrent()
         assertFalse(locked())
     }

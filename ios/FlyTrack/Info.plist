@@ -71,8 +71,6 @@
 	<string>FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
-	<key>RevenueCatAPIKey</key>
-	<string>$(REVENUECAT_IOS_KEY)</string>
 	<key>ShareBaseURL</key>
 	<string>$(SHARE_BASE_URL)</string>
 	<key>SupabaseAnonKey</key>

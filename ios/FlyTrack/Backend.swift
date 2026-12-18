@@ -512,7 +512,8 @@ final class LiveProfileRepository: ProfileRepository {
         }
         do {
             let rows: [WireProfile] = try await client.from("profiles").select().eq("id", value: id).execute().value
-            if let profile = rows.first?.profile() { LocalCache.save(profile: profile, in: stack.context) }
+            guard client.auth.currentSession?.user.id.uuidString.lowercased() == id else { return .failed("account changed") }
+            if let profile = rows.first?.profile(), profile.id == id { LocalCache.save(profile: profile, in: stack.context) }
             return .success
         } catch is URLError {
             return .offline

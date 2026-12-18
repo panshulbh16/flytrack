@@ -36,6 +36,34 @@ class AuthRepositoryImplTest {
     )
 
     @Test
+    fun `definite signed out clears previous account cache before a new guest is published`() = scope.runTest {
+        val gateway = FakeAuthGateway().signedIn()
+        var cachedPreviousAccount = true
+        val repository = AuthRepositoryImpl(gateway, {
+            assertEquals("wipe must precede creating a replacement identity", 0, gateway.anonymousSignIns)
+            cachedPreviousAccount = false
+        }, scope.backgroundScope, UnconfinedTestDispatcher(testScheduler))
+        assertEquals(AuthResult.Success, repository.ensureSignedIn())
+        gateway.signOut() // SDK invalid-refresh has established that there is no usable local session.
+        assertEquals(AuthResult.Success, repository.ensureSignedIn())
+        assertEquals(false, cachedPreviousAccount)
+        assertEquals("anon-1", repository.currentUserId)
+    }
+
+    @Test
+    fun `failed cache reset cannot publish a replacement guest and can be retried`() = scope.runTest {
+        val gateway = FakeAuthGateway()
+        val repository = repo(gateway)
+        wipeFails = true
+        assertEquals(AuthResult.Failed("Local account reset failed"), repository.ensureSignedIn())
+        assertEquals(0, gateway.anonymousSignIns)
+        assertNull(repository.currentUserId)
+        wipeFails = false
+        assertEquals(AuthResult.Success, repository.ensureSignedIn())
+        assertEquals(2, localDataWipes)
+    }
+
+    @Test
     fun `first launch signs in anonymously exactly once`() = scope.runTest {
         val gateway = FakeAuthGateway()
         val repo = repo(gateway)

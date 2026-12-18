@@ -18,6 +18,7 @@ sealed interface AcceptInviteResult {
     data object AlreadyFriends : AcceptInviteResult
 
     /** One of the two already has 50 friends (`friend_limit`, P0001). */
+    data object RateLimited : AcceptInviteResult
     data object FriendLimit : AcceptInviteResult
     data object Offline : AcceptInviteResult
     data object NotConfigured : AcceptInviteResult
@@ -117,6 +118,7 @@ class SupabaseFriendsRepository @Inject constructor(
 internal fun acceptError(code: String?, message: String?): AcceptInviteResult {
     val text = message.orEmpty()
     return when {
+        code == "PT429" || text == "invite_rate_limited" -> AcceptInviteResult.RateLimited
         code == "P0002" || "invalid_code" in text -> AcceptInviteResult.InvalidCode
         code == "22023" || "own_code" in text -> AcceptInviteResult.OwnCode
         code == "23505" || "already_friends" in text -> AcceptInviteResult.AlreadyFriends

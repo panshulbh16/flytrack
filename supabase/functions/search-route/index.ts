@@ -1,3 +1,4 @@
+import type { AccountPrincipal } from "../_shared/access-token.ts";
 // POST { "dep": "DEL", "arr"?: "BOM", "date": "2026-11-28", "airline"?: "6E", "limit"?: 200, "offset"?: 0 }
 // (Authorization: Bearer <user JWT>). docs/P3_CONTRACTS.md B5: that day's departures from `dep`, filtered by
 // arrival airport and airline, 200 per page unless `limit` says fewer.
@@ -6,7 +7,7 @@
 // daily search quota as search-flight (reserve_search_units). Results are never ingested here: the page is
 // written with one bulk insert of inert rows (see _shared/route-search.ts), and the flight is first polled
 // when someone tracks it.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { SearchError } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
@@ -35,12 +36,15 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const key = publishableKey();
   if (!url || !key) return json({ error: "not_configured" }, 503);
-  const userClient = createClient(url, key, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  });
-  const { data: { user }, error } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (error || !user) return json({ error: "unauthorized" }, 401);
+  const token = /^Bearer\s+(\S+)$/i.exec(auth)?.[1];
+  if (!token) return json({ error: "unauthorized" }, 401);
+  let user: AccountPrincipal | null;
+  try {
+    user = await authenticateAccount(token, url, key);
+  } catch {
+    return json({ error: "auth_unavailable" }, 503);
+  }
+  if (!user) return json({ error: "unauthorized" }, 401);
 
   let body: {
     dep?: string;

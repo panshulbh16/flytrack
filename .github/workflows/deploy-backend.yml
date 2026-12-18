@@ -10,6 +10,12 @@ on:
       # This test imports the public website. Changes to its copy do not deploy a database or function.
       - '!supabase/functions/tests/public-web.test.ts'
   workflow_dispatch:
+    inputs:
+      approve_production:
+        description: 'Approve production migrations/functions after Android and Worker rollout checks'
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: read
@@ -66,8 +72,8 @@ jobs:
   deploy:
     name: Deploy to Supabase
     needs: [deno, sql]
-    # workflow_dispatch can pick any branch; only main goes to production.
-    if: github.ref == 'refs/heads/main'
+    # Pushes run checks only; migration 53 must wait for the updated Android client.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approve_production == true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production

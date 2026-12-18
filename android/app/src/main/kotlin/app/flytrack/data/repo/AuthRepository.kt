@@ -130,7 +130,18 @@ class AuthRepositoryImpl @Inject constructor(
             when (val state = gateway.awaitState()) {
                 // A new anonymous user is created ONLY when there is certainly no session. Doing it while a
                 // stored session merely fails to refresh would silently replace the user's account.
-                RemoteAuthState.SignedOut -> gateway.signInAnonymously()
+                RemoteAuthState.SignedOut -> {
+                    // A rejected refresh can clear the SDK session while Room still belongs to
+                    // the previous user. Finish that wipe before publishing any replacement guest.
+                    try {
+                        localUserData.clear()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        throw LocalAccountResetFailed()
+                    }
+                    gateway.signInAnonymously()
+                }
                 is RemoteAuthState.SignedIn -> if (state.refreshPending) gateway.refreshSession()
                 RemoteAuthState.Initializing -> throw BackendException.Network(IOException("session not loaded"))
             }
@@ -213,6 +224,8 @@ class AuthRepositoryImpl @Inject constructor(
                 AuthResult.Success
             } catch (e: BackendException) {
                 e.toAuthResult()
+            } catch (_: LocalAccountResetFailed) {
+                AuthResult.Failed("Local account reset failed")
             }
         }
     }
@@ -227,4 +240,6 @@ class AuthRepositoryImpl @Inject constructor(
         }
         is BackendException.Malformed -> AuthResult.Failed(message)
     }
+
+    private class LocalAccountResetFailed : Exception()
 }

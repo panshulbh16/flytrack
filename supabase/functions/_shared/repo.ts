@@ -1,6 +1,6 @@
 import type { FlightEvent, FlightRow, Recipient, TrackedField } from "./types.ts";
 import type { FcmMessage } from "./notify.ts";
-import type { PushResult } from "./fcm.ts";
+import type { PushResult } from "./domain/notifications.ts";
 import { type CheckinRule, checkinWindow, isCheckinDue } from "./checkin.ts";
 import type { LegHistoryRow } from "./history.ts";
 import { type FogCandidate, fogCandidates, type FogWeather } from "./health.ts";
@@ -26,6 +26,13 @@ export interface PushLogRow {
   userId: string;
   kind: "alert" | "sync" | "test" | "live_activity";
   result: PushResult;
+}
+
+/** One recipient whose alert reached a terminal transport outcome. */
+export interface SettledAlertRecipient {
+  eventId: string;
+  deviceId: string;
+  userId: string;
 }
 
 /** One iOS Live Activity following a flight on one phone (table live_activities). */
@@ -55,6 +62,8 @@ export interface Repo {
   getRecipients(flightId: string): Promise<Recipient[]>;
   getDependentsOfInbound(inboundFlightId: string): Promise<FlightRow[]>;
   logPushes(rows: PushLogRow[]): Promise<void>;
+  /** Previously accepted, invalid-token, dry-run or permanent-rejection alerts; never replay these recipients. */
+  getSettledAlertRecipients(eventIds: string[]): Promise<SettledAlertRecipient[]>;
   deleteDeviceByToken(token: string): Promise<void>;
   getLiveActivities(flightId: string): Promise<LiveActivityTarget[]>;
   deleteLiveActivities(ids: string[]): Promise<void>;
@@ -299,6 +308,13 @@ export class MemoryRepo implements Repo {
     return Promise.resolve(
       [...this.flights.values()].filter((f) => f.inbound_flight_id === inboundId).map((f) => structuredClone(f)),
     );
+  }
+
+  getSettledAlertRecipients(eventIds: string[]): Promise<SettledAlertRecipient[]> {
+    const ids = new Set(eventIds);
+    return Promise.resolve(this.pushes.filter((row) => row.kind === "alert" && row.eventId !== null && ids.has(row.eventId) &&
+      (row.result.ok || row.result.dryRun || row.result.invalidToken || row.result.retryable === false)
+    ).map((row) => ({ eventId: row.eventId!, deviceId: row.deviceId, userId: row.userId })));
   }
 
   logPushes(rows: PushLogRow[]) {

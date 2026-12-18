@@ -104,6 +104,7 @@ class FlightDetailViewModel @AssistedInject constructor(
     }
 
     private data class Local(
+        val passOwner: String? = null,
         /** The fetch that runs when the screen opens; until it ends "not found" is not certain. */
         val isFirstSyncRunning: Boolean = true,
         val isRefreshing: Boolean = false,
@@ -125,8 +126,8 @@ class FlightDetailViewModel @AssistedInject constructor(
     val uiState: StateFlow<FlightDetailUiState> = combine(
         flights.observeTrackedFlight(flightId),
         flights.observeFlight(flightId),
-        combine(profiles.observeProfile(), social.familyGrant) { profile, family ->
-            ProfileAccess(profile, viaFamily = profile != null && family?.userId == profile.id)
+        combine(profiles.observeProfile(), social.familyGrants) { profile, families ->
+            ProfileAccess(profile, viaFamily = profile != null && families[profile.id]?.userId == profile.id)
         },
         clock.ticks(),
         local,
@@ -136,7 +137,7 @@ class FlightDetailViewModel @AssistedInject constructor(
         val detail = flight?.toDetailUiModel(
             tracking = tracked?.tracking,
             // the trial flight gets Pro data too, and so does a family member (P3 B13)
-            isPro = profile?.isProForFlight(now, flightId) == true || access.viaFamily,
+            isPro = profile?.isProForFlight(now, flightId) == true || access.viaFamily || (profile != null && profile.id == local.passOwner),
             now = now,
             newFields = changes.record(flight, now),
         )?.let { model ->
@@ -208,6 +209,12 @@ class FlightDetailViewModel @AssistedInject constructor(
     private fun Flight.toShareFlight() = ShareFlight(carrierIata, flightNumber, depIata, arrIata)
 
     /** Pull-to-refresh: reports problems. */
+    fun setPassOwner(owner: String?) {
+        val changed = owner != local.value.passOwner
+        local.update { it.copy(passOwner = owner) }
+        if (changed) refresh()
+    }
+
     fun refresh() {
         if (local.value.isRefreshing) return
         local.update { it.copy(isRefreshing = true) }

@@ -74,6 +74,7 @@ class FamilyTest {
 
     @Test
     fun `refusals map to typed errors`() {
+        assertEquals(FamilyError.RATE_LIMITED, familyError("PT429", "invite_rate_limited"))
         assertEquals(FamilyError.REQUIRES_YEARLY, familyError("42501", "family_requires_yearly"))
         assertEquals(FamilyError.ALREADY_IN_FAMILY, familyError("23505", "already_in_family"))
         assertEquals(FamilyError.ALREADY_IN_FAMILY, familyError("23505", null))
@@ -92,7 +93,7 @@ class FamilyTest {
         val api = FakeWave2Api()
         val store = InMemorySocialStore()
         val auth = FakeAuthRepository()
-        val repo = SupabaseFamilyRepository(scope.caller(api, auth), auth, store)
+        val repo = SupabaseFamilyRepository(scope.caller(api, auth), store)
     }
 
     @Test
@@ -101,11 +102,11 @@ class FamilyTest {
         s.api.answers["my_family"] = memberView
         val result = s.repo.myFamily()
         assertTrue(result is FamilyResult.Ok && result.value?.familyId == "fam1")
-        assertEquals(FamilyGrant(TestData.USER_ID, "Asha"), s.store.family.value)
+        assertEquals(FamilyGrant(TestData.USER_ID, "Asha"), s.store.families.value[TestData.USER_ID])
 
         s.api.answers["my_family"] = ownerView
         s.repo.myFamily()
-        assertNull("an owner's Pro is their own", s.store.family.value)
+        assertNull("an owner's Pro is their own", s.store.families.value[TestData.USER_ID])
     }
 
     @Test
@@ -123,7 +124,16 @@ class FamilyTest {
         assertEquals(FamilyResult.Ok(JoinedFamily("fam1", "o1", "Asha")), result)
         assertEquals("ABCD2345", s.api.calls.first().second["p_code"]!!.jsonPrimitive.content)
         assertEquals(listOf("accept_family_invite", "my_family"), s.api.calls.map { it.first })
-        assertEquals(FamilyGrant(TestData.USER_ID, "Asha"), s.store.family.value)
+        assertEquals(FamilyGrant(TestData.USER_ID, "Asha"), s.store.families.value[TestData.USER_ID])
+    }
+
+    @Test
+    fun `rate limited acceptance remains a refusal and does not refresh family access`() = runTest {
+        val s = Setup(this)
+        s.api.answers["accept_family_invite"] = BackendException.Http(429, "PT429", "invite_rate_limited")
+        assertEquals(FamilyResult.Refused(FamilyError.RATE_LIMITED), s.repo.acceptInvite("ABCD2345"))
+        assertEquals(listOf("accept_family_invite"), s.api.calls.map { it.first })
+        assertTrue(s.store.families.value.isEmpty())
     }
 
     @Test
@@ -136,9 +146,9 @@ class FamilyTest {
     @Test
     fun `leave clears the cached grant and errors stay typed`() = runTest {
         val s = Setup(this)
-        s.store.family.value = FamilyGrant(TestData.USER_ID, "Asha")
+        s.store.setFamilyGrant(TestData.USER_ID, FamilyGrant(TestData.USER_ID, "Asha"))
         assertEquals(FamilyResult.Ok(Unit), s.repo.leave())
-        assertNull(s.store.family.value)
+        assertNull(s.store.families.value[TestData.USER_ID])
 
         s.api.answers["create_family_invite"] = BackendException.Http(403, "42501", "family_requires_yearly")
         assertEquals(FamilyResult.Refused(FamilyError.REQUIRES_YEARLY), s.repo.createInvite())

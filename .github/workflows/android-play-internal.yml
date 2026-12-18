@@ -93,9 +93,8 @@ jobs:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-          REVENUECAT_ANDROID_KEY: ${{ vars.REVENUECAT_ANDROID_KEY }}
-        # +1: versionCode 1 is taken by the first upload, which Play requires to be done by hand.
-        run: ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 1)) ./gradlew :app:bundleRelease
+        # Reserve the first eight version codes for the existing Play uploads.
+        run: ANDROID_VERSION_CODE=$((GITHUB_RUN_NUMBER + 8)) ./gradlew :app:bundleRelease
       - name: Upload to Play internal
         if: steps.secrets.outputs.ok == 'true'
         uses: r0adkll/upload-google-play@v1

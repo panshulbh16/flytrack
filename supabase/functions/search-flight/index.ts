@@ -5,7 +5,7 @@
 // user_flights (RLS) — no flight API call from the app.
 // The response carries everything Add-flight needs (flight_view's columns, whitelisted, read with the
 // service role): flight_view itself only shows flights the caller already tracks.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { SearchError, searchFlight } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import { NOT_CONFIGURED_MESSAGE } from "../_shared/providers/index.ts";
@@ -32,12 +32,9 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const key = publishableKey();
   if (!url || !key) return json({ error: "not_configured" }, 503);
-  const userClient = createClient(url, key, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  });
-  const { data: { user }, error } = await userClient.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (error || !user) return json({ error: "unauthorized" }, 401);
+  const token = auth.replace(/^Bearer\s+/i, "");
+  const user = await authenticateAccount(token, url, key);
+  if (!user) return json({ error: "unauthorized" }, 401);
 
   let body: { flight?: string; date?: string; mode?: string };
   try {

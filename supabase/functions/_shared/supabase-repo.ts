@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { FlightEvent, FlightRow, Recipient, TrackedField } from "./types.ts";
-import type { LiveActivityTarget, ProviderCallLog, PushLogRow, Repo } from "./repo.ts";
+import type { LiveActivityTarget, ProviderCallLog, PushLogRow, Repo, SettledAlertRecipient } from "./repo.ts";
 import { secretKey } from "./supabase-keys.ts";
 import type { CheckinRule } from "./checkin.ts";
 import type { LegHistoryRow } from "./history.ts";
@@ -111,6 +111,36 @@ export class SupabaseRepo implements Repo {
     return must(await this.db.from("flights").select("*").eq("inbound_flight_id", inboundId), "dependents") as FlightRow[];
   }
 
+  async getSettledAlertRecipients(eventIds: string[]): Promise<SettledAlertRecipient[]> {
+    const settled = new Map<string, SettledAlertRecipient>();
+    // Bound URL/filter size as well as response size. Do not infer EOF from a short response:
+    // a project's PostgREST row cap can be lower than our requested page size.
+    for (let offset = 0; offset < eventIds.length; offset += 50) {
+      const batch = eventIds.slice(offset, offset + 50);
+      let after: number | string | null = null;
+      while (true) {
+        let query = this.db.from("push_log").select("id,event_id,device_id,user_id")
+          .in("event_id", batch).eq("kind", "alert")
+          .or("status.in.(sent,invalid_token,dry_run),and(status.eq.failed,retryable.eq.false)")
+          .order("id", { ascending: true }).limit(500);
+        if (after !== null) query = query.gt("id", after);
+        const rows = must(await query, "settledAlertRecipients") ?? [];
+        if (!rows.length) break;
+        for (const row of rows) {
+          if (!row.device_id || !row.user_id) continue;
+          const recipient = { eventId: String(row.event_id), deviceId: row.device_id, userId: row.user_id };
+          settled.set(JSON.stringify([recipient.eventId, recipient.deviceId, recipient.userId]), recipient);
+        }
+        const last = rows[rows.length - 1].id;
+        if ((typeof last !== "number" && typeof last !== "string") || last === after) {
+          throw new Error("settledAlertRecipients: non-advancing page");
+        }
+        after = last;
+      }
+    }
+    return [...settled.values()];
+  }
+
   async logPushes(rows: PushLogRow[]) {
     if (!rows.length) return;
     must(
@@ -118,6 +148,7 @@ export class SupabaseRepo implements Repo {
         event_id: r.eventId, device_id: r.deviceId, user_id: r.userId, kind: r.kind,
         status: r.result.dryRun ? "dry_run" : r.result.ok ? "sent" : r.result.invalidToken ? "invalid_token" : "failed",
         fcm_message_id: r.result.messageId ?? null, error: r.result.error ?? null,
+        retryable: !(r.result.ok || r.result.dryRun || r.result.invalidToken || r.result.retryable === false),
       }))),
       "logPushes",
     );

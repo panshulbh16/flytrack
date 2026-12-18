@@ -4,6 +4,8 @@
 // (TextEncoder, crypto.subtle, btoa, AbortSignal, fetch passed in). Nothing here logs addresses, subjects
 // or bodies; `handleEmail` logs the status, sizes and a 6-character prefix of the token's SHA-256 only.
 
+import { attestCloudflareSender, senderAddress } from "../../../supabase/functions/_shared/sender-auth.js";
+
 /** The inbox token: 10 characters, lower-case letters and digits without 0, 1, i, l, o. */
 export const TOKEN_RE = /^[a-hjkmnp-z2-9]{10}$/;
 
@@ -26,6 +28,7 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 export const REJECT_UNKNOWN = "Unknown address";
 export const REJECT_TOO_LARGE = "Message too large. Please forward the booking email without large attachments.";
 export const REJECT_TEMPORARY = "Temporary problem. Please forward the email again in a few minutes.";
+export const REJECT_SENDER = "Sender authentication failed. Please forward the booking from your own authenticated email account.";
 
 const enc = new TextEncoder();
 
@@ -174,11 +177,11 @@ export function selectAttachments(attachments, limits = LIMITS) {
 
 /**
  * The C.4 body for one email.
- * @param {{ to: string, token: string, envelopeFrom: string, email: any }} input
+ * @param {{ to: string, token: string, envelopeFrom: string, email: any, senderAuth?: object | null }} input
  *   `to` the envelope recipient, `token` its +tag, `email` the postal-mime result
  * @param {typeof LIMITS} [limits]
  */
-export function buildPayload({ to, token, envelopeFrom, email }, limits = LIMITS) {
+export function buildPayload({ to, token, envelopeFrom, email, senderAuth = null }, limits = LIMITS) {
   const e = email && typeof email === "object" ? email : {};
   const subject = cap(e.subject, limits.subjectChars);
   const text = cap(e.text, limits.textChars);
@@ -186,6 +189,8 @@ export function buildPayload({ to, token, envelopeFrom, email }, limits = LIMITS
   const { kept, dropped } = selectAttachments(e.attachments, limits);
   return {
     v: 1,
+    sender_auth: senderAuth,
+    sender_address: senderAddress(e.from?.address),
     to: String(to).trim().toLowerCase(),
     token,
     envelope_from: typeof envelopeFrom === "string" ? envelopeFrom.trim() : "",
@@ -266,14 +271,14 @@ export async function signedHeaders(secret, body, nowMs) {
 
 /**
  * What to do after one attempt: `done` (2xx), `drop` (a retry cannot help: 400, 401 and every other 4xx
- * except 408 and 429), `retry` (429, 408, 5xx, network error or timeout = `null`).
+ * except 401, 403, 408 and 429), `retry` (credential/proof mismatch, throttling, 5xx, network error or timeout = `null`).
  * @param {number | null} status
  * @returns {"done" | "drop" | "retry"}
  */
 export function retryDecision(status) {
   if (status === null || status === undefined) return "retry";
   if (status >= 200 && status < 300) return "done";
-  if (status === 429 || status === 408 || status >= 500) return "retry";
+  if (status === 401 || status === 403 || status === 429 || status === 408 || status >= 500) return "retry";
   return "drop";
 }
 
@@ -328,7 +333,7 @@ export async function deliver(opts) {
 /**
  * The whole `email()` flow with its effects injected, so it is tested without Cloudflare or a network.
  * @param {{ from: string, to: string, rawSize: number, raw: unknown, setReject(reason: string): void }} message
- * @param {{ INBOUND_DOMAIN?: string, INBOUND_URL?: string, MAX_RAW_BYTES?: string, INBOUND_EMAIL_SECRET?: string }} env
+ * @param {{ INBOUND_DOMAIN?: string, INBOUND_URL?: string, MAX_RAW_BYTES?: string, INBOUND_EMAIL_WORKER_SIGNING_SECRET?: string }} env
  * @param {{ parse: (raw: unknown) => Promise<any>, fetch: typeof fetch, log?: (entry: object) => void,
  *           sleep?: (ms: number) => Promise<void>, now?: () => number }} deps
  * @returns {Promise<string>} what happened, for tests and the log line
@@ -353,12 +358,11 @@ export async function handleEmail(message, env, deps) {
     return "dropped_bounce";
   }
   const url = typeof env.INBOUND_URL === "string" ? env.INBOUND_URL.trim() : "";
-  const secret = typeof env.INBOUND_EMAIL_SECRET === "string" ? env.INBOUND_EMAIL_SECRET : "";
-  if (!url.startsWith("https://") || url.includes("<") || secret === "") {
+  const secret = typeof env.INBOUND_EMAIL_WORKER_SIGNING_SECRET === "string" ? env.INBOUND_EMAIL_WORKER_SIGNING_SECRET : "";
+  if (!url.startsWith("https://") || url.includes("<") || !/^[a-f0-9]{64}$/i.test(secret)) {
     // not deployed correctly yet: tell the sender to try later rather than losing the mail silently
-    message.setReject(REJECT_TEMPORARY);
-    log({ event: "rejected", reason: "not_configured", token: ref });
-    return "rejected_not_configured";
+    log({ event: "deferred", reason: "not_configured", token: ref });
+    throw new Error("Inbound email temporarily unavailable");
   }
   let email;
   try {
@@ -367,7 +371,17 @@ export async function handleEmail(message, env, deps) {
     log({ event: "dropped", reason: "unparseable", token: ref, raw_bytes: rawSize });
     return "dropped_unparseable";
   }
-  const built = buildPayload({ to: message.to, token, envelopeFrom: message.from, email });
+  const sender = attestCloudflareSender(email);
+  if (sender.status === "unavailable") {
+    log({ event: "deferred", reason: "sender_authentication_unavailable", token: ref });
+    throw new Error("Sender authentication temporarily unavailable");
+  }
+  if (sender.status !== "verified") {
+    message.setReject(REJECT_SENDER);
+    log({ event: "rejected", reason: "sender_authentication_failed", token: ref });
+    return "rejected_sender";
+  }
+  const built = buildPayload({ to: message.to, token, envelopeFrom: message.from, email, senderAuth: sender.proof });
   const { body, bytes, payload } = fitPayload(built);
   const result = await deliver({ url, secret, body, fetch: deps.fetch, sleep: deps.sleep, now: deps.now });
   const base = {
@@ -381,9 +395,8 @@ export async function handleEmail(message, env, deps) {
     attempts: result.attempts,
   };
   if (result.outcome === "failed") {
-    message.setReject(REJECT_TEMPORARY);
-    log({ event: "rejected", reason: "backend_unavailable", ...base });
-    return "rejected_temporary";
+    log({ event: "deferred", reason: "backend_unavailable", ...base });
+    throw new Error("Inbound email temporarily unavailable");
   }
   log({ event: result.outcome, ...base });
   return result.outcome;

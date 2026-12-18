@@ -60,7 +60,7 @@ public enum BeginMergeAnswer: Sendable, Equatable {
 public struct MergeSummary: Sendable, Equatable {
     public var flightsMoved: Int
     public var planUpgraded: Bool
-    /// The guest had store purchases: RevenueCat should sync them to the account.
+    /// The guest had store purchases: refresh the account after the server merges purchases.
     public var restorePurchases: Bool
     public var forwardingAddressChanged: Bool
     public var calendarLinkChanged: Bool

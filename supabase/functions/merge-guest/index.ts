@@ -3,7 +3,7 @@
 // (docs/ACCOUNTS_RELEASE_SPEC.md A.6). The ticket comes from begin_guest_merge(), called by the app with the
 // guest's own session before it signed in. The function verifies the JWT itself as well.
 // Logic and tests: ../_shared/merge-guest.ts.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import {
   handleMergeGuest,
   MERGE_ERROR_STATUS,
@@ -26,9 +26,8 @@ function depsFromEnv(): MergeGuestDeps {
     configured,
 
     async getUser(jwt) {
-      const client = createClient(url!, anon!, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: { user }, error } = await client.auth.getUser(jwt);
-      if (error || !user) return null;
+      const user = await authenticateAccount(jwt, url!, anon!);
+      if (!user) return null;
       return {
         id: user.id,
         isAnonymous: typeof user.is_anonymous === "boolean" ? user.is_anonymous : null,

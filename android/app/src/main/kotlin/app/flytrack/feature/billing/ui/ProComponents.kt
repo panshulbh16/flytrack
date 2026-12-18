@@ -29,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -72,7 +74,7 @@ val LocalCrewMode = compositionLocalOf { false }
 /** Activity-wide Pro state; starting it also configures the store SDK. */
 @HiltViewModel
 class ProStatusViewModel @Inject constructor(
-    pro: ProRepository,
+    private val pro: ProRepository,
     trialWatcher: TrialFlightWatcher,
     flags: ProfileFlagsRepository,
     family: FamilyRepository,
@@ -85,6 +87,14 @@ class ProStatusViewModel @Inject constructor(
         viewModelScope.launch { family.myFamily() }
     }
 
+    private var firstResume = true
+
+    fun onResume() {
+        // The initial auth session already triggers reconciliation.
+        if (!firstResume) viewModelScope.launch { pro.reconcilePurchases() }
+        firstResume = false
+    }
+
     val state: StateFlow<ProState> = pro.observe().stateIn(viewModelScope, SharingStarted.Eagerly, ProState.Free)
 
     val upsellsHidden: StateFlow<Boolean> = flags.crewMode.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -94,6 +104,7 @@ class ProStatusViewModel @Inject constructor(
 @Composable
 fun ProStateProvider(onOpenPaywall: () -> Unit, content: @Composable () -> Unit) {
     val viewModel = hiltViewModel<ProStatusViewModel>()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val upsellsHidden by viewModel.upsellsHidden.collectAsStateWithLifecycle()
     CompositionLocalProvider(

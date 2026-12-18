@@ -13,7 +13,7 @@ class FakeBillingGateway(override var isAvailable: Boolean = true) : BillingGate
     var purchaseOutcome: PurchaseOutcome = PurchaseOutcome.Purchased
     var restoreOutcome: RestoreOutcome = RestoreOutcome.Restored(hasPro = true)
 
-    /** Applied to [store] when a purchase succeeds, like RevenueCat's CustomerInfo after a purchase. */
+    /** Applied to [store] when a purchase succeeds, like a simulated store snapshot after a purchase. */
     var entitlementAfterPurchase: StoreEntitlement? = null
 
     var startCalls = 0

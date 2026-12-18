@@ -156,7 +156,7 @@ private fun redeemErrorText(outcome: RedeemOutcome): String = stringResource(
 @Composable
 fun MyGiftsRoute(onBack: () -> Unit, viewModel: MyGiftsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    // A code bought a moment ago may only now have arrived from RevenueCat's webhook.
+    // A code bought a moment ago may only now have arrived from the billing backend.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     MyGiftsScreen(state = state, onRetry = viewModel::refresh, onBack = onBack)
 }
@@ -187,7 +187,7 @@ fun MyGiftsScreen(state: MyGiftsContent, onRetry: () -> Unit, onBack: () -> Unit
 @Composable
 private fun MyGiftsEmpty(modifier: Modifier) {
     val paywall = LocalPaywallLauncher.current
-    val hidden = LocalUpsellsHidden.current
+    val hidden = !GIFT_SALES_ENABLED || LocalUpsellsHidden.current
     EmptyState(
         title = stringResource(R.string.gift_my_empty_title),
         message = stringResource(R.string.gift_my_empty_message),
@@ -267,7 +267,7 @@ fun GiftSettingsRows(modifier: Modifier = Modifier) {
             message = stringResource(R.string.gift_settings_my_gifts_message),
             onClick = navigator::openMyGifts,
         )
-        if (!LocalUpsellsHidden.current) {
+        if (GIFT_SALES_ENABLED && !LocalUpsellsHidden.current) {
             P4NavRow(
                 iconRes = R.drawable.ic_gift,
                 title = stringResource(R.string.gift_settings_give),

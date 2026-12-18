@@ -64,7 +64,6 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
       DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
       FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID || 'com.flightnudge.ios' }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -79,7 +78,7 @@ jobs:
         run: |
           # Blank values are left out so Shared.xcconfig defaults apply. "//" starts an xcconfig comment, so URLs get /$()/.
           s="/\$()/"
-          for k in DEVELOPMENT_TEAM FLYTRACK_BUNDLE_ID SUPABASE_URL SUPABASE_ANON_KEY GOOGLE_IOS_CLIENT_ID GOOGLE_WEB_CLIENT_ID REVENUECAT_IOS_KEY SHARE_BASE_URL; do
+          for k in DEVELOPMENT_TEAM FLYTRACK_BUNDLE_ID SUPABASE_URL SUPABASE_ANON_KEY GOOGLE_IOS_CLIENT_ID GOOGLE_WEB_CLIENT_ID SHARE_BASE_URL; do
             v="${!k}"
             if [ -n "$v" ]; then printf '%s = %s\n' "$k" "${v//\/\//$s}"; fi
           done > Config/Secrets.xcconfig

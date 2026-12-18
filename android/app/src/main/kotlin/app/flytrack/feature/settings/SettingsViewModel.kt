@@ -142,8 +142,10 @@ class SettingsViewModel @Inject constructor(
         profiles.observeProfile(),
         settings.cloudTicketParsingConsent,
         defaultAlerts.muted,
-        social.familyGrant,
-    ) { session, profile, consent, muted, family -> Stored(session, profile, consent, muted, family) }
+        social.familyGrants,
+    ) { session, profile, consent, muted, families ->
+        Stored(session, profile, consent, muted, (session as? SessionState.SignedIn)?.userId?.let(families::get))
+    }
 
     private val transient = combine(health, push.availability, linking, message) { healthNow, pushNow, isLinking, msg ->
         Transient(healthNow, pushNow, isLinking, msg)

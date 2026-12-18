@@ -5,16 +5,24 @@
 // flight found is tracked with source 'email'.
 //
 // Since the launch-core work (docs/LAUNCH_CORE_SPEC.md C) the usual path is the Cloudflare Email Worker
-// (cloudflare/email-worker), which signs each request (see ./email-cloudflare.ts); Postmark keeps working.
+// (cloudflare/email-worker), which attests receiving-MX sender authentication and signs each request.
+// Legacy Postmark/shared-secret payloads no longer authorize automatic imports without sender proof.
 // Flights are found by the rule parsers (./ticket-rules) first; the model is only asked when they find
 // nothing and ANTHROPIC_API_KEY is set. Gmail's forwarding confirmation is kept for the app to show.
 //
 // Data minimisation (DPDP): the body, the addresses and attachments are only held in memory while the
 // request runs. email_imports keeps the sender's domain, a SHA-256 of the subject and the outcome.
 // Logs never contain the body, the subject or an address.
+import { focusText, normaliseText, pdfText, pickEmailText } from "./domain/email-text.ts";
+export {
+  contentStreamText, decodeEntities, focusText, htmlToText, looksLikeText,
+  normaliseText, pdfText, pickEmailText,
+} from "./domain/email-text.ts";
+import type { EmailAdmission } from "./email-admission.ts";
+import { validSenderAttestation } from "./sender-auth.js";
 import { CHANNEL_UPDATES, type FcmMessage } from "./notify.ts";
 import { MAX_TEXT_CHARS, type ParsedFlight, type ParsedTicket, type ParseTicketError } from "./parse-ticket.ts";
-import type { PushResult } from "./fcm.ts";
+import type { PushResult } from "./domain/notifications.ts";
 import { cors, json, safeEqual } from "./http.ts";
 import {
   claimsSignature,
@@ -245,321 +253,6 @@ export function emailSizeBytes(e: InboundEmail): number {
   return n;
 }
 
-// ---- HTML → text --------------------------------------------------------------------------------------
-
-const NAMED_ENTITIES: Record<string, string> = {
-  nbsp: " ",
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  rarr: "→",
-  larr: "←",
-  harr: "↔",
-  ndash: "–",
-  mdash: "—",
-  middot: "·",
-  bull: "•",
-  hellip: "…",
-  copy: "©",
-  reg: "®",
-  trade: "™",
-  rsquo: "'",
-  lsquo: "'",
-  rdquo: '"',
-  ldquo: '"',
-  times: "×",
-  ensp: " ",
-  emsp: " ",
-  thinsp: " ",
-  zwnj: "",
-  zwj: "",
-  shy: "",
-  deg: "°",
-  raquo: "»",
-  laquo: "«",
-  rupee: "₹",
-  inr: "₹",
-};
-
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z][a-z0-9]{1,31});/gi, (whole, ent: string) => {
-    if (ent[0] === "#") {
-      const code = ent[1] === "x" || ent[1] === "X" ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
-      if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return "";
-      return String.fromCodePoint(code);
-    }
-    const named = NAMED_ENTITIES[ent.toLowerCase()];
-    return named ?? whole;
-  });
-}
-
-/** Invisible characters marketing emails use as preheader padding. */
-const INVISIBLE = /[­͏​-‏⁠﻿]/g;
-
-/** Tidies plain text: no quote markers, no invisible padding, single spaces, at most one blank line. */
-export function normaliseText(text: string): string {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .replace(INVISIBLE, "")
-    .replace(/ /g, " ")
-    .split("\n")
-    .map((line) => line.replace(/^(?:\s*>)+\s?/, "").replace(/[ \t\f\v]+/g, " ").trim())
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-/**
- * Readable text from an HTML email: scripts, styles and comments go, block elements become line
- * breaks, table cells are separated by " | " so a row such as "6E 2341 | DEL | BOM" stays on one line.
- */
-export function htmlToText(html: string): string {
-  let t = html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|head|title|noscript|template|svg)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
-    // source whitespace is not significant in HTML; only tags make line breaks
-    .replace(/\s+/g, " ")
-    // a <br> inside an innermost table cell stays on the row ("Delhi (DEL) · Terminal 1")
-    .replace(
-      /(<t[dh]\b[^>]*>)((?:(?!<\/?(?:t[dh]|table)\b)[\s\S])*?)(<\/t[dh]\s*>)/gi,
-      (_m, open: string, inner: string, close: string) => open + inner.replace(/<br\s*\/?>/gi, " · ") + close,
-    )
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(t[dh])\s*>/gi, "\t")
-    .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(
-      /<\/?(p|div|tr|table|tbody|thead|tfoot|h[1-6]|ul|ol|li|section|article|header|footer|blockquote|center|hr)\b[^>]*>/gi,
-      "\n",
-    )
-    .replace(/<[^>]*>/g, "");
-  t = decodeEntities(t).replace(INVISIBLE, "").replace(/ /g, " ");
-  const lines = t.replace(/\r\n?/g, "\n").split("\n").map((line) =>
-    line.split("\t").map((cell) => cell.replace(/[ \f\v]+/g, " ").trim()).filter((cell) => cell !== "").join(" | ")
-  );
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-
-/** Flight-number-like tokens ("6E 2341", "AI-101", "QP1123"), used to choose and focus text. */
-const FLIGHT_LIKE = /\b(?:[A-Z][A-Z0-9]|[0-9][A-Z])[ -]?\d{2,4}\b/g;
-
-function flightLikeCount(text: string): number {
-  return text.match(FLIGHT_LIKE)?.length ?? 0;
-}
-
-/** The better of the plain-text and HTML parts: more flight numbers wins, then the longer one. */
-export function pickEmailText(text: string, html: string): string {
-  const plain = normaliseText(text);
-  const fromHtml = html ? htmlToText(html) : "";
-  if (!fromHtml) return plain;
-  if (!plain) return fromHtml;
-  const a = flightLikeCount(plain), b = flightLikeCount(fromHtml);
-  if (a !== b) return a > b ? plain : fromHtml;
-  return plain.length >= fromHtml.length ? plain : fromHtml;
-}
-
-/**
- * Text no longer than [max]: when it is longer, the parts around flight numbers and PNRs are kept
- * (1200 characters either side), in order, joined by "…" lines.
- */
-export function focusText(text: string, max: number): string {
-  if (text.length <= max) return text;
-  const pad = 1200;
-  const spans: [number, number][] = [];
-  const anchors = new RegExp(`${FLIGHT_LIKE.source}|\\b(?:PNR|[Bb]ooking [Rr]ef)`, "g");
-  for (const m of text.matchAll(anchors)) {
-    const start = Math.max(0, m.index! - pad), end = Math.min(text.length, m.index! + m[0].length + pad);
-    const last = spans[spans.length - 1];
-    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-    else spans.push([start, end]);
-  }
-  if (!spans.length) return text.slice(0, max);
-  let out = "";
-  for (const [a, b] of spans) {
-    const piece = (out ? "\n…\n" : "") + text.slice(a, b);
-    if (out.length + piece.length > max) {
-      out += piece.slice(0, max - out.length);
-      break;
-    }
-    out += piece;
-  }
-  return out;
-}
-
-// ---- PDF text (best effort, no dependencies) ----------------------------------------------------------
-
-function latin1(bytes: Uint8Array): string {
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return out;
-}
-
-async function inflate(data: Uint8Array, maxBytes: number): Promise<Uint8Array | null> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    const reader = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } catch {
-    // corrupt data, or junk after the end of the deflate stream: keep what was inflated, if anything
-    if (!chunks.length) return null;
-  }
-  const out = new Uint8Array(total);
-  let o = 0;
-  for (const c of chunks) {
-    out.set(c, o);
-    o += c.length;
-  }
-  return out;
-}
-
-/** Reads a PDF literal string starting after "(" at [i]; returns the text and the index after ")". */
-function readLiteral(src: string, i: number): [string, number] {
-  let depth = 1, out = "";
-  while (i < src.length) {
-    const c = src[i++];
-    if (c === "\\") {
-      const n = src[i++];
-      if (n === undefined) break;
-      if (n === "n") out += "\n";
-      else if (n === "r") out += "\r";
-      else if (n === "t") out += "\t";
-      else if (n === "b" || n === "f") out += "";
-      else if (n === "\r" || n === "\n") {
-        if (n === "\r" && src[i] === "\n") i++; // line continuation
-      } else if (/[0-7]/.test(n)) {
-        let oct = n;
-        while (oct.length < 3 && /[0-7]/.test(src[i] ?? "")) oct += src[i++];
-        out += String.fromCharCode(parseInt(oct, 8) & 0xff);
-      } else out += n; // \( \) \\ and unknown escapes
-    } else if (c === "(") {
-      depth++;
-      out += c;
-    } else if (c === ")") {
-      if (--depth === 0) break;
-      out += c;
-    } else out += c;
-  }
-  return [out, i];
-}
-
-function readHex(src: string, i: number): [string, number] {
-  const end = src.indexOf(">", i);
-  const hex = src.slice(i, end < 0 ? src.length : end).replace(/[^0-9a-fA-F]/g, "");
-  let out = "";
-  for (let k = 0; k + 1 < hex.length; k += 2) out += String.fromCharCode(parseInt(hex.slice(k, k + 2), 16));
-  return [out, end < 0 ? src.length : end + 1];
-}
-
-/** Text drawn by one content stream: Tj, TJ, ' and " operators; line moves become newlines. */
-export function contentStreamText(src: string): string {
-  let out = "";
-  let pending: string[] = []; // strings since the last operator
-  let i = 0;
-  while (i < src.length) {
-    const c = src[i];
-    if (c === "(") {
-      const [t, next] = readLiteral(src, i + 1);
-      pending.push(t);
-      i = next;
-    } else if (c === "<" && src[i + 1] !== "<") {
-      const [t, next] = readHex(src, i + 1);
-      pending.push(t);
-      i = next;
-    } else if (c === "[") {
-      pending = [];
-      i++;
-    } else if (c === "]") {
-      i++;
-    } else if (c === "%") {
-      while (i < src.length && src[i] !== "\n" && src[i] !== "\r") i++;
-    } else if (/[A-Za-z'"*]/.test(c)) {
-      let op = "";
-      while (i < src.length && /[A-Za-z'"*]/.test(src[i])) op += src[i++];
-      if (op === "Tj" || op === "TJ") out += pending.join("");
-      else if (op === "'" || op === '"') out += "\n" + pending.join("");
-      else if (op === "Td" || op === "TD" || op === "T*" || op === "Tm" || op === "ET") out += "\n";
-      pending = [];
-    } else if ((c === "-" || c === "." || /\d/.test(c)) && pending.length) {
-      // a TJ kerning number: a big negative gap is a word space
-      const m = /^-?\d*\.?\d+/.exec(src.slice(i, i + 16));
-      if (m && Number(m[0]) < -200) pending.push(" ");
-      i += m ? m[0].length : 1;
-    } else {
-      i++;
-    }
-  }
-  return out;
-}
-
-/** Plain-looking text: mostly letters, digits, spaces and punctuation, with some real words. */
-export function looksLikeText(text: string): boolean {
-  const compact = text.replace(/\s+/g, " ").trim();
-  if (compact.length < 20) return false;
-  const good = compact.match(/[A-Za-z0-9 .,:;\/()\-+'"@&#₹→|]/g)?.length ?? 0;
-  return good / compact.length >= 0.85 && /[A-Za-z]{3,}/.test(compact);
-}
-
-/**
- * Best-effort text of a PDF: uncompressed and FlateDecode content streams, standard-encoded fonts only.
- * Returns null when no readable text comes out (scanned tickets, CID fonts, encrypted files); such
- * attachments are skipped rather than sent to the model as garbage.
- */
-export async function pdfText(bytes: Uint8Array): Promise<string | null> {
-  if (latin1(bytes.subarray(0, 1024)).indexOf("%PDF-") < 0) return null;
-  const src = latin1(bytes);
-  if (/\/Encrypt\b/.test(src)) return null;
-  const parts: string[] = [];
-  let total = 0;
-  const re = /stream\r?\n/g;
-  let m: RegExpExecArray | null;
-  let streams = 0;
-  while ((m = re.exec(src)) && streams < 300 && total < 60_000) {
-    streams++;
-    const start = m.index + m[0].length;
-    const end = src.indexOf("endstream", start);
-    if (end < 0) break;
-    const dict = src.slice(Math.max(0, src.lastIndexOf("obj", m.index)), m.index);
-    re.lastIndex = end + 9;
-    if (/\/(Subtype\s*\/Image|Type\s*\/XRef|Type\s*\/ObjStm|Type\s*\/Metadata)/.test(dict)) continue;
-    if (/\/Length1|\/Length2|\/Length3|\/Subtype\s*\/(Type1C|CIDFontType0C|OpenType)/.test(dict)) continue; // fonts
-    // /Length when it is a direct number, else up to "endstream" minus the end-of-line before it
-    const declared = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(dict);
-    const len = declared ? Number(declared[1]) : -1;
-    let stop = end;
-    if (len >= 0 && start + len <= end) stop = start + len;
-    else if (src[stop - 1] === "\n") stop -= src[stop - 2] === "\r" ? 2 : 1;
-    else if (src[stop - 1] === "\r") stop -= 1;
-    let data = bytes.subarray(start, stop);
-    const filters = /\/Filter\s*(\[[^\]]*\]|\/\w+)/.exec(dict)?.[1] ?? "";
-    if (filters) {
-      if (filters.replace(/[\[\]\s]/g, "") !== "/FlateDecode") continue; // DCT, LZW, ASCII85 …: skip
-      const inflated = await inflate(data, 2 * 1024 * 1024);
-      if (!inflated) continue;
-      data = inflated;
-    }
-    const content = latin1(data);
-    if (!/\bT[jJ]\b|'/.test(content)) continue;
-    const text = contentStreamText(content);
-    if (text.trim()) {
-      parts.push(text);
-      total += text.length;
-    }
-  }
-  const out = normaliseText(parts.join("\n"));
-  return looksLikeText(out) ? out : null;
-}
-
 function base64Bytes(b64: string): Uint8Array | null {
   try {
     const bin = atob(b64.replace(/\s+/g, ""));
@@ -668,6 +361,10 @@ export interface EmailImportRow {
 
 export interface InboundDeps {
   secret: string | undefined;
+  /** Dedicated receiving-worker signing key; must not equal a legacy adapter credential. */
+  workerSigningSecret?: string;
+  /** Production uses an atomic repository admission; legacy read hooks remain for adapter compatibility. */
+  admission?: EmailAdmission;
   findUser(token: string): Promise<InboundUser | null>;
   /** parseTicket() with the user's daily parse quota. */
   parse(
@@ -808,8 +505,8 @@ export async function importEmail(deps: InboundDeps, user: InboundUser, email: I
     }
   }
 
-  if (added.length) return done("added", limit ? "tracking_limit" : null, added);
-  if (exists) return done("added", "already_tracked");
+  if (added.length) return done("added", searchError ?? (limit ? "tracking_limit" : null), added);
+  if (exists) return done("added", searchError ?? "already_tracked");
   if (limit) return done("error", "tracking_limit");
   if (searchError) return done("error", searchError);
   return done("no_flights", notFound ? "not_found" : noDate ? "no_date" : null);
@@ -825,14 +522,13 @@ export async function messageHash(email: InboundEmail): Promise<string | null> {
 }
 
 /**
- * POST handler. 401 on a bad secret or signature; otherwise 200 with what happened (providers must not
- * retry). Order: authentication → size → bounce → recipient → duplicate → daily limit → too large →
+ * POST handler. 401 on bad credentials; 503 for recoverable storage/provider failures; otherwise
+ * 200 for completed/terminal outcomes. Order: authentication → size → bounce → recipient → duplicate → daily limit → too large →
  * Gmail confirmation (before the Pro gate, so the Gmail setup can always be finished) → Pro gate → import.
  */
 export async function handleInboundEmail(req: Request, deps: InboundDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  if (!deps.secret) return json({ error: "not_configured" }, 503);
   const now = deps.now?.() ?? new Date();
   const unauthorized = (challenge: boolean) => {
     const res = json({ error: "unauthorized" }, 401);
@@ -847,12 +543,16 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
   const signed = claimsSignature(req.headers);
   let buf: Uint8Array | null = null;
   if (signed) {
+    const workerKey = deps.workerSigningSecret;
+    if (!workerKey || !/^[a-f0-9]{64}$/i.test(workerKey) ||
+      (deps.secret && safeEqual(workerKey.toLowerCase(), deps.secret.toLowerCase()))) return json({ error: "not_configured" }, 503);
     buf = await readBodyCapped(req, MAX_REQUEST_BYTES).catch(() => new Uint8Array());
     // too long to verify: nothing was checked, so it is an authentication failure, not an "ignored"
     if (buf === null) return unauthorized(false);
-    if (!(await verifyInboundSignature(req.headers, buf, deps.secret, now))) return unauthorized(false);
-  } else if (!inboundAuthorized(req.headers, deps.secret)) {
-    return unauthorized(true);
+    if (!(await verifyInboundSignature(req.headers, buf, workerKey, now))) return unauthorized(false);
+  } else {
+    if (!deps.secret) return json({ error: "not_configured" }, 503);
+    if (!inboundAuthorized(req.headers, deps.secret)) return unauthorized(true);
   }
 
   let raw: unknown;
@@ -880,6 +580,13 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
     return json({ ok: true, status: "ignored", reason: "bounce" });
   }
 
+  // The HTTP credential authenticates the adapter, not the original SMTP sender. Only the receiving-MX
+  // worker can attest DMARC alignment, and the proof must be inside its verified HMAC payload.
+  // Legacy Basic/shared-secret adapters remain authenticated but cannot bypass this sender boundary.
+  if (source !== "cloudflare" || !signed || !validSenderAttestation(raw, email.from)) {
+    return json({ error: "sender_unverified" }, 403);
+  }
+
   const token = normaliseInboxToken(email.token) ?? extractInboxToken(email.to);
   const user = token ? await deps.findUser(token) : null;
   if (!user) return json({ ok: true, status: "ignored", reason: "unknown_recipient" });
@@ -895,32 +602,55 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
   const record = async (row: Pick<EmailImportRow, "status" | "flightsAdded" | "error" | "parser">) => {
     try {
       await deps.record({ ...base, ...row });
+      return true;
     } catch (e) {
-      deps.log("inbound-email record failed", { userId: user.userId, error: e instanceof Error ? e.message : "error" });
+      deps.log("inbound-email record failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+      return false;
     }
   };
 
-  // The same message again (a mail server's retry, a double forward): nothing is done or recorded twice.
-  if (hash && deps.seenMessage) {
+  const unavailable = () => {
+    const response = json({ error: "temporarily_unavailable" }, 503);
+    response.headers.set("retry-after", "60");
+    return response;
+  };
+  let leaseId: string | null = null;
+  if (deps.admission) {
+    try {
+      const admission = await deps.admission.claim(user.userId, hash);
+      if (admission.outcome === "in_progress" || admission.outcome === "recovery_exhausted") return unavailable();
+      if (admission.outcome === "duplicate") return json({ ok: true, status: "duplicate" });
+      if (admission.outcome === "sender_rate") return json({ ok: true, status: "ignored", reason: "sender_rate" });
+      leaseId = admission.leaseId;
+    } catch {
+      deps.log("inbound-email admission unavailable", { userId: user.userId });
+      return unavailable();
+    }
+  }
+
+  // Legacy adapters also fail closed if their protection storage is unavailable.
+  if (!deps.admission && hash && deps.seenMessage) {
     try {
       const since = new Date(now.getTime() - DUPLICATE_WINDOW_DAYS * 86_400_000).toISOString();
       if (await deps.seenMessage(user.userId, hash, since)) return json({ ok: true, status: "duplicate" });
     } catch (e) {
       deps.log("inbound-email duplicate check failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+      return unavailable();
     }
   }
 
   // Daily limit per user. The first email over the limit is recorded (so the app can show it); the flood
   // after it is not, and nothing over the limit is parsed.
-  if (deps.countToday) {
+  if (!deps.admission && deps.countToday) {
     let today = 0;
     try {
       today = await deps.countToday(user.userId);
     } catch (e) {
       deps.log("inbound-email count failed", { userId: user.userId, error: e instanceof Error ? e.name : "error" });
+      return unavailable();
     }
     if (today >= MAX_EMAILS_PER_DAY) {
-      if (today === MAX_EMAILS_PER_DAY) await record({ status: "error", flightsAdded: 0, error: "sender_rate", parser: null });
+      if (today === MAX_EMAILS_PER_DAY && !(await record({ status: "error", flightsAdded: 0, error: "sender_rate", parser: null }))) return unavailable();
       deps.log("inbound-email", { userId: user.userId, status: "ignored", error: "sender_rate", from: base.fromDomain });
       return json({ ok: true, status: "ignored", reason: "sender_rate" });
     }
@@ -955,13 +685,26 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
     }
   }
 
-  await record({
+  const recorded = await record({
     status: outcome.status,
     flightsAdded: outcome.flightsAdded,
     error: outcome.error,
     parser: outcome.parser ?? null,
   });
   if (outcome.flightsAdded > 0) await deps.notify(user, outcome.flightsAdded, outcome.flightIds[0] ?? null);
+  // A transport success makes the delivery worker stop. Only terminal/user-input outcomes may ACK;
+  // temporary provider/database failures must retry even when we managed to retain an error history row.
+  const retryable = !recorded ||
+    ["internal", "parse_provider_error", "search_provider_error", "search_provider_budget"].includes(outcome.error ?? "");
+  if (leaseId && deps.admission) {
+    try {
+      await deps.admission.finish(leaseId, retryable);
+    } catch {
+      // Leave the lease in place: immediate replay must not duplicate in-flight effects.
+      deps.log("inbound-email completion unavailable", { userId: user.userId });
+      return unavailable();
+    }
+  }
   deps.log("inbound-email", {
     userId: user.userId,
     status: confirmation ? "confirmation" : outcome.status,
@@ -971,6 +714,7 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
     parser: outcome.parser ?? null,
     source,
   });
+  if (retryable) return unavailable();
   if (confirmation) return json({ ok: true, status: "confirmation" });
   return json({ ok: true, status: outcome.status, flights_added: outcome.flightsAdded });
 }

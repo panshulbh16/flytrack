@@ -7,6 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PSQL=${PSQL:-"psql"}
 DB=${DB:-flytrack_test}
+source scripts/test-db-guard.sh
+flytrack_require_test_database
 export PSQL DB
 
 has_budget() {

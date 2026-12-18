@@ -15,6 +15,7 @@ import {
   type ProviderCallContext,
   stretchFor,
   supabaseBudgetGate,
+  type BudgetRpcClient,
 } from "../_shared/budget.ts";
 import { chooseGate } from "../_shared/deps.ts";
 import { pollFlight, runPollCycle, SearchError, searchFlight } from "../_shared/engine.ts";
@@ -662,4 +663,9 @@ Deno.test("alerts: 2xx marks sent, 500 keeps it, no URL claims nothing, the URL 
 
   assert(logs.length > 0);
   for (const line of logs) assert(!line.includes("SECRET-TOKEN") && !line.includes("telegram"), `URL leaked: ${line}`);
+});
+
+Deno.test("budget legacy entry point retains the RPC adapter and client contract", async () => {
+  const client: BudgetRpcClient = { rpc: () => Promise.resolve({ data: null, error: null }) };
+  assertEquals((await supabaseBudgetGate(client).check("lookup")).granted, false);
 });

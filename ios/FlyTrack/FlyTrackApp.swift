@@ -129,6 +129,7 @@ final class AppShell: ObservableObject {
     let shared = SharedContentHolder()
     let clock: FlyClock = SystemClock()
     let billing: BillingGateway
+    let passBackend: Wave2Backend
     let pro: ProCenter
     let sharing: LiveFlightSharing
     let checkinRules: LiveCheckinRules
@@ -264,7 +265,7 @@ final class AppShell: ObservableObject {
         extractor = OnDeviceExtractor()
         gmailStore = SwiftDataGmailStore(context: context)
         gmailAuth = GmailAuth(settings: settings, api: gmailAPI)
-        let billing = makeBillingGateway()
+        let billing = StoreKitBilling(stack: stack)
         self.billing = billing
         // P3 B13: a family member has no Pro of their own in `profiles`; the cached family grant fills the gap.
         let familyGrant = FamilyGrantCache(stack: stack)
@@ -282,6 +283,7 @@ final class AppShell: ObservableObject {
         airTimeStore = AirTimeStore(model: AirTimeModel(source: passport, pastFlights: pastFlights, clock: clock))
         alertPrefs = LiveAlertPrefs(stack: stack)
         let wave2 = Wave2Backend(stack: stack, auth: auth)
+        passBackend = wave2
         displayNames = LiveDisplayName(backend: wave2, profiles: profiles)
         friends = LiveFriends(backend: wave2)
         forwarding = LiveForwarding(backend: wave2)
@@ -332,7 +334,7 @@ final class AppShell: ObservableObject {
                     }
                     // P3: crew mode and the family's Pro belong to the new user (read before Pro is resolved).
                     await p3.refresh()
-                    // RevenueCat follows the Supabase user (contract: logIn(userId) after every sign-in).
+                    // Reconcile only purchases belonging to this account.
                     await pro.identifyAndReload()
                     // Air Time and the avatar's name belong to the new user.
                     await self?.userChanged()
@@ -381,12 +383,10 @@ final class AppShell: ObservableObject {
                 await UIApplication.shared.open(url)
             }
         }
-        #if canImport(RevenueCat)
-        if let revenueCat = billing as? RevenueCatBilling {
-            let pro = pro
-            revenueCat.onChange = { Task { await pro.reload() } }
+        billing.onChange = { [weak pro, weak profiles] in
+            _ = await profiles?.refresh()
+            await pro?.reload()
         }
-        #endif
         PushBridge.shared.onGmailSuggestion = { [weak self] id, dismiss in
             if !dismiss { self?.openedFromLink = true }
             self?.openGmailSuggestion(id, dismiss: dismiss)
@@ -586,7 +586,7 @@ final class AppShell: ObservableObject {
     }
 
     /// The save flow signed this phone in to a saved account (its local data was wiped): read the new user's flights
-    /// and profile. Device registration, RevenueCat and Air Time follow from the auth listener above.
+    /// and profile. Device registration, billing and Air Time follow from the auth listener above.
     func refreshAfterAccountChange() async {
         session = await auth.session()
         _ = await flights.refresh()
@@ -597,11 +597,10 @@ final class AppShell: ObservableObject {
     }
 
     /// A guest was merged into this account (A.3.6): the moved flights, the plan and Air Time are new. When the guest
-    /// had store purchases, RevenueCat is asked to sync them to this user (no prompt).
+    /// had purchases, refresh the signed-in account without an App Store prompt.
     func refreshAfterMerge(_ summary: MergeSummary) async {
         if summary.restorePurchases {
-            // The auth listener logs RevenueCat in to the new user on its own task; a silent merge can get here first,
-            // and a sync before that would only send the purchases back to the guest. identify is a no-op when done.
+            // Explicitly bind the new user before silent reconciliation.
             await pro.identifyAndReload()
             await billing.syncPurchases()
         }

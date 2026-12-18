@@ -53,10 +53,45 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-client
           fi
           psql --version
-      - name: Migrations 01 to 48 and the SQL suite
+      - name: Migrations and the SQL suite
         run: bash scripts/test-sql.sh
       - name: Provider budget under concurrency
         run: bash scripts/test-budget-concurrency.sh
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Recover signed inbound email at the daily quota boundary
+        working-directory: supabase/functions
+        env:
+          PGUSER: postgres
+          FLYTRACK_DISPOSABLE_DB: 'yes'
+          FLYTRACK_EMAIL_ADMISSION_DB: flytrack_ci
+          FLYTRACK_EMAIL_ADMISSION_HOST: localhost
+          FLYTRACK_EMAIL_ADMISSION_PORT: '5432'
+        run: |
+          export FLYTRACK_EMAIL_ADMISSION_PSQL="$(command -v psql)"
+          deno test -A tests/email-admission-sql.test.ts
+      - name: Fetch checksum-pinned test-only PostgREST
+        run: |
+          curl --fail --location --retry 2 --max-time 120 \
+            https://github.com/PostgREST/postgrest/releases/download/v16.8/postgrest-v16.8-linux-static-x86-64.tar.xz \
+            -o "$RUNNER_TEMP/postgrest.tar.xz"
+          printf '%s  %s\n' b71a3d14938c9539d04080d14ecfb21bf2ee010feb8f20261abd38eabcaf2fac "$RUNNER_TEMP/postgrest.tar.xz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/flytrack-postgrest"
+          tar -xJf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP/flytrack-postgrest"
+      - name: Verify invite throttling through real HTTP transactions
+        working-directory: supabase/functions
+        env:
+          PGUSER: postgres
+          FLYTRACK_DISPOSABLE_DB: 'yes'
+          FLYTRACK_INVITE_HTTP_DB: flytrack_ci
+          FLYTRACK_INVITE_HTTP_HOST: localhost
+          FLYTRACK_INVITE_HTTP_PGPORT: '5432'
+          FLYTRACK_INVITE_HTTP_PORT: '54390'
+          FLYTRACK_INVITE_HTTP_BINARY: ${{ runner.temp }}/flytrack-postgrest/postgrest
+        run: |
+          export FLYTRACK_INVITE_HTTP_PSQL="$(command -v psql)"
+          deno test -A tests/invite-http.test.ts
 
   email-worker:
     name: Cloudflare email worker (node --test)

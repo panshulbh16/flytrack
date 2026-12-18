@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="FlightNudge Local"
+        android:networkSecurityConfig="@xml/local_staging_network_security"
+        tools:replace="android:label">
+        <provider android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider" tools:node="remove" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <!-- Shell-only, read-only checkpoints for normal-process lifecycle tests. No Auth calls. -->
+        <receiver android:name="app.flytrack.staging.LocalAuthProbeReceiver"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name="app.flytrack.staging.LocalCleanupProbeReceiver"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <activity android:name="app.flytrack.staging.LocalExchangeActivity"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <activity android:name="app.flytrack.staging.LocalWidgetHostActivity"
+            android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

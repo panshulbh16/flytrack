@@ -520,6 +520,7 @@ func acceptErrorText(_ error: AcceptError) -> String {
     case .ownCode: String(localized: "That’s your own code. Send it to the person you want to invite.")
     case .alreadyFriends: String(localized: "You’re already connected.")
     case .friendLimit: String(localized: "One of you has reached the limit of 50 connections.")
+    case .rateLimited: String(localized: "Too many invite attempts. Please try again later.")
     case .offline: String(localized: "You're offline. Try again when you're connected.")
     case .failed: FlyStateText.error
     }

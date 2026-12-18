@@ -109,6 +109,8 @@ class FriendsTest {
     }
 
     @Test fun mapsAcceptErrors() {
+        assertEquals(AcceptInviteResult.RateLimited, acceptError("PT429", "invite_rate_limited"))
+        assertTrue(acceptError("PT400", "transaction_override_not_allowed") is AcceptInviteResult.Failed)
         assertEquals(AcceptInviteResult.InvalidCode, acceptError("P0002", "invalid_code"))
         assertEquals(AcceptInviteResult.OwnCode, acceptError("22023", "own_code"))
         assertEquals(AcceptInviteResult.AlreadyFriends, acceptError("23505", "already_friends"))
@@ -152,6 +154,8 @@ class FriendsTest {
     @Test fun repositoryMapsErrors() = runTest {
         val api = FakeWave2Api()
         val repo = SupabaseFriendsRepository(caller(api))
+        api.answers["accept_friend_invite"] = BackendException.Http(429, "PT429", "invite_rate_limited")
+        assertEquals(AcceptInviteResult.RateLimited, repo.acceptInvite("ABCD2345"))
         api.answers["accept_friend_invite"] = BackendException.Http(400, "23505", "already_friends")
         assertEquals(AcceptInviteResult.AlreadyFriends, repo.acceptInvite("ABCD2345"))
         api.answers["accept_friend_invite"] = BackendException.Network(java.io.IOException("down"))

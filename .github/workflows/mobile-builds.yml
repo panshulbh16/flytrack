@@ -26,6 +26,8 @@ jobs:
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest
   ios:
+    needs: android
+    if: ${{ !cancelled() }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

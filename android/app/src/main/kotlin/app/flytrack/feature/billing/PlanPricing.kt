@@ -8,7 +8,7 @@ import java.util.Locale
 
 /**
  * Figures derived from the store prices. Nothing here knows a price: everything is computed from
- * what the Play Console returned through RevenueCat.
+ * what the Play Console returned.
  */
 object PlanPricing {
     private const val MICROS = 1_000_000L

@@ -1,6 +1,6 @@
 import Foundation
 
-// P4 section 3 (docs/P4_CONTRACTS.md, notes in section 7): Gift Pro. Two consumables bought through RevenueCat
+// P4 section 3 (docs/P4_CONTRACTS.md, notes in section 7): Gift Pro. Two consumables
 // (neither attached to the `pro` entitlement); the webhook turns each transaction into one code `XXXX-XXXX-XXXX`
 // from the invite alphabet. The buyer shares the code; anyone else redeems it with `redeem_gift`. Same rules as
 // Android's `feature/gift`.
@@ -14,7 +14,7 @@ public enum GiftContract {
     public static let rpcRedeem = "redeem_gift"
     /// `redeem_gift` allows this many failed attempts per hour.
     public static let maxFailuresPerHour = 10
-    /// After a purchase the code shows up in `my_gifts()` once RevenueCat's webhook arrives (usually seconds).
+    /// After a purchase the code shows up in `my_gifts()` once the backend records payment (usually seconds).
     public static let pollDelays: [TimeInterval] = [1, 2, 3, 4, 5, 5, 10]
     /// When the codes before a purchase could not be read, a code counts as the new one only if the server created it
     /// at most this long before the purchase started (allows for the phone's clock being a little ahead).
@@ -213,7 +213,7 @@ public enum GiftOfferResult: Equatable, Sendable {
     case failed(String?)
 }
 
-/// The two gift consumables (app: `RevenueCatBilling` fetches them by product id, so they need no offering).
+/// Gift purchasing remains unavailable until the backend supports verification.
 @MainActor
 public protocol GiftStore: AnyObject {
     var isAvailable: Bool { get }
@@ -230,7 +230,7 @@ extension UnavailableBilling: GiftStore {
 
 public enum GiftTabPhase: Equatable, Sendable {
     case loading
-    /// No RevenueCat key or no gift products yet: "Gifts coming soon".
+    /// No gift products yet: "Gifts coming soon".
     case comingSoon
     case offline
     case loadFailed

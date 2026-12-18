@@ -26,7 +26,7 @@ import javax.inject.Inject
 sealed interface PaywallContent {
     data object Loading : PaywallContent
 
-    /** No RevenueCat key, or no products in the store yet. */
+    /** Local staging or no products in the store yet. */
     data object ComingSoon : PaywallContent
     data object Offline : PaywallContent
     data object Failed : PaywallContent
@@ -51,7 +51,9 @@ data class PaywallUiState(
     val isPurchasing: Boolean = false,
     val isRestoring: Boolean = false,
     val message: PaywallMessage? = null,
+    val billingAvailable: Boolean = false,
 ) {
+    val canRestore: Boolean get() = billingAvailable && !isBusy && content != PaywallContent.Loading
     val isBusy: Boolean get() = isPurchasing || isRestoring
 }
 
@@ -71,7 +73,7 @@ class PaywallViewModel @Inject constructor(
     private val local = MutableStateFlow(Local())
 
     val uiState: StateFlow<PaywallUiState> = combine(local, pro.observe()) { l, proState ->
-        PaywallUiState(l.content, l.selected, proState, l.isPurchasing, l.isRestoring, l.message)
+        PaywallUiState(l.content, l.selected, proState, l.isPurchasing, l.isRestoring, l.message, billingAvailable = pro.isBillingAvailable)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PaywallUiState())
 
     init {
@@ -106,6 +108,7 @@ class PaywallViewModel @Inject constructor(
 
     fun restore() {
         val state = local.value
+        if (!pro.isBillingAvailable || state.content == PaywallContent.Loading) return
         if (state.isPurchasing || state.isRestoring) return
         local.update { it.copy(isRestoring = true, message = null) }
         viewModelScope.launch {

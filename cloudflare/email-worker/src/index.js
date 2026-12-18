@@ -7,7 +7,7 @@ import { handleEmail } from "./lib.js";
 export default {
   /**
    * @param {any} message ForwardableEmailMessage
-   * @param {{ INBOUND_DOMAIN?: string, INBOUND_URL?: string, MAX_RAW_BYTES?: string, INBOUND_EMAIL_SECRET?: string }} env
+   * @param {{ INBOUND_DOMAIN?: string, INBOUND_URL?: string, MAX_RAW_BYTES?: string, INBOUND_EMAIL_WORKER_SIGNING_SECRET?: string }} env
    * @param {any} _ctx
    */
   async email(message, env, _ctx) {

@@ -1,216 +1,172 @@
 import FlyTrackCore
 import Foundation
 import Observation
-#if canImport(RevenueCat)
-import RevenueCat
-#endif
+import StoreKit
+import Supabase
+import SwiftUI
 
-/// RevenueCat when REVENUECAT_IOS_KEY is set, otherwise a gateway that says "Pro coming soon" and never crashes.
+/// Apple provides localized prices and signed transactions. The backend is the sole authority
+/// for access and must acknowledge each transaction before StoreKit may discard it.
 @MainActor
-func makeBillingGateway() -> BillingGateway {
-    #if canImport(RevenueCat)
-    if let key = AppConfig.revenueCatKey { return RevenueCatBilling(apiKey: key) }
-    #endif
-    return UnavailableBilling()
-}
-
-#if canImport(RevenueCat)
-/// purchases-ios 5.x. The app user id is the Supabase user id (P1 contract section 1). Prices come from the
-/// `default` offering, never from code.
-@MainActor
-final class RevenueCatBilling: BillingGateway {
-    private let apiKey: String
-    private var latest: StoreEntitlement?
-    private var packages: [PlanKind: Package] = [:]
-    /// P4 section 3: the gift consumables, fetched by product id (they are in no offering and no entitlement).
-    private var giftProducts: [GiftProduct: StoreProduct] = [:]
+final class StoreKitBilling: BillingGateway {
+    private let stack: SupabaseStack
+    private var boundUser: UUID?
     private var listener: Task<Void, Never>?
-    /// Called whenever CustomerInfo changes, so the Pro state on screen follows a renewal or an expiry.
-    var onChange: (@MainActor () -> Void)?
+    private var plans: [PlanKind: Product] = [:]
+    var onChange: (@MainActor () async -> Void)?
 
-    init(apiKey: String) { self.apiKey = apiKey }
+    init(stack: SupabaseStack) { self.stack = stack }
+    deinit { listener?.cancel() }
 
-    var isAvailable: Bool { true }
+    var isAvailable: Bool { stack.client != nil }
 
-    func storeEntitlement() async -> StoreEntitlement? { latest }
+    private var currentUser: UUID? {
+        guard let boundUser, stack.client?.auth.currentSession?.user.id == boundUser else { return nil }
+        return boundUser
+    }
+
+    func storeEntitlement() async -> StoreEntitlement? { nil }
 
     func identify(userId: String) async {
-        if !Purchases.isConfigured {
-            // Configuring with the id avoids creating an anonymous RevenueCat user first.
-            Purchases.configure(withAPIKey: apiKey, appUserID: userId)
-            startListening()
-            return
+        guard let user = UUID(uuidString: userId), stack.client?.auth.currentSession?.user.id == user else { return }
+        guard boundUser != user else { return }
+        boundUser = user
+        plans.removeAll()
+        if listener == nil {
+            listener = Task { [weak self] in
+                for await event in StoreKit.Transaction.updates {
+                    guard !Task.isCancelled else { break }
+                    guard case .verified(let transaction) = event, let self, let owner = self.currentUser else { continue }
+                    if await self.deliver(transaction, owner: owner) { await self.onChange?() }
+                }
+            }
         }
-        startListening()
-        guard Purchases.shared.appUserID != userId else { return }
-        latest = nil
-        packages = [:]
-        do {
-            let result = try await Purchases.shared.logIn(userId)
-            apply(result.customerInfo)
-        } catch {
-            // Retried on the next identify (launch, sign-in, paywall).
-        }
+        await syncPurchases()
+    }
+
+    private func ready(_ owner: UUID) async throws -> Bool {
+        guard let client = stack.client, owner == currentUser else { return false }
+        let reply: AppleBillingResponse = try await client.functions.invoke(
+            BillingContract.functionSyncEntitlement, options: FunctionInvokeOptions(body: [String: String]())
+        )
+        return owner == currentUser && reply.appleBillingReady == true
     }
 
     func loadOffer() async -> OfferResult {
-        configureIfNeeded()
+        guard let owner = currentUser else { return .notAvailable }
         do {
-            let offerings = try await Purchases.shared.offerings()
-            guard let offering = offerings.offering(identifier: BillingContract.offeringDefault) ?? offerings.current else {
-                return .notAvailable
-            }
-            var found: [PlanKind: Package] = [:]
+            guard try await ready(owner) else { return .notAvailable }
+            let products = try await Product.products(for: PlanKind.allCases.compactMap(\.subscriptionID))
+            guard currentUser == owner else { return .notAvailable }
+            plans.removeAll()
             var options: [PlanOption] = []
-            for kind in PlanKind.allCases {
-                guard let package = offering.package(identifier: kind.packageId) else { continue }
-                let product = package.storeProduct
-                found[kind] = package
-                options.append(PlanOption(
-                    kind: kind,
-                    productId: product.productIdentifier,
-                    price: StorePrice(formatted: product.localizedPriceString, amount: product.price, currencyCode: product.currencyCode ?? "")
-                ))
+            for plan in PlanKind.allCases {
+                guard let id = plan.subscriptionID,
+                      let item = products.first(where: { $0.id == id && $0.type == .autoRenewable }) else { continue }
+                plans[plan] = item
+                let price = StorePrice(formatted: item.displayPrice, amount: item.price, currencyCode: item.priceFormatStyle.currencyCode)
+                options.append(PlanOption(kind: plan, productId: item.id, price: price))
             }
-            packages = found
             return options.isEmpty ? .notAvailable : .available(options)
-        } catch {
-            switch Self.code(error) {
-            case .networkError?, .offlineConnectionError?: return .offline
-            case .configurationError?, .invalidCredentialsError?: return .notAvailable
-            default: return .failed(error.localizedDescription)
-            }
-        }
+        } catch is URLError { return .offline }
+        catch StoreKitError.networkError { return .offline }
+        catch { return .failed(nil) }
+    }
+
+    func singleFlight(owner: UUID) async -> Product? {
+        guard (try? await ready(owner)) == true,
+              let products = try? await Product.products(for: [BillingContract.productSingleFlight]),
+              owner == currentUser else { return nil }
+        return products.first { $0.id == BillingContract.productSingleFlight && $0.type == .consumable }
     }
 
     func purchase(_ plan: PlanKind) async -> PurchaseOutcome {
-        configureIfNeeded()
-        if packages[plan] == nil { _ = await loadOffer() }
-        guard let package = packages[plan] else { return .notAvailable }
+        guard let product = plans[plan], let owner = currentUser else { return .notAvailable }
+        return await buy(product, owner: owner)
+    }
+
+    func buy(_ item: Product, owner: UUID) async -> PurchaseOutcome {
         do {
-            let result = try await Purchases.shared.purchase(package: package)
-            apply(result.customerInfo)
-            return result.userCancelled ? .cancelled : .purchased
-        } catch {
-            switch Self.code(error) {
-            case .purchaseCancelledError?: return .cancelled
-            case .paymentPendingError?: return .pending
-            case .productAlreadyPurchasedError?: return .alreadyOwned
-            case .networkError?, .offlineConnectionError?: return .offline
-            case .purchaseNotAllowedError?, .configurationError?, .productNotAvailableForPurchaseError?: return .notAvailable
-            default: return .failed(error.localizedDescription)
+            guard try await ready(owner), currentUser == owner else { return .notAvailable }
+            switch try await item.purchase(options: [.appAccountToken(owner)]) {
+            case .pending: return .pending
+            case .userCancelled: return .cancelled
+            case .success(.unverified): return .failed(nil)
+            case .success(.verified(let transaction)):
+                guard transaction.productID == item.id else { return .failed(nil) }
+                return await deliver(transaction, owner: owner) ? .purchased : .pending
+            @unknown default: return .failed(nil)
+            }
+        } catch StoreKitError.userCancelled { return .cancelled }
+        catch StoreKitError.networkError { return .offline }
+        catch is URLError { return .offline }
+        catch { return .failed(nil) }
+    }
+
+    private func deliver(_ transaction: StoreKit.Transaction, owner: UUID) async -> Bool {
+        guard owner == currentUser, let client = stack.client,
+              let request = ApplePurchase(id: transaction.id, productID: transaction.productID,
+                                          accountToken: transaction.appAccountToken, userID: owner) else { return false }
+        do {
+            let response: AppleBillingResponse = try await client.functions.invoke(
+                BillingContract.functionSyncEntitlement, options: FunctionInvokeOptions(body: request)
+            )
+            guard currentUser == owner, response.verified == true else { return false }
+            await transaction.finish()
+            return currentUser == owner
+        } catch { return false } // Leave unfinished so the next launch or restore retries.
+    }
+
+    private func reconcile(owner: UUID) async -> Bool {
+        var delivered = Set<UInt64>()
+        var succeeded = true
+        for sequence in [StoreKit.Transaction.unfinished, StoreKit.Transaction.currentEntitlements] {
+            for await event in sequence {
+                guard owner == currentUser else { return false }
+                guard case .verified(let transaction) = event else { succeeded = false; continue }
+                guard transaction.appAccountToken == owner,
+                      delivered.insert(transaction.id).inserted else { continue }
+                if !(await deliver(transaction, owner: owner)) { succeeded = false }
             }
         }
+        if !delivered.isEmpty, currentUser == owner { await onChange?() }
+        return succeeded && currentUser == owner
+    }
+
+    func syncPurchases() async {
+        if let user = currentUser { _ = await reconcile(owner: user) }
     }
 
     func restore() async -> RestoreOutcome {
-        configureIfNeeded()
+        guard let user = currentUser else { return .notAvailable }
         do {
-            let info = try await Purchases.shared.restorePurchases()
-            apply(info)
-            guard let latest else { return .restored(hasPro: false) }
-            return .restored(hasPro: EntitlementRules.storeGrantsPro(latest, now: Date()))
-        } catch {
-            switch Self.code(error) {
-            case .networkError?, .offlineConnectionError?: return .offline
-            case .purchaseNotAllowedError?, .configurationError?: return .notAvailable
-            default: return .failed(error.localizedDescription)
+            // A web pass can be restored even when the Apple verifier is disabled.
+            if let client = stack.client {
+                let status: AppleBillingResponse = try await client.functions.invoke(
+                    BillingContract.functionSyncEntitlement, options: FunctionInvokeOptions(body: [String: String]())
+                )
+                guard currentUser == user else { return .failed(nil) }
+                if status.storeKitUnavailable {
+                    return status.canRestoreWithoutStoreKit ? .restored(hasPro: true) : .notAvailable
+                }
             }
-        }
+            try await AppStore.sync()
+            guard await reconcile(owner: user) else { return .failed(nil) }
+            // ProService refreshes the profile, including web payments with no Apple receipt.
+            return .restored(hasPro: false)
+        } catch StoreKitError.networkError { return .offline }
+        catch is URLError { return .offline }
+        catch { return .failed(nil) }
     }
-
-    /// After a guest merge (docs/ACCOUNTS_RELEASE_SPEC.md A.3.6): RevenueCat 5.x `syncPurchases()` does not prompt.
-    func syncPurchases() async {
-        guard Purchases.isConfigured else { return }
-        do {
-            let info = try await Purchases.shared.syncPurchases()
-            apply(info)
-        } catch {
-            // The next launch or restore catches up.
-        }
-    }
-
-    /// Only reached without a signed-in user (no backend): an anonymous RevenueCat user, replaced by logIn later.
-    private func configureIfNeeded() {
-        guard !Purchases.isConfigured else { return }
-        Purchases.configure(withAPIKey: apiKey)
-        startListening()
-    }
-
-    private func startListening() {
-        guard listener == nil else { return }
-        listener = Task { [weak self] in
-            for await info in Purchases.shared.customerInfoStream {
-                self?.apply(info)
-            }
-        }
-    }
-
-    private func apply(_ info: CustomerInfo) {
-        let pro = info.entitlements[BillingContract.entitlementPro]
-        latest = StoreEntitlement(
-            appUserId: Purchases.shared.appUserID,
-            proEntitlementActive: pro?.isActive == true,
-            proExpiresAt: pro?.expirationDate,
-            nonSubscriptionPurchases: info.nonSubscriptions.map {
-                StorePurchase(productId: $0.productIdentifier, purchasedAt: $0.purchaseDate)
-            }
-        )
-        onChange?()
-    }
-
-    private static func code(_ error: Error) -> RevenueCat.ErrorCode? { (error as NSError).asErrorCode }
 }
 
-/// P4 section 3: Gift Pro. The purchase never grants Pro to the buyer (no entitlement); RevenueCat's webhook turns the
-/// transaction into a code, which the gift tab then reads from `my_gifts()`.
-extension RevenueCatBilling: GiftStore {
-    func loadGiftOffer() async -> GiftOfferResult {
-        configureIfNeeded()
-        let products = await Purchases.shared.products(GiftProduct.allCases.map(\.productId))
-        var found: [GiftProduct: StoreProduct] = [:]
-        var options: [GiftOption] = []
-        for product in products {
-            guard let gift = GiftProduct(productId: product.productIdentifier), found[gift] == nil else { continue }
-            found[gift] = product
-            options.append(GiftOption(
-                product: gift,
-                price: StorePrice(formatted: product.localizedPriceString, amount: product.price, currencyCode: product.currencyCode ?? "")
-            ))
-        }
-        giftProducts = found
-        return options.isEmpty ? .notAvailable : .available(options)
-    }
-
-    func purchaseGift(_ product: GiftProduct) async -> PurchaseOutcome {
-        configureIfNeeded()
-        if giftProducts[product] == nil { _ = await loadGiftOffer() }
-        guard let item = giftProducts[product] else { return .notAvailable }
-        do {
-            let result = try await Purchases.shared.purchase(product: item)
-            apply(result.customerInfo)
-            return result.userCancelled ? .cancelled : .purchased
-        } catch {
-            switch Self.code(error) {
-            case .purchaseCancelledError?: return .cancelled
-            case .paymentPendingError?: return .pending
-            case .networkError?, .offlineConnectionError?: return .offline
-            case .purchaseNotAllowedError?, .configurationError?, .productNotAvailableForPurchaseError?: return .notAvailable
-            default: return .failed(error.localizedDescription)
-            }
-        }
-    }
-}
-#endif
-
-/// The store for the paywall's Gift Pro tab: RevenueCat when configured, otherwise "Gifts coming soon".
 @MainActor
 func makeGiftStore(_ billing: BillingGateway) -> GiftStore {
     (billing as? GiftStore) ?? UnavailableBilling()
 }
 
 /// The Pro state every screen reads. Reloaded at launch, after sign-in changes, after a purchase or restore, and when
-/// RevenueCat reports new CustomerInfo.
+/// StoreKit reports a transaction.
 @MainActor
 @Observable
 final class ProCenter {
@@ -224,9 +180,77 @@ final class ProCenter {
         if next != state { state = next }
     }
 
-    /// Makes the RevenueCat user the Supabase user, then reloads.
+    /// Bind billing to the active account before refreshing.
     func identifyAndReload() async {
         await service.identifyCurrentUser()
         await reload()
+    }
+}
+
+/// Consumables never enter the account-wide entitlement. The backend issues a credit,
+/// and only the signed-in owner can spend it on a tracked flight.
+@MainActor
+struct SingleFlightOffer: View {
+    let shell: AppShell
+    let store: DetailStore
+    @State private var caption = ""
+    @State private var busy = false
+    @State private var pending = false
+    @State private var owner = ""
+
+    var body: some View {
+        VStack {
+            if !caption.isEmpty {
+                Button(caption) { Task { await update(tapped: true) } }
+                    .disabled(busy || store.model.passOwner != nil)
+            }
+        }.task { await update(tapped: false) }
+    }
+
+    private func update(tapped: Bool) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        let id = store.model.flightId
+        let result: RemoteResult<String> = await shell.passBackend.call { client, user in
+            if tapped && owner != user { return "unavailable" }
+            let claim = tapped && caption == "Use pass on this flight"
+            struct Request: Encodable { let p_flight: String; let p_claim: Bool }
+            let data = try await client.rpc("single_flight_pass", params: Request(p_flight: id, p_claim: claim)).execute().data
+            let state = try JSONDecoder().decode(String.self, from: data)
+            guard client.auth.currentSession?.user.id.uuidString.lowercased() == user else { return "unavailable" }
+            owner = user
+            return state
+        }
+        guard case .ok(let state) = result else {
+            if tapped { caption = "Check flight pass" }
+            return
+        }
+        switch state {
+        case "unlocked":
+            store.model.passOwner = owner
+            caption = "Single Flight Pass active"
+            await store.model.refresh()
+        case "available": caption = "Use pass on this flight"
+        case "purchase":
+            guard !pending else { caption = "Check pending pass"; return }
+            await shell.pro.identifyAndReload()
+            guard let gateway = shell.billing as? StoreKitBilling,
+                  let user = UUID(uuidString: owner),
+                  let item = await gateway.singleFlight(owner: user) else { caption = ""; return }
+            let offer = "Pro for this flight · " + item.displayPrice
+            guard tapped, caption == offer else { caption = offer; return }
+            switch await gateway.buy(item, owner: user) {
+            case .purchased:
+                pending = false
+                caption = "Use pass on this flight"
+            case .pending:
+                pending = true
+                caption = "Check pending pass"
+            case .cancelled: break
+            default: caption = "Check flight pass"
+            }
+        default: caption = ""
+        }
     }
 }

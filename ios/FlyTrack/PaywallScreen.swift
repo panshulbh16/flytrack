@@ -1,8 +1,7 @@
 import FlyTrackCore
 import SwiftUI
 
-/// FlightNudge Pro. Prices are the App Store's own strings from the RevenueCat `default` offering. Without a RevenueCat
-/// key (or with no products yet) the screen says "Pro coming soon" and the rest of the app keeps working.
+/// FlightNudge Pro displays prices localized by StoreKit.
 struct PaywallScreen: View {
     @ObservedObject var shell: AppShell
     /// P4 section 3: Settings → "Gift Pro to someone" opens the Gift Pro tab.
@@ -103,6 +102,16 @@ struct PaywallScreen: View {
         case .ready:
             plans(store)
         }
+        if store.model.canRestore || store.state.busy {
+            Button(String(localized: "Restore purchases")) {
+                Task {
+                    await store.restore()
+                    await shell.proChanged()
+                }
+            }
+            .disabled(store.state.busy)
+            .hitTarget()
+        }
         if let message = store.state.message {
             Text(paywallMessage(message))
                 .font(FlyFont.sans(15, relativeTo: .body))
@@ -132,14 +141,6 @@ struct PaywallScreen: View {
             .buttonStyle(.borderedProminent)
             .foregroundStyle(FlyColor.paper)
             .disabled(store.state.busy || store.state.selected == nil)
-            .hitTarget()
-            Button(String(localized: "Restore purchases")) {
-                Task {
-                    await store.restore()
-                    await shell.proChanged()
-                }
-            }
-            .disabled(store.state.busy)
             .hitTarget()
             if store.state.pro.isPro, store.state.pro.source != .tripPass {
                 Button(String(localized: "Manage subscription")) {

@@ -42,6 +42,8 @@ data class FamilyInfo(
 
 /** Why a family RPC refused (SQLSTATE plus the raised message, as in the migration's header). */
 enum class FamilyError {
+    /** Shared friend/family acceptance attempt budget (HTTP 429). */
+    RATE_LIMITED,
     /** `family_requires_yearly` (42501): only a yearly or lifetime Pro owner can create a family. */
     REQUIRES_YEARLY,
 
@@ -71,6 +73,7 @@ enum class FamilyError {
 fun familyError(code: String?, message: String?): FamilyError? {
     val text = message.orEmpty()
     return when {
+        code == "PT429" || text == "invite_rate_limited" -> FamilyError.RATE_LIMITED
         "family_requires_yearly" in text -> FamilyError.REQUIRES_YEARLY
         "already_in_family" in text -> FamilyError.ALREADY_IN_FAMILY
         "invalid_code" in text -> FamilyError.INVALID_CODE

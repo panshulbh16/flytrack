@@ -1,17 +1,8 @@
 import Foundation
 
-/// RevenueCat and backend names from docs/P1_CONTRACTS.md section 1. They must match the RevenueCat dashboard,
-/// App Store Connect and the backend exactly.
-///
-/// Prices are deliberately absent: they live in App Store Connect and reach the app through RevenueCat
-/// offerings, already formatted for the user's storefront.
+/// App Store identifiers. The legacy trip pass cannot be sold as a subscription or as a single flight.
 public enum BillingContract {
-    /// Granted by both subscriptions, never by the trip pass.
-    public static let entitlementPro = "pro"
-    public static let offeringDefault = "default"
-    public static let packageAnnual = "$rc_annual"
-    public static let packageMonthly = "$rc_monthly"
-    public static let packageTripPass = "trip_pass"
+    public static let productSingleFlight = "flightnudge_single_flight"
     public static let productAnnual = "flightnudge_pro_yearly"
     public static let productMonthly = "flightnudge_pro_monthly"
     /// Consumable. Each purchase grants Pro for `tripPassDays` from its purchase date.
@@ -22,7 +13,7 @@ public enum BillingContract {
     public static let functionSyncEntitlement = "sync-entitlement"
 }
 
-/// One `CustomerInfo.nonSubscriptions` entry.
+/// Historical one-time purchase.
 public struct StorePurchase: Hashable, Sendable {
     public var productId: String
     public var purchasedAt: Date
@@ -33,9 +24,9 @@ public struct StorePurchase: Hashable, Sendable {
     }
 }
 
-/// What RevenueCat's CustomerInfo says about one app user. Built from the SDK types in the app target.
+/// Legacy store snapshot. Native StoreKit purchases only grant access through the server.
 public struct StoreEntitlement: Hashable, Sendable {
-    /// The RevenueCat app user id (= the Supabase user id) this snapshot belongs to.
+    /// The user id this snapshot belongs to.
     public var appUserId: String
     public var proEntitlementActive: Bool
     /// Expiry of the `pro` entitlement; nil while active means lifetime.
@@ -126,18 +117,19 @@ public struct ProState: Hashable, Sendable {
 
 /// The entitlement rules shared by the paywall, settings and the flight screens. Same as the Android app.
 public enum EntitlementRules {
-    /// Combines the server profile with the store's optimistic view. A store snapshot for another RevenueCat user
+    /// Combines the server profile with the store's optimistic view. A store snapshot for another user
     /// (between a sign-in switch and `logIn` finishing) is ignored, so one account's purchase never shows on another.
     /// P3 B13: `family` (the user's cached family grant) only fills the gap when the user has no Pro of their own.
     public static func resolve(profile: UserProfile?, store: StoreEntitlement?, currentUserId: String?, now: Date, family: FamilyGrant? = nil) -> ProState {
+        let ownProfile = profile.flatMap { currentUserId != nil && $0.id == currentUserId ? $0 : nil }
         let ownStore = store.flatMap { snapshot in currentUserId != nil && snapshot.appUserId == currentUserId ? snapshot : nil }
         var grants: [(source: ProSource, until: Date?)] = []
-        if let profile, profile.isPro(now: now) { grants.append((source: .server, until: profile.proUntil)) }
+        if let ownProfile, ownProfile.isPro(now: now) { grants.append((source: .server, until: ownProfile.proUntil)) }
         if let ownStore {
             if let until = subscriptionUntil(ownStore, now: now) { grants.append((source: .subscription, until: until)) }
             if let until = tripPassUntil(ownStore.nonSubscriptionPurchases, now: now) { grants.append((source: .tripPass, until: until)) }
         }
-        let trial = profile?.trialFlightId
+        let trial = ownProfile?.trialFlightId
         guard var best = grants.first else {
             if let family, let currentUserId, family.userId == currentUserId {
                 return ProState(
@@ -201,11 +193,11 @@ public enum EntitlementRules {
 public enum PlanKind: String, CaseIterable, Sendable, Equatable {
     case annual, monthly, tripPass
 
-    public var packageId: String {
+    public var subscriptionID: String? {
         switch self {
-        case .annual: return BillingContract.packageAnnual
-        case .monthly: return BillingContract.packageMonthly
-        case .tripPass: return BillingContract.packageTripPass
+        case .annual: return BillingContract.productAnnual
+        case .monthly: return BillingContract.productMonthly
+        case .tripPass: return nil
         }
     }
 }
@@ -224,7 +216,7 @@ public struct StorePrice: Hashable, Sendable {
     }
 }
 
-/// One purchasable package of the `default` offering.
+/// A purchasable plan.
 public struct PlanOption: Hashable, Sendable {
     public var kind: PlanKind
     public var productId: String
@@ -240,7 +232,7 @@ public struct PlanOption: Hashable, Sendable {
 public enum OfferResult: Equatable, Sendable {
     /// At least one of the three packages exists, sorted annual, monthly, trip pass.
     case available([PlanOption])
-    /// No RevenueCat key in this build, or the store has no products yet: "Pro coming soon".
+    /// Purchases unavailable or the store has no products yet: "Pro coming soon".
     case notAvailable
     case offline
     case failed(String?)
@@ -265,13 +257,13 @@ public enum RestoreOutcome: Equatable, Sendable {
     case failed(String?)
 }
 
-/// The store, behind a protocol: RevenueCat in a build with `REVENUECAT_IOS_KEY`, `UnavailableBilling` without one.
+/// The store adapter, independent of the UI.
 /// Commands never throw.
 @MainActor
 public protocol BillingGateway: AnyObject {
-    /// False without a RevenueCat key: every command returns its notAvailable result.
+    /// False with no billing provider: every command returns its notAvailable result.
     var isAvailable: Bool { get }
-    /// The latest CustomerInfo of the logged-in RevenueCat user; nil before the first one.
+    /// A legacy snapshot, if supported. StoreKit always returns nil.
     func storeEntitlement() async -> StoreEntitlement?
     /// Configures the SDK on first use and makes its app user id equal to the Supabase user id.
     func identify(userId: String) async
@@ -283,7 +275,7 @@ public protocol BillingGateway: AnyObject {
     func syncPurchases() async
 }
 
-/// A build without a RevenueCat key. Nothing crashes; the paywall says "Pro coming soon".
+/// A build without billing. Nothing crashes; the paywall says "Pro coming soon".
 @MainActor
 public final class UnavailableBilling: BillingGateway {
     public init() {}
@@ -294,88 +286,6 @@ public final class UnavailableBilling: BillingGateway {
     public func purchase(_ plan: PlanKind) async -> PurchaseOutcome { .notAvailable }
     public func restore() async -> RestoreOutcome { .notAvailable }
     public func syncPurchases() async {}
-}
-
-/// `POST sync-entitlement`: the server re-reads RevenueCat for the caller and updates the profile.
-@MainActor
-public protocol EntitlementSyncing: AnyObject {
-    func syncEntitlement() async -> ActionResult
-}
-
-@MainActor
-public protocol ProStateProviding: AnyObject {
-    func proState() async -> ProState
-}
-
-/// Pro for the whole app: the server profile combined with the store's CustomerInfo for an optimistic "you're Pro"
-/// right after a purchase. Purchase and restore always end with `sync-entitlement` and a profile refresh.
-@MainActor
-public final class ProService: ProStateProviding {
-    private let billing: BillingGateway
-    private let profiles: ProfileRepository
-    private let auth: AuthRepository
-    private let sync: EntitlementSyncing
-    private let clock: FlyClock
-    private let family: FamilyGrantProviding?
-
-    public init(
-        billing: BillingGateway, profiles: ProfileRepository, auth: AuthRepository, sync: EntitlementSyncing, clock: FlyClock,
-        family: FamilyGrantProviding? = nil
-    ) {
-        self.billing = billing
-        self.profiles = profiles
-        self.auth = auth
-        self.sync = sync
-        self.clock = clock
-        self.family = family
-    }
-
-    public var isBillingAvailable: Bool { billing.isAvailable }
-
-    public func proState() async -> ProState {
-        let userId: String?
-        if case .signedIn(let id, _, _) = await auth.session() { userId = id } else { userId = nil }
-        let profile = await profiles.profile()
-        let store = await billing.storeEntitlement()
-        return EntitlementRules.resolve(profile: profile, store: store, currentUserId: userId, now: clock.now(), family: family?.familyGrant())
-    }
-
-    /// Keeps the RevenueCat app user equal to the signed-in Supabase user (anonymous users included).
-    public func identifyCurrentUser() async {
-        guard billing.isAvailable, case .signedIn(let id, _, _) = await auth.session() else { return }
-        await billing.identify(userId: id)
-    }
-
-    public func loadOffer() async -> OfferResult { await billing.loadOffer() }
-
-    /// A failed sync is not an error for the user: the webhook catches up.
-    public func purchase(_ plan: PlanKind) async -> PurchaseOutcome {
-        await identifyCurrentUser()
-        let outcome = await billing.purchase(plan)
-        if outcome == .purchased { _ = await syncEntitlement() }
-        return outcome
-    }
-
-    public func restore() async -> RestoreOutcome {
-        await identifyCurrentUser()
-        let outcome = await billing.restore()
-        if case .restored = outcome { _ = await syncEntitlement() }
-        return outcome
-    }
-
-    /// `sync-entitlement`, then a profile refresh so the cache (and every screen) sees the new plan. Without the
-    /// backend the profile is still refreshed.
-    public func syncEntitlement() async -> ActionResult {
-        switch await auth.ensureSignedIn() {
-        case .success: break
-        case .offline: return .offline
-        case .notConfigured: return .notConfigured
-        case .identityInUse, .failed: return .failed("sign-in")
-        }
-        let synced = await sync.syncEntitlement()
-        let refreshed = await profiles.refresh()
-        return synced.isSuccess ? refreshed : synced
-    }
 }
 
 // MARK: - pricing
@@ -415,7 +325,7 @@ public enum PlanPricing {
 
 public enum PaywallPhase: String, Sendable, Equatable {
     case loading
-    /// No RevenueCat key or no products: "Pro coming soon".
+    /// No billing provider or no products: "Pro coming soon".
     case comingSoon
     case loadFailed
     case offline
@@ -521,6 +431,11 @@ public final class PaywallModel {
         }
         state.pro = await pro.proState()
         publish()
+    }
+
+    /// Restoring an existing subscription does not require a loaded product catalog.
+    public var canRestore: Bool {
+        pro.isBillingAvailable && state.phase != .loading && !state.busy
     }
 
     public func restore() async {

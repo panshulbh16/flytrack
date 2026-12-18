@@ -1,0 +1,45 @@
+{
+  "backend_roots": [
+    "supabase/functions/_shared/sender-auth.js",
+    "supabase/functions/_shared/engine.ts",
+    "supabase/functions/_shared/budget-policy.ts",
+    "supabase/functions/_shared/email-admission.ts",
+    "supabase/functions/_shared/diff.ts",
+    "supabase/functions/_shared/schedule.ts",
+    "supabase/functions/_shared/history.ts",
+    "supabase/functions/_shared/notify.ts",
+    "supabase/functions/_shared/health.ts",
+    "supabase/functions/_shared/connections.ts"
+  ],
+  "backend_root_globs": [
+    "supabase/functions/_shared/domain/**/*.ts",
+    "supabase/functions/_shared/application/**/*.ts"
+  ],
+  "backend_forbidden_paths": [
+    "supabase/functions/_shared/(infrastructure|composition)/.*",
+    "supabase/functions/_shared/(supabase-.*|.*-deps|deps|fcm|billing|budget|email|weather|positions)\\.ts",
+    "supabase/functions/_shared/providers/(index|mock|aerodatabox)\\.ts"
+  ],
+  "native_rules": [
+    {
+      "glob": "android/app/src/main/kotlin/app/flytrack/feature/billing/EntitlementSyncing.kt",
+      "allowed_imports": ["app.flytrack.core.result"]
+    },
+    {
+      "glob": "ios/FlyTrackCore/Sources/**/*.swift",
+      "allowed_imports": ["Foundation", "FoundationNetworking"]
+    },
+    {
+      "glob": "android/app/src/main/kotlin/app/flytrack/core/model/*.kt",
+      "allowed_imports": ["kotlin", "kotlinx.datetime", "java.time", "java.util", "app.flytrack.core.model"]
+    },
+    {
+      "glob": "android/app/src/main/kotlin/app/flytrack/core/estimate/*.kt",
+      "allowed_imports": ["kotlin", "app.flytrack.core.model"]
+    },
+    {
+      "glob": "android/app/src/main/kotlin/app/flytrack/core/flightnumber/*.kt",
+      "allowed_imports": ["kotlin"]
+    }
+  ]
+}

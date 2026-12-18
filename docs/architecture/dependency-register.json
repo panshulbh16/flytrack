@@ -1,0 +1,4276 @@
+{
+  "scope": "tracked production source; location-based audit, excludes credentials, tests and generated dependencies",
+  "limitations": "SQL functions are inventoried by migration location; dynamic resource names and reflected SDK calls require review. This is a dependency register, not proof of decoupling.",
+  "integrations": [
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayBilling.kt",
+      "line": 10
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayBilling.kt",
+      "line": 11
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayBilling.kt",
+      "line": 12
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 4
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 5
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 6
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 7
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 8
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 9
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 10
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 11
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 12
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 13
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 14
+    },
+    {
+      "vendor": "play_billing",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/billing/PlayStore.kt",
+      "line": 15
+    },
+    {
+      "vendor": "dodo",
+      "path": "scripts/test-web-payments.mjs",
+      "line": 26
+    },
+    {
+      "vendor": "play_billing",
+      "path": "supabase/functions/_shared/infrastructure/native-stores.ts",
+      "line": 25
+    },
+    {
+      "vendor": "storekit",
+      "path": "supabase/functions/_shared/infrastructure/native-stores.ts",
+      "line": 237
+    },
+    {
+      "vendor": "storekit",
+      "path": "supabase/functions/_shared/infrastructure/native-stores.ts",
+      "line": 238
+    },
+    {
+      "vendor": "razorpay",
+      "path": "supabase/functions/_shared/infrastructure/web-payments.ts",
+      "line": 54
+    },
+    {
+      "vendor": "dodo",
+      "path": "supabase/functions/_shared/infrastructure/web-payments.ts",
+      "line": 55
+    },
+    {
+      "vendor": "dodo",
+      "path": "supabase/functions/_shared/infrastructure/web-payments.ts",
+      "line": 61
+    },
+    {
+      "vendor": "dodo",
+      "path": "supabase/functions/_shared/infrastructure/web-payments.ts",
+      "line": 112
+    },
+    {
+      "vendor": "dodo",
+      "path": "web/pro/pro.js",
+      "line": 45
+    },
+    {
+      "vendor": "cloudflare",
+      "path": ".github/workflows/deploy-email-worker.yml",
+      "line": 93
+    },
+    {
+      "vendor": "cloudflare",
+      "path": ".github/workflows/deploy-email-worker.yml",
+      "line": 97
+    },
+    {
+      "vendor": "cloudflare",
+      "path": ".github/workflows/deploy-email-worker.yml",
+      "line": 104
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/androidTest/kotlin/app/flytrack/data/local/FlyTrackDatabaseMigrationTest.kt",
+      "line": 3
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/androidTest/kotlin/app/flytrack/data/local/FlyTrackDatabaseMigrationTest.kt",
+      "line": 4
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/androidTest/kotlin/app/flytrack/feature/gmailimport/RoomGmailSuggestionStoreTest.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthExpiryTest.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthExpiryTest.kt",
+      "line": 13
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthExpiryTest.kt",
+      "line": 14
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthInvalidationTest.kt",
+      "line": 11
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthInvalidationTest.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalRealAuthTest.kt",
+      "line": 11
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalRealAuthTest.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localStaging/kotlin/app/flytrack/staging/LocalAuthProbeReceiver.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localStaging/kotlin/app/flytrack/staging/LocalExchangeProfile.kt",
+      "line": 16
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localStaging/kotlin/app/flytrack/staging/LocalExchangeProfile.kt",
+      "line": 17
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/localStaging/kotlin/app/flytrack/staging/LocalExchangeProfile.kt",
+      "line": 18
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Converters.kt",
+      "line": 3
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 3
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 4
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 5
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 6
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 7
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Daos.kt",
+      "line": 8
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 3
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 4
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 5
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 6
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 7
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/Entities.kt",
+      "line": 8
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/FlyTrackDatabase.kt",
+      "line": 3
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/FlyTrackDatabase.kt",
+      "line": 4
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/FlyTrackDatabase.kt",
+      "line": 5
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/FlyTrackDatabase.kt",
+      "line": 6
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/local/FlyTrackDatabase.kt",
+      "line": 7
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 7
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 8
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 9
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/AuthGateway.kt",
+      "line": 10
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/BackendConfig.kt",
+      "line": 16
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/ShareCheckinApi.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/ShareCheckinApi.kt",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/ShareCheckinApi.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/ShareCheckinApi.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseBackendApi.kt",
+      "line": 13
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseBackendApi.kt",
+      "line": 14
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseBackendApi.kt",
+      "line": 15
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseBackendApi.kt",
+      "line": 16
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseBackendApi.kt",
+      "line": 17
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 7
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 8
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 9
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/SupabaseClientProvider.kt",
+      "line": 10
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/TravelApi.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/TravelApi.kt",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/TravelApi.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/TravelApi.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/TravelApi.kt",
+      "line": 7
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/Wave2Api.kt",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/Wave2Api.kt",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/Wave2Api.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/Wave2Api.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/data/remote/Wave2Api.kt",
+      "line": 7
+    },
+    {
+      "vendor": "room",
+      "path": "android/app/src/main/kotlin/app/flytrack/di/DataModule.kt",
+      "line": 8
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 13
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 190
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 194
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 197
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 236
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 239
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 240
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 241
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 242
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 243
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 413
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 420
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "line": 479
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccountViews.kt",
+      "line": 57
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccountViews.kt",
+      "line": 65
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/addflight/AddFlightViewModel.kt",
+      "line": 145
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarLogbook.kt",
+      "line": 9
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarLogbook.kt",
+      "line": 10
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarLogbook.kt",
+      "line": 11
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarLogbook.kt",
+      "line": 12
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/KtorGmailApi.kt",
+      "line": 103
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 7
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 8
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 9
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 10
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 11
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/gmailimport/PlayGmailAuth.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/IntelApi.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/IntelApi.kt",
+      "line": 6
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/IntelApi.kt",
+      "line": 7
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/IntelApi.kt",
+      "line": 8
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/IntelApi.kt",
+      "line": 9
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/radar/RadarRepository.kt",
+      "line": 8
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/radar/RadarRepository.kt",
+      "line": 9
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 18
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 19
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 20
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 21
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 22
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 23
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 28
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 32
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 37
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 39
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 52
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 55
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 58
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 60
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/GoogleSignIn.kt",
+      "line": 62
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/SettingsModule.kt",
+      "line": 18
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/SettingsViewModel.kt",
+      "line": 168
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/social/ProfileFlags.kt",
+      "line": 10
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/social/ProfileFlags.kt",
+      "line": 11
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/social/ProfileFlags.kt",
+      "line": 12
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/social/ProfileFlags.kt",
+      "line": 13
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/social/ProfileFlags.kt",
+      "line": 14
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/terminalmap/TerminalMapRemote.kt",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/terminalmap/TerminalMapRemote.kt",
+      "line": 6
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 16
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 17
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 29
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 31
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 35
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 40
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 44
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 55
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 82
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 84
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FirebasePush.kt",
+      "line": 121
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FlyTrackMessagingService.kt",
+      "line": 3
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FlyTrackMessagingService.kt",
+      "line": 4
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/FlyTrackMessagingService.kt",
+      "line": 15
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/NotificationHealth.kt",
+      "line": 40
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/PushInitializer.kt",
+      "line": 33
+    },
+    {
+      "vendor": "firebase",
+      "path": "android/app/src/main/kotlin/app/flytrack/push/PushRuntime.kt",
+      "line": 140
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/AccountDeletionScreen.swift",
+      "line": 2
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/AccountMergeService.swift",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/AirTimeServices.swift",
+      "line": 3
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "ios/FlyTrack/AppleSignIn.swift",
+      "line": 1
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 3
+    },
+    {
+      "vendor": "storekit",
+      "path": "ios/FlyTrack/Billing.swift",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/Billing.swift",
+      "line": 5
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/CalendarImportServices.swift",
+      "line": 3
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "ios/FlyTrack/FlyTrackApp.swift",
+      "line": 1
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/FlyTrack/FlyTrackApp.swift",
+      "line": 3
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/FlyTrackApp.swift",
+      "line": 11
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/FlyTrack/Gmail.swift",
+      "line": 3
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/FlyTrack/Gmail.swift",
+      "line": 13
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/LiveActivity.swift",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 3
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 4
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "ios/FlyTrack/P4Services.swift",
+      "line": 1
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/P4Services.swift",
+      "line": 6
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Screens.swift",
+      "line": 1956
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 4
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 11
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 12
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 15
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 123
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 130
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 304
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 315
+    },
+    {
+      "vendor": "supabase",
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 3
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 33
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 34
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/project.yml",
+      "line": 36
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/project.yml",
+      "line": 37
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 75
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 76
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 77
+    },
+    {
+      "vendor": "firebase",
+      "path": "ios/project.yml",
+      "line": 78
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/project.yml",
+      "line": 79
+    },
+    {
+      "vendor": "google_auth_gmail",
+      "path": "ios/project.yml",
+      "line": 80
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "supabase/functions/_shared/apple-signin.ts",
+      "line": 18
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "supabase/functions/_shared/apple-signin.ts",
+      "line": 19
+    },
+    {
+      "vendor": "apple_auth_push",
+      "path": "supabase/functions/_shared/apple-signin.ts",
+      "line": 20
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/_shared/authenticate-account.ts",
+      "line": 1
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/_shared/billing-deps.ts",
+      "line": 2
+    },
+    {
+      "vendor": "firebase",
+      "path": "supabase/functions/_shared/infrastructure/fcm.ts",
+      "line": 55
+    },
+    {
+      "vendor": "firebase",
+      "path": "supabase/functions/_shared/infrastructure/fcm.ts",
+      "line": 94
+    },
+    {
+      "vendor": "firebase",
+      "path": "supabase/functions/_shared/infrastructure/fcm.ts",
+      "line": 117
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 1
+    },
+    {
+      "vendor": "anthropic",
+      "path": "supabase/functions/_shared/parse-ticket.ts",
+      "line": 98
+    },
+    {
+      "vendor": "opensky",
+      "path": "supabase/functions/_shared/positions.ts",
+      "line": 119
+    },
+    {
+      "vendor": "opensky",
+      "path": "supabase/functions/_shared/positions.ts",
+      "line": 121
+    },
+    {
+      "vendor": "flightaware",
+      "path": "supabase/functions/_shared/positions.ts",
+      "line": 213
+    },
+    {
+      "vendor": "flightaware",
+      "path": "supabase/functions/_shared/positions.ts",
+      "line": 282
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 133
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 249
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 250
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 274
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 278
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 280
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 282
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 293
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/aerodatabox.ts",
+      "line": 294
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 1
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 42
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 44
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 51
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 54
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/index.ts",
+      "line": 55
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/providers/mock.ts",
+      "line": 264
+    },
+    {
+      "vendor": "aerodatabox",
+      "path": "supabase/functions/_shared/schedule.ts",
+      "line": 52
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 1
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 8
+    },
+    {
+      "vendor": "tripit",
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 11
+    },
+    {
+      "vendor": "aviation_weather",
+      "path": "supabase/functions/_shared/weather.ts",
+      "line": 5
+    },
+    {
+      "vendor": "aviation_weather",
+      "path": "supabase/functions/_shared/weather.ts",
+      "line": 20
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/search-flight/respond.ts",
+      "line": 4
+    },
+    {
+      "vendor": "supabase",
+      "path": "supabase/functions/search-route/save-legs.ts",
+      "line": 4
+    }
+  ],
+  "database_operations": [
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/flights/SingleFlightPass.kt",
+      "line": 50,
+      "operation": "rpc",
+      "resource": "single_flight_pass"
+    },
+    {
+      "path": "supabase/functions/create-checkout/index.ts",
+      "line": 21,
+      "operation": "from",
+      "resource": "payment_checkouts"
+    },
+    {
+      "path": "supabase/functions/create-checkout/index.ts",
+      "line": 29,
+      "operation": "from",
+      "resource": "payment_checkouts"
+    },
+    {
+      "path": "supabase/functions/payment-webhook/index.ts",
+      "line": 16,
+      "operation": "rpc",
+      "resource": "apply_payment"
+    },
+    {
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthExpiryTest.kt",
+      "line": 82,
+      "operation": "rpc",
+      "resource": "current_user_is_pro"
+    },
+    {
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalAuthExpiryTest.kt",
+      "line": 128,
+      "operation": "rpc",
+      "resource": "current_user_is_pro"
+    },
+    {
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalRealAuthTest.kt",
+      "line": 77,
+      "operation": "rpc",
+      "resource": "current_user_is_pro"
+    },
+    {
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalRealAuthTest.kt",
+      "line": 106,
+      "operation": "rpc",
+      "resource": "current_user_is_pro"
+    },
+    {
+      "path": "android/app/src/localAuthAndroidTest/kotlin/app/flytrack/staging/LocalRealAuthTest.kt",
+      "line": 131,
+      "operation": "rpc",
+      "resource": "current_user_is_pro"
+    },
+    {
+      "path": "ios/FlyTrack/AccountMergeService.swift",
+      "line": 44,
+      "operation": "rpc",
+      "resource": "begin_guest_merge"
+    },
+    {
+      "path": "ios/FlyTrack/AirTimeServices.swift",
+      "line": 23,
+      "operation": "rpc",
+      "resource": "my_past_flights"
+    },
+    {
+      "path": "ios/FlyTrack/AirTimeServices.swift",
+      "line": 57,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 311,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 335,
+      "operation": "rpc",
+      "resource": "tracking_quota"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 342,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 353,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 370,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 385,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 398,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 402,
+      "operation": "from",
+      "resource": "flight_view"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 445,
+      "operation": "from",
+      "resource": "flight_view"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 458,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 461,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 514,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "line": 643,
+      "operation": "from",
+      "resource": "checkin_rules"
+    },
+    {
+      "path": "ios/FlyTrack/Billing.swift",
+      "line": 209,
+      "operation": "rpc",
+      "resource": "single_flight_pass"
+    },
+    {
+      "path": "ios/FlyTrack/CalendarImportServices.swift",
+      "line": 24,
+      "operation": "rpc",
+      "resource": "add_logbook_legs"
+    },
+    {
+      "path": "ios/FlyTrack/CalendarImportServices.swift",
+      "line": 32,
+      "operation": "rpc",
+      "resource": "delete_logbook_leg"
+    },
+    {
+      "path": "ios/FlyTrack/CalendarImportServices.swift",
+      "line": 40,
+      "operation": "rpc",
+      "resource": "my_logbook"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 23,
+      "operation": "rpc",
+      "resource": "flight_timeline"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 38,
+      "operation": "rpc",
+      "resource": "gate_prediction"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 44,
+      "operation": "rpc",
+      "resource": "taxi_stats"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 50,
+      "operation": "from",
+      "resource": "flight_events"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 62,
+      "operation": "rpc",
+      "resource": "my_connections"
+    },
+    {
+      "path": "ios/FlyTrack/IntelServices.swift",
+      "line": 68,
+      "operation": "rpc",
+      "resource": "airport_trends"
+    },
+    {
+      "path": "ios/FlyTrack/LiveActivity.swift",
+      "line": 124,
+      "operation": "from",
+      "resource": "live_activities"
+    },
+    {
+      "path": "ios/FlyTrack/LiveActivity.swift",
+      "line": 138,
+      "operation": "rpc",
+      "resource": "register_live_activity"
+    },
+    {
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 25,
+      "operation": "rpc",
+      "resource": "get_airport_health"
+    },
+    {
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 49,
+      "operation": "rpc",
+      "resource": "my_passport"
+    },
+    {
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 67,
+      "operation": "rpc",
+      "resource": "my_passport"
+    },
+    {
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 103,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/P2Services.swift",
+      "line": 116,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 186,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 207,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 266,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 272,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 279,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 320,
+      "operation": "rpc",
+      "resource": "friend_passport"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 340,
+      "operation": "rpc",
+      "resource": "my_family"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 347,
+      "operation": "rpc",
+      "resource": "create_family_invite"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 354,
+      "operation": "rpc",
+      "resource": "accept_family_invite"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 362,
+      "operation": "rpc",
+      "resource": "leave_family"
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "line": 369,
+      "operation": "rpc",
+      "resource": "remove_family_member"
+    },
+    {
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 278,
+      "operation": "rpc",
+      "resource": "register_device"
+    },
+    {
+      "path": "ios/FlyTrack/Services.swift",
+      "line": 284,
+      "operation": "rpc",
+      "resource": "unregister_device"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 66,
+      "operation": "rpc",
+      "resource": "create_friend_invite"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 75,
+      "operation": "rpc",
+      "resource": "accept_friend_invite"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 84,
+      "operation": "rpc",
+      "resource": "my_friends"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 91,
+      "operation": "rpc",
+      "resource": "remove_friend"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 98,
+      "operation": "rpc",
+      "resource": "set_friend_alerts"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 107,
+      "operation": "rpc",
+      "resource": "friends_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 118,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 127,
+      "operation": "from",
+      "resource": "user_flights"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 150,
+      "operation": "rpc",
+      "resource": "my_forwarding_address"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 163,
+      "operation": "rpc",
+      "resource": "my_forwarding_status"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 175,
+      "operation": "rpc",
+      "resource": "dismiss_forwarding_confirmation"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 189,
+      "operation": "rpc",
+      "resource": "provider_status"
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Services.swift",
+      "line": 220,
+      "operation": "rpc",
+      "resource": "flight_forecast"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 17,
+      "operation": "from",
+      "resource": "billing_events"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 22,
+      "operation": "from",
+      "resource": "billing_events"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 29,
+      "operation": "from",
+      "resource": "billing_events"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 35,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 48,
+      "operation": "from",
+      "resource": "profiles"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 54,
+      "operation": "from",
+      "resource": "billing_events"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 64,
+      "operation": "rpc",
+      "resource": "record_single_flight"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 71,
+      "operation": "rpc",
+      "resource": "create_gift_code"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 82,
+      "operation": "rpc",
+      "resource": "void_gift_code"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 88,
+      "operation": "rpc",
+      "resource": "redeemed_gifts"
+    },
+    {
+      "path": "supabase/functions/_shared/infrastructure/supabase-billing-store.ts",
+      "line": 100,
+      "operation": "from",
+      "resource": "billing_events"
+    },
+    {
+      "path": "supabase/functions/_shared/ops-alerts.ts",
+      "line": 84,
+      "operation": "rpc",
+      "resource": "claim_ops_alerts"
+    },
+    {
+      "path": "supabase/functions/_shared/ops-alerts.ts",
+      "line": 108,
+      "operation": "rpc",
+      "resource": "mark_ops_alert"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-email-admission.ts",
+      "line": 11,
+      "operation": "rpc",
+      "resource": "claim_forwarded_email"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-email-admission.ts",
+      "line": 22,
+      "operation": "rpc",
+      "resource": "finish_forwarded_email"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 30,
+      "operation": "rpc",
+      "resource": "claim_due_flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 34,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 39,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 47,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 54,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 66,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 72,
+      "operation": "from",
+      "resource": "flight_status_history"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 78,
+      "operation": "from",
+      "resource": "flight_events"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 88,
+      "operation": "from",
+      "resource": "flight_events"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 94,
+      "operation": "from",
+      "resource": "flight_events"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 107,
+      "operation": "rpc",
+      "resource": "get_flight_recipients"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 111,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 122,
+      "operation": "from",
+      "resource": "push_log"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 147,
+      "operation": "from",
+      "resource": "push_log"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 158,
+      "operation": "from",
+      "resource": "devices"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 163,
+      "operation": "from",
+      "resource": "live_activities"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 173,
+      "operation": "from",
+      "resource": "live_activities"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 178,
+      "operation": "from",
+      "resource": "airports"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 184,
+      "operation": "from",
+      "resource": "provider_calls"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 193,
+      "operation": "from",
+      "resource": "provider_calls"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 200,
+      "operation": "rpc",
+      "resource": "due_checkin_flights"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 208,
+      "operation": "from",
+      "resource": "checkin_rules"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 218,
+      "operation": "from",
+      "resource": "flight_leg_history"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 222,
+      "operation": "rpc",
+      "resource": "get_shared_flight"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 226,
+      "operation": "rpc",
+      "resource": "fog_alert_candidates"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 231,
+      "operation": "from",
+      "resource": "aircraft"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 238,
+      "operation": "from",
+      "resource": "aircraft"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 242,
+      "operation": "rpc",
+      "resource": "connection_alert_candidates"
+    },
+    {
+      "path": "supabase/functions/_shared/supabase-repo.ts",
+      "line": 247,
+      "operation": "rpc",
+      "resource": "save_connection_state"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit-deps.ts",
+      "line": 27,
+      "operation": "rpc",
+      "resource": "is_pro"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit-deps.ts",
+      "line": 34,
+      "operation": "rpc",
+      "resource": "reserve_search_quota"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit-deps.ts",
+      "line": 52,
+      "operation": "rpc",
+      "resource": "tripit_track_flight"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 682,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 689,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 696,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 709,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 718,
+      "operation": "rpc",
+      "resource": "tripit_claim_callback"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 737,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 748,
+      "operation": "rpc",
+      "resource": "tripit_claim_manual_sync"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 757,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 772,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 778,
+      "operation": "from",
+      "resource": "tripit_segments"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 789,
+      "operation": "from",
+      "resource": "tripit_segments"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 800,
+      "operation": "from",
+      "resource": "tripit_connections"
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "line": 805,
+      "operation": "rpc",
+      "resource": "tripit_sync_targets"
+    },
+    {
+      "path": "supabase/functions/ack-push/index.ts",
+      "line": 20,
+      "operation": "rpc",
+      "resource": "ack_push"
+    },
+    {
+      "path": "supabase/functions/airport-status/index.ts",
+      "line": 18,
+      "operation": "rpc",
+      "resource": "airport_status_public"
+    },
+    {
+      "path": "supabase/functions/apple-revoke-retry/index.ts",
+      "line": 22,
+      "operation": "rpc",
+      "resource": "claim_apple_revocations"
+    },
+    {
+      "path": "supabase/functions/apple-revoke-retry/index.ts",
+      "line": 35,
+      "operation": "from",
+      "resource": "apple_revocations"
+    },
+    {
+      "path": "supabase/functions/apple-revoke-retry/index.ts",
+      "line": 40,
+      "operation": "from",
+      "resource": "apple_revocations"
+    },
+    {
+      "path": "supabase/functions/apple-token/index.ts",
+      "line": 39,
+      "operation": "from",
+      "resource": "apple_credentials"
+    },
+    {
+      "path": "supabase/functions/calendar-feed/index.ts",
+      "line": 11,
+      "operation": "rpc",
+      "resource": "calendar_feed"
+    },
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "line": 34,
+      "operation": "rpc",
+      "resource": "delete_user_data"
+    },
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "line": 66,
+      "operation": "rpc",
+      "resource": "user_rows_remaining"
+    },
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "line": 72,
+      "operation": "rpc",
+      "resource": "mark_account_deleted"
+    },
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "line": 84,
+      "operation": "from",
+      "resource": "apple_credentials"
+    },
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "line": 90,
+      "operation": "rpc",
+      "resource": "apple_credential_revoked"
+    },
+    {
+      "path": "supabase/functions/global-report/index.ts",
+      "line": 14,
+      "operation": "rpc",
+      "resource": "global_report"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 32,
+      "operation": "from",
+      "resource": "ticket_parse_usage"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 38,
+      "operation": "rpc",
+      "resource": "reserve_ticket_parse"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 50,
+      "operation": "rpc",
+      "resource": "inbound_email_user"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 66,
+      "operation": "rpc",
+      "resource": "reserve_search_quota"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 88,
+      "operation": "rpc",
+      "resource": "import_track_flight"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 94,
+      "operation": "from",
+      "resource": "email_imports"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 109,
+      "operation": "from",
+      "resource": "email_imports"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 118,
+      "operation": "rpc",
+      "resource": "forwarding_recent_count"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 124,
+      "operation": "rpc",
+      "resource": "store_forwarding_confirmation"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 136,
+      "operation": "from",
+      "resource": "devices"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 144,
+      "operation": "from",
+      "resource": "push_log"
+    },
+    {
+      "path": "supabase/functions/inbound-email/index.ts",
+      "line": 160,
+      "operation": "from",
+      "resource": "devices"
+    },
+    {
+      "path": "supabase/functions/merge-guest/index.ts",
+      "line": 39,
+      "operation": "rpc",
+      "resource": "merge_guest_into_account"
+    },
+    {
+      "path": "supabase/functions/merge-guest/index.ts",
+      "line": 50,
+      "operation": "rpc",
+      "resource": "delete_user_data"
+    },
+    {
+      "path": "supabase/functions/merge-guest/index.ts",
+      "line": 68,
+      "operation": "rpc",
+      "resource": "finish_guest_merge"
+    },
+    {
+      "path": "supabase/functions/merge-guest/index.ts",
+      "line": 73,
+      "operation": "rpc",
+      "resource": "user_rows_remaining"
+    },
+    {
+      "path": "supabase/functions/parse-ticket/index.ts",
+      "line": 15,
+      "operation": "from",
+      "resource": "ticket_parse_usage"
+    },
+    {
+      "path": "supabase/functions/parse-ticket/index.ts",
+      "line": 22,
+      "operation": "rpc",
+      "resource": "reserve_ticket_parse"
+    },
+    {
+      "path": "supabase/functions/radar/index.ts",
+      "line": 41,
+      "operation": "rpc",
+      "resource": "is_pro"
+    },
+    {
+      "path": "supabase/functions/radar/index.ts",
+      "line": 46,
+      "operation": "rpc",
+      "resource": "radar_take_quota"
+    },
+    {
+      "path": "supabase/functions/radar/index.ts",
+      "line": 55,
+      "operation": "from",
+      "resource": "airports"
+    },
+    {
+      "path": "supabase/functions/radar/index.ts",
+      "line": 61,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/refresh-airport-weather/index.ts",
+      "line": 13,
+      "operation": "rpc",
+      "resource": "weather_refresh_targets"
+    },
+    {
+      "path": "supabase/functions/refresh-airport-weather/index.ts",
+      "line": 18,
+      "operation": "rpc",
+      "resource": "upsert_airport_weather"
+    },
+    {
+      "path": "supabase/functions/search-flight/index.ts",
+      "line": 57,
+      "operation": "rpc",
+      "resource": "reserve_search_quota"
+    },
+    {
+      "path": "supabase/functions/search-flight/respond.ts",
+      "line": 17,
+      "operation": "from",
+      "resource": "airports"
+    },
+    {
+      "path": "supabase/functions/search-flight/respond.ts",
+      "line": 21,
+      "operation": "rpc",
+      "resource": "is_pro"
+    },
+    {
+      "path": "supabase/functions/search-route/index.ts",
+      "line": 69,
+      "operation": "from",
+      "resource": "route_search_cache"
+    },
+    {
+      "path": "supabase/functions/search-route/index.ts",
+      "line": 77,
+      "operation": "from",
+      "resource": "route_search_cache"
+    },
+    {
+      "path": "supabase/functions/search-route/index.ts",
+      "line": 81,
+      "operation": "rpc",
+      "resource": "trim_route_search_cache"
+    },
+    {
+      "path": "supabase/functions/search-route/index.ts",
+      "line": 84,
+      "operation": "rpc",
+      "resource": "reserve_search_units"
+    },
+    {
+      "path": "supabase/functions/search-route/save-legs.ts",
+      "line": 13,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/search-route/save-legs.ts",
+      "line": 19,
+      "operation": "from",
+      "resource": "flights"
+    },
+    {
+      "path": "supabase/functions/send-test-push/index.ts",
+      "line": 36,
+      "operation": "from",
+      "resource": "push_log"
+    },
+    {
+      "path": "supabase/functions/send-test-push/index.ts",
+      "line": 41,
+      "operation": "from",
+      "resource": "devices"
+    },
+    {
+      "path": "supabase/functions/sync-entitlement/index.ts",
+      "line": 45,
+      "operation": "rpc",
+      "resource": "apply_payment"
+    },
+    {
+      "path": "supabase/functions/sync-entitlement/index.ts",
+      "line": 58,
+      "operation": "rpc",
+      "resource": "family_pro_source"
+    },
+    {
+      "path": "supabase/functions/terminal-map/index.ts",
+      "line": 61,
+      "operation": "from",
+      "resource": "airports"
+    },
+    {
+      "path": "supabase/functions/terminal-map/index.ts",
+      "line": 68,
+      "operation": "from",
+      "resource": "terminal_maps"
+    },
+    {
+      "path": "supabase/functions/terminal-map/index.ts",
+      "line": 75,
+      "operation": "from",
+      "resource": "terminal_maps"
+    }
+  ],
+  "sql_objects": [
+    {
+      "path": "supabase/migrations/20261214000054_single_flight.sql",
+      "line": 2,
+      "kind": "table",
+      "name": "public.single_flight_passes"
+    },
+    {
+      "path": "supabase/migrations/20261214000054_single_flight.sql",
+      "line": 15,
+      "kind": "function",
+      "name": "public.is_pro_for_flight"
+    },
+    {
+      "path": "supabase/migrations/20261214000054_single_flight.sql",
+      "line": 23,
+      "kind": "function",
+      "name": "public.record_single_flight"
+    },
+    {
+      "path": "supabase/migrations/20261214000054_single_flight.sql",
+      "line": 36,
+      "kind": "function",
+      "name": "public.single_flight_pass"
+    },
+    {
+      "path": "supabase/migrations/20261215000055_direct_payments.sql",
+      "line": 2,
+      "kind": "table",
+      "name": "public.payment_checkouts"
+    },
+    {
+      "path": "supabase/migrations/20261215000055_direct_payments.sql",
+      "line": 11,
+      "kind": "table",
+      "name": "public.payment_grants"
+    },
+    {
+      "path": "supabase/migrations/20261215000055_direct_payments.sql",
+      "line": 24,
+      "kind": "table",
+      "name": "public.payment_refunds"
+    },
+    {
+      "path": "supabase/migrations/20261215000055_direct_payments.sql",
+      "line": 39,
+      "kind": "function",
+      "name": "public.apply_payment"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 8,
+      "kind": "function",
+      "name": "public.set_updated_at"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 16,
+      "kind": "table",
+      "name": "public.profiles"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 27,
+      "kind": "function",
+      "name": "public.is_pro"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 36,
+      "kind": "function",
+      "name": "public.current_user_is_pro"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 41,
+      "kind": "function",
+      "name": "public.handle_new_user"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 51,
+      "kind": "table",
+      "name": "public.devices"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 67,
+      "kind": "table",
+      "name": "public.airports"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 79,
+      "kind": "table",
+      "name": "public.flights"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 149,
+      "kind": "table",
+      "name": "public.user_flights"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 170,
+      "kind": "table",
+      "name": "public.flight_status_history"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 181,
+      "kind": "table",
+      "name": "public.flight_events"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 198,
+      "kind": "table",
+      "name": "public.push_log"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 211,
+      "kind": "table",
+      "name": "public.provider_calls"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 226,
+      "kind": "function",
+      "name": "public.refresh_flight_trackers"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 253,
+      "kind": "function",
+      "name": "public.user_flights_changed"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 267,
+      "kind": "function",
+      "name": "public.profile_plan_changed"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 280,
+      "kind": "function",
+      "name": "public.enforce_tracking_limit"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 305,
+      "kind": "function",
+      "name": "public.claim_due_flights"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 324,
+      "kind": "function",
+      "name": "public.get_flight_recipients"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 334,
+      "kind": "function",
+      "name": "public.register_device"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 357,
+      "kind": "function",
+      "name": "public.unregister_device"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 406,
+      "kind": "policy",
+      "name": "profiles_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 407,
+      "kind": "policy",
+      "name": "profiles_update_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 413,
+      "kind": "policy",
+      "name": "devices_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 414,
+      "kind": "policy",
+      "name": "devices_update_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 416,
+      "kind": "policy",
+      "name": "devices_delete_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 419,
+      "kind": "policy",
+      "name": "airports_read"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 424,
+      "kind": "policy",
+      "name": "uf_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 425,
+      "kind": "policy",
+      "name": "uf_insert_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 426,
+      "kind": "policy",
+      "name": "uf_update_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 428,
+      "kind": "policy",
+      "name": "uf_delete_own"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 431,
+      "kind": "policy",
+      "name": "history_select_tracked"
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "line": 434,
+      "kind": "policy",
+      "name": "events_select_tracked"
+    },
+    {
+      "path": "supabase/migrations/20261122000002_cron.sql",
+      "line": 10,
+      "kind": "function",
+      "name": "public.invoke_poll_flights"
+    },
+    {
+      "path": "supabase/migrations/20261122000002_cron.sql",
+      "line": 39,
+      "kind": "function",
+      "name": "public.flytrack_housekeeping"
+    },
+    {
+      "path": "supabase/migrations/20261122000003_ticket_parse.sql",
+      "line": 3,
+      "kind": "table",
+      "name": "public.ticket_parse_usage"
+    },
+    {
+      "path": "supabase/migrations/20261122000003_ticket_parse.sql",
+      "line": 13,
+      "kind": "function",
+      "name": "public.reserve_ticket_parse"
+    },
+    {
+      "path": "supabase/migrations/20261122000004_ios_devices.sql",
+      "line": 10,
+      "kind": "function",
+      "name": "public.register_device"
+    },
+    {
+      "path": "supabase/migrations/20261124000006_live_activities.sql",
+      "line": 5,
+      "kind": "table",
+      "name": "public.live_activities"
+    },
+    {
+      "path": "supabase/migrations/20261124000006_live_activities.sql",
+      "line": 19,
+      "kind": "policy",
+      "name": "live_activities_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261124000006_live_activities.sql",
+      "line": 21,
+      "kind": "policy",
+      "name": "live_activities_delete_own"
+    },
+    {
+      "path": "supabase/migrations/20261124000006_live_activities.sql",
+      "line": 26,
+      "kind": "function",
+      "name": "public.register_live_activity"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 18,
+      "kind": "function",
+      "name": "public.is_pro_for_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 26,
+      "kind": "function",
+      "name": "public.current_user_is_pro_for_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 35,
+      "kind": "function",
+      "name": "public.assign_trial_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 57,
+      "kind": "function",
+      "name": "public.refresh_flight_trackers"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 84,
+      "kind": "function",
+      "name": "public.get_flight_recipients"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 116,
+      "kind": "policy",
+      "name": "events_select_tracked"
+    },
+    {
+      "path": "supabase/migrations/20261126000008_billing.sql",
+      "line": 125,
+      "kind": "table",
+      "name": "public.billing_events"
+    },
+    {
+      "path": "supabase/migrations/20261126000009_security.sql",
+      "line": 12,
+      "kind": "function",
+      "name": "public.can_read_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000009_security.sql",
+      "line": 49,
+      "kind": "table",
+      "name": "public.search_quota_usage"
+    },
+    {
+      "path": "supabase/migrations/20261126000009_security.sql",
+      "line": 60,
+      "kind": "function",
+      "name": "public.reserve_search_quota"
+    },
+    {
+      "path": "supabase/migrations/20261126000009_security.sql",
+      "line": 85,
+      "kind": "function",
+      "name": "public.register_device"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 25,
+      "kind": "function",
+      "name": "public.new_share_token"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 32,
+      "kind": "table",
+      "name": "public.flight_shares"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 49,
+      "kind": "policy",
+      "name": "flight_shares_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 53,
+      "kind": "function",
+      "name": "public.create_flight_share"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 83,
+      "kind": "function",
+      "name": "public.revoke_flight_share"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 93,
+      "kind": "function",
+      "name": "public.user_flights_revoke_shares"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 106,
+      "kind": "function",
+      "name": "public.get_shared_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 134,
+      "kind": "table",
+      "name": "public.checkin_rules"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 151,
+      "kind": "policy",
+      "name": "checkin_rules_read"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 172,
+      "kind": "function",
+      "name": "public.flights_set_checkin"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 198,
+      "kind": "function",
+      "name": "public.checkin_rules_changed"
+    },
+    {
+      "path": "supabase/migrations/20261126000010_share_checkin.sql",
+      "line": 218,
+      "kind": "function",
+      "name": "public.due_checkin_flights"
+    },
+    {
+      "path": "supabase/migrations/20261126000011_history.sql",
+      "line": 10,
+      "kind": "table",
+      "name": "public.flight_leg_history"
+    },
+    {
+      "path": "supabase/migrations/20261126000012_poll_precheck.sql",
+      "line": 5,
+      "kind": "function",
+      "name": "public.poll_work_due"
+    },
+    {
+      "path": "supabase/migrations/20261126000012_poll_precheck.sql",
+      "line": 17,
+      "kind": "function",
+      "name": "public.invoke_poll_flights"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 10,
+      "kind": "table",
+      "name": "public.airport_weather"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 32,
+      "kind": "function",
+      "name": "public.weather_refresh_targets"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 57,
+      "kind": "function",
+      "name": "public.upsert_airport_weather"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 90,
+      "kind": "function",
+      "name": "public.get_airport_health"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 199,
+      "kind": "function",
+      "name": "public.fog_alert_candidates"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 231,
+      "kind": "function",
+      "name": "public.poll_work_due"
+    },
+    {
+      "path": "supabase/migrations/20261126000013_airport_weather.sql",
+      "line": 245,
+      "kind": "function",
+      "name": "public.invoke_refresh_airport_weather"
+    },
+    {
+      "path": "supabase/migrations/20261126000014_passport.sql",
+      "line": 10,
+      "kind": "function",
+      "name": "public.great_circle_km"
+    },
+    {
+      "path": "supabase/migrations/20261126000014_passport.sql",
+      "line": 19,
+      "kind": "function",
+      "name": "public.my_passport"
+    },
+    {
+      "path": "supabase/migrations/20261126000015_alert_prefs.sql",
+      "line": 19,
+      "kind": "function",
+      "name": "public.profiles_check_quiet_tz"
+    },
+    {
+      "path": "supabase/migrations/20261126000015_alert_prefs.sql",
+      "line": 51,
+      "kind": "function",
+      "name": "public.get_flight_recipients"
+    },
+    {
+      "path": "supabase/migrations/20261126000016_push_receipts.sql",
+      "line": 16,
+      "kind": "function",
+      "name": "public.ack_push"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 16,
+      "kind": "table",
+      "name": "public.friend_invites"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 28,
+      "kind": "table",
+      "name": "public.friendships"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 45,
+      "kind": "policy",
+      "name": "friend_invites_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 47,
+      "kind": "policy",
+      "name": "friendships_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 57,
+      "kind": "function",
+      "name": "public.are_friends"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 68,
+      "kind": "function",
+      "name": "public.friend_display_name"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 78,
+      "kind": "function",
+      "name": "public.friend_count"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 85,
+      "kind": "function",
+      "name": "public.new_friend_code"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 107,
+      "kind": "function",
+      "name": "public.flight_public_json"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 135,
+      "kind": "function",
+      "name": "public.create_friend_invite"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 164,
+      "kind": "function",
+      "name": "public.accept_friend_invite"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 203,
+      "kind": "function",
+      "name": "public.remove_friend"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 214,
+      "kind": "function",
+      "name": "public.set_friend_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 229,
+      "kind": "function",
+      "name": "public.my_friends"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 246,
+      "kind": "function",
+      "name": "public.friends_flights"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 270,
+      "kind": "function",
+      "name": "public.can_read_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000017_friends.sql",
+      "line": 296,
+      "kind": "function",
+      "name": "public.get_flight_recipients"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 10,
+      "kind": "table",
+      "name": "public.app_config"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 28,
+      "kind": "function",
+      "name": "public.random_text_token"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 59,
+      "kind": "function",
+      "name": "public.my_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 88,
+      "kind": "table",
+      "name": "public.email_imports"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 103,
+      "kind": "policy",
+      "name": "email_imports_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 108,
+      "kind": "function",
+      "name": "public.inbound_email_user"
+    },
+    {
+      "path": "supabase/migrations/20261126000018_email_import.sql",
+      "line": 121,
+      "kind": "function",
+      "name": "public.import_track_flight"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 11,
+      "kind": "function",
+      "name": "public.project_base_url"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 24,
+      "kind": "function",
+      "name": "public.calendar_url_for"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 35,
+      "kind": "function",
+      "name": "public.new_calendar_token"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 56,
+      "kind": "function",
+      "name": "public.my_calendar_url"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 70,
+      "kind": "function",
+      "name": "public.rotate_calendar_token"
+    },
+    {
+      "path": "supabase/migrations/20261126000019_calendar.sql",
+      "line": 88,
+      "kind": "function",
+      "name": "public.calendar_feed"
+    },
+    {
+      "path": "supabase/migrations/20261126000020_forecast.sql",
+      "line": 30,
+      "kind": "function",
+      "name": "public.forecast_iso"
+    },
+    {
+      "path": "supabase/migrations/20261126000020_forecast.sql",
+      "line": 36,
+      "kind": "function",
+      "name": "public.flight_forecast"
+    },
+    {
+      "path": "supabase/migrations/20261126000021_limits_sources.sql",
+      "line": 7,
+      "kind": "function",
+      "name": "public.tracking_cap"
+    },
+    {
+      "path": "supabase/migrations/20261126000021_limits_sources.sql",
+      "line": 13,
+      "kind": "function",
+      "name": "public.enforce_tracking_limit"
+    },
+    {
+      "path": "supabase/migrations/20261126000022_timeline.sql",
+      "line": 33,
+      "kind": "function",
+      "name": "public.flight_timeline"
+    },
+    {
+      "path": "supabase/migrations/20261126000022_timeline.sql",
+      "line": 217,
+      "kind": "function",
+      "name": "public.taxi_stats"
+    },
+    {
+      "path": "supabase/migrations/20261126000023_aircraft.sql",
+      "line": 11,
+      "kind": "table",
+      "name": "public.aircraft"
+    },
+    {
+      "path": "supabase/migrations/20261126000023_aircraft.sql",
+      "line": 28,
+      "kind": "function",
+      "name": "public.aircraft_age"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 32,
+      "kind": "table",
+      "name": "public.delay_predictions"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 45,
+      "kind": "function",
+      "name": "public.prediction_label"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 105,
+      "kind": "function",
+      "name": "public.prediction_render"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 119,
+      "kind": "function",
+      "name": "public.delay_prediction_core"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 298,
+      "kind": "function",
+      "name": "public.delay_prediction"
+    },
+    {
+      "path": "supabase/migrations/20261126000024_predictions.sql",
+      "line": 331,
+      "kind": "function",
+      "name": "public.gate_prediction"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 14,
+      "kind": "table",
+      "name": "public.min_connection_times"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 59,
+      "kind": "table",
+      "name": "public.connection_alert_state"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 77,
+      "kind": "policy",
+      "name": "events_select_tracked"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 87,
+      "kind": "function",
+      "name": "public.connection_mct"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 108,
+      "kind": "function",
+      "name": "public.connections_for_user"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 163,
+      "kind": "function",
+      "name": "public.my_connections"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 190,
+      "kind": "function",
+      "name": "public.connection_alert_candidates"
+    },
+    {
+      "path": "supabase/migrations/20261126000025_connections.sql",
+      "line": 218,
+      "kind": "function",
+      "name": "public.save_connection_state"
+    },
+    {
+      "path": "supabase/migrations/20261126000026_route_search.sql",
+      "line": 8,
+      "kind": "table",
+      "name": "public.route_search_cache"
+    },
+    {
+      "path": "supabase/migrations/20261126000026_route_search.sql",
+      "line": 24,
+      "kind": "function",
+      "name": "public.reserve_search_units"
+    },
+    {
+      "path": "supabase/migrations/20261126000026_route_search.sql",
+      "line": 45,
+      "kind": "function",
+      "name": "public.trim_route_search_cache"
+    },
+    {
+      "path": "supabase/migrations/20261126000027_trends_public.sql",
+      "line": 18,
+      "kind": "function",
+      "name": "public.airport_health_core"
+    },
+    {
+      "path": "supabase/migrations/20261126000027_trends_public.sql",
+      "line": 129,
+      "kind": "function",
+      "name": "public.get_airport_health"
+    },
+    {
+      "path": "supabase/migrations/20261126000027_trends_public.sql",
+      "line": 143,
+      "kind": "function",
+      "name": "public.airport_status_public"
+    },
+    {
+      "path": "supabase/migrations/20261126000027_trends_public.sql",
+      "line": 181,
+      "kind": "function",
+      "name": "public.airport_trends"
+    },
+    {
+      "path": "supabase/migrations/20261126000027_trends_public.sql",
+      "line": 245,
+      "kind": "function",
+      "name": "public.global_report"
+    },
+    {
+      "path": "supabase/migrations/20261126000028_social.sql",
+      "line": 19,
+      "kind": "function",
+      "name": "public.passport_core"
+    },
+    {
+      "path": "supabase/migrations/20261126000028_social.sql",
+      "line": 136,
+      "kind": "function",
+      "name": "public.my_passport"
+    },
+    {
+      "path": "supabase/migrations/20261126000028_social.sql",
+      "line": 151,
+      "kind": "function",
+      "name": "public.friend_passport"
+    },
+    {
+      "path": "supabase/migrations/20261126000028_social.sql",
+      "line": 186,
+      "kind": "function",
+      "name": "public.get_flight_recipients"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 22,
+      "kind": "table",
+      "name": "public.families"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 28,
+      "kind": "table",
+      "name": "public.family_members"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 35,
+      "kind": "table",
+      "name": "public.family_invites"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 57,
+      "kind": "function",
+      "name": "public.is_pro_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 65,
+      "kind": "function",
+      "name": "public.is_pro"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 77,
+      "kind": "function",
+      "name": "public.family_owner_eligible"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 92,
+      "kind": "function",
+      "name": "public.family_of"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 99,
+      "kind": "function",
+      "name": "public.my_family_id"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 106,
+      "kind": "function",
+      "name": "public.family_pro_source"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 120,
+      "kind": "function",
+      "name": "public.recount_user_flights"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 130,
+      "kind": "function",
+      "name": "public.profile_plan_changed"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 143,
+      "kind": "function",
+      "name": "public.family_members_changed"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 159,
+      "kind": "policy",
+      "name": "families_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 161,
+      "kind": "policy",
+      "name": "family_members_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 163,
+      "kind": "policy",
+      "name": "family_invites_select_owner"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 170,
+      "kind": "function",
+      "name": "public.create_family_invite"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 212,
+      "kind": "function",
+      "name": "public.accept_family_invite"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 256,
+      "kind": "function",
+      "name": "public.leave_family"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 266,
+      "kind": "function",
+      "name": "public.remove_family_member"
+    },
+    {
+      "path": "supabase/migrations/20261126000029_family.sql",
+      "line": 284,
+      "kind": "function",
+      "name": "public.my_family"
+    },
+    {
+      "path": "supabase/migrations/20261127000031_radar.sql",
+      "line": 6,
+      "kind": "table",
+      "name": "public.radar_quota"
+    },
+    {
+      "path": "supabase/migrations/20261127000031_radar.sql",
+      "line": 16,
+      "kind": "function",
+      "name": "public.radar_take_quota"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 14,
+      "kind": "table",
+      "name": "public.tripit_connections"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 30,
+      "kind": "table",
+      "name": "public.tripit_segments"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 52,
+      "kind": "function",
+      "name": "public.tripit_status"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 65,
+      "kind": "function",
+      "name": "public.tripit_track_flight"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 83,
+      "kind": "function",
+      "name": "public.tripit_sync_targets"
+    },
+    {
+      "path": "supabase/migrations/20261127000032_tripit.sql",
+      "line": 95,
+      "kind": "function",
+      "name": "public.invoke_tripit_sync"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 14,
+      "kind": "table",
+      "name": "public.gift_codes"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 40,
+      "kind": "table",
+      "name": "public.gift_attempts"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 53,
+      "kind": "function",
+      "name": "public.create_gift_code"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 81,
+      "kind": "function",
+      "name": "public.void_gift_code"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 95,
+      "kind": "function",
+      "name": "public.redeemed_gifts"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 105,
+      "kind": "function",
+      "name": "public.my_gifts"
+    },
+    {
+      "path": "supabase/migrations/20261127000033_gifts.sql",
+      "line": 121,
+      "kind": "function",
+      "name": "public.redeem_gift"
+    },
+    {
+      "path": "supabase/migrations/20261127000035_tripit_csrf.sql",
+      "line": 30,
+      "kind": "function",
+      "name": "public.tripit_claim_callback"
+    },
+    {
+      "path": "supabase/migrations/20261127000035_tripit_csrf.sql",
+      "line": 53,
+      "kind": "function",
+      "name": "public.tripit_claim_manual_sync"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 23,
+      "kind": "table",
+      "name": "public.terminal_maps"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 50,
+      "kind": "policy",
+      "name": "terminal_maps_read_meta"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 52,
+      "kind": "table",
+      "name": "public.terminal_map_locks"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 67,
+      "kind": "function",
+      "name": "public.terminal_map_try_lock"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 93,
+      "kind": "function",
+      "name": "public.terminal_map_unlock"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 100,
+      "kind": "function",
+      "name": "public.terminal_map_save_ok"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 121,
+      "kind": "function",
+      "name": "public.terminal_map_save_empty"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 148,
+      "kind": "function",
+      "name": "public.terminal_map_save_failure"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 169,
+      "kind": "function",
+      "name": "public.terminal_map_prefetch_targets"
+    },
+    {
+      "path": "supabase/migrations/20261201000036_terminal_maps.sql",
+      "line": 202,
+      "kind": "function",
+      "name": "public.invoke_terminal_map_prefetch"
+    },
+    {
+      "path": "supabase/migrations/20261201000037_inbound_email_template.sql",
+      "line": 19,
+      "kind": "function",
+      "name": "public.render_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261201000037_inbound_email_template.sql",
+      "line": 39,
+      "kind": "function",
+      "name": "public.my_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 13,
+      "kind": "table",
+      "name": "public.logbook_legs"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 37,
+      "kind": "policy",
+      "name": "logbook_legs_select_own"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 47,
+      "kind": "function",
+      "name": "public.add_logbook_legs"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 202,
+      "kind": "function",
+      "name": "public.delete_logbook_leg"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 218,
+      "kind": "function",
+      "name": "public.my_logbook"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 269,
+      "kind": "function",
+      "name": "public.passport_core"
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "line": 422,
+      "kind": "function",
+      "name": "public.friend_passport"
+    },
+    {
+      "path": "supabase/migrations/20261202000039_rebrand_airbourne.sql",
+      "line": 21,
+      "kind": "function",
+      "name": "public.render_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261202000039_rebrand_airbourne.sql",
+      "line": 43,
+      "kind": "function",
+      "name": "public.family_owner_eligible"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 6,
+      "kind": "function",
+      "name": "public.flight_is_active"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 17,
+      "kind": "function",
+      "name": "public.active_tracked_count"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 30,
+      "kind": "function",
+      "name": "public.tracking_cap"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 35,
+      "kind": "function",
+      "name": "public.enforce_tracking_limit"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 67,
+      "kind": "function",
+      "name": "public.tracking_quota"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 80,
+      "kind": "function",
+      "name": "public.register_live_activity"
+    },
+    {
+      "path": "supabase/migrations/20261202000040_pro_tiers.sql",
+      "line": 107,
+      "kind": "function",
+      "name": "public.refresh_flight_trackers"
+    },
+    {
+      "path": "supabase/migrations/20261202000041_english_only.sql",
+      "line": 13,
+      "kind": "function",
+      "name": "public.profiles_alert_language_en"
+    },
+    {
+      "path": "supabase/migrations/20261202000041_english_only.sql",
+      "line": 48,
+      "kind": "function",
+      "name": "public.prediction_label"
+    },
+    {
+      "path": "supabase/migrations/20261202000042_air_time.sql",
+      "line": 24,
+      "kind": "function",
+      "name": "public.air_time_legs"
+    },
+    {
+      "path": "supabase/migrations/20261202000042_air_time.sql",
+      "line": 109,
+      "kind": "function",
+      "name": "public.passport_core"
+    },
+    {
+      "path": "supabase/migrations/20261202000042_air_time.sql",
+      "line": 285,
+      "kind": "function",
+      "name": "public.my_passport"
+    },
+    {
+      "path": "supabase/migrations/20261202000042_air_time.sql",
+      "line": 301,
+      "kind": "function",
+      "name": "public.my_past_flights"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 15,
+      "kind": "function",
+      "name": "public.is_int_map"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 64,
+      "kind": "function",
+      "name": "public.provider_cfg_int"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 71,
+      "kind": "function",
+      "name": "public.provider_cfg_map"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 78,
+      "kind": "function",
+      "name": "public.provider_budget_classes"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 84,
+      "kind": "function",
+      "name": "public.provider_budget_month_start"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 96,
+      "kind": "function",
+      "name": "public.provider_endpoint_units"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 104,
+      "kind": "table",
+      "name": "public.provider_budget_usage"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 117,
+      "kind": "table",
+      "name": "public.provider_budget_state"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 136,
+      "kind": "table",
+      "name": "public.ops_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 158,
+      "kind": "function",
+      "name": "public.provider_budget_decide"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 278,
+      "kind": "function",
+      "name": "public.reserve_provider_units"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 359,
+      "kind": "function",
+      "name": "public.provider_budget_check"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 372,
+      "kind": "function",
+      "name": "public.report_provider_result"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 442,
+      "kind": "function",
+      "name": "public.budget_status"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 505,
+      "kind": "function",
+      "name": "public.provider_status"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 532,
+      "kind": "function",
+      "name": "public.claim_ops_alerts"
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "line": 544,
+      "kind": "function",
+      "name": "public.mark_ops_alert"
+    },
+    {
+      "path": "supabase/migrations/20261203000044_account_deletion.sql",
+      "line": 13,
+      "kind": "table",
+      "name": "public.account_deletions"
+    },
+    {
+      "path": "supabase/migrations/20261203000044_account_deletion.sql",
+      "line": 29,
+      "kind": "function",
+      "name": "public.account_user_ref"
+    },
+    {
+      "path": "supabase/migrations/20261203000044_account_deletion.sql",
+      "line": 41,
+      "kind": "function",
+      "name": "public.delete_user_data"
+    },
+    {
+      "path": "supabase/migrations/20261203000044_account_deletion.sql",
+      "line": 129,
+      "kind": "function",
+      "name": "public.mark_account_deleted"
+    },
+    {
+      "path": "supabase/migrations/20261203000044_account_deletion.sql",
+      "line": 140,
+      "kind": "function",
+      "name": "public.user_rows_remaining"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 7,
+      "kind": "table",
+      "name": "public.forwarding_confirmations"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 32,
+      "kind": "function",
+      "name": "public.forwarding_recent_count"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 43,
+      "kind": "function",
+      "name": "public.store_forwarding_confirmation"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 60,
+      "kind": "function",
+      "name": "public.my_forwarding_status"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 90,
+      "kind": "function",
+      "name": "public.dismiss_forwarding_confirmation"
+    },
+    {
+      "path": "supabase/migrations/20261203000045_email_forwarding.sql",
+      "line": 103,
+      "kind": "function",
+      "name": "public.reset_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 16,
+      "kind": "table",
+      "name": "public.guest_merge_tickets"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 29,
+      "kind": "table",
+      "name": "public.account_merges"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 46,
+      "kind": "function",
+      "name": "public.merge_ticket_hash"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 53,
+      "kind": "function",
+      "name": "public.merge_user_is_guest"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 69,
+      "kind": "function",
+      "name": "public.begin_guest_merge"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 127,
+      "kind": "function",
+      "name": "public.merge_user_data"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 417,
+      "kind": "function",
+      "name": "public.merge_guest_into_account"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 476,
+      "kind": "function",
+      "name": "public.finish_guest_merge"
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "line": 488,
+      "kind": "function",
+      "name": "public.admin_merge_accounts"
+    },
+    {
+      "path": "supabase/migrations/20261203000047_apple_tokens.sql",
+      "line": 8,
+      "kind": "table",
+      "name": "public.apple_credentials"
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "line": 31,
+      "kind": "function",
+      "name": "public.merge_lock_accounts"
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "line": 51,
+      "kind": "function",
+      "name": "public.merge_user_data"
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "line": 372,
+      "kind": "function",
+      "name": "public.merge_guest_into_account"
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "line": 437,
+      "kind": "function",
+      "name": "public.admin_merge_accounts"
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "line": 469,
+      "kind": "function",
+      "name": "public.merge_guard_guest_write"
+    },
+    {
+      "path": "supabase/migrations/20261210000049_apple_revocation_retry.sql",
+      "line": 22,
+      "kind": "table",
+      "name": "public.apple_revocations"
+    },
+    {
+      "path": "supabase/migrations/20261210000049_apple_revocation_retry.sql",
+      "line": 42,
+      "kind": "function",
+      "name": "public.apple_credentials_queue_revocation"
+    },
+    {
+      "path": "supabase/migrations/20261210000049_apple_revocation_retry.sql",
+      "line": 60,
+      "kind": "function",
+      "name": "public.apple_credential_revoked"
+    },
+    {
+      "path": "supabase/migrations/20261210000049_apple_revocation_retry.sql",
+      "line": 75,
+      "kind": "function",
+      "name": "public.claim_apple_revocations"
+    },
+    {
+      "path": "supabase/migrations/20261210000049_apple_revocation_retry.sql",
+      "line": 92,
+      "kind": "function",
+      "name": "public.invoke_apple_revocation_retry"
+    },
+    {
+      "path": "supabase/migrations/20261210000050_rebrand_flightnudge.sql",
+      "line": 18,
+      "kind": "function",
+      "name": "public.render_forwarding_address"
+    },
+    {
+      "path": "supabase/migrations/20261210000050_rebrand_flightnudge.sql",
+      "line": 38,
+      "kind": "function",
+      "name": "public.family_owner_eligible"
+    },
+    {
+      "path": "supabase/migrations/20261211000051_email_admission.sql",
+      "line": 3,
+      "kind": "table",
+      "name": "public.forwarding_import_claims"
+    },
+    {
+      "path": "supabase/migrations/20261211000051_email_admission.sql",
+      "line": 19,
+      "kind": "table",
+      "name": "public.forwarding_import_usage"
+    },
+    {
+      "path": "supabase/migrations/20261211000051_email_admission.sql",
+      "line": 30,
+      "kind": "function",
+      "name": "public.claim_forwarded_email"
+    },
+    {
+      "path": "supabase/migrations/20261211000051_email_admission.sql",
+      "line": 114,
+      "kind": "function",
+      "name": "public.finish_forwarded_email"
+    },
+    {
+      "path": "supabase/migrations/20261211000053_invite_attempts.sql",
+      "line": 4,
+      "kind": "table",
+      "name": "public.invite_accept_usage"
+    },
+    {
+      "path": "supabase/migrations/20261211000053_invite_attempts.sql",
+      "line": 20,
+      "kind": "function",
+      "name": "public.accept_invite_throttled"
+    },
+    {
+      "path": "supabase/migrations/20261211000053_invite_attempts.sql",
+      "line": 96,
+      "kind": "function",
+      "name": "public.accept_friend_invite"
+    },
+    {
+      "path": "supabase/migrations/20261211000053_invite_attempts.sql",
+      "line": 100,
+      "kind": "function",
+      "name": "public.accept_family_invite"
+    }
+  ],
+  "oversized_modules": [
+    {
+      "path": "ios/FlyTrack/Screens.swift",
+      "lines": 2133
+    },
+    {
+      "path": "ios/FlyTrack/P4Screens.swift",
+      "lines": 1565
+    },
+    {
+      "path": "ios/FlyTrack/FlyTrackApp.swift",
+      "lines": 1256
+    },
+    {
+      "path": "ios/FlyTrack/FlightUI.swift",
+      "lines": 1131
+    },
+    {
+      "path": "ios/FlyTrack/CalendarImportScreens.swift",
+      "lines": 978
+    },
+    {
+      "path": "ios/FlyTrack/Wave2Screens.swift",
+      "lines": 918
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/flights/FlightDetailScreen.kt",
+      "lines": 910
+    },
+    {
+      "path": "ios/FlyTrack/Backend.swift",
+      "lines": 907
+    },
+    {
+      "path": "supabase/functions/_shared/engine.ts",
+      "lines": 881
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/CalendarParser.swift",
+      "lines": 880
+    },
+    {
+      "path": "supabase/functions/_shared/tripit.ts",
+      "lines": 811
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/FeatureModels.swift",
+      "lines": 810
+    },
+    {
+      "path": "supabase/functions/_shared/terminal-maps.ts",
+      "lines": 786
+    },
+    {
+      "path": "supabase/functions/_shared/email.ts",
+      "lines": 741
+    },
+    {
+      "path": "ios/FlyTrack/AirTimeCards.swift",
+      "lines": 724
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/flights/FlightsRoute.kt",
+      "lines": 688
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/settings/SettingsRoute.kt",
+      "lines": 677
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Presentation.swift",
+      "lines": 651
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Friends.swift",
+      "lines": 648
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarFlightParser.kt",
+      "lines": 623
+    },
+    {
+      "path": "supabase/functions/_shared/application/billing.ts",
+      "lines": 596
+    },
+    {
+      "path": "ios/FlyTrack/IntelScreens.swift",
+      "lines": 593
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/SaveAccount.swift",
+      "lines": 593
+    },
+    {
+      "path": "supabase/migrations/20261203000043_provider_budget.sql",
+      "lines": 581
+    },
+    {
+      "path": "ios/FlyTrack/SettingsPages.swift",
+      "lines": 580
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/AirTime.swift",
+      "lines": 571
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Intel.swift",
+      "lines": 566
+    },
+    {
+      "path": "ios/FlyTrack/P3Screens.swift",
+      "lines": 563
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/forwarding/EmailForwardingRoute.kt",
+      "lines": 562
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/airtime/FlightLogRoute.kt",
+      "lines": 548
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/TerminalMap.swift",
+      "lines": 547
+    },
+    {
+      "path": "supabase/functions/_shared/apple-signin.ts",
+      "lines": 542
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/AddFlightModel.swift",
+      "lines": 526
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarImportRoute.kt",
+      "lines": 522
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/FlightLog.swift",
+      "lines": 522
+    },
+    {
+      "path": "supabase/migrations/20261203000046_account_merge.sql",
+      "lines": 522
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Radar.swift",
+      "lines": 520
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/intel/TimelineTreeBlock.kt",
+      "lines": 519
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/TripIt.swift",
+      "lines": 519
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/account/SaveAccount.kt",
+      "lines": 514
+    },
+    {
+      "path": "ios/FlyTrack/TimelineTreeView.swift",
+      "lines": 509
+    },
+    {
+      "path": "ios/FlyTrack/P4Services.swift",
+      "lines": 504
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Timeline.swift",
+      "lines": 504
+    },
+    {
+      "path": "supabase/migrations/20261210000048_account_merge_fixes.sql",
+      "lines": 495
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/addflight/AddFlightViewModel.kt",
+      "lines": 494
+    },
+    {
+      "path": "ios/FlyTrack/FriendsScreen.swift",
+      "lines": 494
+    },
+    {
+      "path": "ios/FlyTrack/Motion.swift",
+      "lines": 492
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/ui/nav/FlyTrackNavHost.kt",
+      "lines": 490
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Gifts.swift",
+      "lines": 487
+    },
+    {
+      "path": "supabase/migrations/20261202000042_air_time.sql",
+      "lines": 483
+    },
+    {
+      "path": "ios/FlyTrack/P3Services.swift",
+      "lines": 482
+    },
+    {
+      "path": "ios/FlyTrack/AirTimeShareCards.swift",
+      "lines": 480
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Billing.swift",
+      "lines": 480
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/addflight/AddFlightResults.kt",
+      "lines": 479
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/airtime/AirTimeRoute.kt",
+      "lines": 477
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/addflight/AddFlightForm.kt",
+      "lines": 473
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Model.swift",
+      "lines": 473
+    },
+    {
+      "path": "supabase/migrations/20261202000038_calendar_logbook.sql",
+      "lines": 465
+    },
+    {
+      "path": "ios/FlyTrackCore/Sources/FlyTrackCore/Passport.swift",
+      "lines": 462
+    },
+    {
+      "path": "supabase/functions/terminal-map/handler.ts",
+      "lines": 461
+    },
+    {
+      "path": "android/app/src/main/kotlin/app/flytrack/feature/family/FamilyRoute.kt",
+      "lines": 459
+    },
+    {
+      "path": "ios/FlyTrack/Services.swift",
+      "lines": 454
+    },
+    {
+      "path": "supabase/migrations/20261122000001_init.sql",
+      "lines": 452
+    }
+  ]
+}

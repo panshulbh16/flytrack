@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paywall. Prices are never written here: they come from Google Play through RevenueCat. -->
+    <!-- Paywall. Prices are never written here: they come from Google Play. -->
     <string name="billing_paywall_title">FlightNudge Pro</string>
     <string name="billing_paywall_subtitle">Know before the airline tells you.</string>
     <string name="billing_paywall_close">Close</string>
@@ -28,11 +28,11 @@
 
     <string name="billing_action_continue">Continue</string>
     <string name="billing_action_restore">Restore purchases</string>
-    <string name="billing_action_manage">Manage subscription</string>
+    <string name="billing_action_manage">Manage Google Play subscriptions</string>
     <string name="billing_action_see_plans">See Pro plans</string>
     <string name="billing_terms">Terms of use</string>
     <string name="billing_privacy">Privacy policy</string>
-    <string name="billing_legal">Subscriptions renew automatically until you cancel them in Google Play. The trip pass is a one-time purchase.</string>
+    <string name="billing_legal">Subscriptions renew automatically until you cancel them in Google Play. A single flight pass applies only to the selected flight.</string>
 
     <!-- Placeholder pages until the legal pages are published. -->
     <string name="billing_terms_url" translatable="false">https://flightnudge.com/terms</string>
@@ -57,7 +57,7 @@
     <string name="billing_msg_offline">You\'re offline. Connect and try again.</string>
     <string name="billing_msg_not_available">Purchases aren\'t available right now.</string>
     <string name="billing_msg_restored">Purchases restored. You\'re on Pro.</string>
-    <string name="billing_msg_nothing_restored">No Pro purchases found on this Google Play account.</string>
+    <string name="billing_msg_nothing_restored">No active Pro subscription found for this account.</string>
     <string name="billing_msg_restore_failed">Couldn\'t restore purchases. Please try again.</string>
 
     <!-- Badges and teaser on flight screens -->

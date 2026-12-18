@@ -10,6 +10,8 @@ google-services.json
 supabase/.branches
 supabase/.temp
 node_modules/
+.solid-local/
+scripts/__pycache__/
 .DS_Store
 # android (Step 3)
 android/.gradle/

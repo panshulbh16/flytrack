@@ -1,0 +1,30 @@
+name: Architecture boundaries
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  boundaries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test dependency guard
+        run: python3 scripts/test-architecture.py
+      - name: Enforce domain dependency direction
+        run: python3 scripts/check-architecture.py
+      - name: Verify destructive-test safety guards
+        run: |
+          bash scripts/test-db-guard.test.sh
+          bash scripts/rehearse-database-migration.test.sh
+      - name: Capture dependency register
+        run: python3 scripts/architecture-inventory.py --output dependency-register.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: dependency-register
+          path: dependency-register.json

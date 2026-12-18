@@ -492,6 +492,7 @@ struct FamilyScreen: View {
         case .failed: FlyStateText.error
         case .refused(let error):
             switch error {
+            case .rateLimited: String(localized: "Too many invite attempts. Please try again later.")
             case .requiresYearly: String(localized: "Family sharing needs a yearly or lifetime Pro plan.")
             case .alreadyInFamily: String(localized: "You're already in a family. Leave it first.")
             case .invalidCode: String(localized: "That code is not valid or has expired.")

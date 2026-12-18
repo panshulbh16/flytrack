@@ -3,12 +3,8 @@ package app.flytrack.feature.billing
 import android.app.Activity
 import kotlinx.coroutines.flow.StateFlow
 
-/** The three things the paywall sells. */
-enum class PlanKind(val packageId: String) {
-    ANNUAL(BillingContract.PACKAGE_ANNUAL),
-    MONTHLY(BillingContract.PACKAGE_MONTHLY),
-    TRIP_PASS(BillingContract.PACKAGE_TRIP_PASS),
-}
+/** TRIP_PASS remains for historical grants. A new single-flight credit is never a Pro plan. */
+enum class PlanKind { ANNUAL, MONTHLY, TRIP_PASS }
 
 /**
  * A price from the store. [formatted] is the store's own text ("₹4,999.00") and is what the UI
@@ -16,15 +12,15 @@ enum class PlanKind(val packageId: String) {
  */
 data class StorePrice(val formatted: String, val amountMicros: Long, val currencyCode: String)
 
-/** One purchasable package of the `default` offering. */
+/** One store subscription. */
 data class PlanOption(val kind: PlanKind, val productId: String, val price: StorePrice)
 
-/** Result of loading the `default` offering. */
+/** Result of loading the subscription catalog. */
 sealed interface OfferResult {
-    /** At least one of the three packages exists. Sorted annual, monthly, trip pass. */
+    /** At least one plan exists. Sorted annual, then monthly. */
     data class Available(val plans: List<PlanOption>) : OfferResult
 
-    /** No RevenueCat key in this build, or the store has no products yet: "Pro coming soon". */
+    /** Local staging, or the store has no products yet: "Pro coming soon". */
     data object NotAvailable : OfferResult
 
     data object Offline : OfferResult
@@ -37,7 +33,7 @@ sealed interface PurchaseOutcome {
     data object Purchased : PurchaseOutcome
     data object Cancelled : PurchaseOutcome
 
-    /** Slow payment (UPI collect, cash): Play finishes it later and RevenueCat's webhook updates the profile. */
+    /** Slow payment (UPI collect, cash): verify after Play completes payment. */
     data object Pending : PurchaseOutcome
 
     /** The Play account already owns this subscription (maybe under another FlightNudge user): offer restore. */
@@ -65,15 +61,12 @@ interface PurchaseHost {
 
 class ActivityPurchaseHost(override val activity: Activity) : PurchaseHost
 
-/**
- * The store, behind an interface: [RevenueCatBilling] in a build with `REVENUECAT_ANDROID_KEY`,
- * [NoopBilling] without one. Commands never throw.
- */
+/** Native Play checkout and fail-closed local staging. */
 interface BillingGateway {
-    /** False without a RevenueCat key: every command returns its NotAvailable result. */
+    /** False in local staging: every command returns its NotAvailable result. */
     val isAvailable: Boolean
 
-    /** The latest CustomerInfo of the logged-in RevenueCat user; null before the first one. */
+    /** Optional store snapshot. Play leaves this null and relies on the verified server profile. */
     val storeEntitlement: StateFlow<StoreEntitlement?>
 
     /** Configures the SDK and keeps its user equal to the Supabase user. Idempotent; returns immediately. */
@@ -81,12 +74,11 @@ interface BillingGateway {
 
     suspend fun loadOffer(): OfferResult
     suspend fun purchase(host: PurchaseHost, plan: PlanKind): PurchaseOutcome
+    suspend fun singleFlightPrice(): StorePrice? = null
+    suspend fun purchaseSingleFlight(host: PurchaseHost, owner: String, displayedPrice: String): PurchaseOutcome =
+        PurchaseOutcome.NotAvailable
     suspend fun restore(): RestoreOutcome
 
-    /**
-     * After a guest merge whose guest owned store purchases (accounts spec A.4.4): asks the store SDK to send
-     * this phone's purchases to the now signed-in user without any prompt. Never throws; a failure is harmless
-     * (the server already moved the plan; the next restore or webhook catches up).
-     */
+    /** Reconcile only receipts belonging to the currently signed-in user. */
     suspend fun syncPurchases()
 }
