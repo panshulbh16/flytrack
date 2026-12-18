@@ -1,0 +1,126 @@
+--- a/scripts/private-gateway.py
++++ b/scripts/private-gateway.py
+@@ -55,6 +55,7 @@
+     server = ThreadingHTTPServer(("127.0.0.1", 54391), BaseHTTPRequestHandler)
+     import socket
+     with socket.socket() as probe:
++        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+         probe.bind(("127.0.0.1", 54390))
+     if auth_binary:
+         with socket.socket() as probe:
+@@ -67,10 +68,19 @@
+     runroot = ROOT / ".solid-local/emulator-staging"
+     runroot.mkdir(parents=True, exist_ok=True)
+     run = Path(tempfile.mkdtemp(prefix="run-", dir=runroot))
+-    suffix = secrets.token_hex(6)
++    assert auth_binary and port=="54389" and Path(host).resolve()==Path((ROOT/"pgpath").read_text().strip()).resolve()
++    marker=Path(host)/"private-staging.json"
++    resume=marker.exists()
++    if resume:
++        cfg=json.loads(marker.read_text())
++        suffix=cfg["suffix"]
++        assert re.fullmatch("[0-9a-f]{12}",suffix)
++    else:
++        suffix=secrets.token_hex(6)
+     db, role = "flytrack_emulator_" + suffix, "flytrack_emulator_" + suffix
+     appuser, owner = str(uuid.uuid4()), str(uuid.uuid4())
+     jwtkey, refresh = secrets.token_hex(32), secrets.token_hex(32)
++    if resume: jwtkey=cfg["jwt"]
+     child = auth_child = function_child = None
+     db_created = role_created = False
+     auth_role = "flytrack_auth_" + suffix
+@@ -210,8 +220,9 @@
+     signal.signal(signal.SIGTERM, stop)
+
+     try:
+-        sql('create database "' + db + '"', "postgres")
+-        db_created = True
++        if not resume:
++            sql('create database "' + db + '"', "postgres")
++            db_created = True
+         files = shlex.split(re.search(r"for f in (.*?); do", (ROOT / "scripts/test-sql.sh").read_text(), re.S).group(1))
+         if auth_binary:
+             # Upstream Auth migrations grant SELECT to the standard Supabase postgres role.
+@@ -219,8 +230,9 @@
+             if sql("select count(*) from pg_roles where rolname='postgres'", "postgres") == "0":
+                 sql("create role postgres noinherit nologin", "postgres")
+                 compatibility_postgres_created = True
+-            sql(f"create role {auth_role} noinherit login; create schema auth authorization {auth_role}; alter role {auth_role} set search_path=auth;")
+-            auth_role_created = True
++            if not resume:
++                sql(f"create role {auth_role} noinherit login; create schema auth authorization {auth_role}; alter role {auth_role} set search_path=auth;")
++                auth_role_created = True
+             from urllib.parse import quote
+             auth_env = {"GOMAXPROCS": "1", "GOMEMLIMIT": "256MiB",
+                 "GOTRUE_DB_DRIVER": "postgres",
+@@ -233,28 +245,31 @@
+                 "GOTRUE_JWT_DEFAULT_GROUP_NAME": "authenticated", "GOTRUE_JWT_ADMIN_ROLES": "service_role",
+                 "GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED": "true", "GOTRUE_EXTERNAL_EMAIL_ENABLED": "false",
+                 "GOTRUE_EXTERNAL_PHONE_ENABLED": "false", "GOTRUE_LOG_LEVEL": "warn"}
+-            with (run / "auth-migrations.log").open("w") as log:
+-                subprocess.run([auth_binary, "migrate"], cwd=run, env=auth_env, stdout=log,
+-                               stderr=subprocess.STDOUT, check=True, timeout=60)
+-            # These are API privileges/defaults, not a mock auth table or mock auth functions.
+-            sql("grant usage on schema auth,public to anon,authenticated,service_role; "
+-                "grant execute on function auth.uid() to anon,authenticated,service_role; "
+-                "alter default privileges in schema public grant all on tables to anon,authenticated,service_role; "
+-                "alter default privileges in schema public grant all on functions to anon,authenticated,service_role; "
+-                "alter default privileges in schema public grant all on sequences to anon,authenticated,service_role;")
+-            files = [p for p in files if not p.endswith("00_supabase_shim.sql")]
+-        with (run / "baseline.log").open("w") as log:
+-            subprocess.run([psql, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", db,
+-                *[arg for path in files if auth_binary or not path.endswith("53_invite_attempts.sql") for arg in ("-f", path)]],
+-                cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
++            if not resume:
++                with (run / "auth-migrations.log").open("w") as log:
++                    subprocess.run([auth_binary, "migrate"], cwd=run, env=auth_env, stdout=log,
++                                   stderr=subprocess.STDOUT, check=True, timeout=60)
++                # These are API privileges/defaults, not a mock auth table or mock auth functions.
++                sql("grant usage on schema auth,public to anon,authenticated,service_role; "
++                    "grant execute on function auth.uid() to anon,authenticated,service_role; "
++                    "alter default privileges in schema public grant all on tables to anon,authenticated,service_role; "
++                    "alter default privileges in schema public grant all on functions to anon,authenticated,service_role; "
++                    "alter default privileges in schema public grant all on sequences to anon,authenticated,service_role;")
++                files = [p for p in files if not p.endswith("00_supabase_shim.sql")]
++        if not resume:
++            with (run / "baseline.log").open("w") as log:
++                subprocess.run([psql, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-d", db,
++                    *[arg for path in files if auth_binary or not path.endswith("53_invite_attempts.sql") for arg in ("-f", path)]],
++                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+         if not auth_binary:
+             sql(f"insert into auth.users(id) values('{appuser}'),('{owner}'); "
+             f"update public.profiles set display_name='Local Captain',plan='pro',pro_until=null where id='{owner}'; "
+             f"insert into public.friend_invites(code,user_id) values('EMUR2345','{owner}'); "
+             f"insert into public.families(owner_id) values('{owner}'); "
+             f"insert into public.family_invites(code,family_id) select 'FAMY2345',id from public.families where owner_id='{owner}';")
+-        sql(f"create role {role} noinherit login; grant anon,authenticated,service_role to {role};")
+-        role_created = True
++        if not resume:
++            sql(f"create role {role} noinherit login; grant anon,authenticated,service_role to {role};")
++            role_created = True
+         from urllib.parse import quote
+         conf = run / "postgrest.conf"
+         conf.write_text(f'db-uri = "postgresql://{role}@/{db}?host={quote(host,safe="")}&port={port}"\n'
+@@ -309,9 +324,12 @@
+                 except (OSError,urllib.error.URLError): time.sleep(.1)
+                 else: break
+             else: raise RuntimeError("Local delete function readiness timed out")
++        if not resume:
++            with marker.open("x") as f: json.dump(dict(suffix=suffix,jwt=jwtkey),f)
++        db_created=role_created=auth_role_created=compatibility_postgres_created=False
+         (run / "fixture.json").write_text(json.dumps({"db": db,
+             "app_user": None if auth_binary else appuser, "owner": None if auth_binary else owner,
+-            "friend_code": "EMUR2345", "family_code": "FAMY2345", "initial_schema": 53 if auth_binary else 52,
++            "friend_code": "EMUR2345", "family_code": "FAMY2345", "initial_schema": 59,
+             "auth": "real" if auth_binary else "synthetic", "server_pid": os.getpid(),
+             "jwt_expiry_seconds": jwt_expiry if auth_binary else 3600}, indent=2))
+         server.RequestHandlerClass = Gateway
+@@ -346,7 +364,7 @@
+                             sql("drop role postgres", "postgres")
+                     finally:
+                         events.close()
+-        print("Owned emulator fixture stopped and removed", flush=True)
++        print("Private staging stopped",flush=True)
+
+
+ if __name__ == "__main__":
