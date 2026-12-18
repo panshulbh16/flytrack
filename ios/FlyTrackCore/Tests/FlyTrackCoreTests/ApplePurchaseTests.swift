@@ -36,7 +36,18 @@ final class ApplePurchaseTests: XCTestCase {
     func testOldServerCannotEnablePurchaseOrFinishTransaction() throws {
         let old = try JSONDecoder().decode(AppleBillingResponse.self, from: Data(#"{"plan":"pro"}"#.utf8))
         XCTAssertFalse(old.canRestoreWithoutStoreKit)
+        XCTAssertTrue(old.storeKitUnavailable)
+        XCTAssertFalse(old.canSell)
         XCTAssertNil(old.appleBillingReady)
         XCTAssertNil(old.verified)
+    }
+
+    func testRestoreAndSalesAreIndependent() throws {
+        for (sales, verifier, canSell, unavailable) in [(true, true, true, false), (true, false, false, true), (false, true, false, false), (false, false, false, true)] {
+            let body = try JSONSerialization.data(withJSONObject: ["appleBillingReady":sales, "appleVerificationReady":verifier])
+            let status = try JSONDecoder().decode(AppleBillingResponse.self, from: body)
+            XCTAssertEqual(status.canSell, canSell)
+            XCTAssertEqual(status.storeKitUnavailable, unavailable)
+        }
     }
 }
