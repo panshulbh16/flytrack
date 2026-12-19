@@ -1,5 +1,6 @@
 package app.flytrack.ui.nav
 
+import app.flytrack.BuildConfig
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -452,7 +453,12 @@ fun FlyTrackNavHost(
                     FamilyRoute(prefillCode = entry.toRoute<Family>().prefillCode, onBack = { navigator.back() })
                 }
                 composable<Paywall> {
-                    PaywallRoute(onBack = { navigator.back() })
+                    if (BuildConfig.PLAY_BILLING_ENABLED) {
+                        PaywallRoute(onBack = { navigator.back() })
+                    } else {
+                        // Ignore a paywall destination restored from an earlier build.
+                        LaunchedEffect(Unit) { navigator.back() }
+                    }
                 }
                 // P4: radar, terminal maps, Gift Pro.
                 composable<Radar> { entry ->

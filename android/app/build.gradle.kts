@@ -88,6 +88,8 @@ android {
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
         }
         release {
+            // Free launch. Keep the release manifest overlay in sync with this flag.
+            buildConfigField("boolean", "PLAY_BILLING_ENABLED", "false")
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
             isMinifyEnabled = true
             isShrinkResources = true
