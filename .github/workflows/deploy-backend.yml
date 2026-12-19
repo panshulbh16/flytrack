@@ -92,10 +92,13 @@ jobs:
           if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::Supabase deploy skipped: set secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD and variable SUPABASE_PROJECT_REF."
+            echo "::error::Supabase deploy blocked: set secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD and variable SUPABASE_PROJECT_REF."
+            exit 1
           fi
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - if: steps.secrets.outputs.ready == 'true'
         uses: supabase/setup-cli@v3
         with:
@@ -104,14 +107,12 @@ jobs:
       - name: Link the project
         if: steps.secrets.outputs.ready == 'true'
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
-      - name: Require signed email configuration before migrations
+      - name: Require matching email signing keys before migrations
         if: steps.secrets.outputs.ready == 'true'
-        run: |
-          set -euo pipefail
-          if ! supabase secrets list --project-ref "$SUPABASE_PROJECT_REF" -o json | jq -e 'any(.[]; .name == "INBOUND_EMAIL_WORKER_SIGNING_SECRET")' >/dev/null; then
-            echo "::error::Cannot confirm the dedicated inbound email signing key. Coordinate Worker and backend provisioning before deploying."
-            exit 1
-          fi
+        env:
+          INBOUND_EMAIL_WORKER_SIGNING_SECRET: ${{ secrets.INBOUND_EMAIL_WORKER_SIGNING_SECRET }}
+          INBOUND_EMAIL_SECRET: ${{ secrets.INBOUND_EMAIL_SECRET }}
+        run: bash .github/scripts/require-email-key.sh
       # Migrations first, so functions never run against an older schema.
       - name: Push migrations
         if: steps.secrets.outputs.ready == 'true'

@@ -367,7 +367,8 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
 | `CLOUDFLARE_API_TOKEN` | email worker deploy | Cloudflare → My Profile → API Tokens → "Edit Cloudflare Workers" template |
 | `CLOUDFLARE_ACCOUNT_ID` | email worker deploy | Cloudflare dashboard → Workers & Pages → Account ID (right column) |
-| `INBOUND_EMAIL_SECRET` | email worker deploy | the same value as the Supabase function secret `INBOUND_EMAIL_SECRET` (DEPLOYMENT.md) |
+| `INBOUND_EMAIL_WORKER_SIGNING_SECRET` | email Worker and backend deploy | GitHub production environment secret. Must match the dedicated FlyTrack Supabase secret. Both release jobs compare digests before changes. |
+| `INBOUND_EMAIL_SECRET` | legacy adapter | Retain during transition. Never reuse for Worker signing. |
 
 Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend and email worker deploy),
 `DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),

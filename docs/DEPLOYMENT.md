@@ -162,9 +162,8 @@ Other keys: `provider_class_floors_day`, `provider_breaker_fail_threshold`, `pro
 
 ### C. Email forwarding through Cloudflare
 
-1. After approval, generate a fresh dedicated `openssl rand -hex 32` value, distinct from the legacy adapter credential. Preconfigure `INBOUND_EMAIL_WORKER_SIGNING_SECRET` in the backend and worker; deploy the new sender-attesting worker before the enforcing backend. Credential mismatches defer SMTP delivery while the endpoints are coordinated. See the worker README for the rollout checks.
-2. Fill `INBOUND_URL` in `cloudflare/email-worker/wrangler.toml` with `https://<project-ref>.supabase.co/functions/v1/inbound-email`,
-   then `npx wrangler deploy`.
+1. Keep the dedicated `INBOUND_EMAIL_WORKER_SIGNING_SECRET` in the GitHub production environment and FlyTrack Supabase. Provisioning a key on an undeployed Cloudflare version leaves live traffic unchanged. Never promote a secret-only version as the application release.
+2. With rollout approval, dispatch the email Worker release from main before the backend release. The workflow supplies `INBOUND_URL` and the key with the Worker code. Both release jobs require matching signing credentials. The old receiver may defer signed mail until the backend upgrade. Keep the previous Worker and backend versions available for coordinated rollback.
 3. Cloudflare dashboard → flightnudge.com → Email → Email Routing: add the **subdomain** `in.flightnudge.com` and let
    Cloudflare add its records for that name only (three `MX` to `route1/2/3.mx.cloudflare.net`, one `TXT`
    `v=spf1 include:_spf.mx.cloudflare.net ~all`). **Do not change the MX records of flightnudge.com itself**
