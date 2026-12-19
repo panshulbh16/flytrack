@@ -91,9 +91,6 @@ targets:
           destination: productsDirectory
           subpath: $(CONTENTS_FOLDER_PATH)/Watch
     settings:
-      configs:
-        Release:
-          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FLIGHTNUDGE_FREE_LAUNCH"
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID)
         # iPhone only. XcodeGen's iOS target preset sets "1,2", which beats the project-level "1" above;
