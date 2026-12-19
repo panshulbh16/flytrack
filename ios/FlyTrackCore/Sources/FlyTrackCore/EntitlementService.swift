@@ -64,7 +64,18 @@ public final class ProService: ProStateProviding {
 
     public func restore() async -> RestoreOutcome {
         await identifyCurrentUser()
+        guard case .signedIn(let owner, _, _) = await auth.session() else { return .notAvailable }
         let outcome = await billing.restore()
+        guard case .signedIn(let active, _, _) = await auth.session(), active == owner else { return .failed("account changed") }
+        if outcome == .accountActive {
+            // Legacy servers can confirm existing access, but cannot validate Apple receipts.
+            guard await profiles.refresh().isSuccess,
+                  let account = await profiles.profile(), account.id == owner, account.isPro(now: clock.now()),
+                  case .signedIn(let current, _, _) = await auth.session(), current == owner else {
+                return .verificationUnavailable
+            }
+            return .accountActive
+        }
         if case .restored = outcome {
             switch await syncEntitlement() {
             case .success: break

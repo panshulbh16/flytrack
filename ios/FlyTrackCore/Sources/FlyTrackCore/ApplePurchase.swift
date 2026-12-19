@@ -18,11 +18,14 @@ public struct AppleBillingResponse: Decodable, Sendable {
     public let plan: String?
     public let appleBillingReady: Bool?
     public let appleVerificationReady: Bool?
-    public var storeKitUnavailable: Bool { (appleVerificationReady ?? appleBillingReady) == false }
+    // A legacy entitlement response has no Apple verifier. Never prompt for a
+    // StoreKit sync or submit a purchase to that endpoint.
+    public var storeKitUnavailable: Bool { (appleVerificationReady ?? appleBillingReady) != true }
+    public var canSell: Bool { appleBillingReady == true && !storeKitUnavailable }
     public let verified: Bool?
 
     /// A server plan can restore account access, but never verifies a StoreKit transaction.
     public var canRestoreWithoutStoreKit: Bool {
-        storeKitUnavailable && plan == "pro"
+        (appleVerificationReady ?? appleBillingReady) == false && plan == "pro"
     }
 }

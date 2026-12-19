@@ -1,0 +1,47 @@
+import SwiftUI
+import SwiftData
+import FlyTrackCore
+import Supabase
+
+@main
+struct PrivateStaging: App {
+    private let container: ModelContainer
+    private let stack: SupabaseStack
+    @State private var service: ProService?
+    @State private var error = false
+    init() {
+        let c = try! ModelContainer(for: CachedFlightRecord.self, CachedTrackingRecord.self, CachedProfileRecord.self, GmailSuggestionRecord.self, GmailSeenMessageRecord.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        container = c
+        stack = SupabaseStack(context: c.mainContext)
+    }
+    var body: some Scene {
+        WindowGroup {
+            NavigationStack {
+                if let service { PrivatePaywall(service: service) }
+                else if error {
+                    ContentUnavailableView {
+                        Label("Private staging unavailable", systemImage: "network.slash")
+                    } description: {
+                        Text("Connect to Tailscale and check the FlightNudge staging server.")
+                    } actions: { Button("Retry") { Task { await connect() } } }
+                } else { ProgressView("Connecting to private staging…") }
+            }.task { if service == nil { await connect() } }
+        }
+    }
+    private func connect() async {
+        error = false
+        guard AppConfig.supabaseURL?.absoluteString == "https://STAGING_HOST:8443",
+              AppConfig.anonKey == "local-staging-anon", let client = stack.client else { error = true; return }
+        do {
+            if client.auth.currentSession == nil { _ = try await client.auth.signInAnonymously() }
+            _ = try await client.auth.session
+            let sync = LiveEntitlementSync(stack: stack)
+            guard await sync.syncEntitlement().isSuccess else { error = true; return }
+            let profiles = LiveProfileRepository(stack: stack)
+            let pro = ProService(billing: StoreKitBilling(stack: stack), profiles: profiles, auth: LiveAuthRepository(stack: stack), sync: sync, clock: SystemClock())
+            await pro.identifyCurrentUser()
+            _ = await profiles.refresh()
+            service = pro
+        } catch { self.error = true }
+    }
+}

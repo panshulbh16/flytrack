@@ -194,6 +194,47 @@ final class PaywallModelTests: XCTestCase {
         return PaywallModel(pro: service, locale: Locale(identifier: "en_IN"))
     }
 
+    func testPreviewCannotStartCheckoutAndCanRetry() async {
+        let billing = FakeBilling()
+        billing.offer = .preview(options())
+        let model = make(billing)
+        await model.load()
+        XCTAssertEqual(model.state.phase, .preview)
+        XCTAssertFalse(model.state.plans.isEmpty)
+        XCTAssertTrue(model.canRestore)
+        await model.purchase()
+        XCTAssertTrue(billing.purchased.isEmpty)
+        billing.restoreOutcome = .verificationUnavailable
+        await model.restore()
+        XCTAssertEqual(model.state.message, .verificationUnavailable)
+        billing.offer = .available(options())
+        await model.load()
+        XCTAssertEqual(model.state.phase, .ready)
+        XCTAssertNil(model.state.message)
+        billing.offer = .offline
+        await model.load()
+        XCTAssertTrue(model.state.plans.isEmpty)
+        XCTAssertNil(model.state.selected)
+    }
+
+    func testExistingAccessRequiresMatchingActiveProfile() async {
+        let billing = FakeBilling()
+        let profiles = FakeProfiles()
+        let model = make(billing, profiles: profiles)
+        billing.restoreOutcome = .accountActive
+        for id in ["other", "user-1"] {
+            profiles.current = UserProfile(id: id, displayName: nil, plan: .pro, proUntil: now.addingTimeInterval(day))
+            await model.restore()
+            XCTAssertEqual(model.state.message, id == "user-1" ? .accountActive : .verificationUnavailable)
+        }
+        profiles.current = UserProfile(id: "user-1", displayName: nil, plan: .pro, proUntil: now.addingTimeInterval(-day))
+        await model.restore()
+        XCTAssertEqual(model.state.message, .verificationUnavailable)
+        billing.restoreOutcome = .cancelled
+        await model.restore()
+        XCTAssertNil(model.state.message)
+    }
+
     func testBlankKeyShowsComingSoon() async {
         let billing = FakeBilling()
         billing.isAvailable = false

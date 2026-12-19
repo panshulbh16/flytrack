@@ -698,6 +698,9 @@ struct AddFlightScreen: View {
                     .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
                     .foregroundStyle(FlyColor.muted)
             }
+            // The binding and its bounds represent calendar days at UTC midnight.
+            // Keep the picker in the same zone regardless of the phone's location.
+            .environment(\.timeZone, TimeZone.gmt)
             if !shortcuts.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { dateShortcuts(shortcuts, store) }

@@ -89,8 +89,17 @@ struct PaywallScreen: View {
         case .loading:
             ProgressView()
         case .comingSoon:
-            notice(String(localized: "Pro coming soon"),
-                   String(localized: "You can't buy Pro in this version yet. Everything else in FlightNudge keeps working."))
+            notice(String(localized: "Subscriptions unavailable"),
+                   String(localized: "Sign in to FlightNudge to check your plan."))
+        case .preview:
+            Text(String(localized: "Subscription prices"))
+                .font(FlyFont.text(.title2, weight: .semibold))
+            ForEach(store.state.plans, id: \.kind) { plan in
+                LabeledContent(planTitle(plan.kind), value: planPrice(plan))
+            }
+            Text(String(localized: "New purchases are paused."))
+            Button(String(localized: "Check again")) { Task { await store.load() } }
+                .disabled(store.state.busy)
         case .loadFailed, .offline:
             notice(String(localized: "Couldn't load the plans"),
                    store.state.phase == .offline
@@ -163,7 +172,7 @@ struct PaywallScreen: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(localized: "Subscriptions renew automatically until you cancel them in your Apple account settings. The trip pass is a one-time purchase and does not renew."))
+            Text(String(localized: "Subscriptions renew automatically until you cancel them in your Apple account settings."))
                 .font(FlyFont.sans(12, relativeTo: .caption))
                 .foregroundStyle(FlyColor.muted)
             HStack(spacing: 16) {
@@ -176,7 +185,7 @@ struct PaywallScreen: View {
 
     private func isProblem(_ message: PaywallMessage) -> Bool {
         switch message {
-        case .purchased, .restored, .pending: return false
+        case .purchased, .restored, .pending, .accountActive: return false
         default: return true
         }
     }
@@ -275,6 +284,8 @@ private func paywallMessage(_ message: PaywallMessage) -> String {
     case .notAvailable: String(localized: "Purchases aren't available right now.")
     case .restored: String(localized: "Purchases restored. You're on Pro.")
     case .nothingRestored: String(localized: "No Pro purchases found on this Apple account.")
+    case .accountActive: String(localized: "Pro is active on this FlightNudge account. Apple purchases could not be checked.")
+    case .verificationUnavailable: String(localized: "FlightNudge can’t verify Apple purchases right now. Try restoring later.")
     case .restoreFailed: String(localized: "Couldn't restore purchases. Please try again.")
     }
 }

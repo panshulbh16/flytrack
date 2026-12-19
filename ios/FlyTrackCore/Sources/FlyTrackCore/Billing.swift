@@ -232,6 +232,7 @@ public struct PlanOption: Hashable, Sendable {
 public enum OfferResult: Equatable, Sendable {
     /// At least one of the three packages exists, sorted annual, monthly, trip pass.
     case available([PlanOption])
+    case preview([PlanOption])
     /// Purchases unavailable or the store has no products yet: "Pro coming soon".
     case notAvailable
     case offline
@@ -252,6 +253,7 @@ public enum PurchaseOutcome: Equatable, Sendable {
 public enum RestoreOutcome: Equatable, Sendable {
     /// `hasPro`: the restored purchases grant Pro right now.
     case restored(hasPro: Bool)
+    case verificationUnavailable, accountActive, cancelled
     case notAvailable
     case offline
     case failed(String?)
@@ -327,13 +329,14 @@ public enum PaywallPhase: String, Sendable, Equatable {
     case loading
     /// No billing provider or no products: "Pro coming soon".
     case comingSoon
+    case preview
     case loadFailed
     case offline
     case ready
 }
 
 public enum PaywallMessage: String, Sendable, Equatable {
-    case purchased, pending, alreadyOwned, failed, offline, notAvailable, restored, nothingRestored, restoreFailed
+    case purchased, pending, alreadyOwned, failed, offline, notAvailable, restored, nothingRestored, restoreFailed, verificationUnavailable, accountActive
 }
 
 /// One plan row, prices already in the store's words.
@@ -381,6 +384,11 @@ public final class PaywallModel {
     }
 
     public func load() async {
+        guard !state.busy else { return }
+        state.message = nil
+        state.plans = []
+        state.selected = nil
+        state.phase = .loading
         state.pro = await pro.proState()
         guard pro.isBillingAvailable else {
             state.phase = .comingSoon
@@ -391,6 +399,9 @@ public final class PaywallModel {
         publish()
         await pro.identifyCurrentUser()
         switch await pro.loadOffer() {
+        case .preview(let options):
+            state.plans = plans(options)
+            state.phase = state.plans.isEmpty ? .comingSoon : .preview
         case .available(let options):
             state.plans = plans(options)
             state.phase = state.plans.isEmpty ? .comingSoon : .ready
@@ -450,6 +461,9 @@ public final class PaywallModel {
         case .restored(let hasPro): state.message = hasPro || state.pro.isPro ? .restored : .nothingRestored
         case .notAvailable: state.message = .notAvailable
         case .offline: state.message = .offline
+        case .accountActive: state.message = state.pro.confirmedByServer ? .accountActive : .verificationUnavailable
+        case .cancelled: state.message = nil
+        case .verificationUnavailable: state.message = .verificationUnavailable
         case .failed: state.message = .restoreFailed
         }
         publish()

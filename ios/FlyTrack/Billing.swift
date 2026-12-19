@@ -49,25 +49,29 @@ final class StoreKitBilling: BillingGateway {
         let reply: AppleBillingResponse = try await client.functions.invoke(
             BillingContract.functionSyncEntitlement, options: FunctionInvokeOptions(body: [String: String]())
         )
-        return owner == currentUser && reply.appleBillingReady == true
+        return owner == currentUser && reply.canSell
     }
 
     func loadOffer() async -> OfferResult {
         guard let owner = currentUser else { return .notAvailable }
         do {
-            guard try await ready(owner) else { return .notAvailable }
+            plans.removeAll()
+            // Apple can supply localized prices while checkout is paused.
             let products = try await Product.products(for: PlanKind.allCases.compactMap(\.subscriptionID))
             guard currentUser == owner else { return .notAvailable }
-            plans.removeAll()
+            guard !products.isEmpty else { return .failed("empty catalog") }
+            let canSell = (try? await ready(owner)) == true
+            guard currentUser == owner else { return .notAvailable }
             var options: [PlanOption] = []
             for plan in PlanKind.allCases {
                 guard let id = plan.subscriptionID,
                       let item = products.first(where: { $0.id == id && $0.type == .autoRenewable }) else { continue }
-                plans[plan] = item
+                if canSell { plans[plan] = item }
                 let price = StorePrice(formatted: item.displayPrice, amount: item.price, currencyCode: item.priceFormatStyle.currencyCode)
                 options.append(PlanOption(kind: plan, productId: item.id, price: price))
             }
-            return options.isEmpty ? .notAvailable : .available(options)
+            guard !options.isEmpty else { return .failed("no subscriptions") }
+            return canSell ? .available(options) : .preview(options)
         } catch is URLError { return .offline }
         catch StoreKitError.networkError { return .offline }
         catch { return .failed(nil) }
@@ -140,21 +144,40 @@ final class StoreKitBilling: BillingGateway {
     func restore() async -> RestoreOutcome {
         guard let user = currentUser else { return .notAvailable }
         do {
-            // A web pass can be restored even when the Apple verifier is disabled.
-            if let client = stack.client {
+            guard let client = stack.client else { return .verificationUnavailable }
+            do {
                 let status: AppleBillingResponse = try await client.functions.invoke(
                     BillingContract.functionSyncEntitlement, options: FunctionInvokeOptions(body: [String: String]())
                 )
                 guard currentUser == user else { return .failed(nil) }
                 if status.storeKitUnavailable {
-                    return status.canRestoreWithoutStoreKit ? .restored(hasPro: true) : .notAvailable
+                    if status.canRestoreWithoutStoreKit { return .restored(hasPro: true) }
+                    return status.plan == "pro" ? .accountActive : .verificationUnavailable
                 }
+            } catch is URLError { return .offline }
+            catch { return .verificationUnavailable }
+            // StoreKit normally has current subscriptions locally. Recheck an owned
+            // subscription with the server before asking Apple for an account sync.
+            for await event in StoreKit.Transaction.currentEntitlements {
+                guard currentUser == user else { return .failed(nil) }
+                guard case .verified(let transaction) = event,
+                      transaction.productType == .autoRenewable,
+                      transaction.appAccountToken == user,
+                      transaction.revocationDate == nil, !transaction.isUpgraded,
+                      let expiry = transaction.expirationDate, expiry > Date(),
+                      PlanKind.allCases.contains(where: { $0.subscriptionID == transaction.productID }) else { continue }
+                guard await deliver(transaction, owner: user) else { return .verificationUnavailable }
+                // Only a refreshed server profile can confirm Pro, even for a signed transaction.
+                return .restored(hasPro: false)
             }
+            guard currentUser == user else { return .failed(nil) }
             try await AppStore.sync()
+            guard currentUser == user else { return .failed(nil) }
             guard await reconcile(owner: user) else { return .failed(nil) }
             // ProService refreshes the profile, including web payments with no Apple receipt.
             return .restored(hasPro: false)
-        } catch StoreKitError.networkError { return .offline }
+        } catch StoreKitError.userCancelled { return .cancelled }
+        catch StoreKitError.networkError { return .offline }
         catch is URLError { return .offline }
         catch { return .failed(nil) }
     }
