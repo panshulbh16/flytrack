@@ -1,5 +1,6 @@
 package app.flytrack.feature.flights
 
+import app.flytrack.BuildConfig
 import app.flytrack.feature.status.ProviderStatusNotice
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,7 +49,7 @@ fun FlightDetailRoute(
         // Launch core A.9: asked when the detail opens (at most once per ten minutes per app session).
         notice = {
             ProviderStatusNotice()
-            if (state.detail?.trackingState == app.flytrack.feature.flights.presentation.TrackingState.TRACKED) {
+            if (BuildConfig.PLAY_BILLING_ENABLED && state.detail?.trackingState == app.flytrack.feature.flights.presentation.TrackingState.TRACKED) {
                 SingleFlightPass(flightId, viewModel)
             }
         },

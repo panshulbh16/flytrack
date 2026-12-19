@@ -408,7 +408,7 @@ struct SettingsPageScreen: View {
                     AlertToggleRow(
                         toggle: toggle,
                         set: { value in Task { await store.setAlert(toggle.group, value) } },
-                        openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                        openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                     )
                 }
             } header: {

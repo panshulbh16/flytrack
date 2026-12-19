@@ -1,5 +1,6 @@
 package app.flytrack.feature.billing.ui
 
+import app.flytrack.BuildConfig
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -109,9 +110,9 @@ fun ProStateProvider(onOpenPaywall: () -> Unit, content: @Composable () -> Unit)
     val upsellsHidden by viewModel.upsellsHidden.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalProState provides state,
-        LocalUpsellsHidden provides upsellsHidden,
+        LocalUpsellsHidden provides (upsellsHidden || !BuildConfig.PLAY_BILLING_ENABLED),
         LocalCrewMode provides upsellsHidden,
-        LocalPaywallLauncher provides PaywallLauncher(onOpenPaywall),
+        LocalPaywallLauncher provides PaywallLauncher { if (BuildConfig.PLAY_BILLING_ENABLED) onOpenPaywall() },
         content = content,
     )
 }

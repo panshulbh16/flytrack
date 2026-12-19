@@ -39,7 +39,7 @@ struct FlightIntelView: View {
                 flight: flight,
                 tree: timelineTree(store.state.timeline, flight: flight, now: now),
                 isLocal: store.state.timelineIsLocal,
-                showsProHint: proAccess?.unlocked == false && !shell.p3.crewMode,
+                showsProHint: proAccess?.unlocked == false && !shell.hidesUpsells,
                 now: now,
                 openTerminalMap: { request in
                     var target = request
@@ -47,7 +47,7 @@ struct FlightIntelView: View {
                     shell.path.append(Route.terminalMap(target))
                 },
                 checkinURL: checkinURL,
-                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
             )
             .id(flightId)
         } else {
@@ -60,7 +60,7 @@ struct FlightIntelView: View {
         if let store, let flight = store.flight {
             let state = store.state
             // P3 B12: crew mode hides Pro upsells (teasers, the age hint, links that only lead to a teaser).
-            let crew = shell.p3.crewMode
+            let hideOffers = shell.hidesUpsells
             VStack(alignment: .leading, spacing: 16) {
                 switch state.gate {
                 case .hidden: EmptyView()
@@ -70,7 +70,7 @@ struct FlightIntelView: View {
                 switch state.delay {
                 case .hidden: EmptyView()
                 case .locked:
-                    if !crew {
+                    if !hideOffers {
                         IntelTeaser(
                             caption: String(localized: "Prediction"),
                             text: String(localized: "Pro predicts how late this flight will be, from its history, your plane's earlier flight, the weather and the airport.")
@@ -82,12 +82,12 @@ struct FlightIntelView: View {
                     TaxiCardView(card: taxi)
                 }
                 if let aircraft = state.aircraft {
-                    AircraftCardView(card: aircraft, depTz: flight.depTz, showProHint: !crew)
+                    AircraftCardView(card: aircraft, depTz: flight.depTz, showProHint: !hideOffers)
                 }
                 ForEach(state.connections, id: \.id) { connection in
                     ConnectionCardView(connection: connection, currentFlightId: flightId)
                 }
-                if store.tracked && (!crew || proAccess?.unlocked == true) {
+                if store.tracked && (!hideOffers || proAccess?.unlocked == true) {
                     intelLinks(flight)
                 }
             }
@@ -396,7 +396,7 @@ struct ConnectionsScreen: View {
                         IntelTeaser(
                             caption: String(localized: "Connections"),
                             text: String(localized: "Pro checks the time between your flights against the airport's minimum connection time and alerts you when a connection is at risk."),
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                         )
                     case .offline:
                         Text(FlyStateText.offline)
@@ -483,7 +483,7 @@ struct AirportTrendsScreen: View {
                         IntelTeaser(
                             caption: String(localized: "Delay trends"),
                             text: String(localized: "Pro shows which hours run late at this airport and how the last weeks went."),
-                            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                            openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                         )
                     case .offline:
                         Text(FlyStateText.offline)

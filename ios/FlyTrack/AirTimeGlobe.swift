@@ -310,7 +310,7 @@ private struct GlobeSheet: View {
     private func content(_ state: AirTimeState) -> some View {
         if let airTime = state.airTime {
             // P3 B12: crew mode hides Pro offers.
-            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.p3.crewMode {
+            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.hidesUpsells {
                 Text(String(localized: "See your full Air Time"))
                     .font(FlyFont.text(.subheadline, weight: .semibold))
                     .foregroundStyle(FlyColor.ink)

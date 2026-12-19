@@ -371,7 +371,7 @@ struct FlightsScreen: View {
             openAdd: { prefill in shell.path.append(Route.add(prefill)) },
             review: { shell.path.append(Route.calendarImport) },
             tracked: { Task { await store.reload(session: shell.session) } },
-            openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+            openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
         )
     }
 
@@ -503,7 +503,7 @@ struct AddFlightScreen: View {
                         if tab == .route, let route {
                             RouteSearchSection(
                                 store: route, airports: airports, scroll: scroll,
-                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                                openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                             )
                         } else {
                             numberTab(store)
@@ -755,9 +755,9 @@ struct AddFlightScreen: View {
                         busy: store.state.trackingFlightId == leg.id,
                         disabled: store.state.isTracking,
                         problem: store.state.trackNotice?.flightId == leg.id
-                            ? trackText(store.state.trackNotice?.problem, upsellsHidden: shell.p3.crewMode) : nil,
+                            ? trackText(store.state.trackNotice?.problem, upsellsHidden: shell.hidesUpsells) : nil,
                         openPaywall: store.state.trackNotice?.flightId == leg.id && store.state.trackNotice?.problem.offersPro == true
-                            && !shell.p3.crewMode ? { shell.path.append(Route.paywall) } : nil,
+                            && !shell.hidesUpsells ? { shell.path.append(Route.paywall) } : nil,
                         done: justTracked == leg.id
                     ) {
                         trackTapped = tracked ? nil : leg.id
@@ -897,7 +897,7 @@ struct DetailScreen: View {
                         }
                         if let message = store.state.message {
                             HStack(alignment: .top) {
-                                Text(detailMessage(message, freePlan: !shell.pro.state.isPro, upsellsHidden: shell.p3.crewMode)).font(FlyFont.sans(14, relativeTo: .footnote))
+                                Text(detailMessage(message, freePlan: !shell.pro.state.isPro, upsellsHidden: shell.hidesUpsells)).font(FlyFont.sans(14, relativeTo: .footnote))
                                 Spacer()
                                 // Offline or a failed update: one clear way to try again (docs/UI_FRIENDLY_PASS.md 6.2).
                                 if message == .offline || message == .refreshFailed {
@@ -932,7 +932,9 @@ struct DetailScreen: View {
                             self.section(section, detail: detail, store: store)
                         }
                         if detail.trackingState == .tracked {
-                            SingleFlightOffer(shell: shell, store: store).id(flightId)
+                            if shell.billing.isAvailable {
+                                SingleFlightOffer(shell: shell, store: store).id(flightId)
+                            }
                             Button(String(localized: "Stop tracking"), role: .destructive) { confirmStop = true }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
@@ -1168,13 +1170,13 @@ struct DetailScreen: View {
             if !store.state.airportHealth.isEmpty {
                 AirportHealthCard(
                     rows: store.state.airportHealth,
-                    showProUpsell: !store.state.proAccess.unlocked && !crew
+                    showProUpsell: !store.state.proAccess.unlocked && !shell.hidesUpsells
                 ) { shell.path.append(Route.paywall) }
             }
         case .prepare:
             // P2 wave 2: when to leave and the arrival forecast.
             // In the air the forecast sits right under the header: no Pro teaser there.
-            FlightExtrasView(shell: shell, store: extras, showTeasers: ![.inAir, .diverted].contains(detail.card.phase))
+            FlightExtrasView(shell: shell, store: extras, showTeasers: !shell.hidesUpsells && ![.inAir, .diverted].contains(detail.card.phase))
         case .insights:
             VStack(alignment: .leading, spacing: 16) {
                 proInsight(detail.proInsight)
@@ -1287,6 +1289,8 @@ struct DetailScreen: View {
     private func proInsight(_ insight: ProInsight) -> some View {
         switch insight {
         case .none:
+            EmptyView()
+        case .teaser where shell.hidesUpsells:
             EmptyView()
         case .teaser:
             VStack(alignment: .leading, spacing: 8) {
@@ -1410,12 +1414,12 @@ struct DetailScreen: View {
                             AlertToggleRow(
                                 toggle: toggle,
                                 set: { value in Task { await store.setAlert(toggle.group, value) } },
-                                openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                                openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                             )
                             if toggle.group != section.toggles.last?.group { Hairline() }
                         }
                     }
-                    if detail.alerts.contains(where: \.locked) {
+                    if !shell.hidesUpsells && detail.alerts.contains(where: \.locked) {
                         Button(String(localized: "See Pro plans")) { shell.path.append(Route.paywall) }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
@@ -1652,18 +1656,20 @@ struct ProSettingsSection: View {
     @ObservedObject var shell: AppShell
 
     var body: some View {
-        Section(String(localized: "FlightNudge Pro")) {
+        Section(shell.billing.isAvailable ? String(localized: "FlightNudge Pro") : String(localized: "Account plan")) {
             let state = shell.pro.state
             if state.isPro {
                 // "Pro via {owner}'s family" for family members (P3 B13) comes from the Pro state itself.
                 ProStatusView(state: state)
-            } else if !shell.p3.crewMode {
+            } else if !shell.billing.isAvailable {
+                Text(String(localized: "Free plan: 5 live flights per month and 5 fresh searches per day. Cached searches are free."))
+            } else if !shell.hidesUpsells {
                 // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan includes five live flights per month.
                 Text(String(localized: "Free plan: 5 live flights per month and 5 fresh searches per day. Cached searches are free. Pro adds 30 daily search units, faster updates, Where's my plane and delay predictions."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
             }
             // P3 B12: crew mode hides Pro upsells.
-            if state.isPro || !shell.p3.crewMode {
+            if shell.billing.isAvailable && (state.isPro || !shell.hidesUpsells) {
                 Button(state.isPro ? String(localized: "See Pro plans") : String(localized: "Go Pro")) {
                     shell.path.append(Route.paywall)
                 }

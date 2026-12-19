@@ -226,7 +226,7 @@ struct RadarScreen: View {
             ) { backToFlights })
         case .proRequired:
             ScrollView {
-                if shell.p3.crewMode {
+                if shell.hidesUpsells {
                     P4Notice(symbol: "airplane", title: String(localized: "Radar is part of Pro"),
                              message: String(localized: "Live planes around airports and near you come with FlightNudge Pro.")) {
                         backToFlights
@@ -414,7 +414,7 @@ struct P4AirportLinksView: View {
 
     var body: some View {
         Group {
-            if let flight, flightUnlocked || shell.pro.state.isPro || !shell.p3.crewMode {
+            if let flight, flightUnlocked || shell.pro.state.isPro || !shell.hidesUpsells {
                 VStack(alignment: .leading, spacing: 4) {
                     links(iata: flight.depIata, request: .departure(flight))
                     if flight.arrIata != flight.depIata {
@@ -486,7 +486,7 @@ struct GiftSettingsSection: View {
                 .hitTarget()
             Button(String(localized: "My gifts"), systemImage: "list.bullet.rectangle") { shell.path.append(Route.myGifts) }
                 .hitTarget()
-            if !shell.p3.crewMode {
+            if !shell.hidesUpsells {
                 Button(String(localized: "Gift Pro to someone"), systemImage: "heart") { shell.path.append(Route.giftPro) }
                     .hitTarget()
             }
@@ -547,7 +547,7 @@ private struct TripItRows: View {
                     .font(FlyFont.sans(13, relativeTo: .footnote)).foregroundStyle(FlyColor.muted)
             }
         case .proRequired:
-            if !shell.p3.crewMode {
+            if !shell.hidesUpsells {
                 Button {
                     shell.path.append(Route.paywall)
                 } label: {
@@ -974,7 +974,7 @@ struct MyGiftsScreen: View {
             if state.gifts.isEmpty {
                 Section {
                     Text(String(localized: "No gifts yet. Gift Pro to a friend or family member from the Pro screen."))
-                    if !shell.p3.crewMode {
+                    if !shell.hidesUpsells {
                         Button(String(localized: "Gift Pro to someone")) { shell.path.append(Route.giftPro) }.hitTarget()
                     }
                 }
@@ -1068,7 +1068,7 @@ struct TerminalMapScreen: View {
 
     @ViewBuilder
     private var teaser: some View {
-        if shell.p3.crewMode {
+        if shell.hidesUpsells {
             P4Notice(symbol: "map", title: String(localized: "Terminal maps are part of Pro"),
                      message: String(localized: "Gates, food, toilets and lounges at the airport, even offline.")) {
                 Button(String(localized: "Back to my flights")) { shell.showFlights() }

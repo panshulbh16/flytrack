@@ -310,7 +310,7 @@ struct FlightLogScreen: View {
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            if !shell.p3.crewMode {
+            if !shell.hidesUpsells {
                 Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }
                     .font(FlyFont.text(.subheadline, weight: .semibold))
                     .hitTarget()

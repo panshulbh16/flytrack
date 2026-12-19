@@ -129,6 +129,7 @@ final class AppShell: ObservableObject {
     let shared = SharedContentHolder()
     let clock: FlyClock = SystemClock()
     let billing: BillingGateway
+    var hidesUpsells: Bool { !billing.isAvailable || p3.crewMode }
     let passBackend: Wave2Backend
     let pro: ProCenter
     let sharing: LiveFlightSharing
@@ -265,7 +266,11 @@ final class AppShell: ObservableObject {
         extractor = OnDeviceExtractor()
         gmailStore = SwiftDataGmailStore(context: context)
         gmailAuth = GmailAuth(settings: settings, api: gmailAPI)
-        let billing = StoreKitBilling(stack: stack)
+        #if FLIGHTNUDGE_FREE_LAUNCH
+        let billing: BillingGateway = UnavailableBilling()
+        #else
+        let billing: BillingGateway = StoreKitBilling(stack: stack)
+        #endif
         self.billing = billing
         // P3 B13: a family member has no Pro of their own in `profiles`; the cached family grant fills the gap.
         let familyGrant = FamilyGrantCache(stack: stack)
@@ -383,7 +388,7 @@ final class AppShell: ObservableObject {
                 await UIApplication.shared.open(url)
             }
         }
-        billing.onChange = { [weak pro, weak profiles] in
+        (billing as? StoreKitBilling)?.onChange = { [weak pro, weak profiles] in
             _ = await profiles?.refresh()
             await pro?.reload()
         }
