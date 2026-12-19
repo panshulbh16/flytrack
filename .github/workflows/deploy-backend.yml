@@ -104,6 +104,14 @@ jobs:
       - name: Link the project
         if: steps.secrets.outputs.ready == 'true'
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
+      - name: Require signed email configuration before migrations
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          if ! supabase secrets list --project-ref "$SUPABASE_PROJECT_REF" -o json | jq -e 'any(.[]; .name == "INBOUND_EMAIL_WORKER_SIGNING_SECRET")' >/dev/null; then
+            echo "::error::Cannot confirm the dedicated inbound email signing key. Coordinate Worker and backend provisioning before deploying."
+            exit 1
+          fi
       # Migrations first, so functions never run against an older schema.
       - name: Push migrations
         if: steps.secrets.outputs.ready == 'true'

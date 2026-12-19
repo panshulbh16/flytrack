@@ -58,9 +58,9 @@ jobs:
           INBOUND_EMAIL_SECRET: ${{ secrets.INBOUND_EMAIL_SECRET }}
         run: |
           if [[ ! "$INBOUND_EMAIL_WORKER_SIGNING_SECRET" =~ ^[a-fA-F0-9]{64}$ ]] || [[ "${INBOUND_EMAIL_WORKER_SIGNING_SECRET,,}" == "${INBOUND_EMAIL_SECRET,,}" ]]; then
-            echo "::notice::Email worker deploy skipped: configure a fresh dedicated 256-bit INBOUND_EMAIL_WORKER_SIGNING_SECRET, distinct from the legacy adapter credential."
+            echo "::error::Email worker deploy blocked: configure a fresh dedicated 256-bit INBOUND_EMAIL_WORKER_SIGNING_SECRET, distinct from the legacy adapter credential."
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            exit 1
           fi
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
