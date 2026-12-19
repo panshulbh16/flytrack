@@ -212,6 +212,11 @@ private fun Benefit(icon: Int, title: String, body: String) {
 
 @Composable
 private fun PlanArea(state: PaywallUiState, onSelect: (PlanKind) -> Unit, onPurchase: () -> Unit, onRetry: () -> Unit) {
+    // Only show reference prices when there is no purchasable store offer.
+    if (Locale.getDefault().country == "IN" && state.content !is PaywallContent.Plans && state.content != PaywallContent.Loading) {
+        Text(stringResource(R.string.billing_india_reference), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
+    }
     when (val content = state.content) {
         PaywallContent.Loading -> LoadingState(Modifier.fillMaxWidth().height(200.dp))
         PaywallContent.ComingSoon -> ComingSoonCard()
@@ -385,7 +390,7 @@ internal fun paywallMessageTextFor(message: PaywallMessage): String = stringReso
     },
 )
 
-// Previews show a placeholder instead of prices: real prices only ever come from Google Play.
+// India launch preview. Purchasable plans keep Google Play prices.
 @Preview(name = "Paywall", showBackground = true, heightDp = 1200)
 @Composable
 private fun PaywallPreview() {
@@ -394,9 +399,9 @@ private fun PaywallPreview() {
             state = PaywallUiState(
                 content = PaywallContent.Plans(
                     listOf(
-                        PlanRow(PlanKind.ANNUAL, PREVIEW_PRICE, perMonth = PREVIEW_PRICE, savePercent = 10),
-                        PlanRow(PlanKind.MONTHLY, PREVIEW_PRICE),
-                        PlanRow(PlanKind.TRIP_PASS, PREVIEW_PRICE),
+                        PlanRow(PlanKind.ANNUAL, "₹2,999", perMonth = "₹250", savePercent = 37),
+                        PlanRow(PlanKind.MONTHLY, "₹399"),
+                        PlanRow(PlanKind.TRIP_PASS, "₹99"),
                     ),
                 ),
                 selected = PlanKind.ANNUAL,
@@ -416,5 +421,3 @@ private fun PaywallComingSoonPreview() {
         )
     }
 }
-
-private const val PREVIEW_PRICE = "₹ ···"

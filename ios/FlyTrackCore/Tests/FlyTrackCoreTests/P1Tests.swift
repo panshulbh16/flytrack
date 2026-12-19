@@ -105,12 +105,12 @@ final class EntitlementRulesTests: XCTestCase {
 }
 
 final class PlanPricingTests: XCTestCase {
-    private let annual = StorePrice(formatted: "₹4,999.00", amount: 4999, currencyCode: "INR")
-    private let monthly = StorePrice(formatted: "₹499.00", amount: 499, currencyCode: "INR")
+    private let annual = StorePrice(formatted: "₹2,999.00", amount: 2999, currencyCode: "INR")
+    private let monthly = StorePrice(formatted: "₹399.00", amount: 399, currencyCode: "INR")
 
     func testSavingOfYearlyAgainstMonthly() {
-        // 12 × 499 = 5,988; (5,988 − 4,999) / 5,988 = 16.5% → 16.
-        XCTAssertEqual(PlanPricing.annualSavingPercent(annual: annual, monthly: monthly), 16)
+        // 12 × 399 = 4,788; (4,788 − 2,999) / 4,788 = 37.3% → 37.
+        XCTAssertEqual(PlanPricing.annualSavingPercent(annual: annual, monthly: monthly), 37)
     }
 
     func testNoSavingWhenCurrenciesDifferOrAnnualIsNotCheaper() {
@@ -120,9 +120,9 @@ final class PlanPricingTests: XCTestCase {
     }
 
     func testMonthlyEquivalentRoundsToWholeUnits() throws {
-        // 4,999 / 12 = 416.58 → 417.
+        // 2,999 / 12 = 249.92 → 250.
         let text = try XCTUnwrap(PlanPricing.monthlyEquivalent(annual: annual, locale: Locale(identifier: "en_IN")))
-        XCTAssertTrue(text.contains("417"), text)
+        XCTAssertTrue(text.contains("250"), text)
         XCTAssertFalse(text.contains("."), text)
         XCTAssertNil(PlanPricing.monthlyEquivalent(annual: StorePrice(formatted: "", amount: 0, currencyCode: "INR")))
     }
@@ -166,8 +166,8 @@ final class PaywallModelTests: XCTestCase {
     private func options() -> [PlanOption] {
         [
             PlanOption(kind: .tripPass, productId: "flightnudge_trip_pass", price: StorePrice(formatted: "₹99.00", amount: 99, currencyCode: "INR")),
-            PlanOption(kind: .monthly, productId: "flightnudge_pro_monthly", price: StorePrice(formatted: "₹499.00", amount: 499, currencyCode: "INR")),
-            PlanOption(kind: .annual, productId: "flightnudge_pro_yearly", price: StorePrice(formatted: "₹4,999.00", amount: 4999, currencyCode: "INR")),
+            PlanOption(kind: .monthly, productId: "flightnudge_pro_monthly", price: StorePrice(formatted: "₹399.00", amount: 399, currencyCode: "INR")),
+            PlanOption(kind: .annual, productId: "flightnudge_pro_yearly", price: StorePrice(formatted: "₹2,999.00", amount: 2999, currencyCode: "INR")),
         ]
     }
 
@@ -192,8 +192,8 @@ final class PaywallModelTests: XCTestCase {
         await model.load()
         XCTAssertEqual(model.state.phase, .ready)
         XCTAssertEqual(model.state.plans.map(\.kind), [.annual, .monthly, .tripPass])
-        XCTAssertEqual(model.state.plans[0].price, "₹4,999.00")
-        XCTAssertEqual(model.state.plans[0].savingPercent, 16)
+        XCTAssertEqual(model.state.plans[0].price, "₹2,999.00")
+        XCTAssertEqual(model.state.plans[0].savingPercent, 37)
         XCTAssertNotNil(model.state.plans[0].perMonth)
         XCTAssertEqual(model.state.plans[2].price, "₹99.00")
         XCTAssertEqual(model.state.selected, .annual)

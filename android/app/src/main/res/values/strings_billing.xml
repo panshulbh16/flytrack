@@ -82,4 +82,5 @@
     <string name="billing_benefit_family_body">Share your Pro subscription with up to five family members at no extra cost.</string>
     <string name="billing_benefit_more_title">And more</string>
     <string name="billing_benefit_more_body">Connection help, airport trends, terminal maps, planes near me, and plane change alerts.</string>
+    <string name="billing_india_reference">India pricing · ₹399 monthly · ₹2,999 yearly · ₹99 Single Flight Pass</string>
 </resources>

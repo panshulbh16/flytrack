@@ -84,6 +84,11 @@ struct PaywallScreen: View {
 
     @ViewBuilder
     private func content(_ store: PaywallStore) -> some View {
+        // Purchasable offers always display the App Store price.
+        if Locale.current.region?.identifier == "IN", store.state.phase != .ready, store.state.phase != .loading {
+            Text(String(localized: "India pricing · ₹399 monthly · ₹2,999 yearly · ₹99 Single Flight Pass"))
+                .font(FlyFont.sans(14, relativeTo: .subheadline))
+        }
         switch store.state.phase {
         case .loading:
             ProgressView()
