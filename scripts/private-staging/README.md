@@ -22,17 +22,10 @@ Preparation reads the committed Git tree. It refuses to overwrite an existing st
 Place the real Auth binary and its migrations under `../tools/auth-v2.199.0/` and PostgREST at `../tools/postgrest-fixture`. Warm the Deno cache for the entitlement function before using cached-only mode. Export FN_STAGE_KEY_ID for the separate sandbox key. On first use, initialize an empty local cluster.
 
 ```sh
-export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
-test ! -e pgpath || exit 1
-mktemp -d /tmp/fn-apple.XXXXXX >pgpath
-export PGHOST="$(cat pgpath)" PGPORT=54389
-initdb -D "$PGHOST/db" -A trust --locale=C -E UTF8
-pg_ctl -D "$PGHOST/db" -o "-h '' -p 54389 -k $PGHOST -c shared_buffers=16MB" -l "$PGHOST/db.log" start
-psql -X -v ON_ERROR_STOP=1 -d postgres -c 'create role anon; create role authenticated; create role service_role bypassrls;'
-pg_ctl -D "$PGHOST/db" stop -m fast
+zsh init-db.zsh
 ```
 
-Run `zsh private-start.zsh` for each session. The cluster listens only on its owner-private Unix socket. Local identities and grants survive restarts while the temporary cluster exists. The proxy accepts only the serving user's Tailscale identity. It restricts profile reads to the JWT owner, blocks arbitrary database and admin paths, and allows Apple sandbox verification only. Its initial check uses a nonexistent transaction and expects Apple's transaction-not-found response. That check does not prove a successful purchase.
+Run `zsh private-start.zsh` for each session. The cluster listens only on its owner-private Unix socket. Local identities and grants survive restarts in a private cluster under `~/.flightnudge-staging`. Keep the pgpath file for subsequent runs. The proxy accepts only the serving user's Tailscale identity. It restricts profile reads to the JWT owner, blocks arbitrary database and admin paths, and allows Apple sandbox verification only. Its initial check uses a nonexistent transaction and expects Apple's transaction-not-found response. That check does not prove a successful purchase.
 
 The startup check covers sign-up, token refresh, cross-account denial, entitlement status and logout. From the iPhone, open the staging HTTPS host on port 8443 at /health and confirm a matching iPhone request in private-edge.log. The foreground service is time-limited to approximately two hours. To stop earlier, create an empty file named stop-private in the isolated directory. Check Tailscale Serve status after shutdown. Never enable Funnel.
 
