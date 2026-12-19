@@ -1,6 +1,6 @@
 # FlightNudge store listing
 
-Copy for the next iOS and Android listing update. Publishing a store listing is a separate release step.
+Use the paid copy only after each advertised product works on the target store. For a launch with purchases disabled, use the [separate listing draft](store-listing-free.md) after checking the release build.
 
 | Field | Copy |
 | --- | --- |
@@ -17,7 +17,7 @@ Keep HeyTurbulence as the feature name for the route turbulence outlook. Use Fli
 
 Screenshots: Google Play phone screenshots and the feature graphic are in `docs/screenshots/store/` (re-render with `./gradlew :app:testDebugUnitTest --tests 'app.flytrack.preview.ScreenPreviewTest.store*'`). iOS App Store screenshots (6.9", 1320 x 2868) still have to be taken from the app.
 
-The copy below was checked against the app code on 2026-12-11; every limited field is within its store limit.
+Review the copy against the candidate selected for each store.
 
 ## App Store
 
@@ -32,7 +32,7 @@ Category: Travel. iPhone only. English only. Copyright: © 2026 HeySapien. Suppo
 
 ### Description
 
-3978/4000 characters.
+3917/4000 characters.
 
 ```text
 FlightNudge keeps an eye on your flights so you don't have to. When your flight is delayed, gets a gate, changes terminal or is cancelled, you get a notification, even with the app closed.
@@ -97,7 +97,7 @@ FlightNudge Pro adds:
 - Track more flights at once
 - Full Air Time history
 
-Pro comes monthly, yearly, or as a one-time Trip Pass: Pro for 7 days. On a yearly plan you can share Pro with up to 5 family members. You can also gift Pro for a year or for a trip.
+Choose a monthly or yearly Pro subscription, or buy a Single Flight Pass for one tracked flight. The pass does not renew.
 
 Payment is charged to your Apple Account. Monthly and yearly plans renew automatically unless cancelled at least 24 hours before the end of the current period.
 
@@ -142,7 +142,7 @@ Questions or ideas? Write to hello@flightnudge.com.
 
 ### Full description
 
-3957/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
+3896/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
 
 ```text
 FlightNudge is a flight tracker for your trips and your family's. Check flight status, get flight alerts for delays and gate changes, and know which baggage belt to head to when you land. Alerts reach you even when the app is closed.
@@ -205,7 +205,7 @@ FlightNudge Pro adds:
 - Track more flights at once
 - Full Air Time history
 
-Pro comes monthly, yearly, or as a one-time Trip Pass: Pro for 7 days. On a yearly plan you can share Pro with up to 5 family members. You can also gift Pro for a year or for a trip. Subscriptions are billed through Google Play and renew automatically until you cancel in Google Play.
+Choose a monthly or yearly Pro subscription, or buy a Single Flight Pass for one tracked flight. The pass does not renew. Subscriptions are billed through Google Play and renew automatically until you cancel in Google Play.
 
 Your account
 You can delete your account at any time in Settings > Account & plan, or at flightnudge.com/delete-account.
@@ -253,8 +253,8 @@ iOS: a fresh install requires sign-in, with Continue with Apple or Continue with
 
 Android (Play "App access"): no sign-in is required. The app starts as a guest, and saving the account with Google is optional. The reviewer can add any real flight number for today to try it.
 
-## Open items before submitting
+## Before submission
 
-- The privacy policy (2 Dec 2026) and the website FAQ still say the account is anonymous with no email. That is false on iOS, so update both before the iOS listing ships. The FAQ's "email us to delete" answer is also out of date.
-- The owner needs to confirm that the monthly and yearly plans are auto-renewing subscriptions, because the renewal sentences depend on it.
-- Change the web <title> and the name at the top of docs/store-listing.md to "FlightNudge: Flight Tracker".
+- Verify the public privacy policy and support pages match the released payment providers, account deletion flow and products.
+- Check localized store prices, renewal terms and the one-flight limit on the actual candidate.
+- Confirm the review instructions against a fresh install. Exclude private staging and test credentials from every store field.
