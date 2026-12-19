@@ -314,9 +314,9 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
    testers for 14 days is required before production.)
 6. **e6. App content** (Policy → App content; each item → Start → fill → Save):
    - **Privacy policy:** `https://flightnudge.com/privacy/`.
-   - **App access:** "All functionality is available without special access" (the app starts as a guest).
+   - **App access:** Declare restricted access for paid features. Provide a dedicated reusable reviewer account with full Pro access through a supported sign-in method. A guest trial cannot satisfy the declaration. Never put credentials in Git.
    - **Ads:** No ads.
-   - **Content rating:** questionnaire → category "Utility, productivity, communication or other" → all No.
+   - **Content rating:** Use the utility category. Disclose purchases and review sharing and communication questions against the release build.
    - **Target audience:** 18 and over (simplest; not designed for children).
    - **Data safety:**
      - Collects data: **Yes**. Review the actual data flows for Supabase, Firebase, store billing and the separate web checkout before declaring data sharing. Encrypted in transit: **Yes**. Users can request
@@ -329,7 +329,7 @@ console is not set up correctly" error (code 10) means a SHA-1 is missing.
        Personal info → **User IDs**; App activity → **Other user-generated content** (tracked flights, booking
        references, forwarded emails); Financial info → **Purchase history**; Device or other IDs → **Device or
        other IDs** (push token).
-     - Location: **not collected** (rounded, used once in memory, never stored).
+     - Disclose optional approximate location for nearby aircraft as ephemeral processing. Include transmitted search queries and forwarded email. Distinguish on-device imports from uploads.
    - **Government apps / Financial features / Health:** No.
 7. **e7. API access for CI uploads:**
    1. Google Cloud console (same project) → **IAM & Admin → Service Accounts → + Create service account** → name
@@ -367,7 +367,8 @@ A workflow started without its required secrets stops at once (or skips) and lis
 | `SUPABASE_DB_PASSWORD` | backend deploy | Supabase → Project Settings → Database |
 | `CLOUDFLARE_API_TOKEN` | email worker deploy | Cloudflare → My Profile → API Tokens → "Edit Cloudflare Workers" template |
 | `CLOUDFLARE_ACCOUNT_ID` | email worker deploy | Cloudflare dashboard → Workers & Pages → Account ID (right column) |
-| `INBOUND_EMAIL_SECRET` | email worker deploy | the same value as the Supabase function secret `INBOUND_EMAIL_SECRET` (DEPLOYMENT.md) |
+| `INBOUND_EMAIL_WORKER_SIGNING_SECRET` | email Worker and backend deploy | GitHub production environment secret. Must match the dedicated FlyTrack Supabase secret. Both release jobs compare digests before changes. |
+| `INBOUND_EMAIL_SECRET` | legacy adapter | Retain during transition. Never reuse for Worker signing. |
 
 Variables (same page, **Variables** tab): `SUPABASE_URL`, `SUPABASE_PROJECT_REF` (backend and email worker deploy),
 `DEVELOPMENT_TEAM` (Team ID, a), `FLYTRACK_BUNDLE_ID` (optional, default `com.flightnudge.ios`),

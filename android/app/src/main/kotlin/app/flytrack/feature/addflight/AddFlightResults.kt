@@ -556,7 +556,8 @@ private fun TrackProblemNotice(problem: TrackProblem, onSearchAgain: () -> Unit,
             )
         } else NoticeSurface(
             title = stringResource(R.string.addflight_limit_title),
-            text = pluralStringResource(R.plurals.search_limit_message, problem.limit, problem.limit),
+            text = if (problem.canUpgrade) stringResource(R.string.addflight_free_month_used)
+                else pluralStringResource(R.plurals.search_limit_message, problem.limit, problem.limit),
             icon = painterResource(R.drawable.ic_archive),
             container = colors.tertiaryContainer,
             content = colors.onTertiaryContainer,

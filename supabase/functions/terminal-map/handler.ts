@@ -64,6 +64,7 @@ export type BuildResult =
 export interface TerminalMapDeps {
   authUser(authorization: string): Promise<string | null>;
   isPro(userId: string): Promise<boolean>;
+  flightAccess?(userId: string, flightId: string, iata: string): Promise<boolean>;
   /** The airport's ICAO code (null when we have none), or undefined when the IATA code is unknown. */
   airport(iata: string): Promise<{ icao: string | null } | undefined>;
   loadMeta(iata: string): Promise<MapMeta | null>;
@@ -391,7 +392,11 @@ export async function handleGet(
   const now = deps.now();
 
   if (metaOnly) return { status: 200, body: metaBody(meta, iata, airport.icao, now) };
-  if (!(await deps.isPro(userId))) return err(402, "pro_required");
+  if (!(await deps.isPro(userId))) {
+    const flight = url.searchParams.get("flight_id");
+    if (!flight || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(flight) ||
+        !await deps.flightAccess?.(userId, flight, iata)) return err(402, "pro_required");
+  }
 
   if (meta && isFresh(meta, now)) return respondWithMap(deps, iata, meta, ifNoneMatch, now, false);
 

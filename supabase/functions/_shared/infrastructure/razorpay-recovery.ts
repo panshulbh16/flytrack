@@ -1,7 +1,7 @@
 import { environment, type Plan, prices } from "./web-payments.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-type Checkout = { session_id: string; plan: Plan };
+type Checkout = { session_id: string; plan: Plan; expected_amount_minor?: number };
 
 // Never derive a receipt, buyer or amount from a mobile request.
 export async function verifiedLink(
@@ -28,7 +28,7 @@ export async function verifiedLink(
     return await response.json();
   };
   const link = await read("payment_links/" + row.session_id);
-  const amount = prices[row.plan];
+  const amount = row.expected_amount_minor ?? prices[row.plan];
   if (
     link.id !== row.session_id || link.status !== "paid" ||
     link.amount !== amount ||
@@ -67,7 +67,7 @@ export async function recoverRazorpay(db: SupabaseClient, buyer: string) {
     !Deno.env.get("RAZORPAY_KEY_ID") || !Deno.env.get("RAZORPAY_KEY_SECRET")
   ) return;
   const { data, error } = await db.from("payment_checkouts")
-    .select("session_id,plan,payment_grants()").eq("buyer", buyer).eq(
+    .select("session_id,plan,expected_amount_minor,payment_grants()").eq("buyer", buyer).eq(
       "provider",
       "razorpay",
     )

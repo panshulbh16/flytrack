@@ -57,6 +57,10 @@ function buildDeps(): TerminalMapDeps {
       return (await authenticateAccount(jwt, url, key))?.id ?? null;
     },
     isPro: async (userId) => (await rpc<boolean>("is_pro", { p_user: userId })) === true,
+    flightAccess: async (userId, flightId, iata) =>
+      (await rpc<boolean>("can_read_flight_map", {
+        p_user: userId, p_flight: flightId, p_iata: iata,
+      })) === true,
     async airport(iata) {
       const { data, error } = await db.from("airports").select("icao").eq("iata", iata).maybeSingle();
       if (error) throw new Error(`airports: ${error.message}`);

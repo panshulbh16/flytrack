@@ -21,14 +21,14 @@ enum FlightLiveActivities {
     // Remember successful starts so a dismissal on the Lock Screen is respected on the next sync.
     private static let startedKey = "flightLiveActivityStarts"
 
-    static func startNext(_ flights: [TrackedFlightDetails], access: ProState, client: SupabaseClient?, push: LivePush) {
+    static func startNext(_ flights: [TrackedFlightDetails], client: SupabaseClient?, push: LivePush) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled,
               !FlightActivity.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
         let now = Date()
         let started = UserDefaults.standard.dictionary(forKey: startedKey) as? [String: Date] ?? [:]
         let candidates = flights.filter { row in
             let f = row.flight
-            guard row.tracking.archivedAt == nil, access.access(for: f.id).unlocked,
+            guard row.tracking.archivedAt == nil,
                   started[f.id, default: .distantPast] < now, let departure = f.bestDeparture,
                   departure <= now.addingTimeInterval(4 * 3600) else { return false }
             if f.phase == .inAir { return (f.bestArrival ?? departure.addingTimeInterval(18 * 3600)) > now }
@@ -97,9 +97,8 @@ enum FlightLiveActivities {
         FlightActivity.activities.first { $0.attributes.flightId == flightId && $0.activityState == .active }
     }
 
-    /// `fresh`: started in this process. Pro tiers (migration 40): the backend refuses a new activity without Pro for
-    /// the flight (`pro_required`), so a fresh one it refuses is ended at once. An activity picked up again at launch is
-    /// left running: the backend keeps updating the one it already has until the flight ends (docs/PRO_TIERS.md 8.5).
+    /// Handle a legacy server refusing a fresh registration during rollout.
+    /// Existing activities continue receiving updates until the flight ends.
     private static func follow(_ activity: FlightActivity, client: SupabaseClient?, push: LivePush, fresh: Bool = false) {
         guard let client else { return }
         let flightId = activity.attributes.flightId

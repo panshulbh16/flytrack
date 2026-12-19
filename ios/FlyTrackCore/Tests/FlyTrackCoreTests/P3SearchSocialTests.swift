@@ -414,7 +414,7 @@ final class CalendarImportModelTests: XCTestCase {
 
 final class P3LimitsAndWindowsTests: XCTestCase {
     func testFreePlanLimitAndProAntiAbuseCap() {
-        // Pro tiers (docs/PRO_TIERS.md): free follows 5 active flights, Pro up to the anti-abuse cap.
+        // Pro tiers (docs/PRO_TIERS.md): free follows 5 live flights per month, Pro up to the anti-abuse cap.
         XCTAssertEqual(UserProfile.freeTrackingLimit, 5)
         XCTAssertEqual(UserProfile.proTrackingLimit, 300)
         XCTAssertEqual(TrackSource.calendar.wire, "calendar")

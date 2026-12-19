@@ -120,7 +120,7 @@ public enum TerminalMapFetchResult: Equatable, Sendable {
 @MainActor
 public protocol TerminalMapFetching: AnyObject {
     /// `background`: a prefetch, which must not use an expensive (cellular) or constrained (Low Data Mode) network.
-    func fetch(iata: String, ifNoneMatch: String?, background: Bool) async -> TerminalMapFetchResult
+    func fetch(iata: String, ifNoneMatch: String?, background: Bool, flightID: String?) async -> TerminalMapFetchResult
 }
 
 // MARK: - the download cache
@@ -270,7 +270,7 @@ public enum TerminalMapLoadResult: Equatable, Sendable {
 /// What the screen asks for a map.
 @MainActor
 public protocol TerminalMapProviding: AnyObject {
-    func load(iata: String) async -> TerminalMapLoadResult
+    func load(iata: String, flightID: String?) async -> TerminalMapLoadResult
 }
 
 /// Bundled file, then fresh saved copy, then the network (see the top of this file). Never throws.
@@ -291,8 +291,8 @@ public final class TerminalMapRepository: TerminalMapProviding {
         self.now = now
     }
 
-    public func load(iata: String) async -> TerminalMapLoadResult {
-        await load(iata: iata, background: false)
+    public func load(iata: String, flightID: String? = nil) async -> TerminalMapLoadResult {
+        await load(iata: iata, background: false, flightID: flightID)
     }
 
     /// Background prefetch: one request at most, on an inexpensive network unless `urgent`, never a wait for a build.
@@ -300,13 +300,14 @@ public final class TerminalMapRepository: TerminalMapProviding {
         await load(iata: iata, background: !urgent)
     }
 
-    private func load(iata: String, background: Bool) async -> TerminalMapLoadResult {
+    private func load(iata: String, background: Bool, flightID: String? = nil) async -> TerminalMapLoadResult {
         let code = iata.trimmingCharacters(in: .whitespaces).uppercased()
         guard TerminalMapContract.isValidIATA(code) else { return .notAvailable }
-        if let data = await bundled.geojson(iata: code) { return .ready(data, origin: .bundled, stale: false) }
+        // Neither a bundled file nor another user's download grants flight-scoped access.
+        if flightID == nil, let data = await bundled.geojson(iata: code) { return .ready(data, origin: .bundled, stale: false) }
 
         let cache = self.cache
-        let saved = await Task.detached(priority: .userInitiated) { cache.read(code) }.value
+        let saved: CachedTerminalMap? = flightID == nil ? await Task.detached(priority: .userInitiated) { cache.read(code) }.value : nil
         let started = now()
         if let saved, saved.isFresh(now: started) {
             if saved.empty { return .empty }
@@ -319,7 +320,7 @@ public final class TerminalMapRepository: TerminalMapProviding {
         guard let fetcher else { return fallback ?? .notAvailable }
         let etag = saved.flatMap { $0.empty ? nil : $0.etag }
         let http: TerminalMapHTTP
-        switch await fetcher.fetch(iata: code, ifNoneMatch: terminalMapIfNoneMatch(etag), background: background) {
+        switch await fetcher.fetch(iata: code, ifNoneMatch: terminalMapIfNoneMatch(etag), background: background, flightID: flightID) {
         case .http(let answer): http = answer
         case .offline: return fallback ?? .offline
         case .notConfigured: return fallback ?? .notAvailable
@@ -371,7 +372,8 @@ public final class TerminalMapRepository: TerminalMapProviding {
 final class BundledOnlyTerminalMaps: TerminalMapProviding {
     private let loader: TerminalMapLoading
     init(loader: TerminalMapLoading) { self.loader = loader }
-    func load(iata: String) async -> TerminalMapLoadResult {
+    func load(iata: String, flightID: String?) async -> TerminalMapLoadResult {
+        guard flightID == nil else { return .proRequired }
         guard let data = await loader.geojson(iata: iata) else { return .notAvailable }
         return .ready(data, origin: .bundled, stale: false)
     }

@@ -39,7 +39,7 @@ record the envelope sender and recipient) is switched off in `wrangler.toml` (`i
 | `INBOUND_DOMAIN` | variable (`wrangler.toml`) | `in.flightnudge.com` |
 | `INBOUND_URL` | variable (`wrangler.toml`) | `https://<project-ref>.supabase.co/functions/v1/inbound-email`; replace `<project-ref>` |
 | `MAX_RAW_BYTES` | variable (`wrangler.toml`) | `5242880` (5 MiB) |
-| `INBOUND_EMAIL_WORKER_SIGNING_SECRET` | **secret** (`wrangler secret put`) | the same value as the Supabase secret of the same name |
+| `INBOUND_EMAIL_WORKER_SIGNING_SECRET` | **secret** (release workflow) | the same value as the Supabase secret of the same name |
 
 While `INBOUND_URL` contains the placeholder or the secret is missing, the worker throws a sanitized temporary error. Cloudflare returns a temporary SMTP response so the sending server can retry. `setReject()` is reserved for permanent policy failures.
 
@@ -58,36 +58,10 @@ Node 22.12 or newer. CI runs the same two commands (`.github/workflows/backend-t
 You need the Cloudflare account that holds `flightnudge.com` (Workers Paid is already active) and the Supabase
 project.
 
-1. **Choose a fresh dedicated signing secret.** Generate a new 256-bit value, used only by the receiving worker and backend, never a legacy Postmark/shared-secret credential:
-
-   ```sh
-   openssl rand -hex 32
-   ```
-
-2. **Set it in Supabase** (a new key, even if the legacy INBOUND_EMAIL_SECRET was configured):
-
-   ```sh
-   supabase secrets set INBOUND_EMAIL_WORKER_SIGNING_SECRET=<the value>
-   ```
-
-   Apply the pending additive migrations, including 51 and 52, before the corresponding new backend code. **For this sender-security upgrade, deploy the new worker first and verify its signed proof in staging; then deploy the enforcing `inbound-email` backend.** During the worker-first rollout, an older backend cannot verify the new dedicated key; 401/403 are deferred for SMTP redelivery until the enforcing backend is ready. An old worker cannot satisfy the enforcing backend. Plan this temporary pause in staging and verify recovery. Production deployment requires owner approval.
-
-3. **Fill in the function URL.** In `wrangler.toml` replace `<project-ref>` in `INBOUND_URL` with the
-   project reference (Supabase → Project Settings → General → Reference ID). Example:
-   `https://abcdefghijklmnopqrst.supabase.co/functions/v1/inbound-email`.
-
-4. **Log in and deploy the worker:**
-
-   ```sh
-   cd cloudflare/email-worker
-   npm ci
-   npx wrangler login
-   npx wrangler deploy
-   npx wrangler secret put INBOUND_EMAIL_WORKER_SIGNING_SECRET     # paste the value from step 1
-   ```
-
-   `wrangler deploy --dry-run --outdir dist` (`npm run dry-run`) builds without uploading, if you want to
-   check first.
+1. **Provision once.** Generate 32 cryptographically random bytes encoded as 64 hex characters. Use a dedicated key distinct from `INBOUND_EMAIL_SECRET`. Keep the value out of command arguments, logs and the repository.
+2. **Store the same value** in the FlyTrack Supabase project and the GitHub production environment as `INBOUND_EMAIL_WORKER_SIGNING_SECRET`. Use standard input with `gh secret set` and a private temporary env file with `supabase secrets set`. Remove the file afterward.
+3. **Stage separately from release.** For an existing Worker, `wrangler versions secret put INBOUND_EMAIL_WORKER_SIGNING_SECRET --name flightnudge-email` stages a version without routing traffic to it. Plain `wrangler secret put` can deploy immediately. Leave the URL placeholder in source control.
+4. **After rollout approval**, use the manual email Worker workflow on main. It compares the signing key with the Supabase digest and deploys code, the function URL and the key together. Follow with the approved backend workflow, which applies pending migrations before functions. Until the enforcing backend is active, the older receiver may defer delivery. Keep both prior versions for rollback.
 
 5. **Turn on Email Routing for the subdomain only.** Cloudflare dashboard → `flightnudge.com` → **Email** →
    **Email Routing**.
@@ -138,12 +112,7 @@ project.
 
 ## Changing the secret later
 
-After approval, preconfigure the dedicated key in the backend environment and worker secret store. Deploy the sender-attesting worker first, then the enforcing backend. During a key/receiver mismatch, 401/403 responses are retried and ultimately thrown as temporary SMTP failures instead of acknowledging or permanently rejecting the email. Verify recovery in staging; sender retry timing/retention depends on its mail service. Future key rotation still requires coordinated changes to both endpoints.
-
-```sh
-supabase secrets set INBOUND_EMAIL_WORKER_SIGNING_SECRET=<fresh-dedicated-hex-64-value>
-npx wrangler secret put INBOUND_EMAIL_WORKER_SIGNING_SECRET
-```
+Coordinate both endpoints during an approved maintenance window. Updating the Supabase key changes the receiver as soon as signed mail is enforced. Update the GitHub environment secret as well, then release the matching Worker. During a mismatch, 401 and 403 responses trigger retries and temporary SMTP failures. Sender retry duration varies. Roll back both endpoints together if needed.
 
 ## What the worker sends
 

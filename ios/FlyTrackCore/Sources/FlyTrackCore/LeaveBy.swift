@@ -1,6 +1,6 @@
 import Foundation
 
-// "When to leave" (Pro; computed on the device), P2 wave 2 contract section 5. The numbers, the plan and the
+// "When to leave" (computed on the device), P2 wave 2 contract section 5. The numbers, the plan and the
 // reminder rules are the same as Android's feature/leave; both apps test them against `leave_by_cases.json`.
 
 /// The numbers of "When to leave". Identical in the Android app (`LeaveRules`).
@@ -183,9 +183,8 @@ public struct WhenToLeaveCard: Hashable, Sendable {
 
 /// The card for `flight` (nil: not tracked) at `now`. `proAccess` nil: not known yet.
 public func whenToLeaveState(flight: Flight?, travelMinutes: Int, fogAtDep: Bool, proAccess: Bool?, now: Date) -> WhenToLeaveState {
-    guard let flight, let proAccess,
+    guard let flight, proAccess != nil,
           let plan = leavePlan(flight: flight, travelMinutes: travelMinutes, fogAtDep: fogAtDep, now: now) else { return .hidden }
-    if !proAccess { return .locked }
     return .ready(WhenToLeaveCard(
         plan: plan,
         depIata: flight.depIata,

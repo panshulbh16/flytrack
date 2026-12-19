@@ -31,7 +31,7 @@ const dodoPayload = JSON.stringify({
 Deno.test("Razorpay creates precise fixed INR links and rejects unexpected hosts", async () => {
   const result = await checkout("razorpay", "yearly", env, (_url, options) => {
     const body = JSON.parse(String(options?.body));
-    assertEquals(body.amount, 199900);
+    assertEquals(body.amount, 299900);
     assertEquals(body.currency, "INR");
     assertEquals(body.accept_partial, false);
     return Promise.resolve(Response.json({ id: "plink_test", short_url: "https://rzp.io/a" }));

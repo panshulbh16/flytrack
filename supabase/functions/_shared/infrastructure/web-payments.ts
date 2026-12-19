@@ -1,6 +1,6 @@
 import { safeEqual } from "../http.ts";
 
-export const prices = { single: 9900, monthly: 39900, yearly: 199900 } as const;
+export const prices = { single: 9900, monthly: 39900, yearly: 299900 } as const;
 export type Plan = keyof typeof prices;
 export type Provider = "razorpay" | "dodo";
 type Env = (name: string) => string | undefined;

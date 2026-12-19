@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
   let settle: (() => Promise<void>) | undefined;
   try {
     const db = serviceClient();
-    const limit = user.is_anonymous ? 10 : 30; // anonymous accounts are cheap to create → lower limit
+    const limit = 30; // SQL clamps Free to 5, including guests. Pro guests keep all 30 units.
     const deps = buildDeps({ userId: user.id, budgetClass: "search" });
     settle = deps.settle;
     if (deps.provider.name === "unconfigured") {

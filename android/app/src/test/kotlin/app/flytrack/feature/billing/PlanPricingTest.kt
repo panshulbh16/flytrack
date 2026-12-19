@@ -8,20 +8,20 @@ import java.util.Locale
 /** Store answers as Google Play would send them for the founder's console prices. */
 class PlanPricingTest {
     private val india = Locale.forLanguageTag("en-IN")
-    private val annual = StorePrice("₹4,999.00", 4_999_000_000, "INR")
-    private val monthly = StorePrice("₹499.00", 499_000_000, "INR")
+    private val annual = StorePrice("₹2,999.00", 2_999_000_000, "INR")
+    private val monthly = StorePrice("₹399.00", 399_000_000, "INR")
 
     @Test fun annualPerMonthIsRoundedToWholeRupees() {
-        assertEquals("₹417", PlanPricing.monthlyEquivalent(annual, india))
+        assertEquals("₹250", PlanPricing.monthlyEquivalent(annual, india))
     }
 
     @Test fun annualSavingIsRoundedDown() {
-        // 12 x 499 = 5,988; 4,999 saves 989 = 16.5 %
-        assertEquals(16, PlanPricing.annualSavingPercent(annual, monthly))
+        // 12 x 399 = 4,788; 2,999 saves 1,789 = 37.3 %
+        assertEquals(37, PlanPricing.annualSavingPercent(annual, monthly))
     }
 
     @Test fun noSavingWhenAnnualIsNotCheaper() {
-        assertNull(PlanPricing.annualSavingPercent(StorePrice("₹5,988.00", 5_988_000_000, "INR"), monthly))
+        assertNull(PlanPricing.annualSavingPercent(StorePrice("₹4,788.00", 4_788_000_000, "INR"), monthly))
         assertNull(PlanPricing.annualSavingPercent(StorePrice("₹6,000.00", 6_000_000_000, "INR"), monthly))
     }
 
@@ -42,8 +42,8 @@ class PlanPricingTest {
             india,
         )
         assertEquals(listOf(PlanKind.ANNUAL, PlanKind.MONTHLY, PlanKind.TRIP_PASS), rows.map { it.kind })
-        assertEquals(app.flytrack.feature.billing.ui.PlanRow(PlanKind.ANNUAL, "₹4,999.00", "₹417", 16), rows[0])
-        assertEquals(app.flytrack.feature.billing.ui.PlanRow(PlanKind.MONTHLY, "₹499.00"), rows[1])
+        assertEquals(app.flytrack.feature.billing.ui.PlanRow(PlanKind.ANNUAL, "₹2,999.00", "₹250", 37), rows[0])
+        assertEquals(app.flytrack.feature.billing.ui.PlanRow(PlanKind.MONTHLY, "₹399.00"), rows[1])
         assertEquals(app.flytrack.feature.billing.ui.PlanRow(PlanKind.TRIP_PASS, "₹99.00"), rows[2])
     }
 

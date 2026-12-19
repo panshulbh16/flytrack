@@ -41,7 +41,11 @@ struct FlightIntelView: View {
                 isLocal: store.state.timelineIsLocal,
                 showsProHint: proAccess?.unlocked == false && !shell.p3.crewMode,
                 now: now,
-                openTerminalMap: { shell.path.append(Route.terminalMap($0)) },
+                openTerminalMap: { request in
+                    var target = request
+                    if proAccess?.unlocked == true { target.flightID = flightId }
+                    shell.path.append(Route.terminalMap(target))
+                },
                 checkinURL: checkinURL,
                 openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
             )

@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import FlyTrackCore
 
-/// Pro tiers (docs/PRO_TIERS.md): the free plan's limit of 5 active flights, the Pro anti-abuse cap of 300, and the
+/// Pro tiers (docs/PRO_TIERS.md): the free plan's limit of 5 live flights per month, the Pro anti-abuse cap of 300, and the
 /// `tracking_quota()` contract. The server decides; these check how the app reads its answers.
 final class ProTiersTests: XCTestCase {
     private let now = parseInstant("2026-12-01T04:00:00Z")!
@@ -43,7 +43,7 @@ final class ProTiersTests: XCTestCase {
     }
 
     func testTrackingLimitProblem() {
-        // The free plan's limit: an upsell (proLimit set), naming 5.
+        // The free plan's limit: an upsell (proLimit set), naming 1.
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.freeLimit, profile: free, now: now),
                        .limitReached(limit: 5, proLimit: 300))
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.freeLimit, profile: nil, now: now),

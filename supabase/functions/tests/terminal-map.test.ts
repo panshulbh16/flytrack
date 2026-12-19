@@ -530,3 +530,14 @@ Deno.test("terminal-map: cron prefetch builds up to 5 airports one at a time and
   assertEquals(late.built, []);
   assertEquals(late.skipped.length, 3);
 });
+
+Deno.test("terminal-map: a cached map still requires the current user's flight grant", async () => {
+  const { deps } = setup();
+  const flight = "11111111-2222-3333-4444-555555555555";
+  const allowed = { ...deps, flightAccess: async (user: string, id: string, airport: string) =>
+    user === FREE && id === flight && airport === "COK" };
+  const path = "iata=cok&flight_id=" + flight;
+  assertEquals((await get(allowed, path, "Bearer free")).status, 200);
+  assertEquals((await get({ ...allowed, flightAccess: async () => false }, path, "Bearer free")).status, 402);
+  assertEquals((await get(allowed, path + "x", "Bearer free")).status, 402);
+});

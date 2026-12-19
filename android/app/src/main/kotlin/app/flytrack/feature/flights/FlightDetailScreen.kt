@@ -348,6 +348,7 @@ private fun DetailContent(
                             belt = null,
                             flightId = card.flightId,
                             showGroundRadar = true,
+                            flightUnlocked = detail.flightUnlocked,
                         )
                         AirportMapButtons(
                             iata = detail.arrival.code,
@@ -355,6 +356,7 @@ private fun DetailContent(
                             belt = detail.arrival.info.firstOrNull { it.field == FlightField.BAGGAGE_BELT }?.value,
                             flightId = card.flightId,
                             showGroundRadar = true,
+                            flightUnlocked = detail.flightUnlocked,
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     }

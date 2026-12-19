@@ -91,8 +91,8 @@ class WhenToLeaveTest {
         assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(null, 60, false, true, TestData.NOW))
     }
 
-    @Test fun lockedForFreeUsersOnUpcomingFlightsOnly() {
-        assertEquals(WhenToLeaveUiState.Locked, whenToLeaveState(TestData.flight(), 60, false, false, TestData.NOW))
+    @Test fun availableForFreeUsersOnUpcomingFlightsOnly() {
+        assertTrue(whenToLeaveState(TestData.flight(), 60, false, false, TestData.NOW) is WhenToLeaveUiState.Ready)
         val gone = TestData.flight(status = FlightStatus.CANCELLED)
         assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(gone, 60, false, false, TestData.NOW))
     }
@@ -143,14 +143,14 @@ class WhenToLeaveTest {
 
     // ---- view model ------------------------------------------------------------------------------
 
-    @Test fun schedulesReminderForProAndCancelsWhenLocked() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+    @Test fun keepsReminderWhenProExpires() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
         vm.setProAccess(true)
         val ready = vm.uiState.first { it is WhenToLeaveUiState.Ready } as WhenToLeaveUiState.Ready
         assertEquals(ready.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
 
         vm.setProAccess(false)
-        assertEquals(WhenToLeaveUiState.Locked, vm.uiState.value)
-        assertTrue(TestData.FLIGHT_ID in scheduler.cancelled)
+        assertTrue(vm.uiState.value is WhenToLeaveUiState.Ready)
+        assertEquals(ready.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
     }
 
     @Test fun travelMinutesAreRememberedPerAirportAndMoveTheReminder() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->

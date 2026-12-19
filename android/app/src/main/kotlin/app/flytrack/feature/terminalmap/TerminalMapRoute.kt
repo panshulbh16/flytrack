@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
-import app.flytrack.feature.billing.FlightProAccess
 import app.flytrack.feature.billing.ui.LocalProState
 import app.flytrack.feature.billing.ui.LocalUpsellsHidden
 import app.flytrack.feature.forecast.ProFeatureTeaser
@@ -63,12 +62,12 @@ import app.flytrack.ui.components.SectionCaption
 @Composable
 fun TerminalMapRoute(iata: String, gate: String?, belt: String?, flightId: String?, onBack: () -> Unit) {
     val pro = LocalProState.current
-    // Pro (contract section 4); the user's trial flight opens it too.
-    val allowed = pro.isPro || (flightId != null && pro.accessFor(flightId) != FlightProAccess.LOCKED)
+    // A flight ID requests a scoped server check. It never grants access by itself.
+    val allowed = pro.isPro || flightId != null
     Scaffold(topBar = { FlyTrackTopBar(title = stringResource(R.string.terminalmap_title, iata.uppercase()), onBack = onBack) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             if (allowed) {
-                TerminalMapContentRoute(iata, gate, belt)
+                TerminalMapContentRoute(iata, gate, belt, flightId.takeUnless { pro.isPro })
             } else {
                 Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
                     if (LocalUpsellsHidden.current) {
@@ -86,8 +85,8 @@ fun TerminalMapRoute(iata: String, gate: String?, belt: String?, flightId: Strin
 }
 
 @Composable
-private fun TerminalMapContentRoute(iata: String, gate: String?, belt: String?, viewModel: TerminalMapViewModel = hiltViewModel()) {
-    LaunchedEffect(iata, gate, belt) { viewModel.start(iata, gate, belt) }
+private fun TerminalMapContentRoute(iata: String, gate: String?, belt: String?, flightId: String?, viewModel: TerminalMapViewModel = hiltViewModel(key = "terminal:$iata:$flightId")) {
+    LaunchedEffect(iata, gate, belt, flightId) { viewModel.start(iata, gate, belt, flightId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     TerminalMapScreen(
         state = state,

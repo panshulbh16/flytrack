@@ -182,13 +182,12 @@ fun PaywallScreen(
 @Composable
 private fun Benefits() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Pro tiers (docs/PRO_TIERS.md 4.5): the free plan follows 5 active flights at the lite cadence.
+        // Pro tiers (docs/PRO_TIERS.md 4.5): the free plan follows 5 live flights per month at the lite cadence.
         val freeLimit = UserProfile.FREE_TRACKING_LIMIT
         Benefit(R.drawable.ic_ticket, stringResource(R.string.billing_benefit_trips_title), stringResource(R.string.billing_benefit_trips_body, freeLimit))
         Benefit(R.drawable.ic_refresh, stringResource(R.string.billing_benefit_fast_title), stringResource(R.string.billing_benefit_fast_body))
         Benefit(R.drawable.ic_plane, stringResource(R.string.billing_benefit_inbound_title), stringResource(R.string.billing_benefit_inbound_body))
         Benefit(R.drawable.ic_bell, stringResource(R.string.billing_benefit_late_title), stringResource(R.string.billing_benefit_late_body))
-        Benefit(R.drawable.ic_clock, stringResource(R.string.billing_benefit_live_title), stringResource(R.string.billing_benefit_live_body))
         Benefit(R.drawable.ic_landing, stringResource(R.string.billing_benefit_predict_title), stringResource(R.string.billing_benefit_predict_body))
         Benefit(R.drawable.ic_social_family, stringResource(R.string.billing_benefit_family_title), stringResource(R.string.billing_benefit_family_body))
         Benefit(R.drawable.ic_add, stringResource(R.string.billing_benefit_more_title), stringResource(R.string.billing_benefit_more_body))
@@ -214,6 +213,11 @@ private fun Benefit(icon: Int, title: String, body: String) {
 
 @Composable
 private fun PlanArea(state: PaywallUiState, onSelect: (PlanKind) -> Unit, onPurchase: () -> Unit, onRetry: () -> Unit) {
+    // Only show reference prices when there is no purchasable store offer.
+    if (Locale.getDefault().country == "IN" && state.content !is PaywallContent.Plans && state.content != PaywallContent.Loading) {
+        Text(stringResource(R.string.billing_india_reference), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
+    }
     when (val content = state.content) {
         PaywallContent.Loading -> LoadingState(Modifier.fillMaxWidth().height(200.dp))
         PaywallContent.ComingSoon -> ComingSoonCard()
@@ -387,7 +391,7 @@ internal fun paywallMessageTextFor(message: PaywallMessage): String = stringReso
     },
 )
 
-// Previews show a placeholder instead of prices: real prices only ever come from Google Play.
+// India launch preview. Purchasable plans keep Google Play prices.
 @Preview(name = "Paywall", showBackground = true, heightDp = 1200)
 @Composable
 private fun PaywallPreview() {
@@ -396,9 +400,9 @@ private fun PaywallPreview() {
             state = PaywallUiState(
                 content = PaywallContent.Plans(
                     listOf(
-                        PlanRow(PlanKind.ANNUAL, PREVIEW_PRICE, perMonth = PREVIEW_PRICE, savePercent = 10),
-                        PlanRow(PlanKind.MONTHLY, PREVIEW_PRICE),
-                        PlanRow(PlanKind.TRIP_PASS, PREVIEW_PRICE),
+                        PlanRow(PlanKind.ANNUAL, "₹2,999", perMonth = "₹250", savePercent = 37),
+                        PlanRow(PlanKind.MONTHLY, "₹399"),
+                        PlanRow(PlanKind.TRIP_PASS, "₹99"),
                     ),
                 ),
                 selected = PlanKind.ANNUAL,
@@ -418,5 +422,3 @@ private fun PaywallComingSoonPreview() {
         )
     }
 }
-
-private const val PREVIEW_PRICE = "₹ ···"

@@ -427,7 +427,7 @@ private fun rowNote(f: CalendarFind, status: RowStatus?, action: FindAction): Pa
             RowStatus.TRACKING_LIMIT -> stringResource(R.string.calendarimport_status_tracking_limit) to false
             // Pro tiers: the free plan is full; accent colour, not a failure. Crew mode never mentions Pro.
             RowStatus.NEEDS_PRO -> if (LocalUpsellsHidden.current) {
-                stringResource(R.string.calendarimport_status_tracking_limit) to false
+                stringResource(R.string.addflight_free_month_used) to false
             } else {
                 stringResource(R.string.calendarimport_status_needs_pro) to true
             }

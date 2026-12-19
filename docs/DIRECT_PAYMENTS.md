@@ -2,13 +2,13 @@
 
 ## Channels
 
-The web page at `/pro/` sells prepaid access to an existing verified FlightNudge email account. The buyer chooses Razorpay Payment Links or Dodo Payments Checkout. Single Flight costs ₹99, one calendar month costs ₹399 and one calendar year costs ₹1,999. Web purchases do not auto-renew. An unassigned credit must be claimed on an eligible tracked flight via `single_flight_pass`.
+The web page at `/pro/` sells prepaid access to an existing verified FlightNudge email account. The buyer chooses Razorpay Payment Links or Dodo Payments Checkout. Single Flight costs ₹99, one calendar month costs ₹399 and one calendar year costs ₹2,999. Web purchases do not auto-renew. An unassigned credit must be claimed on an eligible tracked flight via `single_flight_pass`.
 
 The App Store and Play builds use StoreKit 2 and Google Play Billing respectively. The two stores manage subscription renewal. Both clients read the same server profile for web purchases. There are no external checkout links in either store build. Gift sales are disabled. Existing gift redemptions are separate.
 
 ## Sandbox
 
-1. Use an isolated database and apply migrations through 59. Configure the web deployment's `share/config.js` with its own project URL and publishable key. Use an email template with a numeric OTP. Web sign-in sets `create_user=false`. Keep test and live credentials and databases separate.
+1. Use an isolated database and apply migrations through 62. Configure the web deployment's `share/config.js` with its own project URL and publishable key. Use an email template with a numeric OTP. Web sign-in sets `create_user=false`. Keep test and live credentials and databases separate.
 2. Use the server-only values in `supabase/functions/.env.example` with `BILLING_ENV=sandbox` and `FLYTRACK_ENV=local` or `staging`. Keep all secrets outside version control. Each provider needs a separate webhook secret. Set `DODO_RETURN_URL` to the sandbox web page. Use fixed one-time, tax-inclusive INR products, with no selectable discounts or custom amount. Use a Razorpay test key. Configure both providers to use the correct merchant account.
 3. Route Razorpay `payment_link.paid`, `refund.processed` and `payment.dispute.lost` to `/functions/v1/payment-webhook?provider=razorpay`. Route Dodo `payment.succeeded`, `refund.succeeded` and `dispute.lost` to `/functions/v1/payment-webhook?provider=dodo`. Preserve the raw request bytes and signature headers. Use a dedicated webhook endpoint per environment. Migration 58 keeps access active for partial refunds. Review matching receipts in the service-only pending_refund_reviews view. Record the review by setting reviewed_at on the corresponding payment_refund_reviews row. Only a cumulative full refund or lost dispute revokes the linked web pass.
 4. Configure the Apple In-App Purchase issuer, key ID and PKCS8 signing key, and a dedicated Google Play verifier credential. Use a separate, stable 32-byte `PLAY_TOKEN_KEY` per environment to encrypt Google purchase tokens. Do not reuse the old vendor or publisher key. `sync-entitlement` returns store readiness from configuration. This signal alone does not establish valid store permissions.
@@ -36,6 +36,10 @@ The scheduled worker checks up to six jobs per invocation. It leases work for fi
 Native polling is a fallback for known receipts. It checks subscriptions at expiry or within 12 hours while active, then every six hours for up to 30 days after expiry. Single-flight receipts are checked daily for up to 180 days. Direct store notifications and first purchases never submitted by a client are outside this coverage.
 
 To pause sales, turn the affected sales switches off. Leave webhook handling, receipt verification and account access running. If the worker must stop, run `select cron.unschedule('flightnudge-payment-checks');` and retain the queue. Preserve payment records and refund tombstones during rollback. Do not restore a database snapshot over newer customer payments.
+
+## India launch upgrade
+
+Keep sales disabled during the change. Review missing 51–53 before 59. Apply 60–62 in order after 59. Version 60 meters searches and monthly tracking. Version 61 updates free features and Pro sharing. Version 62 snapshots the checkout amount so legacy ₹1,999 invoices still reconcile at the original price. Configure a distinct ₹2,999 Dodo product before enabling new annual sales. Preserve the old product for receipt history. Deploy the matching recovery and payment functions only after the schema is in place.
 
 ## Outstanding release decisions
 

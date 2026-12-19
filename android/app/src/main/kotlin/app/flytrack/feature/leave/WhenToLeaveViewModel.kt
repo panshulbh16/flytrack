@@ -131,7 +131,6 @@ class WhenToLeaveViewModel @AssistedInject constructor(
 fun whenToLeaveState(flight: Flight?, travelMinutes: Int, fogAtDep: Boolean, proAccess: Boolean?, now: Instant): WhenToLeaveUiState {
     if (flight == null || proAccess == null) return WhenToLeaveUiState.Hidden
     val plan = leavePlan(flight, travelMinutes, fogAtDep, now) ?: return WhenToLeaveUiState.Hidden
-    if (!proAccess) return WhenToLeaveUiState.Locked
     return WhenToLeaveUiState.Ready(
         plan = plan,
         depIata = flight.depIata,

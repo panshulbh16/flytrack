@@ -329,7 +329,7 @@ struct RouteSearchSection: View {
             }
         case .notFound: notice(String(localized: "No departures found for that day."), systemImage: "magnifyingglass")
         case .rateLimited:
-            notice(String(localized: "You've used today's searches. Linking Google raises the limit."), systemImage: "hourglass", color: FlyColor.delayed)
+            notice(String(localized: "You've used today's fresh searches. Your limit resets at midnight India time. Cached searches are still free."), systemImage: "hourglass", color: FlyColor.delayed)
         case .providerBudget:
             // Launch core A.9: lookups are paused on the server. The Search departures button above tries again.
             Section {
@@ -454,7 +454,7 @@ private struct RouteResultCard: View {
 
 private func routeTrackText(_ problem: TrackProblem, upsellsHidden: Bool) -> String {
     switch problem {
-    case .limitReached(let limit, let proLimit) where proLimit != nil && !upsellsHidden: trackingLimitUpsellText(limit)
+    case .limitReached(_, let proLimit) where proLimit != nil: trackingLimitUpsellText(upsellsHidden: upsellsHidden)
     case .limitReached: String(localized: "You're tracking the most flights allowed. Stop tracking one you no longer need, then try again.")
     case .offline: FlyStateText.offline
     case .flightGone: String(localized: "That flight is no longer available. Search again.")

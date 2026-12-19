@@ -48,57 +48,40 @@ jobs:
     timeout-minutes: 10
     environment: production
     steps:
-      - name: Check Cloudflare secrets
-        id: secrets
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.5.0
+      - name: Require matching email signing keys before Worker release
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           INBOUND_EMAIL_WORKER_SIGNING_SECRET: ${{ secrets.INBOUND_EMAIL_WORKER_SIGNING_SECRET }}
           INBOUND_EMAIL_SECRET: ${{ secrets.INBOUND_EMAIL_SECRET }}
-        run: |
-          if [[ ! "$INBOUND_EMAIL_WORKER_SIGNING_SECRET" =~ ^[a-fA-F0-9]{64}$ ]] || [[ "${INBOUND_EMAIL_WORKER_SIGNING_SECRET,,}" == "${INBOUND_EMAIL_SECRET,,}" ]]; then
-            echo "::notice::Email worker deploy skipped: configure a fresh dedicated 256-bit INBOUND_EMAIL_WORKER_SIGNING_SECRET, distinct from the legacy adapter credential."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$SUPABASE_PROJECT_REF" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID or the SUPABASE_PROJECT_REF variable is not set; skipping the email worker deploy."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.secrets.outputs.ok == 'true'
-        uses: actions/checkout@v7
-      - if: steps.secrets.outputs.ok == 'true'
-        uses: actions/setup-node@v6
+        run: bash .github/scripts/require-email-key.sh
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install
-        if: steps.secrets.outputs.ok == 'true'
         working-directory: cloudflare/email-worker
         run: npm ci
-      # wrangler.toml keeps the <project-ref> placeholder (test/config.test.js); the real URL comes from the
-      # SUPABASE_PROJECT_REF repository variable, and the dedicated secret from the INBOUND_EMAIL_WORKER_SIGNING_SECRET repository secret.
-      # Provision the dedicated key on the existing Worker before publishing code that requires it.
-      - name: Upload INBOUND_EMAIL_WORKER_SIGNING_SECRET
-        if: steps.secrets.outputs.ok == 'true'
-        working-directory: cloudflare/email-worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          INBOUND_EMAIL_WORKER_SIGNING_SECRET: ${{ secrets.INBOUND_EMAIL_WORKER_SIGNING_SECRET }}
-        run: |
-          if [ -n "$INBOUND_EMAIL_WORKER_SIGNING_SECRET" ]; then
-            printf '%s' "$INBOUND_EMAIL_WORKER_SIGNING_SECRET" | npx wrangler secret put INBOUND_EMAIL_WORKER_SIGNING_SECRET
-          else
-            echo "::notice::INBOUND_EMAIL_WORKER_SIGNING_SECRET is not set; the worker refuses mail until it is."
-          fi
-      - name: wrangler deploy
-        if: steps.secrets.outputs.ok == 'true'
+      - name: Deploy the Worker and its signing key in one version
         working-directory: cloudflare/email-worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-        run: npx wrangler deploy --var "INBOUND_URL:https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/inbound-email"
+          INBOUND_EMAIL_WORKER_SIGNING_SECRET: ${{ secrets.INBOUND_EMAIL_WORKER_SIGNING_SECRET }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare API token}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          umask 077
+          file=$(mktemp --suffix=.json "$RUNNER_TEMP/flightnudge-email.XXXXXXXX")
+          trap 'rm -f "$file"' EXIT
+          jq -en '{INBOUND_EMAIL_WORKER_SIGNING_SECRET: (env.INBOUND_EMAIL_WORKER_SIGNING_SECRET | select(length == 64))}' > "$file"
+          unset INBOUND_EMAIL_WORKER_SIGNING_SECRET
+          ./node_modules/.bin/wrangler deploy --secrets-file "$file" \
+            --var "INBOUND_URL:https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/inbound-email"
