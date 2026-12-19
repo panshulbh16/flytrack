@@ -282,7 +282,7 @@ struct RouteMapScreen: View {
                 AirTimeStaleNotice { Task { await store.refresh() } }
             }
             // P3 B12: crew mode hides Pro offers.
-            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.p3.crewMode {
+            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.hidesUpsells {
                 AirTimeProPrompt { shell.path.append(Route.paywall) }
             }
             mapCard(airTime)

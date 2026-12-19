@@ -42,7 +42,8 @@ struct AppDestinations: ViewModifier {
         case .gmailImport:
             GmailImportScreen(shell: shell)
         case .paywall:
-            PaywallScreen(shell: shell)
+            if shell.billing.isAvailable { PaywallScreen(shell: shell) }
+            else { Form { ProSettingsSection(shell: shell) } }
         case .passport:
             // Nothing pushes this any more (Air Time is a tab); an old push still shows the same screen.
             AirTimeScreen(shell: shell, isTabRoot: false)
@@ -73,7 +74,8 @@ struct AppDestinations: ViewModifier {
         case .myGifts:
             MyGiftsScreen(shell: shell)
         case .giftPro:
-            PaywallScreen(shell: shell, initialTab: .gift)
+            if shell.billing.isAvailable { PaywallScreen(shell: shell, initialTab: .gift) }
+            else { Form { ProSettingsSection(shell: shell) } }
         case .flightLog:
             FlightLogScreen(shell: shell)
         case .routeMap:

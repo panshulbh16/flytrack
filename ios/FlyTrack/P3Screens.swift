@@ -375,7 +375,7 @@ struct FamilyScreen: View {
         if let problem = state.problem {
             Section {
                 Text(familyProblemText(problem)).foregroundStyle(FlyColor.cancelled)
-                if case .refused(.requiresYearly) = problem, !shell.p3.crewMode {
+                if case .refused(.requiresYearly) = problem, !shell.hidesUpsells {
                     Button(String(localized: "See plans")) { shell.path.append(Route.paywall) }.hitTarget()
                 } else if problem == .offline || problem == .failed {
                     Button(String(localized: "Try again")) { Task { await store.model.load() } }.hitTarget()

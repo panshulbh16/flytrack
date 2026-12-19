@@ -131,7 +131,7 @@ struct CalendarImportScreen: View {
                     openPassport: { shell.openAirTime() },
                     done: { shell.showFlights() },
                     reviewRest: { store.model.reviewRest() },
-                    openPaywall: shell.p3.crewMode ? nil : { shell.path.append(Route.paywall) }
+                    openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
                 )
             } else {
                 CalendarResultsView(shell: shell, store: store, results: results)
@@ -462,7 +462,7 @@ private struct CalendarResultsView: View {
                 running: results.isRunning,
                 toggle: { store.model.toggle(find.id) },
                 openAdd: { prefill in shell.path.append(Route.add(prefill)) },
-                upsellsHidden: shell.p3.crewMode
+                upsellsHidden: shell.hidesUpsells
             )
         }
     }

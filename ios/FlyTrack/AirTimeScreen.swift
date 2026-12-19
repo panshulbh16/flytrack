@@ -184,7 +184,7 @@ struct AirTimeScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             // P3 B12: crew mode hides Pro offers.
-            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.p3.crewMode {
+            if airTime.base.proLimited && !shell.pro.state.isPro && !shell.hidesUpsells {
                 proLine
             }
             if state.problem != nil {
