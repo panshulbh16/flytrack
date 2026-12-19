@@ -394,7 +394,7 @@ private fun FlightsSnackbar(
 internal fun trackingLimitOffersPro(): Boolean = !LocalProState.current.isPro && !LocalUpsellsHidden.current
 
 /**
- * Restoring or re-tracking a flight hit the active-flight limit: "Free tracks 5 flights at a time" on the
+ * Restoring or re-tracking a flight hit the active-flight limit: "Free tracks 5 flights per month" on the
  * free plan, the archive-only text for Pro (anti-abuse cap) and in crew mode.
  */
 @Composable
@@ -402,7 +402,8 @@ internal fun trackingLimitMessage(): String =
     if (trackingLimitOffersPro()) {
         pluralStringResource(R.plurals.flights_message_tracking_limit_free, UserProfile.FREE_TRACKING_LIMIT, UserProfile.FREE_TRACKING_LIMIT)
     } else {
-        stringResource(R.string.flights_message_tracking_limit)
+        if (LocalProState.current.isPro) stringResource(R.string.flights_message_tracking_limit)
+        else stringResource(R.string.addflight_free_month_used)
     }
 
 /** Scrollable so that pull-to-refresh also works on the empty list. */

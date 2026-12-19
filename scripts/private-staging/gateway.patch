@@ -38,7 +38,7 @@
 +        if not resume:
 +            sql('create database "' + db + '"', "postgres")
 +            db_created = True
-         files = shlex.split(re.search(r"for f in (.*?); do", (ROOT / "scripts/test-sql.sh").read_text(), re.S).group(1))
+         files = staging_files()
          if auth_binary:
              # Upstream Auth migrations grant SELECT to the standard Supabase postgres role.
 @@ -219,8 +230,9 @@

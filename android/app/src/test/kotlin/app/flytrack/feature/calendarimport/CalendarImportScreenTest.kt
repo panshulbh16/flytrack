@@ -132,7 +132,7 @@ class CalendarImportScreenTest {
         compose.onNodeWithText("Tracking 2 new flights").assertExists()
         compose.onNodeWithText("2 flights not tracked yet").assertExists()
         compose.onNodeWithText(
-            "The free plan tracks 5 upcoming flights at a time, so we stopped there. Go Pro to track the rest now, or come back when a flight lands.",
+            "Free includes 5 live flights per month. Try next month or go Pro.",
         ).assertExists()
         compose.onNodeWithText("Review the rest").assertExists()
         compose.onNodeWithText("2 flights couldn't be added yet").assertDoesNotExist()
@@ -151,7 +151,7 @@ class CalendarImportScreenTest {
     }
 
     @Test
-    fun `a NEEDS_PRO row says the free plan is full, in crew mode the stop-tracking text`() {
+    fun `a NEEDS_PRO row says the free plan is full, in crew mode the reset date`() {
         val rows = listOf(find("u1", "2341", "2026-12-12", FindKind.UPCOMING))
         val state = CalendarImportState.Results(
             upcoming = rows, past = emptyList(), eventsRead = 1, truncated = false,
@@ -168,10 +168,10 @@ class CalendarImportScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("Free plan is full. Go Pro to track this one.").assertExists()
+        compose.onNodeWithText("Monthly flight limit reached. Go Pro to track more.").assertExists()
         crew = true
         compose.waitForIdle()
-        compose.onNodeWithText("Free plan is full. Go Pro to track this one.").assertDoesNotExist()
-        compose.onNodeWithText("You're tracking the most flights allowed. Stop tracking one first.").assertExists()
+        compose.onNodeWithText("Monthly flight limit reached. Go Pro to track more.").assertDoesNotExist()
+        compose.onNodeWithText("You’ve used all 5 free flights this month. Try again next month.").assertExists()
     }
 }

@@ -33,16 +33,17 @@ data class TerminalMapHttp(
  * [TerminalMapHttp]; throws only [BackendException.NotConfigured] and [BackendException.Network] (and cancellation).
  */
 interface TerminalMapApi {
-    suspend fun get(iata: String, ifNoneMatch: String?): TerminalMapHttp
+    suspend fun get(iata: String, ifNoneMatch: String?, flightId: String?): TerminalMapHttp
 }
 
 class SupabaseTerminalMapApi(private val provider: SupabaseClientProvider) : TerminalMapApi {
-    override suspend fun get(iata: String, ifNoneMatch: String?): TerminalMapHttp {
+    override suspend fun get(iata: String, ifNoneMatch: String?, flightId: String?): TerminalMapHttp {
         val client = provider.client ?: throw BackendException.NotConfigured()
         return try {
             val response = client.functions.invoke(TerminalMapContract.FUNCTION) {
                 method = HttpMethod.Get
                 url.parameters.append("iata", iata.uppercase())
+                flightId?.let { url.parameters.append("flight_id", it) }
                 ifNoneMatch?.let { headers.append("If-None-Match", "\"$it\"") }
                 // The server waits up to 40 s for a first build before it answers 202.
                 timeout {

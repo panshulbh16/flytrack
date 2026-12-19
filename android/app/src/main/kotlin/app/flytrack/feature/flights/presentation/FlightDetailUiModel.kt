@@ -93,6 +93,7 @@ data class FlightDetailUiModel(
     val booking: BookingUiModel?,
     /** Empty when the flight is not tracked. */
     val alerts: List<AlertToggleUiModel>,
+    val flightUnlocked: Boolean = false,
 )
 
 /**
@@ -143,6 +144,7 @@ fun Flight.toDetailUiModel(
         aircraftModel = aircraftModel?.trim()?.takeIf { it.isNotEmpty() },
         aircraftReg = aircraftReg?.trim()?.takeIf { it.isNotEmpty() },
         proInsight = proInsight(isPro),
+        flightUnlocked = isPro,
         trackingState = when {
             tracking == null -> TrackingState.NOT_TRACKED
             tracking.isArchived -> TrackingState.ARCHIVED

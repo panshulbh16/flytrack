@@ -57,8 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.flytrack.R
 import app.flytrack.core.time.relativeTime
-import app.flytrack.feature.billing.ui.LocalProState
-import app.flytrack.feature.forecast.ProFeatureTeaser
 import app.flytrack.feature.friends.RemoteResult
 import app.flytrack.feature.friends.copyText
 import app.flytrack.ui.components.BackendNotConfiguredState
@@ -82,8 +80,6 @@ import kotlin.time.Instant
 
 /** The forwarding address screen. */
 sealed interface ForwardingUiState {
-    /** Free user: what the feature does and the teaser. */
-    data object Locked : ForwardingUiState
     data object Loading : ForwardingUiState
 
     /**
@@ -115,11 +111,8 @@ class EmailForwardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<ForwardingUiState>(ForwardingUiState.Loading)
     val uiState: StateFlow<ForwardingUiState> = _uiState.asStateFlow()
 
-    /** The address is only asked for Pro users; a later upgrade on the paywall loads it then. */
-    fun setPro(pro: Boolean) {
-        if (!pro) {
-            _uiState.value = ForwardingUiState.Locked
-        } else if (_uiState.value !is ForwardingUiState.Ready) {
+    fun open() {
+        if (_uiState.value !is ForwardingUiState.Ready) {
             load()
         }
     }
@@ -175,12 +168,11 @@ class EmailForwardingViewModel @Inject constructor(
     private fun ForwardingStatus.toReady() = ForwardingUiState.Ready(address, confirmation, imports, detailsAvailable)
 }
 
-/** Settings → "Import by email" (P2 wave 2, section 2; launch core C.9). Pro. */
+/** Settings → "Import by email" (P2 wave 2, section 2; launch core C.9). */
 @Composable
 fun EmailForwardingRoute(onBack: () -> Unit) {
     val viewModel = hiltViewModel<EmailForwardingViewModel>()
-    val pro = LocalProState.current.isPro
-    LaunchedEffect(pro) { viewModel.setPro(pro) }
+    LaunchedEffect(viewModel) { viewModel.open() }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     EmailForwardingScreen(
         state = state,
@@ -224,7 +216,7 @@ fun EmailForwardingScreen(
                 retryLabel = stringResource(R.string.action_retry),
                 onRetry = onRetry,
             )
-            ForwardingUiState.Loading, ForwardingUiState.Locked, is ForwardingUiState.Ready -> Column(
+            ForwardingUiState.Loading, is ForwardingUiState.Ready -> Column(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
@@ -247,11 +239,7 @@ fun EmailForwardingScreen(
                         Spacer(Modifier.height(16.dp))
                         GmailSteps()
                     }
-                    ForwardingUiState.Loading -> AddressCardSkeleton()
-                    else -> ProFeatureTeaser(
-                        title = stringResource(R.string.forwarding_teaser_title),
-                        body = stringResource(R.string.forwarding_teaser_body),
-                    )
+                    else -> AddressCardSkeleton()
                 }
                 Spacer(Modifier.height(24.dp))
                 HowTo()
@@ -553,10 +541,4 @@ private fun EmailForwardingPreview() {
             now = now,
         )
     }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun EmailForwardingLockedPreview() {
-    FlyTrackTheme { EmailForwardingScreen(ForwardingUiState.Locked, onBack = {}, onRetry = {}) }
 }

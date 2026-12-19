@@ -389,7 +389,7 @@ struct FamilyScreen: View {
         Section {
             Text(String(localized: "Share FlightNudge Pro with your family"))
                 .font(FlyFont.text(.title2, weight: .semibold))
-            Text(String(localized: "On a yearly Pro plan you can add up to five people. They get Pro for as long as your plan runs."))
+            Text(String(localized: "With a Pro subscription you can add up to five people at no extra cost. They get Pro for as long as your plan runs."))
                 .font(FlyFont.sans(15, relativeTo: .body))
             Button(String(localized: "Invite family")) { Task { await store.model.createInvite() } }
                 .disabled(store.state.busy)
@@ -493,7 +493,7 @@ struct FamilyScreen: View {
         case .refused(let error):
             switch error {
             case .rateLimited: String(localized: "Too many invite attempts. Please try again later.")
-            case .requiresYearly: String(localized: "Family sharing needs a yearly or lifetime Pro plan.")
+            case .requiresYearly: String(localized: "Family sharing needs a Pro subscription or lifetime Pro.")
             case .alreadyInFamily: String(localized: "You're already in a family. Leave it first.")
             case .invalidCode: String(localized: "That code is not valid or has expired.")
             case .ownCode: String(localized: "That's your own code. Send it to your family instead.")

@@ -100,3 +100,12 @@ Deno.test("recovery preserves a partially refunded pass and flags it for review"
     );
   }
 });
+
+Deno.test("yearly recovery uses the checkout quote before and after repricing", async () => {
+  for (const amount of [199900, 299900]) {
+    const checkout = { ...row, plan: "yearly" as const, expected_amount_minor: amount };
+    const paid = mock({ amount, amount_paid: amount }, { amount });
+    assertEquals((await verifiedLink(checkout, env, paid))?.p_amount, amount);
+    assertEquals(await verifiedLink({ ...checkout, expected_amount_minor: 49900 }, env, paid), null);
+  }
+});

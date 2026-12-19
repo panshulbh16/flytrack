@@ -46,7 +46,9 @@ private final class FakeBundle: TerminalMapLoading {
 private final class FakeFetcher: TerminalMapFetching {
     var results: [TerminalMapFetchResult] = []
     var calls: [(iata: String, ifNoneMatch: String?, background: Bool)] = []
-    func fetch(iata: String, ifNoneMatch: String?, background: Bool) async -> TerminalMapFetchResult {
+    var flightIDs: [String?] = []
+    func fetch(iata: String, ifNoneMatch: String?, background: Bool, flightID: String?) async -> TerminalMapFetchResult {
+        flightIDs.append(flightID)
         calls.append((iata, ifNoneMatch, background))
         return results.isEmpty ? .failed : results.removeFirst()
     }
@@ -189,6 +191,20 @@ final class TerminalMapRepositoryTests: XCTestCase {
         return TerminalMapRepository(bundled: bundle, cache: FileTerminalMapCache(directory: dir), fetcher: fetcher, now: { clock.now })
     }
 
+    func testTrialAndPassAuthorizeEachFlightBeforeUsingAnyLocalMap() async throws {
+        bundle.files["DEL"] = try sampleGeojson()
+        let source = repo()
+        fetcher.results = [.http(try Bodies.ok()), .http(try Bodies.ok()), .http(Bodies.pro)]
+        for id in ["trial", "pass"] {
+            guard case .ready(_, .network, false) = await source.load(iata: "DEL", flightID: id) else {
+                return XCTFail("Expected airport map for authorized flight")
+            }
+        }
+        let denied = await source.load(iata: "DEL", flightID: "other")
+        XCTAssertEqual(denied, .proRequired)
+        XCTAssertEqual(fetcher.flightIDs, ["trial", "pass", "other"])
+    }
+
     func testBundledFileWinsWithoutTheNetwork() async throws {
         bundle.files["DEL"] = try sampleGeojson()
         guard case .ready(_, .bundled, false) = await repo().load(iata: "del") else { return XCTFail("bundled") }
@@ -293,7 +309,7 @@ private final class ScriptedSource: TerminalMapProviding {
     var results: [TerminalMapLoadResult]
     var calls = 0
     init(_ results: [TerminalMapLoadResult]) { self.results = results }
-    func load(iata: String) async -> TerminalMapLoadResult {
+    func load(iata: String, flightID: String?) async -> TerminalMapLoadResult {
         calls += 1
         return results.count > 1 ? results.removeFirst() : results[0]
     }

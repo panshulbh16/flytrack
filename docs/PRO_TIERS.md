@@ -1,5 +1,23 @@
 # FlightNudge Pro tiers: free vs Pro (owner-approved split)
 
+## Launch limits from migration 51
+
+This section supersedes the historical free tracking and search limits below.
+
+* Free accounts can start tracking up to five distinct live legs per calendar month. Tracking starts when the user adds the flight. Existing tracks continue at rollout. Archiving, removing, landing or cancelling a flight does not refund the month. Re-adding the same leg within that month is allowed. Pro keeps the 300 active flight safety cap. First-flight trial benefits still apply.
+* Flight links for family and friends and on-device cab reminders with delay adjustments are free. Sharing a Pro subscription remains separate.
+* Free accounts share five daily provider-backed searches across flight number, route and imports. Fresh cache hits remain available. Both user counters reset at midnight in Asia/Kolkata. Provider budget days use UTC.
+* Run `select public.launch_usage();` as a database administrator or service role to see monthly free trackers, distinct flights, today's search usage for current free accounts, provider reservations and refused calls. Counts include shared flights and trial users. Provider units are estimates. Reconcile them with RapidAPI usage before relying on them for billing.
+* Legacy test defaults drop to 360 units monthly and 24 daily. After confirming the paid subscription, balance, endpoint weights and UTC billing anchor, apply `scripts/rapidapi-pro-budget.sql` to set a 4,500 monthly and 300 daily ceiling. The final 900 monthly and 60 daily units are reserved for priority polling (including trials). A mid-cycle plan change may require a lower ceiling until renewal. Existing usage and breaker state carry over.
+
+## Migration 52
+
+All plans include Live Activity and Dynamic Island on compatible iPhones, Android live notifications, forwarding booking emails to the private import address, and complete personal Air Time history. Email imports use the same search and tracking quotas as manual adds. Forwarding must be configured by the user. TripIt is separate.
+
+Monthly and annual Pro subscribers and lifetime owners may invite up to five family members at no extra charge. Joining does not allow re-sharing. Free accounts may join with an invite. The subscription entitlement remains with the owner.
+
+## Historical plan
+
 > **English only since 2026-12-01: Hindi/Hinglish removed (the Hindi columns of the string tables in section 4 were deleted on 2026-12-02).** FlightNudge is a worldwide flight tracker and ships in English for now. Alerts are always English (`profiles.alert_language` is kept for old builds and is always `en`, migration `20261202000041_english_only.sql`). `values-hi`, the iOS `hi` localizations, the alert-language setting and `scripts/check-android-translations.py` no longer exist.
 
 Status: plan for builders (branch `feat/pro-tiers`). Supersedes P3 A1 ("unlimited free tracking",

@@ -5,9 +5,6 @@ import app.flytrack.core.model.TrackedFlightDetails
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.di.ApplicationScope
 import app.flytrack.di.DefaultDispatcher
-import app.flytrack.feature.billing.FlightProAccess
-import app.flytrack.feature.billing.ProRepository
-import app.flytrack.feature.billing.ProState
 import app.flytrack.feature.wear.NextFlightPublisher
 import app.flytrack.feature.widget.NextFlightWidgetUpdater
 import dagger.Binds
@@ -43,16 +40,15 @@ interface LiveUpdates {
 }
 
 /**
- * Drives the live notification (Pro or trial flight) and the Next flight widget (free) from Room.
+ * Drives the live notification and the Next flight widget (free) from Room.
  *
- * Triggers: Room changes and Pro changes while the process lives ([start], called at app start),
+ * Triggers: Room changes while the process lives ([start], called at app start),
  * FCM sync messages ([refreshNow] from the sync worker), and the WorkManager tick ([tick]).
  * Every path ends in the same pure [LivePlanner].
  */
 @Singleton
 class LiveCoordinator @Inject constructor(
     private val flights: FlightRepository,
-    private val pro: ProRepository,
     private val dismissals: LiveDismissals,
     strings: LiveStrings,
     private val notifier: LiveFlightNotifier,
@@ -70,7 +66,7 @@ class LiveCoordinator @Inject constructor(
     private val mutex = Mutex()
     private var widgetKey: Any? = null
 
-    private data class Inputs(val tracked: List<TrackedFlightDetails>, val pro: ProState, val dismissed: Set<String>)
+    private data class Inputs(val tracked: List<TrackedFlightDetails>, val dismissed: Set<String>)
 
     /** Starts following Room. Idempotent; returns immediately. */
     fun start() {
@@ -78,10 +74,9 @@ class LiveCoordinator @Inject constructor(
         scope.launch(default) {
             combine(
                 flights.observeTrackedFlights(),
-                pro.observe(),
                 dismissals.dismissed,
                 minuteTicker(),
-            ) { tracked, proState, dismissed, _ -> Inputs(tracked, proState, dismissed) }
+            ) { tracked, dismissed, _ -> Inputs(tracked, dismissed) }
                 .collectLatest { apply(it, forceWidget = false) }
         }
     }
@@ -98,7 +93,7 @@ class LiveCoordinator @Inject constructor(
     suspend fun tick() = withContext(default) {
         guarded("tick") {
             val before = currentInputs()
-            val live = LiveFlightSelector.selectLive(before.tracked, clock.now(), before.pro.eligibility(), before.dismissed)
+            val live = LiveFlightSelector.selectLive(before.tracked, clock.now(), { true }, before.dismissed)
             if (live != null) flights.applyServerSync(live.id)
         }
         guarded("tick") { apply(currentInputs(), forceWidget = true) }
@@ -116,12 +111,12 @@ class LiveCoordinator @Inject constructor(
     }
 
     private suspend fun currentInputs(): Inputs =
-        Inputs(flights.observeTrackedFlights().first(), pro.observe().first(), dismissals.dismissed.value)
+        Inputs(flights.observeTrackedFlights().first(), dismissals.dismissed.value)
 
     private suspend fun apply(inputs: Inputs, forceWidget: Boolean) = mutex.withLock {
         try {
             val now = clock.now()
-            val plan = planner.plan(inputs.tracked, now, inputs.pro.eligibility(), inputs.dismissed)
+            val plan = planner.plan(inputs.tracked, now, { true }, inputs.dismissed)
             notifier.render(plan.notification)
             val key = plan.widgetRedrawKey
             if (forceWidget || key != widgetKey) {
@@ -141,7 +136,6 @@ class LiveCoordinator @Inject constructor(
         }
     }
 
-    private fun ProState.eligibility(): (String) -> Boolean = { flightId -> accessFor(flightId) != FlightProAccess.LOCKED }
 
     private fun minuteTicker(): Flow<Unit> = flow {
         while (true) {

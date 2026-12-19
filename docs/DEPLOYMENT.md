@@ -72,7 +72,7 @@ First apply the migrations not yet on live, up to `20261202000039_rebrand_airbou
    * Put `google-services.json` in `android/app/` (gitignored).
    * Set the `FCM_SERVICE_ACCOUNT_JSON` secret, then **remove** `PUSH_DRY_RUN`.
 3. **Payments:**
-   * Verify India prices for `flightnudge_pro_yearly` (₹1,999), `flightnudge_pro_monthly` (₹399) and `flightnudge_single_flight` (₹99 consumable). Leave the legacy seven-day SKU off sale.
+   * Verify India prices for `flightnudge_pro_yearly` (₹2,999), `flightnudge_pro_monthly` (₹399) and `flightnudge_single_flight` (₹99 consumable). Leave the legacy seven-day SKU off sale.
    * See [direct payments](DIRECT_PAYMENTS.md) for the sandbox configuration, store verification, and rollout gates.
 4. **Share page:** deploy `web/share/` (`config.js` → `SUPABASE_URL`) to the `SHARE_BASE_URL` host (default `https://flightnudge.com/f/`). Set `SHARE_BASE_URL` in both apps.
 5. **Email forwarding:** through the Cloudflare Email Worker; see "Launch core" below (section C). Legacy Postmark/shared-secret automatic imports now return `403 sender_unverified`; the Cloudflare receiving-MX worker must provide HMAC-covered sender attestation. Deploy the new worker before the enforcing backend after staging verification and owner approval.

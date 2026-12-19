@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
   let settle: (() => Promise<void>) | undefined;
   try {
     const db = serviceClient();
-    const limit = user.is_anonymous ? 10 : 30; // same daily quota as search-flight
+    const limit = 30; // SQL clamps Free to 5, including guests. Pro guests keep all 30 units.
     const store: RouteSearchStore = {
       async getCache(dep, date): Promise<RouteCacheEntry | null> {
         const { data, error: e } = await db.from("route_search_cache").select("payload, fetched_at")

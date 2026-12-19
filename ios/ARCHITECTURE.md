@@ -55,7 +55,7 @@ Billing setup:
 
 * StoreKit 2 binds each purchase to the signed-in user UUID with `appAccountToken`.
 * `POST sync-entitlement` with an empty body must return `appleBillingReady: true` before a purchase. The app submits the platform and transaction ID, then finishes the transaction only after the server returns `verified: true`. Restore reconciles the account profile even with no Apple purchases. This includes verified web purchases.
-* App Store Connect uses auto-renewing `flightnudge_pro_yearly` (₹1,999) and `flightnudge_pro_monthly` (₹399) in one group. StoreKit supplies localized prices. The consumable `flightnudge_single_flight` (₹99) gives one credit that the user explicitly applies to a tracked flight. No external checkout appears in the app.
+* App Store Connect uses auto-renewing `flightnudge_pro_yearly` (₹2,999) and `flightnudge_pro_monthly` (₹399) in one group. StoreKit supplies localized prices. The consumable `flightnudge_single_flight` (₹99) gives one credit that the user explicitly applies to a tracked flight. No external checkout appears in the app.
 * Add the In-App Purchase capability on the `FlyTrack` app target before archiving.
 
 `SHARE_BASE_URL` (Info.plist `ShareBaseURL`) defaults to `https://flightnudge.com/f/`. In an xcconfig `//` starts a comment, so URLs are written `https:/$()/host/path`; a value cut short falls back to the default. `LSApplicationQueriesSchemes` lists `whatsapp` so `canOpenURL` can see WhatsApp.

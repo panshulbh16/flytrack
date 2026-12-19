@@ -3,7 +3,7 @@
 
 No remote upstreams, provider calls or cloud resources. Default Auth is synthetic.
 Requires the existing private PG cluster and explicit PGHOST/PGPORT/PSQL/PostgREST binary.
-Synthetic mode starts through52; real Auth mode uses the official schema and app migrations through53.
+Synthetic mode skips the invite-attempt migration. Real Auth uses the full registered schema.
 Ctrl-C removes the owned database/roles and stops all owned services.
 FLYTRACK_LOCAL_DENO_BINARY additionally enables the production delete-account entrypoint on loopback.
 FLYTRACK_REAL_AUTH_BINARY selects the official native Auth binary (no synthetic auth fallback).
@@ -27,6 +27,15 @@ import urllib.request
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def staging_files():
+    # Include the launch upgrade after the baseline, without pulling test SQL into staging.
+    script = (ROOT / "scripts/test-sql.sh").read_text()
+    groups = re.findall(r"^for f in (.*?); do", script, re.M)
+    return [path for group in groups for path in shlex.split(group)
+            if path.startswith("supabase/migrations/") or
+            path in ("supabase/tests/sql/00_supabase_shim.sql", "supabase/seed.sql")]
 
 
 def main():
@@ -212,7 +221,7 @@ def main():
     try:
         sql('create database "' + db + '"', "postgres")
         db_created = True
-        files = shlex.split(re.search(r"for f in (.*?); do", (ROOT / "scripts/test-sql.sh").read_text(), re.S).group(1))
+        files = staging_files()
         if auth_binary:
             # Upstream Auth migrations grant SELECT to the standard Supabase postgres role.
             # Plain initdb under macOS can omit that role. Own only a new NOLOGIN compatibility role.

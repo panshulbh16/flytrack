@@ -409,11 +409,12 @@ struct P4AirportLinksView: View {
     @ObservedObject var shell: AppShell
     let flightId: String
     let revision: Date?
+    let flightUnlocked: Bool
     @State private var flight: Flight?
 
     var body: some View {
         Group {
-            if let flight, shell.pro.state.isPro || !shell.p3.crewMode {
+            if let flight, flightUnlocked || shell.pro.state.isPro || !shell.p3.crewMode {
                 VStack(alignment: .leading, spacing: 4) {
                     links(iata: flight.depIata, request: .departure(flight))
                     if flight.arrIata != flight.depIata {
@@ -436,7 +437,9 @@ struct P4AirportLinksView: View {
     private func links(iata: String, request: TerminalMapRequest) -> some View {
         // Any airport: maps that are not bundled are built from OpenStreetMap on demand (section 4a).
         Button(String(localized: "Terminal map · \(iata)"), systemImage: "map") {
-            shell.path.append(Route.terminalMap(request))
+            var target = request
+            if flightUnlocked { target.flightID = flightId }
+            shell.path.append(Route.terminalMap(target))
         }
         .hitTarget()
         Button(String(localized: "Planes at \(iata)"), systemImage: "airplane.circle") {
@@ -1042,7 +1045,7 @@ struct TerminalMapScreen: View {
 
     var body: some View {
         PaperScreen {
-            if !shell.pro.state.isPro {
+            if !shell.pro.state.isPro && request.flightID == nil {
                 ScrollView { teaser.padding(20) }
             } else if let store {
                 content(store)
@@ -1052,14 +1055,14 @@ struct TerminalMapScreen: View {
         }
         .navigationTitle(String(localized: "Terminal map · \(request.iata)"))
         .navigationBarTitleDisplayMode(.inline)
-        // Only for Pro (the teaser shows otherwise): a free user's open never calls the server (402). Re-runs when the
-        // user becomes Pro on this screen.
         .task(id: shell.pro.state.isPro) {
-            if store == nil, shell.pro.state.isPro {
-                let model = TerminalMapModel(request: request, source: shell.p4.terminalMaps)
-                store = TerminalMapStore(model: model)
-                await model.load()
-            }
+            store = nil
+            guard shell.pro.state.isPro || request.flightID != nil else { return }
+            var target = request
+            if shell.pro.state.isPro { target.flightID = nil }
+            let model = TerminalMapModel(request: target, source: shell.p4.terminalMaps)
+            store = TerminalMapStore(model: model)
+            await model.load()
         }
     }
 

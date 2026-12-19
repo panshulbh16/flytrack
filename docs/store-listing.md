@@ -32,10 +32,10 @@ Category: Travel. iPhone only. English only. Copyright: © 2026 HeySapien. Suppo
 
 ### Description
 
-3917/4000 characters.
+3566/4000 characters.
 
 ```text
-FlightNudge keeps an eye on your flights so you don't have to. When your flight is delayed, gets a gate, changes terminal or is cancelled, you get a notification, even with the app closed.
+When your flight is delayed, gets a gate, changes terminal or is cancelled, you get a notification, even with the app closed.
 
 FlightNudge checks each flight until you land, then shows your baggage belt in large type.
 
@@ -57,49 +57,49 @@ Send a live link that opens in any browser, no app or sign-up needed. It shows s
 Follow family and friends
 Add people to Family flights and hear when they depart, land, run 30+ minutes late, or are cancelled, diverted or reinstated.
 - Pickup reminder: when someone you follow flies in, know when to leave based on drive time, with a link to book a cab.
-- Cab reminder: a nudge, based on drive time, to book your ride to the airport.
+- Get leave reminders adjusted for fog and rush hour.
 
 Add flights your way
 - Flight number or route search
 - Ticket PDF or screenshot import
 - Boarding pass barcode scan
 - Share a booking from another app
-- Find my flights in your calendar
+- Import from your calendar or Gmail, or forward booking emails
 
 At a glance
 - Next flight widget for the Home Screen and Lock Screen
-- Apple Watch app and complications, synced from your iPhone
-- Live Activity and Dynamic Island with gate, boarding time and progress (Pro, and on your first tracked flight)
+- Apple Watch app and complications
+- Live Activity and Dynamic Island with gate, boarding time and progress
 - Flight map with your route and the plane's position
 - HeyTurbulence outlook for your route and date
 - Airport health: the current delay level at your airports
 
 Air Time
-Flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. Compare it with a friend. The last 12 months are included; full history comes with Pro.
+Flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. Compare it with a friend. Your full flight history is included.
 
 Plans
-Everything above is included, except where marked Pro. Without Pro you can track 5 upcoming or in-progress flights at a time. A slot opens up when one lands, is cancelled or is archived. Past flights don't count.
+Track 5 live flights each calendar month. Run 5 fresh searches a day. Cached results never use your quota.
 
-Your first tracked flight includes most Pro features to try on a real trip.
+Try Pro on your first flight.
 
-FlightNudge Pro adds:
+FlightNudge Pro adds
+- Unlimited monthly tracking with a safety cap of 300 active flights
+- 30 daily search units
+- TripIt auto-sync
+- Share Pro with up to 5 family members on monthly, yearly or lifetime plans
 - More frequent checks around departure and landing
 - Late-plane alerts when your plane's earlier flight runs late
 - Plane change and connection-at-risk alerts
 - Where's my plane: follow the inbound aircraft to your gate
 - Delay predictions, arrival forecast and gate prediction
-- When to leave: a leave-by time that counts fog and rush hour, with a reminder 15 minutes before
 - Connection assistant
 - Airport health detail: delay trends and taxi times
 - Terminal maps
 - Planes near me (your location is rounded to about 5 km and not stored)
-- Forward booking emails to add flights
-- Track more flights at once
-- Full Air Time history
 
-Choose a monthly or yearly Pro subscription, or buy a Single Flight Pass for one tracked flight. The pass does not renew.
+A Single Flight Pass covers one flight. It does not renew or include family Pro sharing.
 
-Payment is charged to your Apple Account. Monthly and yearly plans renew automatically unless cancelled at least 24 hours before the end of the current period.
+Payment is charged to your Apple Account. Monthly and yearly subscriptions renew automatically unless cancelled at least 24 hours before renewal.
 
 Your account
 Sign in with Apple or Google to get started. Delete your account any time in Settings > Account & plan.
@@ -142,7 +142,7 @@ Questions or ideas? Write to hello@flightnudge.com.
 
 ### Full description
 
-3896/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
+3617/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
 
 ```text
 FlightNudge is a flight tracker for your trips and your family's. Check flight status, get flight alerts for delays and gate changes, and know which baggage belt to head to when you land. Alerts reach you even when the app is closed.
@@ -172,40 +172,39 @@ Add flights your way
 - Import a ticket PDF or screenshot
 - Scan the barcode on your boarding pass
 - Share a booking to FlightNudge from another app
-- Find my flights in your calendar
+- Import from your calendar or Gmail, or forward booking emails
 
 At a glance
 - Next flight home screen widget
-- Live notification with your flight's progress (Pro, and on your first tracked flight)
+- Live notification with your flight's progress
 - Flight map with your route and the plane's position
 - HeyTurbulence outlook for your route and date
 - Airport health: the current delay level at your airports
 
 Air Time
-Your flying in numbers: flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. The last 12 months are included for everyone; full history comes with Pro.
+Your flying in numbers: flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. Your full flight history is included.
 
 Plans
-Everything above is included, except where marked Pro. Without Pro you can track 5 upcoming or in-progress flights at a time. A slot opens up when one lands, is cancelled or is archived. Past flights don't count.
+Track 5 live flights each calendar month. Run 5 fresh searches a day. Cached results never use your quota.
 
-Your first tracked flight includes most Pro features, so you can try them on a real trip.
+Try Pro on your first flight.
 
-FlightNudge Pro adds:
+FlightNudge Pro adds
+- Unlimited monthly tracking with a safety cap of 300 active flights
+- 30 daily search units
+- TripIt auto-sync
+- Share Pro with up to 5 family members on monthly, yearly or lifetime plans
 - More frequent checks around departure and landing
 - Late-plane alerts when your plane's earlier flight runs late
 - Plane change and connection-at-risk alerts
 - Where's my plane: follow the inbound aircraft to your gate
 - Delay predictions, arrival forecast and gate prediction
-- When to leave: a leave-by time that counts fog and rush hour, with a reminder 15 minutes before
 - Connection assistant
 - Airport health detail: delay trends and taxi times
 - Terminal maps
 - Planes near me (your location is rounded to about 5 km and not stored)
-- Live notification with your flight's progress
-- Forward booking emails to add flights
-- Track more flights at once
-- Full Air Time history
 
-Choose a monthly or yearly Pro subscription, or buy a Single Flight Pass for one tracked flight. The pass does not renew. Subscriptions are billed through Google Play and renew automatically until you cancel in Google Play.
+A Single Flight Pass covers one flight. It does not renew or include family Pro sharing. Monthly and yearly subscriptions are billed through Google Play and renew automatically until you cancel in Google Play.
 
 Your account
 You can delete your account at any time in Settings > Account & plan, or at flightnudge.com/delete-account.

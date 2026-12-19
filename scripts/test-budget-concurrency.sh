@@ -33,7 +33,7 @@ set_cfg() { # month day floors_month floors_day
        on conflict (key) do update set value = excluded.value;" >/dev/null
 }
 restore() {
-  set_cfg 540 36 '{"poll_pro":0,"poll_free":40,"search":80,"route_search":160,"lookup":240}' \
+  set_cfg 360 24 '{"poll_pro":0,"poll_free":40,"search":80,"route_search":160,"lookup":240}' \
     '{"poll_pro":0,"poll_free":4,"search":8,"route_search":14,"lookup":20}'
 }
 
@@ -49,7 +49,7 @@ session() { # class calls outfile
   printf '%s' "$stmts" | $PSQL -qAt -v ON_ERROR_STOP=1 -d "$DB" -f - >"$3"
 }
 
-# ---------- round 1: 20 sessions x 20 attempts against a budget of 100 ----------
+# ---------- round 1: two units per flight lookup, 20 sessions x 20 attempts against a budget of 100 ----------
 set_cfg 100 100 '{}' '{}'
 pids=()
 for i in $(seq 1 20); do
@@ -67,12 +67,12 @@ calls=$(sql "select coalesce(sum(calls), 0) from public.provider_budget_usage wh
 refused=$(sql "select coalesce(sum(refused), 0) from public.provider_budget_usage where period_kind = 'day'")
 echo "round 1: attempts=$attempts grants=$grants refusals=$refusals month=$month day=$day refused=$refused"
 [ "$attempts" = "400" ] || fail "round 1: expected 400 attempts, got $attempts"
-[ "$grants" = "100" ] || fail "round 1: expected exactly 100 grants, got $grants"
-[ "$refusals" = "300" ] || fail "round 1: expected 300 refusals, got $refusals"
+[ "$grants" = "50" ] || fail "round 1: expected exactly 50 grants, got $grants"
+[ "$refusals" = "350" ] || fail "round 1: expected 350 refusals, got $refusals"
 [ "$month" = "100" ] || fail "round 1: month usage is $month, not 100"
 [ "$day" = "100" ] || fail "round 1: day usage is $day, not 100"
-[ "$calls" = "100" ] || fail "round 1: calls is $calls, not 100"
-[ "$refused" = "300" ] || fail "round 1: refused counter is $refused, not 300"
+[ "$calls" = "50" ] || fail "round 1: calls is $calls, not 50"
+[ "$refused" = "350" ] || fail "round 1: refused counter is $refused, not 350"
 alerts=$(sql "select count(*) from public.ops_alerts where kind = 'budget_month'")
 [ "$alerts" = "3" ] || fail "round 1: expected 3 month alerts (50, 80, 100), got $alerts"
 
@@ -92,7 +92,7 @@ total=$(sql "select coalesce(sum(units), 0) from public.provider_budget_usage wh
 grants=$(cat "$TMP"/r2_*.out | grep -c '^t$' || true)
 echo "round 2: grants=$grants total=$total $(sql "select string_agg(budget_class || '=' || units, ' ' order by budget_class) from public.provider_budget_usage where period_kind = 'month'")"
 [ "$total" = "100" ] || fail "round 2: total is $total, expected the cap of 100 (pro polls run to the cap)"
-[ "$grants" = "$total" ] || fail "round 2: $grants grants but $total units booked"
+[ "$((grants * 2))" = "$total" ] || fail "round 2: $grants grants but $total units booked"
 # A class with floor f is only granted while the total stays at or below budget - f. So the classes whose
 # floor is f or higher can never hold more than budget - f units together.
 bad=$(sql "with floors(cls, f) as (select key, value::int from jsonb_each_text('$FLOORS'::jsonb)),

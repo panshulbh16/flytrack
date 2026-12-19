@@ -31,11 +31,7 @@ data class UserProfile(
     /** Same rule as the server's `is_pro_for_flight()`: Pro, or this is the free trial flight. */
     fun isProForFlight(now: Instant, flightId: String): Boolean = isPro(now) || trialFlightId == flightId
 
-    /**
-     * Active (upcoming or in-progress, not archived) tracked flights allowed by `enforce_tracking_limit()`
-     * (`tracking_cap`, migration 40): the free plan follows [FREE_TRACKING_LIMIT] at a time, Pro has only the
-     * anti-abuse cap [PRO_TRACKING_LIMIT]. Landed, cancelled and archived flights never use a slot.
-     */
+    /** Migration 51 counts new live flights per month for Free and concurrent active flights for Pro. */
     fun trackingLimit(now: Instant): Int = if (isPro(now)) PRO_TRACKING_LIMIT else FREE_TRACKING_LIMIT
 
     companion object {

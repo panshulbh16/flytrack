@@ -81,11 +81,13 @@ class TerminalMapViewModel @Inject constructor(
     private val state = MutableStateFlow(TerminalMapUiState())
     val uiState: StateFlow<TerminalMapUiState> = state.asStateFlow()
     private var loadJob: Job? = null
+    private var scopeFlightId: String? = null
 
-    fun start(iata: String, gate: String?, belt: String?) {
+    fun start(iata: String, gate: String?, belt: String?, flightId: String? = null) {
         val code = iata.uppercase()
         val s = state.value
-        if (s.iata == code && s.gate == gate?.trim()?.ifEmpty { null } && s.belt == belt?.trim()?.ifEmpty { null } && loadJob != null) return
+        if (scopeFlightId == flightId && s.iata == code && s.gate == gate?.trim()?.ifEmpty { null } && s.belt == belt?.trim()?.ifEmpty { null } && loadJob != null) return
+        scopeFlightId = flightId
         state.value = TerminalMapUiState(iata = code, gate = gate?.trim()?.ifEmpty { null }, belt = belt?.trim()?.ifEmpty { null })
         load()
     }
@@ -99,11 +101,12 @@ class TerminalMapViewModel @Inject constructor(
     private fun load() {
         loadJob?.cancel()
         val code = state.value.iata
+        val flightId = scopeFlightId
         loadJob = viewModelScope.launch {
             var attempt = 0
             var waited = 0L
             while (true) {
-                when (val load = repository.load(code)) {
+                when (val load = repository.load(code, flightId)) {
                     is TerminalMapLoad.Building -> {
                         val wait = TerminalMapBackoff.nextDelayMs(attempt, load.retryAfterS, waited)
                         if (wait == null) {

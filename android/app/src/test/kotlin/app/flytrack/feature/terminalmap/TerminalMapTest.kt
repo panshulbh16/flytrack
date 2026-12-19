@@ -211,7 +211,9 @@ private class FakeTerminalApi : TerminalMapApi {
     val calls = mutableListOf<Pair<String, String?>>()
     fun answer(http: TerminalMapHttp) = answers.addLast { http }
     fun fail(e: Exception) = answers.addLast { throw e }
-    override suspend fun get(iata: String, ifNoneMatch: String?): TerminalMapHttp {
+    val flightIds = mutableListOf<String?>()
+    override suspend fun get(iata: String, ifNoneMatch: String?, flightId: String?): TerminalMapHttp {
+        flightIds += flightId
         calls += iata to ifNoneMatch
         return answers.removeFirstOrNull()?.invoke() ?: TerminalMapHttp(500, """{"error":"internal"}""")
     }
@@ -348,6 +350,18 @@ class TerminalMapRepositoryTest {
         source: TerminalMapSource = FakeSource(emptyMap()),
         cache: TerminalMapCache = FileTerminalMapCache(folder.root),
     ) = TerminalMapRepository(source, cache, api, auth, clock, UnconfinedTestDispatcher(scheduler))
+
+    @Test
+    fun trialAndPassRequireFlightAuthorizationEvenWithBundledOrSavedMap() = runTest {
+        val repo = repo(testScheduler, FakeSource(mapOf("DEL" to TerminalBodies.geojson)))
+        api.answer(TerminalBodies.ok())
+        api.answer(TerminalBodies.ok())
+        api.answer(TerminalBodies.pro)
+        assertTrue(repo.load("DEL", "trial") is TerminalMapLoad.Ready)
+        assertTrue(repo.load("DEL", "pass") is TerminalMapLoad.Ready)
+        assertEquals(TerminalMapLoad.ProRequired, repo.load("DEL", "other"))
+        assertEquals(listOf("trial", "pass", "other"), api.flightIds)
+    }
 
     @Test
     fun bundledFileWinsAndNeverTouchesTheNetwork() = runTest {

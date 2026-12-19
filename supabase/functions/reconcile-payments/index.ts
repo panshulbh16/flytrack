@@ -21,7 +21,11 @@ const products = {
 
 async function processJob(db: ReturnType<typeof serviceClient>, job: Job) {
   if (job.provider === "razorpay") {
-    const event = await verifiedLink({ session_id: job.ref, plan: job.plan });
+    const { data: checkout, error } = await db.from("payment_checkouts")
+      .select("session_id,plan,expected_amount_minor").eq("provider", "razorpay")
+      .eq("session_id", job.ref).eq("buyer", job.buyer).single();
+    if (error || !checkout || checkout.plan !== job.plan) throw Error("missing checkout");
+    const event = await verifiedLink(checkout);
     if (event && (await db.rpc("apply_web_payment", event)).error) throw Error();
     return;
   }

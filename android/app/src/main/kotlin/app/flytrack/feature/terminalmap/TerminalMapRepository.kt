@@ -120,10 +120,10 @@ class TerminalMapRepository @Inject constructor(
     fun isOffered(iata: String): Boolean = isAvailable(iata) || TerminalMapContract.isValidIata(iata)
 
     /** For the screen. Never throws (cancellation aside). */
-    suspend fun load(iata: String): TerminalMapLoad = withContext(io) {
+    suspend fun load(iata: String, flightId: String? = null): TerminalMapLoad = withContext(io) {
         val code = iata.trim().uppercase()
         if (!TerminalMapContract.isValidIata(code)) return@withContext TerminalMapLoad.NotAvailable
-        locks.getOrPut(code) { Mutex() }.withLock { loadLocked(code) }
+        locks.getOrPut(code) { Mutex() }.withLock { loadLocked(code, flightId) }
     }
 
     /**
@@ -132,19 +132,22 @@ class TerminalMapRepository @Inject constructor(
      */
     suspend fun prefetch(iata: String): TerminalMapLoad = load(iata)
 
-    private suspend fun loadLocked(code: String): TerminalMapLoad {
-        // 1. Bundled.
-        parsed[code]?.takeIf { it.origin == TerminalMapOrigin.BUNDLED }?.let { return TerminalMapLoad.Ready(it.data, it.origin) }
-        source.read(code)?.let { text ->
-            return parseOrBroken(code, text, TerminalMapContract.assetUrl(code))?.let { data ->
-                parsed[code] = Parsed(data, TerminalMapOrigin.BUNDLED, null)
-                TerminalMapLoad.Ready(data, TerminalMapOrigin.BUNDLED)
-            } ?: TerminalMapLoad.Broken
+    private suspend fun loadLocked(code: String, flightId: String?): TerminalMapLoad {
+        // A trial or pass must be authorized for this flight and airport before reading any shared copy.
+        if (flightId == null) {
+            // 1. Bundled.
+            parsed[code]?.takeIf { it.origin == TerminalMapOrigin.BUNDLED }?.let { return TerminalMapLoad.Ready(it.data, it.origin) }
+            source.read(code)?.let { text ->
+                return parseOrBroken(code, text, TerminalMapContract.assetUrl(code))?.let { data ->
+                    parsed[code] = Parsed(data, TerminalMapOrigin.BUNDLED, null)
+                    TerminalMapLoad.Ready(data, TerminalMapOrigin.BUNDLED)
+                } ?: TerminalMapLoad.Broken
+            }
         }
 
         // 2. Saved copy.
         val now = clock.now().toEpochMilliseconds()
-        val saved = cache.read(code)
+        val saved = if (flightId == null) cache.read(code) else null
         if (saved != null && saved.isFresh(now)) {
             if (saved.empty) return TerminalMapLoad.Empty
             readySaved(code, saved, stale = false)?.let { return it }
@@ -161,7 +164,7 @@ class TerminalMapRepository @Inject constructor(
         }
         val etag = saved?.takeIf { !it.empty }?.etag
         val answer = try {
-            TerminalMapAnswers.parse(api.get(code, etag))
+            TerminalMapAnswers.parse(api.get(code, etag, flightId))
         } catch (e: CancellationException) {
             throw e
         } catch (e: BackendException.NotConfigured) {

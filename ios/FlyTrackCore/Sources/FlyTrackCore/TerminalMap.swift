@@ -337,8 +337,11 @@ public struct TerminalMapRequest: Hashable, Sendable {
     public var gate: String?
     public var belt: String?
     public var terminal: String?
+    /// Trial and Single Flight Pass access must be checked against this flight on the server.
+    public var flightID: String?
 
-    public init(iata: String, gate: String? = nil, belt: String? = nil, terminal: String? = nil) {
+    public init(iata: String, gate: String? = nil, belt: String? = nil, terminal: String? = nil, flightID: String? = nil) {
+        self.flightID = flightID
         self.iata = iata.uppercased()
         self.gate = gate
         self.belt = belt
@@ -451,7 +454,7 @@ public final class TerminalMapModel {
         var attempt = 0
         var waited: TimeInterval = 0
         while true {
-            let result = await source.load(iata: state.request.iata)
+            let result = await source.load(iata: state.request.iata, flightID: state.request.flightID)
             guard mine == generation, !Task.isCancelled else { return }
             guard case .building(let retryAfter) = result else {
                 apply(result)

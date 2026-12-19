@@ -109,26 +109,23 @@ class CalendarAndForwardingTest {
         assertFalse(isForwardingAddress("a@localhost"))
     }
 
-    @Test fun forwardingScreenOnlyLoadsForPro() = runTest {
+    @Test fun forwardingScreenLoadsWithoutPlanCheck() = runTest {
         // A server without my_forwarding_status (PGRST202): the screen falls back to the address alone.
         val api = FakeWave2Api().apply {
             answers["my_forwarding_status"] = BackendException.Http(404, "PGRST202", "Could not find the function")
             answers["my_forwarding_address"] = JsonPrimitive("trips+ab3kq7mz2x@in.flightnudge.com")
         }
         val vm = EmailForwardingViewModel(SupabaseForwardingRepository(caller(api)))
-        vm.setPro(false)
-        assertEquals(ForwardingUiState.Locked, vm.uiState.value)
-        assertTrue(api.calls.isEmpty())
-        vm.setPro(true)
+        vm.open()
         assertEquals(ForwardingUiState.Ready("trips+ab3kq7mz2x@in.flightnudge.com", detailsAvailable = false), vm.uiState.value)
-        vm.setPro(true) // already loaded
+        vm.open() // already loaded
         assertEquals(listOf("my_forwarding_status", "my_forwarding_address"), api.calls.map { it.first })
     }
 
     @Test fun forwardingScreenErrors() = runTest {
         val api = FakeWave2Api().apply { answers["my_forwarding_status"] = BackendException.Network(java.io.IOException()) }
         val vm = EmailForwardingViewModel(SupabaseForwardingRepository(caller(api)))
-        vm.setPro(true)
+        vm.open()
         assertEquals(ForwardingUiState.Offline, vm.uiState.value)
         api.answers["my_forwarding_status"] = JsonPrimitive("garbage")
         vm.retry()

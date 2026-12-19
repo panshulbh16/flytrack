@@ -475,11 +475,13 @@ final class LiveTerminalMapFetcher: TerminalMapFetching {
     private let functions: P4Functions
     init(functions: P4Functions) { self.functions = functions }
 
-    func fetch(iata: String, ifNoneMatch: String?, background: Bool) async -> TerminalMapFetchResult {
+    func fetch(iata: String, ifNoneMatch: String?, background: Bool, flightID: String?) async -> TerminalMapFetchResult {
+        var query = [URLQueryItem(name: "iata", value: iata)]
+        if let flightID { query.append(URLQueryItem(name: "flight_id", value: flightID)) }
         var headers: [String: String] = [:]
         if let ifNoneMatch { headers["If-None-Match"] = ifNoneMatch }
         switch await functions.getRaw(
-            TerminalMapContract.function, query: [URLQueryItem(name: "iata", value: iata)], headers: headers,
+            TerminalMapContract.function, query: query, headers: headers,
             timeout: TerminalMapContract.requestTimeout, background: background
         ) {
         case let .response(status, body, fields):

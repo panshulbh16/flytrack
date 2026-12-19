@@ -41,12 +41,13 @@ fun AirportMapButtons(
     belt: String?,
     flightId: String?,
     showGroundRadar: Boolean,
+    flightUnlocked: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val navigator = LocalAppNavigator.current
     val pro = LocalProState.current
-    val hasAccess = pro.isPro || (flightId != null && pro.accessFor(flightId) != FlightProAccess.LOCKED)
+    val hasAccess = flightUnlocked || pro.isPro || (flightId != null && pro.accessFor(flightId) != FlightProAccess.LOCKED)
     if (!hasAccess && LocalUpsellsHidden.current) return
     val offersMap = remember(iata, context) {
         EntryPointAccessors.fromApplication(context.applicationContext, TerminalMapEntryPoint::class.java).terminalMaps().isOffered(iata)
