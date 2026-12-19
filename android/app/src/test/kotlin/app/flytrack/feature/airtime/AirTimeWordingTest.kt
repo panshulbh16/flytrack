@@ -75,7 +75,7 @@ class AirTimeWordingTest {
             "passport_heading_all" to "Your Air Time",
             "passport_error_title" to "Couldn't load your Air Time",
             "billing_benefit_more_body" to
-                "Connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import.",
+                "Connection help, airport trends, terminal maps, planes near me, and plane change alerts.",
             "calendarimport_section_past" to "Past · for your Air Time",
             "calendarimport_row_in_passport" to "In your Air Time",
             "calendarimport_progress_passport" to "Adding past flights to your Air Time…",

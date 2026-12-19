@@ -408,16 +408,16 @@ Deno.test("inbound-email: an unknown recipient is ignored without a record", asy
   assertEquals(h.parsed.length, 0);
 });
 
-Deno.test("inbound-email: free users are recorded as not_pro and never parsed", async () => {
-  const h = harness();
+Deno.test("inbound-email: free users can import bookings", async () => {
+  const h = harness({}, { ticket: { pnr: null, flights: [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }] } });
   const r = await handleInboundEmail(post({ ...EMAIL, to: "trips+freeuser22@in.flightnudge.com" }), h.deps);
   assertEquals(r.status, 200);
-  assertEquals((await r.json()).status, "not_pro");
-  assertEquals(h.parsed.length, 0);
+  assertEquals((await r.json()).status, "added");
+  assertEquals(h.parsed.length, 1);
   assertEquals(h.records.length, 1);
-  assertEquals(h.records[0].status, "not_pro");
+  assertEquals(h.records[0].status, "added");
   assertEquals(h.records[0].userId, "user-free");
-  assertEquals(h.pushes.length, 0);
+  assertEquals(h.pushes.length, 1);
 });
 
 Deno.test("inbound-email: emails over 5 MB are recorded as too_large and not parsed", async () => {
@@ -806,14 +806,14 @@ Deno.test("inbound-email: Postmark IndiGo and MakeMyTrip confirmations are impor
   assertEquals(await r4.json(), { ok: true, status: "ignored", reason: "unknown_recipient" });
   assertEquals(h3.records.length, 0);
 
-  // Pro only and the 5 MB cap still apply to Postmark bodies
-  const free = harness();
+  // Free access and the 5 MB cap still apply to Postmark bodies
+  const free = harness({}, { ticket: { pnr: null, flights: [{ flight: "6E 2341", date: "2026-12-03", from: "DEL", to: "BOM" }] } });
   const r5 = await handleInboundEmail(
     postmarkPost({ ...POSTMARK_INDIGO, MailboxHash: "freeuser22" }, basic("p", SECRET)),
     free.deps,
   );
-  assertEquals((await r5.json()).status, "not_pro");
-  assertEquals(free.parsed.length, 0);
+  assertEquals((await r5.json()).status, "added");
+  assertEquals(free.parsed.length, 1);
   const big = harness();
   const huge = "A".repeat(Math.ceil((MAX_EMAIL_BYTES + 10) * 4 / 3));
   await handleInboundEmail(

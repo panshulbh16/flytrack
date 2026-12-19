@@ -2949,16 +2949,7 @@
     "Email" : {
 
     },
-    "Email import is part of FlightNudge Pro. Emails forwarded without Pro are not read." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Email import is part of FlightNudge Pro. Emails forwarded without Pro are not read."
-          }
-        }
-      }
-    },
+
     "End family sharing" : {
 
     },
@@ -3047,7 +3038,7 @@
     "Family member" : {
 
     },
-    "Family sharing needs a yearly or lifetime Pro plan." : {
+    "Family sharing needs a Pro subscription or lifetime Pro." : {
 
     },
     "Faster updates" : {
@@ -3313,7 +3304,7 @@
     "Free plan is full. Go Pro to track this one." : {
       "extractionState" : "manual"
     },
-    "Free plan: up to %lld upcoming flights at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions." : {
+    "Free plan: up to %lld upcoming flights at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds Where's my plane and delay predictions." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -3322,13 +3313,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Free plan: up to %lld upcoming flight at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."
+                  "value" : "Free plan: up to %lld upcoming flight at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds Where's my plane and delay predictions."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Free plan: up to %lld upcoming flights at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."
+                  "value" : "Free plan: up to %lld upcoming flights at a time, with all the main alerts. Pro tracks all your trips, updates faster and adds Where's my plane and delay predictions."
                 }
               }
             }
@@ -4756,10 +4747,10 @@
         }
       }
     },
-    "On a yearly plan, share Pro with up to five family members." : {
+    "Share your Pro subscription with up to five family members at no extra cost." : {
 
     },
-    "On a yearly Pro plan you can add up to five people. They get Pro for as long as your plan runs." : {
+    "With a Pro subscription you can add up to five people at no extra cost. They get Pro for as long as your plan runs." : {
 
     },
     "On schedule" : {
@@ -5850,9 +5841,7 @@
         }
       }
     },
-    "Show on Lock Screen with Pro" : {
 
-    },
     "Show planes near me" : {
 
     },
@@ -7177,7 +7166,7 @@
         }
       }
     },
-    "Connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import." : {
+    "Connection help, airport trends, terminal maps, planes near me, and plane change alerts." : {
       "extractionState" : "manual"
     },
     "Where's my plane" : {

@@ -1419,25 +1419,15 @@ struct DetailScreen: View {
                             .tint(FlyColor.primary)
                             .hitTarget()
                     }
-                    // The Live Activity is Pro (or the trial flight), as the paywall says. A running one can always be
-                    // removed.
                     if showsLive, let live {
                         Hairline().padding(.vertical, 4)
-                        if live || store.state.proAccess.unlocked {
-                            Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
-                                Task { await toggleLive(live) }
-                            }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .tint(FlyColor.primary)
-                            .hitTarget()
-                        } else {
-                            Button(String(localized: "Show on Lock Screen with Pro")) { shell.path.append(Route.paywall) }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
-                                .tint(FlyColor.primary)
-                                .hitTarget()
+                        Button(live ? String(localized: "Remove from Lock Screen") : String(localized: "Show on Lock Screen")) {
+                            Task { await toggleLive(live) }
                         }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(FlyColor.primary)
+                        .hitTarget()
                     }
                 }
             } label: {
@@ -1666,7 +1656,7 @@ struct ProSettingsSection: View {
                 ProStatusView(state: state)
             } else if !shell.p3.crewMode {
                 // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan includes five live flights per month.
-                Text(String(localized: "Free plan: 5 live flights per month and 5 searches per day. Share flights with family and set airport cab reminders for free. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."))
+                Text(String(localized: "Free plan: 5 live flights per month and 5 searches per day. Includes live lock screen updates, email import, all flight stats, family flight links and cab reminders. Pro tracks all your trips, updates faster and adds Where's my plane and delay predictions."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
             }
             // P3 B12: crew mode hides Pro upsells.

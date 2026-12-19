@@ -237,26 +237,24 @@ class ForwardingTest {
     private fun kotlinx.coroutines.test.TestScope.model(api: FakeWave2Api) = EmailForwardingViewModel(SupabaseForwardingRepository(caller(api)))
 
     @Test
-    fun `a free user gets the teaser and no call at all`() = runTest {
+    fun `opening does not require a subscription`() = runTest {
         val api = FakeWave2Api().apply { answers["my_forwarding_status"] = Json.parseToJsonElement(full) }
         val vm = model(api)
-        vm.setPro(false)
-        assertEquals(ForwardingUiState.Locked, vm.uiState.value)
-        vm.refresh()
-        vm.confirmDone()
-        assertTrue(api.calls.isEmpty())
+        vm.open()
+        assertEquals(address, (vm.uiState.value as ForwardingUiState.Ready).address)
+        assertTrue(api.calls.size == 1)
     }
 
     @Test
     fun `opening loads once, I've confirmed removes the card`() = runTest {
         val api = FakeWave2Api().apply { answers["my_forwarding_status"] = Json.parseToJsonElement(full) }
         val vm = model(api)
-        vm.setPro(true)
+        vm.open()
         val ready = vm.uiState.value as ForwardingUiState.Ready
         assertEquals(address, ready.address)
         assertEquals(12L, ready.confirmation?.id)
         assertEquals(2, ready.imports.size)
-        vm.setPro(true)
+        vm.open()
         assertEquals("one call on open", 1, api.calls.size)
 
         vm.confirmDone()
@@ -276,7 +274,7 @@ class ForwardingTest {
             answers["dismiss_forwarding_confirmation"] = BackendException.Network(IOException())
         }
         val vm = model(api)
-        vm.setPro(true)
+        vm.open()
         vm.confirmDone()
         val state = vm.uiState.value as ForwardingUiState.Ready
         assertEquals(12L, state.confirmation?.id)
@@ -287,7 +285,7 @@ class ForwardingTest {
     fun `refresh replaces what is shown and a failed refresh keeps it`() = runTest {
         val api = FakeWave2Api().apply { answers["my_forwarding_status"] = Json.parseToJsonElement("""{ "address": "$address" }""") }
         val vm = model(api)
-        vm.setPro(true)
+        vm.open()
         assertNull((vm.uiState.value as ForwardingUiState.Ready).confirmation)
 
         api.answers["my_forwarding_status"] = Json.parseToJsonElement(full)

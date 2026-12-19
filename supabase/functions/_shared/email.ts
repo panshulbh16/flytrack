@@ -827,7 +827,7 @@ export async function messageHash(email: InboundEmail): Promise<string | null> {
 /**
  * POST handler. 401 on a bad secret or signature; otherwise 200 with what happened (providers must not
  * retry). Order: authentication → size → bounce → recipient → duplicate → daily limit → too large →
- * Gmail confirmation (before the Pro gate, so the Gmail setup can always be finished) → Pro gate → import.
+ * Gmail confirmation or booking import for all plans.
  */
 export async function handleInboundEmail(req: Request, deps: InboundDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -943,8 +943,6 @@ export async function handleInboundEmail(req: Request, deps: InboundDeps): Promi
         outcome = { status: "error", flightsAdded: 0, error: "internal", flightIds: [] };
         confirmation = false;
       }
-    } else if (!user.isPro) {
-      outcome = { status: "not_pro", flightsAdded: 0, error: null, flightIds: [] };
     } else {
       try {
         outcome = await importEmail(deps, user, email);

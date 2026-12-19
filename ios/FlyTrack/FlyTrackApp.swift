@@ -527,7 +527,7 @@ final class AppShell: ObservableObject {
         await FlightLiveActivities.endFinished(flights: flights)
         let tracked = await flights.trackedFlights()
         guard case .signedIn(let userID, false, _) = session, UIApplication.shared.applicationState == .active else { return }
-        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, access: pro.state, client: stack.client, push: push)
+        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, client: stack.client, push: push)
     }
 
     // MARK: tabs

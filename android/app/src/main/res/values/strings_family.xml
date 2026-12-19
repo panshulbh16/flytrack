@@ -17,8 +17,8 @@
         <item quantity="one">Invite %1$d person to get every Pro feature on your plan, at no extra cost.</item>
         <item quantity="other">Invite up to %1$d people to get every Pro feature on your plan, at no extra cost.</item>
     </plurals>
-    <string name="family_start_yearly_note">Family sharing comes with yearly and lifetime Pro.</string>
-    <string name="family_start_needs_pro">Family sharing comes with yearly or lifetime Pro. Someone with Pro can invite you, or you can start a family once you have it.</string>
+    <string name="family_start_yearly_note">Family sharing comes with a Pro subscription or lifetime Pro.</string>
+    <string name="family_start_needs_pro">Family sharing comes with a Pro subscription or lifetime Pro. Someone with Pro can invite you, or you can start a family once you have it.</string>
     <string name="family_join_title">Have a family code?</string>
     <string name="family_join_message">Enter the code someone in your family sent you to get Pro through their plan.</string>
     <string name="family_code_label">Family code</string>
@@ -72,7 +72,7 @@
     <string name="family_message_removed">Removed from your family.</string>
     <string name="family_message_offline">You\'re offline. Try again when you\'re connected.</string>
     <string name="family_message_failed">That didn\'t work. Please try again.</string>
-    <string name="family_error_requires_yearly">Family sharing needs yearly or lifetime Pro.</string>
+    <string name="family_error_requires_yearly">Family sharing needs a Pro subscription or lifetime Pro.</string>
     <string name="family_error_already">You\'re already in a family. Leave it first, or remove its members if you own it.</string>
     <string name="family_error_invalid_code">That code doesn\'t work. It may have been used or have expired: ask for a new one.</string>
     <string name="family_error_own_code">That\'s your own family code. Send it to someone in your family.</string>

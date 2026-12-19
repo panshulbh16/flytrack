@@ -187,7 +187,6 @@ private fun Benefits() {
         Benefit(R.drawable.ic_refresh, stringResource(R.string.billing_benefit_fast_title), stringResource(R.string.billing_benefit_fast_body))
         Benefit(R.drawable.ic_plane, stringResource(R.string.billing_benefit_inbound_title), stringResource(R.string.billing_benefit_inbound_body))
         Benefit(R.drawable.ic_bell, stringResource(R.string.billing_benefit_late_title), stringResource(R.string.billing_benefit_late_body))
-        Benefit(R.drawable.ic_clock, stringResource(R.string.billing_benefit_live_title), stringResource(R.string.billing_benefit_live_body))
         Benefit(R.drawable.ic_landing, stringResource(R.string.billing_benefit_predict_title), stringResource(R.string.billing_benefit_predict_body))
         Benefit(R.drawable.ic_social_family, stringResource(R.string.billing_benefit_family_title), stringResource(R.string.billing_benefit_family_body))
         Benefit(R.drawable.ic_add, stringResource(R.string.billing_benefit_more_title), stringResource(R.string.billing_benefit_more_body))

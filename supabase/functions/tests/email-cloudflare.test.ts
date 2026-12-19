@@ -292,7 +292,7 @@ Deno.test("inbound-email: the same Message-ID twice is a duplicate; nothing is r
   assertEquals((await other.json()).status, "added");
   // the same id for another user is that user's own message
   const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), h.deps);
-  assertEquals((await free.json()).status, "not_pro");
+  assertEquals((await free.json()).status, "added");
 
   // without a Message-ID: from + subject + date
   const a = parseInboundEmail(workerBody({ message_id: undefined }))!;
@@ -368,10 +368,10 @@ Deno.test("inbound-email: a confirmation whose link is on another host is not st
   assertEquals(await res.json(), { ok: true, status: "no_flights", flights_added: 0 });
   assertEquals(h.records[0].error, null);
 
-  // the right link from the wrong sender is not a confirmation either; a free user gets not_pro
+  // the right link from the wrong sender is not a confirmation either; a free user gets no_flights
   const f = harness();
   const spoof = await handleInboundEmail(await signed(gmailBody({ from: "Gmail Team <someone@example.com>", to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), f.deps);
-  assertEquals((await spoof.json()).status, "not_pro");
+  assertEquals((await spoof.json()).status, "no_flights");
   assertEquals(f.confirmations, []);
 
   // storing fails → an error is recorded, the request still answers 200
@@ -391,11 +391,11 @@ Deno.test("inbound-email: provider_budget from the search is recorded as search_
   assertEquals([h.records[0].status, h.records[0].error, h.records[0].parser], ["error", "search_provider_budget", "indigo"]);
 });
 
-Deno.test("inbound-email: free users are not_pro; with no key and nothing found the email is no_flights", async () => {
+Deno.test("inbound-email: free users can import; with no key and nothing found the email is no_flights", async () => {
   const h = harness();
   const free = await handleInboundEmail(await signed(workerBody({ to: "trips+freeuser22@in.flightnudge.com", token: "freeuser22" })), h.deps);
-  assertEquals(await free.json(), { ok: true, status: "not_pro", flights_added: 0 });
-  assertEquals(h.searches.length, 0);
+  assertEquals(await free.json(), { ok: true, status: "added", flights_added: 1 });
+  assertEquals(h.searches.length, 1);
   const news = BOOKING_FIXTURES.find((f) => f.name === "newsletter-no-flight")!;
   const res = await handleInboundEmail(await signed(workerBody({ from: news.from, subject: news.subject, text: news.text, message_id: "<n@x>" })), h.deps);
   assertEquals(await res.json(), { ok: true, status: "no_flights", flights_added: 0 });

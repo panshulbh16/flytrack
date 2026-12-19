@@ -52,21 +52,19 @@ struct PaywallScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             // Pro tiers (docs/PRO_TIERS.md section 4.5).
             benefit("list.bullet", String(localized: "Track every trip"),
-                    String(localized: "Free includes 5 live flights per month and 5 searches per day. Share flights with family and set airport cab reminders for free. Pro tracks all your trips."))
+                    String(localized: "Free includes 5 live flights per month and 5 searches per day. Includes live lock screen updates, email import, all flight stats, family flight links and cab reminders. Pro tracks all your trips."))
             benefit("bolt", String(localized: "Faster updates"),
                     String(localized: "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner."))
             benefit("airplane.arrival", String(localized: "Where's my plane"),
                     String(localized: "See your plane's earlier flight and when it really reaches your gate."))
             benefit("bell.badge", String(localized: "Late-plane alerts"),
                     String(localized: "An alert when your plane's earlier flight will make your flight late, often before the airline says so."))
-            benefit("lock.iphone", String(localized: "Live Activity"),
-                    String(localized: "Your flight on the Lock Screen, from check-in to the baggage belt."))
             benefit("chart.line.uptrend.xyaxis", String(localized: "Delay predictions"),
                     String(localized: "How late your flight is likely to be, and when you will really land."))
             benefit("person.3", String(localized: "Pro family plan"),
-                    String(localized: "On a yearly plan, share Pro with up to five family members."))
+                    String(localized: "Share your Pro subscription with up to five family members at no extra cost."))
             benefit("ellipsis.circle", String(localized: "And more"),
-                    String(localized: "Connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import."))
+                    String(localized: "Connection help, airport trends, terminal maps, planes near me, and plane change alerts."))
         }
     }
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Import flights by forwarding booking emails (P2 wave 2 contract, section 2). Pro. -->
+<!-- Import flights by forwarding booking emails (P2 wave 2 contract, section 2). -->
 <resources>
     <string name="forwarding_title">Import by email</string>
     <string name="forwarding_settings_row">Import by email</string>
@@ -12,10 +12,8 @@
     <string name="forwarding_step_1">Open a booking confirmation from your airline or travel site in your email app.</string>
     <string name="forwarding_step_2">Forward it to your address above. PDF tickets work too.</string>
     <string name="forwarding_step_3">In a minute, the flights appear in FlightNudge with alerts turned on.</string>
-    <string name="forwarding_privacy">Only the flight details are kept; the email itself is not stored. Emails that arrive while you are not on Pro are ignored.</string>
+    <string name="forwarding_privacy">Only the flight details are kept; the email itself is not stored.</string>
     <string name="forwarding_failed">Couldn\'t get your forwarding address</string>
-    <string name="forwarding_teaser_title">Add flights by forwarding an email</string>
-    <string name="forwarding_teaser_body">Pro gives you a private email address. Forward any booking to it and the flights are tracked for you.</string>
 
     <!-- Launch core C.9: share, Gmail auto-forwarding, the pending Gmail confirmation, recent imports. -->
     <string name="forwarding_action_share">Share address</string>

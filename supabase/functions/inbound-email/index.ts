@@ -8,7 +8,7 @@
 // x-inbound-timestamp, x-inbound-signature = "v1=" + HMAC-SHA256(INBOUND_EMAIL_SECRET, timestamp + "." + body).
 // Flights are found by the rule parsers first; the model is only asked when they find nothing and
 // ANTHROPIC_API_KEY is set. Gmail's forwarding confirmation is stored for the app (my_forwarding_status).
-// Always 200 for a well-formed request (unknown recipient, not Pro and too large are "ignored" / recorded),
+// Always 200 for a well-formed request (unknown recipient and too large are "ignored" / recorded),
 // so the provider never retries an email we have already seen. The email itself is never stored or logged.
 import { buildDeps } from "../_shared/deps.ts";
 import {
