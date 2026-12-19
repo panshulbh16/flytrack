@@ -207,10 +207,10 @@ final class CalendarImportCenter: ObservableObject {
         case .trackingLimit:
             show(String(localized: "You're tracking the most flights allowed. Stop tracking one first."))
         case .needsPro where upsellsHidden:
-            show(String(localized: "You’ve used your free flight this month. Try again next month."))
+            show(String(localized: "You’ve used all 5 free flights this month. Try again next month."))
         case .needsPro:
             // Pro tiers: the free plan is full. Not an error: say so and offer the plans.
-            show(String(localized: "Monthly flight used. Go Pro to track more."), offersPro: true)
+            show(String(localized: "Monthly flight limit reached. Go Pro to track more."), offersPro: true)
         case .failed, .failedPast, .searching, .added, .inPassport:
             show(String(localized: "Couldn't check this one. Try again."))
         }

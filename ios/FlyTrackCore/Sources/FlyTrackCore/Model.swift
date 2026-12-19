@@ -428,7 +428,7 @@ public func normalizePnr(_ input: String?) -> String? {
 
 public struct UserProfile: Hashable, Sendable {
     /// Migration 51 counts new live flights per month for Free and concurrent active flights for Pro.
-    public static let freeTrackingLimit = 1
+    public static let freeTrackingLimit = 5
     public static let proTrackingLimit = 300
 
     public var id: String

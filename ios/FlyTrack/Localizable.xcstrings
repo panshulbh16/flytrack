@@ -7177,7 +7177,7 @@
         }
       }
     },
-    "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import." : {
+    "Connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import." : {
       "extractionState" : "manual"
     },
     "Where's my plane" : {

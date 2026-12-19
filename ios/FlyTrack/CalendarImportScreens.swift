@@ -683,9 +683,9 @@ private struct CalendarFindRow: View {
         // Pro tiers: the free plan is full. Not an error: the accent colour (crew mode: the "stop tracking one" wording).
         case .needsPro:
             if upsellsHidden {
-                line(String(localized: "You’ve used your free flight this month. Try again next month."), "minus.circle", FlyColor.accent)
+                line(String(localized: "You’ve used all 5 free flights this month. Try again next month."), "minus.circle", FlyColor.accent)
             } else {
-                line(String(localized: "Monthly flight used. Go Pro to track more."), "star.circle", FlyColor.accent)
+                line(String(localized: "Monthly flight limit reached. Go Pro to track more."), "star.circle", FlyColor.accent)
             }
         case .failedPast: line(String(localized: "Couldn't add: check the airports"), "exclamationmark.circle", FlyColor.cancelled)
         }
@@ -764,7 +764,7 @@ private struct CalendarFinishView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         InlineNotice(
                             title: String(localized: "\(counts.needsPro) flights not tracked yet"),
-                            message: String(localized: "You’ve used your free flight this month. Try next month or go Pro."),
+                            message: String(localized: "You’ve used all 5 free flights this month. Try next month or go Pro."),
                             systemImage: "star.circle",
                             color: FlyColor.accent
                         )

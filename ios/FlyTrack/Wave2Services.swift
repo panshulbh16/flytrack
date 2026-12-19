@@ -273,15 +273,13 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
 
     /// Re-plans every pending reminder from the cached flight (a delay moves it, a cancellation removes it). Runs after
     /// a push about a flight and when the app comes to the foreground: iOS cannot re-check a plan when it fires. The
-    /// fog flag comes from the pending request (Airport Health is not asked from here). Without Pro (or while the
-    /// Pro state is not loaded) a pending reminder is left alone; the detail screen cancels it once it knows.
+    /// fog flag comes from the pending request (Airport Health is not asked from here).
     func resync(flights: FlightRepository, travel: TravelTimeStore, pro: ProState) async {
         let pending = await center.pendingNotificationRequests().compactMap { request -> (flightId: String, fog: Bool)? in
             guard let id = LeaveReminderContract.flightId(fromIdentifier: request.identifier) else { return nil }
             return (id, request.content.userInfo[LeaveReminderContract.keyFog] as? String == "1")
         }
         for item in pending {
-            guard pro.access(for: item.flightId).unlocked else { continue }
             let tracked = await flights.trackedFlight(flightId: item.flightId)
             let flight = tracked.flatMap { $0.tracking.isArchived ? nil : $0.flight }
             let minutes = travel.travelMinutes(iata: flight?.depIata ?? "")

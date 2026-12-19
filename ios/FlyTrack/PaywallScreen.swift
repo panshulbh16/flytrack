@@ -52,7 +52,7 @@ struct PaywallScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             // Pro tiers (docs/PRO_TIERS.md section 4.5).
             benefit("list.bullet", String(localized: "Track every trip"),
-                    String(localized: "Free includes 1 live flight per month and 5 searches per day. Pro tracks all your trips."))
+                    String(localized: "Free includes 5 live flights per month and 5 searches per day. Share flights with family and set airport cab reminders for free. Pro tracks all your trips."))
             benefit("bolt", String(localized: "Faster updates"),
                     String(localized: "Pro checks your flight every few minutes around departure and landing, so gate and belt alerts reach you sooner."))
             benefit("airplane.arrival", String(localized: "Where's my plane"),
@@ -66,7 +66,7 @@ struct PaywallScreen: View {
             benefit("person.3", String(localized: "Pro family plan"),
                     String(localized: "On a yearly plan, share Pro with up to five family members."))
             benefit("ellipsis.circle", String(localized: "And more"),
-                    String(localized: "When to leave, connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import."))
+                    String(localized: "Connection help, airport trends, terminal maps, planes near me, plane change alerts, your full Air Time history and email import."))
         }
     }
 

@@ -1665,8 +1665,8 @@ struct ProSettingsSection: View {
                 // "Pro via {owner}'s family" for family members (P3 B13) comes from the Pro state itself.
                 ProStatusView(state: state)
             } else if !shell.p3.crewMode {
-                // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan includes one live flight per month.
-                Text(String(localized: "Free plan: 1 live flight per month and 5 searches per day. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."))
+                // Pro tiers (docs/PRO_TIERS.md section 4.4): the free plan includes five live flights per month.
+                Text(String(localized: "Free plan: 5 live flights per month and 5 searches per day. Share flights with family and set airport cab reminders for free. Pro tracks all your trips, updates faster and adds the Live Activity on your Lock Screen, Where's my plane and delay predictions."))
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
             }
             // P3 B12: crew mode hides Pro upsells.
@@ -1931,8 +1931,8 @@ private func prefillText(_ notice: PrefillNotice) -> String {
 /// Pro tiers (docs/PRO_TIERS.md section 4.1): the free plan's limit on a Track button, an upsell rather than an error.
 /// Also used by the route search.
 func trackingLimitUpsellText(upsellsHidden: Bool) -> String {
-    if upsellsHidden { return String(localized: "You’ve used your free flight this month. Try again next month.") }
-    return String(localized: "You’ve used your free flight this month. Try next month or go Pro.")
+    if upsellsHidden { return String(localized: "You’ve used all 5 free flights this month. Try again next month.") }
+    return String(localized: "You’ve used all 5 free flights this month. Try next month or go Pro.")
 }
 
 private func trackText(_ problem: TrackProblem?, upsellsHidden: Bool) -> String {

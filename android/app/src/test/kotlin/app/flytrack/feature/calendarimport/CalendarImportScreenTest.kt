@@ -132,7 +132,7 @@ class CalendarImportScreenTest {
         compose.onNodeWithText("Tracking 2 new flights").assertExists()
         compose.onNodeWithText("2 flights not tracked yet").assertExists()
         compose.onNodeWithText(
-            "Free includes 1 live flight per month. Try next month or go Pro.",
+            "Free includes 5 live flights per month. Try next month or go Pro.",
         ).assertExists()
         compose.onNodeWithText("Review the rest").assertExists()
         compose.onNodeWithText("2 flights couldn't be added yet").assertDoesNotExist()
@@ -168,10 +168,10 @@ class CalendarImportScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("Monthly flight used. Go Pro to track more.").assertExists()
+        compose.onNodeWithText("Monthly flight limit reached. Go Pro to track more.").assertExists()
         crew = true
         compose.waitForIdle()
-        compose.onNodeWithText("Monthly flight used. Go Pro to track more.").assertDoesNotExist()
-        compose.onNodeWithText("You’ve used your free flight this month. Try again next month.").assertExists()
+        compose.onNodeWithText("Monthly flight limit reached. Go Pro to track more.").assertDoesNotExist()
+        compose.onNodeWithText("You’ve used all 5 free flights this month. Try again next month.").assertExists()
     }
 }

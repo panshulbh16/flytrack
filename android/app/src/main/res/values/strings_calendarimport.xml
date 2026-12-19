@@ -174,7 +174,7 @@
     <string name="calendarimport_none_add_number">Add a flight by number</string>
 
     <!-- Pro tiers: the free plan's active-flight limit stopped "Track all" (an upsell, not an error) -->
-    <string name="calendarimport_status_needs_pro">Monthly flight used. Go Pro to track more.</string>
+    <string name="calendarimport_status_needs_pro">Monthly flight limit reached. Go Pro to track more.</string>
     <!-- %1$d is the number of rows that were not tracked -->
     <plurals name="calendarimport_free_limit_title">
         <item quantity="one">%1$d flight not tracked yet</item>

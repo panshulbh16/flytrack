@@ -139,5 +139,5 @@
         <item quantity="one">Free includes %1$d live flight per month. Try next month or go Pro.</item>
         <item quantity="other">Free includes %1$d live flights per month. Try next month or go Pro.</item>
     </plurals>
-    <string name="addflight_free_month_used">You’ve used your free flight this month. Try again next month.</string>
+    <string name="addflight_free_month_used">You’ve used all 5 free flights this month. Try again next month.</string>
 </resources>

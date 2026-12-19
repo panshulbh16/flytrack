@@ -35,7 +35,7 @@ data class UserProfile(
     fun trackingLimit(now: Instant): Int = if (isPro(now)) PRO_TRACKING_LIMIT else FREE_TRACKING_LIMIT
 
     companion object {
-        const val FREE_TRACKING_LIMIT = 1
+        const val FREE_TRACKING_LIMIT = 5
         const val PRO_TRACKING_LIMIT = 300
     }
 }

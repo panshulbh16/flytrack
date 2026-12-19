@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import FlyTrackCore
 
-/// Pro tiers (docs/PRO_TIERS.md): the free plan's limit of 1 live flight per month, the Pro anti-abuse cap of 300, and the
+/// Pro tiers (docs/PRO_TIERS.md): the free plan's limit of 5 live flights per month, the Pro anti-abuse cap of 300, and the
 /// `tracking_quota()` contract. The server decides; these check how the app reads its answers.
 final class ProTiersTests: XCTestCase {
     private let now = parseInstant("2026-12-01T04:00:00Z")!
@@ -11,13 +11,13 @@ final class ProTiersTests: XCTestCase {
     private let lifetime = UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: nil)
 
     func testLimits() {
-        XCTAssertEqual(UserProfile.freeTrackingLimit, 1)
+        XCTAssertEqual(UserProfile.freeTrackingLimit, 5)
         XCTAssertEqual(UserProfile.proTrackingLimit, 300)
-        XCTAssertEqual(free.trackingLimit(now: now), 1)
+        XCTAssertEqual(free.trackingLimit(now: now), 5)
         XCTAssertEqual(lifetime.trackingLimit(now: now), 300)
         let tripPass = UserProfile(id: "u", displayName: nil, plan: .pro, proUntil: now.addingTimeInterval(86_400))
         XCTAssertEqual(tripPass.trackingLimit(now: now), 300)
-        XCTAssertEqual(tripPass.trackingLimit(now: now.addingTimeInterval(2 * 86_400)), 1, "after the pass: free again")
+        XCTAssertEqual(tripPass.trackingLimit(now: now.addingTimeInterval(2 * 86_400)), 5, "after the pass: free again")
     }
 
     func testParseTrackingQuota() throws {
@@ -45,10 +45,10 @@ final class ProTiersTests: XCTestCase {
     func testTrackingLimitProblem() {
         // The free plan's limit: an upsell (proLimit set), naming 1.
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.freeLimit, profile: free, now: now),
-                       .limitReached(limit: 1, proLimit: 300))
+                       .limitReached(limit: 5, proLimit: 300))
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.freeLimit, profile: nil, now: now),
-                       .limitReached(limit: 1, proLimit: 300))
-        XCTAssertEqual(trackingLimitProblem(hint: nil, profile: free, now: now), .limitReached(limit: 1, proLimit: 300))
+                       .limitReached(limit: 5, proLimit: 300))
+        XCTAssertEqual(trackingLimitProblem(hint: nil, profile: free, now: now), .limitReached(limit: 5, proLimit: 300))
         // The anti-abuse cap: archive only, whatever the profile says (a family member has a free own plan).
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.abuseCap, profile: free, now: now),
                        .limitReached(limit: 300, proLimit: nil))
@@ -58,7 +58,7 @@ final class ProTiersTests: XCTestCase {
         XCTAssertEqual(trackingLimitProblem(hint: nil, profile: lifetime, now: now), .limitReached(limit: 300, proLimit: nil))
         XCTAssertEqual(trackingLimitProblem(hint: TrackingLimitHint.abuseCap, profile: lifetime, now: now, active: 312),
                        .limitReached(limit: 312, proLimit: nil), "never names fewer flights than the user follows")
-        XCTAssertTrue(TrackProblem.limitReached(limit: 1, proLimit: 300).offersPro)
+        XCTAssertTrue(TrackProblem.limitReached(limit: 5, proLimit: 300).offersPro)
         XCTAssertFalse(TrackProblem.limitReached(limit: 300, proLimit: nil).offersPro)
         XCTAssertFalse(TrackProblem.offline.offersPro)
     }

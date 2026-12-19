@@ -74,7 +74,7 @@ sealed interface TrackResult {
     data class AlreadyTracked(val tracking: TrackedFlight) : TrackResult
 
     /**
-     * Free: 1 live flight per month, Pro: 300 (anti-abuse). [limitHint] is the server's machine-readable hint:
+     * Free: 5 live flights per month, Pro: 300 (anti-abuse). [limitHint] is the server's machine-readable hint:
      * `free_limit` (the free plan is full, Pro would help) or `abuse_cap` (the 300 cap); null from an old server.
      */
     data class TrackingLimitReached(val limitHint: String? = null) : TrackResult

@@ -8,26 +8,32 @@ declare
   b uuid := gen_random_uuid();
   h text;
 begin
-  assert public.tracking_cap(u) = 1;
-  assert public.tracking_quota()->>'remaining' = '1';
+  assert public.tracking_cap(u) = 5;
+  assert public.tracking_quota()->>'remaining' = '5';
   insert into public.flights(id,carrier_iata,flight_number,flight_date,dep_iata,arr_iata,sched_dep,sched_arr)
     select f,'SG',n,current_date+2,'DEL','BOM',now()+interval '48 hours',now()+interval '50 hours'
     from (values (a,'9851'),(b,'9852')) flights(f,n);
   insert into public.user_flights(user_id,flight_id) values (u,a);
+  assert public.tracking_quota()->>'remaining' = '4';
+  with extra as (
+    insert into public.flights(carrier_iata,flight_number,flight_date,dep_iata,arr_iata,sched_dep,sched_arr)
+      select 'SG',i::text,current_date+2,'DEL','BOM',now()+interval '48 hours',now()+interval '50 hours'
+      from generate_series(9853,9856) i returning id
+  ) insert into public.user_flights(user_id,flight_id) select u,id from extra;
   update public.user_flights set archived_at = now() where user_id=u;
   assert public.tracking_quota()->>'remaining' = '0';
   update public.user_flights set archived_at = null where user_id=u;
   delete from public.user_flights where user_id=u;
   begin
     insert into public.user_flights(user_id,flight_id,source) values (u,b,'calendar');
-    raise exception 'unexpected second track';
+    raise exception 'unexpected sixth track';
   exception when raise_exception then
     get stacked diagnostics h = pg_exception_hint;
     assert sqlerrm = 'tracking_limit_reached' and h = 'free_limit';
   end;
   insert into public.user_flights(user_id,flight_id) values (u,a);
   update public.free_tracking_usage set month_start = month_start - interval '1 month' where user_id=u;
-  assert public.tracking_quota()->>'remaining' = '1';
+  assert public.tracking_quota()->>'remaining' = '5';
   insert into public.user_flights(user_id,flight_id) values (u,b);
   assert public.reserve_search_units(u,30,2);
   for i in 1..4 loop assert public.reserve_search_quota(u,30); end loop;

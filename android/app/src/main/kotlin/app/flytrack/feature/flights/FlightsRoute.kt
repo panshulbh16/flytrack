@@ -394,7 +394,7 @@ private fun FlightsSnackbar(
 internal fun trackingLimitOffersPro(): Boolean = !LocalProState.current.isPro && !LocalUpsellsHidden.current
 
 /**
- * Restoring or re-tracking a flight hit the active-flight limit: "Free tracks 1 flight per month" on the
+ * Restoring or re-tracking a flight hit the active-flight limit: "Free tracks 5 flights per month" on the
  * free plan, the archive-only text for Pro (anti-abuse cap) and in crew mode.
  */
 @Composable

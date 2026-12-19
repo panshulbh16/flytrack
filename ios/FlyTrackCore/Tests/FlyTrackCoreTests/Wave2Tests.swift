@@ -157,7 +157,7 @@ final class WhenToLeaveStateTests: XCTestCase {
     func testCardStates() throws {
         XCTAssertEqual(whenToLeaveState(flight: nil, travelMinutes: 60, fogAtDep: false, proAccess: true, now: now), .hidden)
         XCTAssertEqual(whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: nil, now: now), .hidden)
-        XCTAssertEqual(whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: false, now: now), .locked)
+        XCTAssertEqual(whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: false, now: now), whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: now))
         XCTAssertEqual(whenToLeaveState(flight: wave2Flight(status: .cancelled), travelMinutes: 60, fogAtDep: false, proAccess: false, now: now), .hidden)
         guard case .ready(let card) = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: now) else {
             return XCTFail("expected a card")
@@ -186,7 +186,7 @@ final class WhenToLeaveStateTests: XCTestCase {
         XCTAssertEqual(replanReminder(flight: delayed, travelMinutes: 60, fog: false, pro: true, now: now), .schedule(at: instant("2026-11-25T11:35:00Z")))
         XCTAssertEqual(replanReminder(flight: nil, travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
         XCTAssertEqual(replanReminder(flight: wave2Flight(status: .cancelled), travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
-        XCTAssertEqual(replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: false, now: now), .cancel)
+        XCTAssertEqual(replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: false, now: now), replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: true, now: now))
     }
 
     func testReminderIdentifiers() {
@@ -249,8 +249,8 @@ final class WhenToLeaveModelTests: XCTestCase {
         XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T09:35:00Z"))
 
         await model.update(flight: wave2Flight(), pro: false)
-        XCTAssertEqual(model.state, .locked)
-        XCTAssertEqual(scheduler.cancelled, [flightUUID])
+        guard case .ready = model.state else { return XCTFail("Free reminders remain active") }
+        XCTAssertTrue(scheduler.cancelled.isEmpty)
     }
 
     func testNoHealthCallFarFromDepartureAndUnknownProKeepsTheReminder() async {

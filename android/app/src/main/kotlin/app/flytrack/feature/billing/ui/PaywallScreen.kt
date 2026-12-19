@@ -181,7 +181,7 @@ fun PaywallScreen(
 @Composable
 private fun Benefits() {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Pro tiers (docs/PRO_TIERS.md 4.5): the free plan follows 1 live flight per month at the lite cadence.
+        // Pro tiers (docs/PRO_TIERS.md 4.5): the free plan follows 5 live flights per month at the lite cadence.
         val freeLimit = UserProfile.FREE_TRACKING_LIMIT
         Benefit(R.drawable.ic_ticket, stringResource(R.string.billing_benefit_trips_title), stringResource(R.string.billing_benefit_trips_body, freeLimit))
         Benefit(R.drawable.ic_refresh, stringResource(R.string.billing_benefit_fast_title), stringResource(R.string.billing_benefit_fast_body))

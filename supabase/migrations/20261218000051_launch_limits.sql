@@ -9,14 +9,14 @@ create table public.free_tracking_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
   month_start date not null,
   flight_id uuid not null,
-  primary key (user_id, month_start)
+  primary key (user_id, month_start, flight_id)
 );
 alter table public.free_tracking_usage enable row level security;
 revoke all on public.free_tracking_usage from public, anon, authenticated;
 
 create or replace function public.tracking_cap(p_user uuid) returns integer
 language sql stable security definer set search_path = '' as $$
-  select case when public.is_pro(p_user) then 300 else 1 end;
+  select case when public.is_pro(p_user) then 300 else 5 end;
 $$;
 
 create or replace function public.enforce_tracking_limit() returns trigger
@@ -38,16 +38,18 @@ begin
   if not public.flight_is_active(new.flight_id) then return new; end if;   -- past / landed / cancelled: no slot
   perform pg_advisory_xact_lock(hashtextextended('tracking_limit:' || new.user_id::text, 0));
   v_pro := public.is_pro(new.user_id);
-  v_limit := case when v_pro then 300 else 1 end;
+  v_limit := case when v_pro then 300 else 5 end;
   if not v_pro then
-    -- A retry or a restore of the same leg is free. The unique key serializes competing legs.
-    insert into public.free_tracking_usage(user_id, month_start, flight_id)
-      values (new.user_id, public.launch_month(), new.flight_id)
-      on conflict (user_id, month_start) do nothing;
-    if found or exists (select from public.free_tracking_usage
+    -- The per-account lock above serializes different flights. Restoring the same leg is free.
+    if exists (select from public.free_tracking_usage
         where user_id = new.user_id and month_start = public.launch_month() and flight_id = new.flight_id)
     then return new; end if;
-    v_active := 1;
+    select count(*) into v_active from public.free_tracking_usage
+      where user_id = new.user_id and month_start = public.launch_month();
+    if v_active < v_limit then
+      insert into public.free_tracking_usage values (new.user_id, public.launch_month(), new.flight_id);
+      return new;
+    end if;
   else
     v_active := public.active_tracked_count(new.user_id, new.id);
   end if;
@@ -68,7 +70,7 @@ declare v_user uuid := auth.uid(); v_pro boolean; v_limit int; v_active int;
 begin
   if v_user is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
   v_pro := public.is_pro(v_user);
-  v_limit := case when v_pro then 300 else 1 end;
+  v_limit := case when v_pro then 300 else 5 end;
   -- Legacy clients read "active" as consumed slots.
   v_active := case when v_pro then public.active_tracked_count(v_user)
     else (select count(*) from public.free_tracking_usage
@@ -113,7 +115,7 @@ create function public.launch_usage() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'month_ist', public.launch_month(),
-    'free_trackers', count(*),
+    'free_trackers', count(distinct user_id), 'free_tracks', count(*),
     'unique_free_flights', count(distinct flight_id),
     'searches_today_free', (select coalesce(sum(uses),0) from public.search_quota_usage
       where day = (now() at time zone 'Asia/Kolkata')::date and not public.is_pro(user_id)),
