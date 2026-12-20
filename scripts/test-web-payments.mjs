@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
-const script=readFileSync(new URL("../web/pro/pro.js",import.meta.url),"utf8");
+const script=readFileSync(new URL("./fixtures/pro.js",import.meta.url),"utf8");
 function page(provider, url, search=""){
   const elements={};
   const getElementById=id=>elements[id]??={focus(){}};

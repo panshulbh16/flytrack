@@ -22,7 +22,12 @@ form.onsubmit=async event=>{
  statusLine.textContent="";
  try{
   if(!email.readOnly){
-   await post("/auth/v1/otp",{email:email.value.trim(),create_user:false});
+   // Supabase Auth verifies this token when CAPTCHA is enabled in Auth settings.
+   const sitekey = form.dataset?.sitekey;
+   const captcha = sitekey ? { gotrue_meta_security: {
+     captcha_token: await window.flightChallenge(sitekey, "checkout")
+   }} : {};
+   await post("/auth/v1/otp",{email:email.value.trim(),create_user:false,...captcha});
    email.readOnly=true;
    code.required=true;
    el("verify").hidden=el("reset").hidden=false;
