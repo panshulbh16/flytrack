@@ -66,6 +66,8 @@ targets:
         type: folder
         buildPhase: resources
         optional: true
+      - path: ../data/travel/arrival-forms.json
+        buildPhase: resources
       - path: FlightActivity/FlightActivityAttributes.swift
     dependencies:
       - package: FlyTrackCore

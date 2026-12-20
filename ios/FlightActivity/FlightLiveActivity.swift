@@ -358,7 +358,11 @@ private struct StatusText: View {
             if late >= 5 {
                 Text("\(late) min late")
             } else {
-                Text(state.estDep == nil ? "Scheduled" : "On time")
+                if let close = state.checkinCloses, close > Date() {
+                    Text("Check in by \(close, style: .time)")
+                } else {
+                    Text(state.estDep == nil ? "Scheduled" : "On time")
+                }
             }
         }
     }

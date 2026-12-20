@@ -358,7 +358,7 @@ export class MemoryRepo implements Repo {
     const now = this.now();
     return Promise.resolve(
       [...this.flights.values()].filter((f) => isCheckinDue(f, now))
-        .sort((a, b) => Date.parse(a.checkin_closes_at!) - Date.parse(b.checkin_closes_at!))
+        .sort((a, b) => Date.parse(a.checkin_closes_at ?? a.sched_dep ?? a.est_dep!) - Date.parse(b.checkin_closes_at ?? b.sched_dep ?? b.est_dep!))
         .slice(0, limit).map((f) => structuredClone(f)),
     );
   }

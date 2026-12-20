@@ -120,6 +120,7 @@ android {
         testBuildType = "localStaging"
     }
     sourceSets {
+        getByName("main").assets.srcDir("$projectDir/../../data/travel")
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
         if (testBuildType == "localStaging") {
             getByName("androidTest").kotlin.srcDir("src/localAuthAndroidTest/kotlin")

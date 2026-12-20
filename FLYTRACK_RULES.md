@@ -24,3 +24,7 @@ Last updated: 1 Dec 2026.
 ## Working notes
 - Never hardcode API keys; keep them in env / local.properties / Supabase secrets.
 - Flight data provider sits behind a provider interface (AeroDataBox now; FlightAware later).
+
+## Travel requirements and check-in reminders
+
+Read [the travel monitor handoff](docs/TRAVEL_MONITOR_HANDOFF.md) before changing the source registry, publishing rules or deploying the scheduled Worker. Coverage gaps and probe results are recorded there.

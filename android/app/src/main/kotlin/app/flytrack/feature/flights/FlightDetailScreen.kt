@@ -1,5 +1,6 @@
 package app.flytrack.feature.flights
 
+import app.flytrack.feature.airports.ArrivalEntry
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -195,6 +196,8 @@ fun FlightDetailScreen(
             ) {
                 DetailContent(
                     detail = detail,
+                    arrivalCountry = state.arrivalCountry,
+                    arrivalEntry = state.arrivalCountry?.let { state.arrivalEntries[it] },
                     checkin = state.checkin,
                     canShare = state.canShare,
                     isSharing = state.isSharing,
@@ -254,6 +257,8 @@ private fun DetailSnackbar(
 @Composable
 private fun DetailContent(
     detail: FlightDetailUiModel,
+    arrivalCountry: String?,
+    arrivalEntry: ArrivalEntry?,
     checkin: CheckinUiModel?,
     canShare: Boolean,
     isSharing: Boolean,
@@ -312,6 +317,9 @@ private fun DetailContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         LittleNumbers(detail)
+                    }
+                    if (arrivalCountry != null && card.phase in setOf(FlightPhase.UPCOMING, FlightPhase.CHECK_IN, FlightPhase.BOARDING, FlightPhase.IN_AIR)) {
+                        ArrivalRequirements(arrivalCountry, arrivalEntry)
                     }
                 }
                 DetailSection.CHECKIN -> checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
@@ -449,6 +457,25 @@ private fun Section(content: @Composable () -> Unit) {
     HairlineDivider()
     Spacer(Modifier.height(20.dp))
     content()
+}
+
+@Composable
+private fun ArrivalRequirements(country: String, form: ArrivalEntry?) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Section {
+        Text("Entering $country", style = MaterialTheme.typography.titleMedium)
+        Text(form?.note?.takeIf { it.isNotBlank() }
+            ?: "Check arrival forms and exemptions for your passport, airport and transit plans.")
+        val link = form?.url
+        if (link != null && link.startsWith("https://") && form.name != null) {
+            TextButton(onClick = { uri.openUri(link) }) {
+                Text(form.name)
+            }
+        }
+        TextButton(onClick = { uri.openUri("https://www.iatatravelcentre.com/") }) {
+            Text("Check requirements with IATA")
+        }
+    }
 }
 
 @Composable

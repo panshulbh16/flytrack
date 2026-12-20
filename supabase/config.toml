@@ -110,3 +110,7 @@ verify_jwt = true # A.7.3: stores the caller's Sign in with Apple refresh token 
 
 [functions.apple-revoke-retry]
 verify_jwt = false # protected by x-cron-secret (hourly pg_cron, migration 49): retries Apple token revocations delete-account could not finish
+
+# Authenticated with the dedicated Worker secret in the function.
+[functions.travel-monitor]
+verify_jwt = false

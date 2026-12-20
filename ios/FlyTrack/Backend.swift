@@ -905,3 +905,23 @@ private func airport(_ iata: String, _ name: String?, _ city: String?, _ tz: Str
     guard let name, let tz, let lat, let lon else { return nil }
     return Airport(iata: iata, name: name, city: city, tz: tz, lat: lat, lon: lon)
 }
+
+extension SupabaseStack {
+    // A null URL in a reviewed row overrides a withdrawn bundled form, including while offline.
+    func arrivalOverrides() async -> Data? {
+        let cache = UserDefaults.standard
+        if let date = cache.object(forKey: "arrivalChecked") as? Date,
+           (0..<3600).contains(Date().timeIntervalSince(date)) {
+            return cache.data(forKey: "arrivalRows")
+        }
+        guard let client, client.auth.currentSession != nil else { return nil }
+        do {
+            let data = try await client.from("arrival_overrides").select().execute().data
+            cache.set(data, forKey: "arrivalRows")
+            cache.set(Date(), forKey: "arrivalChecked")
+            return data
+        } catch {
+            return nil
+        }
+    }
+}

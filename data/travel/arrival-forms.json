@@ -1,0 +1,192 @@
+{
+  "Antigua & Barbuda": {
+    "name": "Arrive Antigua",
+    "url": "https://arriveantigua.com/"
+  },
+  "Aruba": {
+    "name": "ED Card",
+    "url": "https://edcardaruba.aw/"
+  },
+  "Australia": {
+    "name": "Incoming Passenger Card guidance",
+    "url": "https://www.abf.gov.au/entering-and-leaving-australia/crossing-the-border/at-the-border/incoming-passenger-card-(ipc)"
+  },
+  "Bangladesh": {
+    "name": "Arrival registration",
+    "url": "https://edcard.specialbranch.gov.bd/foreigner/register"
+  },
+  "Barbados": {
+    "name": "Immigration and customs form",
+    "url": "https://travelform.gov.bb/"
+  },
+  "Belize": {
+    "name": "Digital immigration forms",
+    "url": "https://belizetravel.immigration.gov.bz/Belize_Digital_Forms/"
+  },
+  "Bermuda": {
+    "name": "Arrival Card",
+    "url": "https://www.bermudaarrivalcard.com/"
+  },
+  "British Virgin Islands": {
+    "name": "ED Card",
+    "url": "https://bviedcard.gov.vg/"
+  },
+  "Brunei": {
+    "name": "E-Arrival Card",
+    "url": "https://www.imm.gov.bn/"
+  },
+  "Cambodia": {
+    "name": "Cambodia e-Arrival",
+    "url": "https://arrival.gov.kh/"
+  },
+  "Cape Verde": {
+    "name": "EASE registration",
+    "url": "https://www.ease.gov.cv/"
+  },
+  "China": {
+    "name": "Arrival card guidance",
+    "url": "https://en.nia.gov.cn/n147418/n147463/c191530/content.html"
+  },
+  "Colombia": {
+    "name": "Check-Mig",
+    "url": "https://apps.migracioncolombia.gov.co/pre-registro/en/DatosViaje"
+  },
+  "Cuba": {
+    "name": "D’Viajeros",
+    "url": "https://dviajeros.mitrans.gob.cu/inicio"
+  },
+  "Curaçao": {
+    "name": "Digital Immigration Card",
+    "url": "https://dicardcuracao.com/portal"
+  },
+  "Dominica": {
+    "name": "ED Card",
+    "url": "https://edcard.dominica.gov.dm/"
+  },
+  "Dominican Republic": {
+    "name": "E-Ticket",
+    "url": "https://eticket.migracion.gob.do/"
+  },
+  "Ghana": {
+    "name": "Health declaration",
+    "url": "https://ehds.ghs.gov.gh/"
+  },
+  "Guatemala": {
+    "name": "Traveller declaration",
+    "url": "https://farm2.sat.gob.gt/declaDelViajeroGt-web/pages/public/declaracionJuradaDelViajero.html"
+  },
+  "Honduras": {
+    "name": "Customs declaration",
+    "url": "https://sisglobal.aduanas.gob.hn/Pech/#/plataforma/otra_gestiones/formularioDJRV"
+  },
+  "India": {
+    "name": "India e-Arrival Card",
+    "url": "https://indianvisaonline.gov.in/earrival/",
+    "note": "Entering India on a foreign passport? Check whether the e-Arrival Card applies to you. Submit within 72 hours before arrival."
+  },
+  "Indonesia": {
+    "name": "All Indonesia",
+    "url": "https://allindonesia.imigrasi.go.id/"
+  },
+  "Jamaica": {
+    "name": "C5 declaration",
+    "url": "https://enterjamaica.com/"
+  },
+  "Japan": {
+    "name": "Visit Japan Web",
+    "url": "https://services.digital.go.jp/en/visit-japan-web/"
+  },
+  "Laos": {
+    "name": "Digital immigration form guidance",
+    "url": "https://immigration.gov.la/en/news-detail/submit-arrival-or-departure-digital-card"
+  },
+  "Malawi": {
+    "name": "Health screening",
+    "url": "https://poe.health.gov.mw/self-screen"
+  },
+  "Malaysia": {
+    "name": "Malaysia Digital Arrival Card",
+    "url": "https://imigresen-online.imi.gov.my/mdac/main"
+  },
+  "Maldives": {
+    "name": "IMUGA Traveller Declaration",
+    "url": "https://imuga.immigration.gov.mv/traveller"
+  },
+  "Mauritius": {
+    "name": "All in One travel form",
+    "url": "https://safemauritius.govmu.org/"
+  },
+  "New Zealand": {
+    "name": "Traveller Declaration",
+    "url": "https://app.travellerdeclaration.govt.nz/#/"
+  },
+  "Nigeria": {
+    "name": "Landing and exit cards",
+    "url": "https://lecard.immigration.gov.ng/"
+  },
+  "Palau": {
+    "name": "Entry form",
+    "url": "https://www.palautravel.pw/"
+  },
+  "Papua New Guinea": {
+    "name": "Digital Arrival Card",
+    "url": "https://pngdac.ica.gov.pg/"
+  },
+  "Philippines": {
+    "name": "eTravel",
+    "url": "https://etravel.gov.ph/"
+  },
+  "Seychelles": {
+    "name": "Electronic Border System",
+    "url": "https://seychelles.govtas.com/"
+  },
+  "Sierra Leone": {
+    "name": "Health declaration",
+    "url": "https://poep.npha.gov.sl/"
+  },
+  "Singapore": {
+    "name": "SG Arrival Card",
+    "url": "https://eservices.ica.gov.sg/sgarrivalcard/",
+    "note": "Clearing immigration in Singapore? Submit the SG Arrival Card within 3 days, including arrival day. Skip it for airside transit."
+  },
+  "South Africa": {
+    "name": "Traveller declaration",
+    "url": "https://www.sars.gov.za/travellerdeclaration/"
+  },
+  "South Korea": {
+    "name": "e-Arrival Card",
+    "url": "https://www.e-arrivalcard.go.kr/portal/main/index.do"
+  },
+  "St. Kitts & Nevis": {
+    "name": "Immigration form",
+    "url": "https://www.knatravelform.kn/"
+  },
+  "St. Lucia": {
+    "name": "Immigration form",
+    "url": "https://www.stlucia.org/en_UK/entry/"
+  },
+  "Suriname": {
+    "name": "Immigration form",
+    "url": "https://icf.sr/"
+  },
+  "Taiwan": {
+    "name": "Taiwan Arrival Card",
+    "url": "https://twac.immigration.gov.tw/"
+  },
+  "Tanzania": {
+    "name": "Traveller health surveillance",
+    "url": "https://afyamsafiri.moh.go.tz/#/"
+  },
+  "Thailand": {
+    "name": "Thailand Digital Arrival Card",
+    "url": "https://tdac.immigration.go.th/"
+  },
+  "Trinidad & Tobago": {
+    "name": "Immigration and customs form",
+    "url": "https://travel.gov.tt/en"
+  },
+  "Vietnam": {
+    "name": "Pre-arrival registration",
+    "url": "https://prearrival.immigration.gov.vn/"
+  }
+}

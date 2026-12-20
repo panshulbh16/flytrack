@@ -1,0 +1,81 @@
+kind,subject,local_check,monitor_url,passenger_url
+airline,6E,fetch_or_parse,https://www.goindigo.in/web-check-in.html,https://www.goindigo.in/web-check-in.html
+airline,AA,http_403,https://www.aa.com/pubcontent/en_US/travel-info/check-in-and-arrival.html,https://www.aa.com/pubcontent/en_US/travel-info/check-in-and-arrival.html
+airline,AC,ok,https://www.aircanada.com/ca/en/ado/home/plan/check-in-information/check-in-and-boarding-times.html,https://www.aircanada.com/ca/en/ado/home/plan/check-in-information/check-in-and-boarding-times.html
+airline,AF,fetch_or_parse,https://wwws.airfrance.us/information/aeroport/enregistrement,https://wwws.airfrance.us/information/aeroport/enregistrement
+airline,AI,fetch_or_parse,https://www.airindia.com/in/en/manage/web-checkin.html,https://www.airindia.com/in/en/manage/web-checkin.html
+airline,AK,ok,https://www.airasia.com/aa/mobile-check-in/index.html,https://www.airasia.com/aa/mobile-check-in/index.html
+airline,AY,ok,https://www.finnair.com/en/check-in,https://www.finnair.com/en/check-in
+airline,B6,ok,https://www.jetblue.com/help/checking-in/check-in-online,https://www.jetblue.com/help/checking-in/check-in-online
+airline,BA,no_policy_text,https://www.britishairways.com/content/en/us/information/checking-in-and-boarding/checking-in,https://www.britishairways.com/content/en/us/information/checking-in-and-boarding/checking-in
+airline,CX,fetch_or_parse,https://www.cathaypacific.com/cx/en_GB/manage-booking/online-checkin.html,https://www.cathaypacific.com/cx/en_GB/manage-booking/online-checkin.html
+airline,DL,ok,https://www.delta.com/us/en/check-in-security/overview,https://www.delta.com/us/en/check-in-security/overview
+airline,EK,fetch_or_parse,https://www.emirates.com/us/english/manage-booking/online-check-in/,https://www.emirates.com/us/english/manage-booking/online-check-in/
+airline,EY,fetch_or_parse,https://www.etihad.com/en-af/help/faq/manage,https://www.etihad.com/en-af/help/faq/manage
+airline,FR,http_403,https://help.ryanair.com/hc/en-gb/articles/12888949622417-When-can-I-check-in,https://help.ryanair.com/hc/en-gb/articles/12888949622417-When-can-I-check-in
+airline,IX,no_timing,https://www.airindiaexpress.com/checkin-home,https://www.airindiaexpress.com/checkin-home
+airline,JL,robots_403,https://www.jal.co.jp/jp/en/inter/boarding/,https://www.jal.co.jp/jp/en/inter/boarding/
+airline,KL,fetch_or_parse,https://www.klm.com/information/airport/check-in-times,https://www.klm.com/information/airport/check-in-times
+airline,LH,http_403,https://www.lufthansa.com/gb/en/online-check-in,https://www.lufthansa.com/gb/en/online-check-in
+airline,LX,http_403,https://www.swiss.com/ch/en/fly/check-in/online-check-in,https://www.swiss.com/ch/en/fly/check-in/online-check-in
+airline,MH,ok,https://www.malaysiaairlines.com/my/en/travel-info/check-in.html,https://www.malaysiaairlines.com/my/en/travel-info/check-in.html
+airline,NH,no_policy_text,https://www.ana.co.jp/en/jp/guide/boarding-procedures/checkin/online-checkin/,https://www.ana.co.jp/en/jp/guide/boarding-procedures/checkin/online-checkin/
+airline,NZ,ok,https://www.airnewzealand.com/online-check-in,https://www.airnewzealand.com/online-check-in
+airline,QF,fetch_or_parse,https://www.qantas.com/en-au/manage-booking/check-in,https://www.qantas.com/en-au/manage-booking/check-in
+airline,QP,no_timing,https://www.akasaair.com/check-in,https://www.akasaair.com/check-in
+airline,QR,robots_403,https://cki.qatarairways.com/cki/dashboard/,https://cki.qatarairways.com/cki/dashboard/
+airline,SG,fetch_or_parse,https://www.spicejet.com/check-in,https://www.spicejet.com/check-in
+airline,SQ,http_404,https://www.singaporeair.com/checkInSecuredUser.form,https://www.singaporeair.com/checkInSecuredUser.form
+airline,TG,robots,https://www.thaiairways.com/en-us/content/check-in/,https://www.thaiairways.com/en-us/content/check-in/
+airline,TK,fetch_or_parse,https://www.turkishairlines.com/en-int/any-questions/check-in/,https://www.turkishairlines.com/en-int/any-questions/check-in/
+airline,U2,robots_403,https://www.easyjet.com/en/help/booking-and-check-in/check-in,https://www.easyjet.com/en/help/booking-and-check-in/check-in
+airline,UA,fetch_or_parse,https://www.united.com/en/us/checkin/,https://www.united.com/en/us/checkin/
+airline,VS,http_444,https://www.virginatlantic.com/PCCOciWeb/findPnr,https://www.virginatlantic.com/PCCOciWeb/findPnr
+airline,WN,no_content,https://support.southwest.com/helpcenter/article/online-checkin,https://support.southwest.com/helpcenter/article/online-checkin
+arrival,Antigua & Barbuda,robots_301,https://arriveantigua.com/,https://arriveantigua.com/
+arrival,Aruba,no_content,https://edcardaruba.aw/,https://edcardaruba.aw/
+arrival,Australia,robots_403,https://www.abf.gov.au/entering-and-leaving-australia/crossing-the-border/at-the-border/incoming-passenger-card-(ipc),https://www.abf.gov.au/entering-and-leaving-australia/crossing-the-border/at-the-border/incoming-passenger-card-(ipc)
+arrival,Bangladesh,ok,https://edcard.specialbranch.gov.bd/foreigner/register,https://edcard.specialbranch.gov.bd/foreigner/register
+arrival,Barbados,robots_429,https://travelform.gov.bb/,https://travelform.gov.bb/
+arrival,Belize,fetch_or_parse,https://belizetravel.immigration.gov.bz/Belize_Digital_Forms/,https://belizetravel.immigration.gov.bz/Belize_Digital_Forms/
+arrival,Bermuda,ok,https://www.bermudaarrivalcard.com/,https://www.bermudaarrivalcard.com/
+arrival,British Virgin Islands,robots_429,https://bviedcard.gov.vg/,https://bviedcard.gov.vg/
+arrival,Brunei,ok,https://www.imm.gov.bn/,https://www.imm.gov.bn/
+arrival,Cambodia,no_content,https://arrival.gov.kh/,https://arrival.gov.kh/
+arrival,Cape Verde,ok,https://www.ease.gov.cv/,https://www.ease.gov.cv/
+arrival,China,ok,https://en.nia.gov.cn/n147418/n147463/c191530/content.html,https://en.nia.gov.cn/n147418/n147463/c191530/content.html
+arrival,Colombia,robots_403,https://apps.migracioncolombia.gov.co/pre-registro/en/DatosViaje,https://apps.migracioncolombia.gov.co/pre-registro/en/DatosViaje
+arrival,Cuba,no_content,https://dviajeros.mitrans.gob.cu/inicio,https://dviajeros.mitrans.gob.cu/inicio
+arrival,Curaçao,ok,https://dicardcuracao.com/portal,https://dicardcuracao.com/portal
+arrival,Dominica,ok,https://edcard.dominica.gov.dm/,https://edcard.dominica.gov.dm/
+arrival,Dominican Republic,http_403,https://eticket.migracion.gob.do/,https://eticket.migracion.gob.do/
+arrival,Ghana,ok,https://ehds.ghs.gov.gh/,https://ehds.ghs.gov.gh/
+arrival,Guatemala,robots_403,https://farm2.sat.gob.gt/declaDelViajeroGt-web/pages/public/declaracionJuradaDelViajero.html,https://farm2.sat.gob.gt/declaDelViajeroGt-web/pages/public/declaracionJuradaDelViajero.html
+arrival,Honduras,robots_403,https://sisglobal.aduanas.gob.hn/Pech/#/plataforma/otra_gestiones/formularioDJRV,https://sisglobal.aduanas.gob.hn/Pech/#/plataforma/otra_gestiones/formularioDJRV
+arrival,India,no_content,https://indianvisaonline.gov.in/earrival/,https://indianvisaonline.gov.in/earrival/
+arrival,Indonesia,no_content,https://allindonesia.imigrasi.go.id/,https://allindonesia.imigrasi.go.id/
+arrival,Jamaica,robots_301,https://enterjamaica.com/,https://enterjamaica.com/
+arrival,Japan,robots,https://services.digital.go.jp/en/visit-japan-web/,https://services.digital.go.jp/en/visit-japan-web/
+arrival,Laos,no_content,https://immigration.gov.la/en/news-detail/submit-arrival-or-departure-digital-card,https://immigration.gov.la/en/news-detail/submit-arrival-or-departure-digital-card
+arrival,Malawi,ok,https://poe.health.gov.mw/self-screen,https://poe.health.gov.mw/self-screen
+arrival,Malaysia,ok,https://imigresen-online.imi.gov.my/mdac/main,https://imigresen-online.imi.gov.my/mdac/main
+arrival,Maldives,ok,https://imuga.immigration.gov.mv/traveller,https://imuga.immigration.gov.mv/traveller
+arrival,Mauritius,no_content,https://safemauritius.govmu.org/,https://safemauritius.govmu.org/
+arrival,New Zealand,robots_301,https://app.travellerdeclaration.govt.nz/#/,https://app.travellerdeclaration.govt.nz/#/
+arrival,Nigeria,ok,https://lecard.immigration.gov.ng/,https://lecard.immigration.gov.ng/
+arrival,Palau,ok,https://www.palautravel.pw/,https://www.palautravel.pw/
+arrival,Papua New Guinea,no_content,https://pngdac.ica.gov.pg/,https://pngdac.ica.gov.pg/
+arrival,Philippines,ok,https://etravel.gov.ph/,https://etravel.gov.ph/
+arrival,Seychelles,http_302,https://seychelles.govtas.com/,https://seychelles.govtas.com/
+arrival,Sierra Leone,ok,https://poep.npha.gov.sl/,https://poep.npha.gov.sl/
+arrival,Singapore,ok,https://www.ica.gov.sg/information-and-e-services/entry-and-departure/entering-singapore/sg-arrival-card-with-electronic-health-declaration,https://eservices.ica.gov.sg/sgarrivalcard/
+arrival,South Africa,ok,https://www.sars.gov.za/travellerdeclaration/,https://www.sars.gov.za/travellerdeclaration/
+arrival,South Korea,robots_302,https://www.e-arrivalcard.go.kr/portal/main/index.do,https://www.e-arrivalcard.go.kr/portal/main/index.do
+arrival,St. Kitts & Nevis,http_302,https://www.knatravelform.kn/,https://www.knatravelform.kn/
+arrival,St. Lucia,robots_301,https://www.stlucia.org/en_UK/entry/,https://www.stlucia.org/en_UK/entry/
+arrival,Suriname,ok,https://icf.sr/,https://icf.sr/
+arrival,Taiwan,no_content,https://twac.immigration.gov.tw/,https://twac.immigration.gov.tw/
+arrival,Tanzania,no_content,https://afyamsafiri.moh.go.tz/#/,https://afyamsafiri.moh.go.tz/#/
+arrival,Thailand,http_302,https://tdac.immigration.go.th/,https://tdac.immigration.go.th/
+arrival,Trinidad & Tobago,robots_429,https://travel.gov.tt/en,https://travel.gov.tt/en
+arrival,Vietnam,ok,https://prearrival.immigration.gov.vn/,https://prearrival.immigration.gov.vn/
