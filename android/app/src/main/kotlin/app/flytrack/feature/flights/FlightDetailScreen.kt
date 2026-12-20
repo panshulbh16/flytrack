@@ -465,7 +465,7 @@ private fun ArrivalRequirements(country: String, form: ArrivalEntry?) {
     Section {
         Text("Entering $country", style = MaterialTheme.typography.titleMedium)
         Text(form?.note?.takeIf { it.isNotBlank() }
-            ?: "Check arrival forms and exemptions for your passport, airport and transit plans.")
+            ?: "Check which arrival forms apply to your nationality, airport and transit plans.")
         val link = form?.url
         if (link != null && link.startsWith("https://") && form.name != null) {
             TextButton(onClick = { uri.openUri(link) }) {

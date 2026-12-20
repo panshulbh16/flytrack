@@ -1133,7 +1133,7 @@ struct DetailScreen: View {
                 let form = arrivalOverrides[to] ?? ArrivalForm.directory[to]
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Entering \(to)").font(.headline)
-                    Text(form?.note ?? "Check arrival forms and exemptions for your passport, airport and transit plans.")
+                    Text(form?.note ?? "Check which arrival forms apply to your nationality, airport and transit plans.")
                     if let name = form?.name, let url = form?.url, url.scheme == "https" {
                         Link(name, destination: url)
                     }
