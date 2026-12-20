@@ -1176,7 +1176,9 @@ struct DetailScreen: View {
         case .prepare:
             // P2 wave 2: when to leave and the arrival forecast.
             // In the air the forecast sits right under the header: no Pro teaser there.
-            FlightExtrasView(shell: shell, store: extras, showTeasers: !shell.hidesUpsells && ![.inAir, .diverted].contains(detail.card.phase))
+            if detail.card.statusWord != .arrivalUnconfirmed {
+                FlightExtrasView(shell: shell, store: extras, showTeasers: !shell.hidesUpsells && ![.inAir, .diverted].contains(detail.card.phase))
+            }
         case .insights:
             VStack(alignment: .leading, spacing: 16) {
                 proInsight(detail.proInsight)
