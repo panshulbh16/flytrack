@@ -105,11 +105,11 @@ verify_jwt = true # account deletion (App Store 5.1.1(v), Google Play): deletes 
 [functions.merge-guest]
 verify_jwt = true # A.6: redeems a merge ticket the guest minted with its own session (begin_guest_merge) for the signed-in caller; the function verifies the JWT itself as well
 
+[functions.waitlist]
+verify_jwt = false # Public signup, insert only via Edge Function
+
 [functions.apple-token]
 verify_jwt = true # A.7.3: stores the caller's Sign in with Apple refresh token (for revocation on deletion); skips cleanly without APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_SIGNIN_PRIVATE_KEY
 
 [functions.apple-revoke-retry]
 verify_jwt = false # protected by x-cron-secret (hourly pg_cron, migration 49): retries Apple token revocations delete-account could not finish
-
-[functions.waitlist]
-verify_jwt = false # Public signup, insert only via Edge Function
