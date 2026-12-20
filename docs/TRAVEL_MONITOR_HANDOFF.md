@@ -4,6 +4,19 @@
 
 20 December 2026. Integrated with GitHub main d47f2d9 by three-way merge of the travel-specific files. Existing push retry, billing, email, authorization and mobile changes were retained. The original workspace has older migrations. Always start from current main. Production already had migrations through 20261219000062_yearly_price. The travel rollout adds only versions 20261220000053 through 20261220000056. Use the full timestamp to identify migrations.
 
+## Production release record
+
+PR [#70](https://github.com/panshulbh16/flytrack/pull/70) merged at 2026-12-20 18:57 UTC as `0b511ea`. Its file tree matched the tested head `a2d211c`. No unrelated billing, email or notification changes were rolled back. The old local checkout predates production's billing migrations. Start future integrations from a fresh GitHub main checkout. Do not run the old checkout's migration sequence on production.
+
+- [Mobile CI](https://github.com/panshulbh16/flytrack/actions/runs/50663235766) passed Android unit tests, debug build, Wear tests, Swift core, iOS simulator build and launch/background-return tests. The Android seed test now checks all eight carrier windows. The iOS wording check remains intact. No app-store upload or physical-device push test was performed.
+- [Backend CI](https://github.com/panshulbh16/flytrack/actions/runs/50663235758) passed on the PR. An isolated local PostgreSQL run passed the whole migration suite. Local Deno tests reported 578 passing and three environment-specific skips. The Worker passed all five tests and the bundle dry run.
+- Production had migrations through `20261219000062_yearly_price`. Supabase CLI dry-run and push applied only `20261220000053_sq_checkin`, `20261220000054_global_checkin`, `20261220000055_travel_monitor` and `20261220000056_travel_sources`. Deployed only poll-flights v33 and travel-monitor v1. Both returned HTTP 401 on unauthenticated POST. The prior poll-flights v32 source matched d47f2d9. The database scheduler remains active every 30 seconds with a no-work precheck.
+- Cloudflare Worker `flightnudge-travel-monitor` was deployed with Wrangler 4.163.0 from the merged checkout at 19:00 UTC. Initial version `27efcb61-9eb3-4377-af1b-32bea1b87e2a` was superseded after the runtime fix below. No public HTTP route. The trigger runs every minute. The dedicated secret was provisioned in GitHub production, Supabase and Cloudflare. It must never be stored in this repository.
+- [Initial dispatch](https://github.com/panshulbh16/flytrack/actions/runs/50666433231) showed zero jobs and a queued status. GitHub refused both cancel and force-cancel with contradictory state reports. Deployment used the signed-in Wrangler and Supabase CLIs. Never rerun this old revision. Verify the deployed version after any delayed jobs. For future releases use the fixed revision on main.
+- The initial Worker failed before the first claim. Its RPC used redirect=error without the Workers compatibility flag. Commit 60af6c8 changed the RPC to manual and retained the non-2xx check. A sixth test confirms a 302 is rejected in one call. Wrangler 4.165.0 deployed the correction at 19:07 UTC, version `6fa5b35b-0f70-4291-8ce7-b4985afe1d73`, keeping the existing secret. Do not roll back to the first Worker. If a rollback is needed, pause the trigger until a tested build is available.
+- Supabase recorded a successful scheduled government advisory fetch at 19:07:26 UTC with a 64-character digest and a one-day recheck. Delta and Singapore were moved to the front of the already-due queue for verification. Delta's page was successfully read at 19:08:26 UTC. It produced a 24-hour candidate with a seven-day recheck. The candidate remained pending, as expected. Singapore ICA succeeded at 19:09:24 UTC and was scheduled for the next day. None of the probes published a rule.
+- Allow approximately five hours for 297 first checks at one per minute. Check the SQL views below for failed sources and unreviewed baselines. The CSV records local probes only. Use Supabase timestamps and history for current operational evidence. Do not treat successful fetches as verified passenger-specific eligibility.
+
 ## Coverage and limitations
 
 - Both bundled airport catalogs have 234 distinct country/territory labels. The 217 distinct GOV.UK Content API documents in data/monitor/advisories.json cover labels through country and grouped regional references. Some dependencies share the parent country page. This is discovery for agents. GOV.UK advice is written for UK travellers and may omit local territory rules. No advisory can publish traveller-specific instructions.
@@ -58,7 +71,7 @@ rollback;
 
 ## Verification log
 
-20 December 2026. The integration checkout passed 578 backend tests with three ignored, the complete isolated SQL suite, five Worker tests, architecture checks and Wrangler dry run. The production migration dry run listed only the four new travel migrations. Check the release record for the actual deployment status.
+20 December 2026. The integration checkout passed 578 backend tests with three ignored, the complete isolated SQL suite, six Worker tests including the runtime regression, architecture checks and Wrangler dry run. The production migration dry run listed only the four new travel migrations. Check the release record for the actual deployment status.
 
 ```sh
 # From flytrack
