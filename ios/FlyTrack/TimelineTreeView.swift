@@ -264,6 +264,7 @@ struct TimelineTreeCard: View {
             return String(localized: "Diverted")
         case .flown(let takeoff, let landing):
             return "\(t(takeoff)) → \(t(landing))"
+        case .arrivalUnconfirmed: return String(localized: "Arrival unconfirmed")
         case .inAir(let landsIn, let landing):
             // "Lands in 1 hr · 13:20": the relative phrase already carries "in", as on Android.
             if let landsIn, landing != nil {

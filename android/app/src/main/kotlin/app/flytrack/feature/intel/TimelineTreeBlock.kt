@@ -220,6 +220,7 @@ fun timelineSummaryText(summary: TimelineSummary, now: Instant): AnnotatedString
         is TimelineSummary.Flown -> plain(
             listOfNotNull(summary.takeoff?.summaryLabel(now), summary.landing?.summaryLabel(now)).joinToString(" → "),
         )
+        TimelineSummary.ArrivalUnconfirmed -> plain(stringResource(R.string.flights_word_arrival_unconfirmed))
         is TimelineSummary.InAir -> {
             val landing = summary.landing?.summaryLabel(now)
             val rel = summary.landsIn?.let { relativeTimeText(it) }

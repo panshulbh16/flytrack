@@ -245,6 +245,8 @@ final class TimelineTreeTests: XCTestCase {
         ]
         let t = tree(flight, f0Items(states: states(done), times: [.takeoff: "2026-12-12T05:00:00Z"]), now: "2026-12-12T06:00:00Z")
         XCTAssertEqual(group(t, .inTheAir)?.state, .now)
+        let overdue = tree(flight, f0Items(states: states(done)), now: "2026-12-12T15:00:00Z")
+        XCTAssertEqual(group(overdue, .inTheAir)?.summary, .arrivalUnconfirmed)
         guard case .inAir(let landsIn, let landing)? = group(t, .inTheAir)?.summary else {
             return XCTFail("\(String(describing: group(t, .inTheAir)?.summary))")
         }

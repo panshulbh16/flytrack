@@ -171,6 +171,8 @@ class TimelineTreeTest {
         )
         val air = t.group(IN_THE_AIR)
         assertEquals(NOW, air.state)
+        val overdue = tree(flight, items(states = done(TimelineKey.TAKEOFF)), at("2026-12-12T15:00:00Z"))
+        assertEquals(TimelineSummary.ArrivalUnconfirmed, overdue.group(IN_THE_AIR).summary)
         val inAir = air.summary as TimelineSummary.InAir
         assertEquals(RelativeTime(1, RelativeUnit.HOURS, isPast = false), inAir.landsIn)
         assertEquals("13:20", inAir.landing?.time)
