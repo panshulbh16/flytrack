@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /f/
+Disallow: /share/
+Disallow: /report/
+Disallow: /app/
+
+Sitemap: https://flightnudge.com/sitemap.xml

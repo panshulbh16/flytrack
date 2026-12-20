@@ -10,7 +10,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; script-src 'self'; connect-src https://ovilmvrxgqdaapafqqix.supabase.co">
   <link rel="canonical" href="https://flightnudge.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FlightNudge">
@@ -23,6 +23,16 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
   <link rel="stylesheet" href="assets/site.css">
   <link rel="stylesheet" href="assets/landing.css">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image" content="https://flightnudge.com/assets/social.png">
+  <meta property="og:image:alt" content="FlightNudge">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="FlightNudge: Live Flight Tracker">
+  <meta name="twitter:description" content="FlightNudge is a live flight tracker for iPhone and Android. Instant alerts for delays, gate changes, cancellations and your baggage belt. Coming soon to the App Store and Google Play.">
+  <meta name="twitter:image" content="https://flightnudge.com/assets/social.png">
+  <meta name="twitter:image:alt" content="FlightNudge">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -53,7 +63,7 @@
         <a class="hide-sm" href="#flight-guide">Flight guide</a>
         <a class="hide-sm" href="#pricing">Pricing</a>
         <a class="hide-sm" href="#faq">FAQ</a>
-        <a class="btn btn-primary btn-sm" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Early access</a>
+        <a class="btn btn-primary btn-sm" href="#waitlist">Early access</a>
       </nav>
     </div>
   </header>
@@ -64,7 +74,15 @@
         <div class="route-copy">
           <h1 id="hero-title">From your door<br>to <em>touchdown.</em></h1>
           <p>Know when to leave, what to expect in the air, and when to tell family you’ve landed.</p>
-          <a class="btn btn-primary" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Get early access ↗</a>
+          <form id="waitlist" hidden>
+            <label>Email address
+              <input type="email" required maxlength="254" pattern=".+@.+[.].+" autocomplete="email">
+            </label>
+            <button class="btn btn-primary" type="submit">Get early access</button>
+            <output aria-live="polite"></output>
+          </form>
+          <script defer src="/assets/waitlist.js"></script>
+          <a href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Email us for early access</a>
           <a class="route-text" href="#flight-guide">Explore the flight guide ↓</a>
         </div>
         <figure class="route-board">
@@ -406,7 +424,7 @@
         <h2 class="h2" id="closing-title">Your next flight, without the refresh.</h2>
         <p class="lede">Be among the first to fly with FlightNudge when it lands on the App Store and Google Play.</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary" href="mailto:hello@flightnudge.com?subject=FlightNudge%20early%20access">Get early access</a>
+          <a class="btn btn-primary" href="#waitlist">Get early access</a>
         </div>
         <div class="badges" role="group" aria-label="Availability">
           <span class="store"><svg aria-hidden="true"><use href="#i-phone"/></svg><span><small>Coming soon to</small><strong>App Store</strong></span></span>
