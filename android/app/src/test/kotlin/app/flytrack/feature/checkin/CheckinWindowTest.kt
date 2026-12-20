@@ -120,9 +120,15 @@ class CheckinWindowTest {
 
     @Test
     fun `the built-in seed matches the contract`() {
-        assertEquals(setOf("6E", "AI", "IX", "QP", "SG"), BUILT_IN_RULES.keys)
-        assertTrue(BUILT_IN_RULES.values.all { it.opensHoursBefore == 48 && it.closesMinutesBefore == 60 && it.closesMinutesBeforeIntl == 75 })
+        val expected = setOf("6E", "AI", "IX", "QP", "SG").associateWith { Triple(48, 60, 75) } + mapOf(
+            "AA" to Triple(24, 45, 90),
+            "EK" to Triple(48, 90, 90),
+            "SQ" to Triple(48, 90, 90),
+        )
+        assertEquals(expected, BUILT_IN_RULES.mapValues { (_, rule) ->
+            Triple(rule.opensHoursBefore, rule.closesMinutesBefore, rule.closesMinutesBeforeIntl)
+        })
         assertTrue(BUILT_IN_RULES.values.all { safeCheckinUrl(it.checkinUrl) != null })
-        assertEquals(listOf("6E"), BUILT_IN_RULES.values.filter { it.verified }.map { it.carrierIata })
+        assertEquals(setOf("6E", "AA", "EK", "SQ"), BUILT_IN_RULES.filterValues { it.verified }.keys)
     }
 }
