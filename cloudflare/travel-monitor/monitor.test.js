@@ -53,3 +53,18 @@ test('scheduled run claims once, sends no credential to sites and reports under 
   assert.equal(calls[1].lease,'one')
   assert.match(calls[1].digest,/^[a-f0-9]{64}$/)
 })
+
+test('the scheduled RPC rejects redirects without forwarding the Worker secret', async t => {
+  let calls = 0
+  t.mock.method(globalThis,'fetch',async (_url, options) => {
+    calls++
+    // Cloudflare rejects redirect:error without a compatibility flag.
+    assert.equal(options.redirect,'manual')
+    return Response.redirect('https://other.example/')
+  })
+  await assert.rejects(worker.scheduled({}, {
+    MONITOR_URL:'https://test.supabase.co/functions/v1/travel-monitor',
+    TRAVEL_MONITOR_SECRET:'x'.repeat(32),
+  }), /RPC 302/)
+  assert.equal(calls,1)
+})

@@ -95,7 +95,7 @@ export default {
     if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/functions\/v1\/travel-monitor$/.test(endpoint) ||
         !(env.TRAVEL_MONITOR_SECRET?.length>=32)) throw Error('Missing travel monitor configuration')
     async function call(body) {
-      const res=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+      const res=await fetch(endpoint,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.TRAVEL_MONITOR_SECRET},
         body:JSON.stringify(body)})
       if (!res.ok) throw Error('Travel monitor RPC '+res.status)
