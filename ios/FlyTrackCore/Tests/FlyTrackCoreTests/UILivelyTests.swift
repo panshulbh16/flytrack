@@ -425,6 +425,31 @@ final class HomeSectionsTests: XCTestCase {
         XCTAssertFalse(sections.isEmpty)
     }
 
+    func testOverdueSearchCardDoesNotAssumeALanding() {
+        var flight = f0(status: .enRoute, schedDep: "2026-12-20T23:55:00Z", schedArr: "2026-12-21T03:00:00Z",
+                        estArr: "2026-12-21T03:00:00Z", actDep: "2026-12-21T01:23:00Z", date: "2026-12-21")
+        let late = at("2026-12-21T10:35:00Z")
+        XCTAssertEqual(flight.card(now: at("2026-12-21T05:27:59Z")).statusWord, .inTheAir)
+        XCTAssertEqual(flight.card(now: at("2026-12-21T05:28:00Z")).statusWord, .arrivalUnconfirmed)
+        let result = flight.card(now: late)
+        XCTAssertEqual(result.statusWord, .arrivalUnconfirmed)
+        XCTAssertEqual(result.statusLine, .arrivalUnconfirmed)
+        XCTAssertEqual(result.tone, .estimated)
+        XCTAssertNil(result.progress)
+        XCTAssertNil(result.countdown)
+        flight.estArr = late.addingTimeInterval(3600)
+        XCTAssertEqual(flight.card(now: late).statusWord, .inTheAir)
+        flight.estArr = nil
+        flight.live = LivePosition(lat: 19, lon: 73, altFt: nil, headingDeg: nil, speedKts: nil, at: late)
+        XCTAssertEqual(flight.card(now: late).statusWord, .inTheAir)
+        flight.live = nil
+        flight.status = .diverted
+        XCTAssertEqual(flight.card(now: late).statusWord, .diverted)
+        flight.status = .landed
+        flight.actArr = late
+        XCTAssertEqual(flight.card(now: late).statusWord, .landed)
+    }
+
     func testC1LandedOnTimeHasTheLandedTone() {
         let flight = f0(status: .landed, estArr: nil, actDep: "2026-12-12T04:50:00Z", actArr: "2026-12-12T07:40:00Z")
         XCTAssertEqual(flight.card(now: at("2026-12-12T08:00:00Z")).tone, .landed)

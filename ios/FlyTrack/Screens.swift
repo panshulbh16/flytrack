@@ -1872,6 +1872,7 @@ func statusWord(_ word: FlightStatusWord) -> String {
     case .boarding: String(localized: "Boarding")
     case .gateClosed: String(localized: "Gate closed")
     case .departed: String(localized: "Departed")
+    case .arrivalUnconfirmed: String(localized: "Arrival unconfirmed")
     case .inTheAir: String(localized: "In the air")
     case .landingSoon: String(localized: "Landing soon")
     case .landed: String(localized: "Landed")

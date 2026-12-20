@@ -1043,6 +1043,8 @@ struct FlightStat: View {
 /// The sentence under the status word, as Android's statusLineText. `arrCity` gives "On the way to Mumbai".
 func statusLineText(_ line: StatusLine, arrCity: String) -> String {
     switch line {
+    case .arrivalUnconfirmed:
+        return String(localized: "Waiting for a confirmed arrival time.")
     case .scheduleOnly:
         return String(localized: "No live updates yet. These are the timetable times.")
     case .beforeDeparture(let departure):

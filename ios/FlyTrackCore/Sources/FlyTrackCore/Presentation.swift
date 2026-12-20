@@ -2,7 +2,7 @@ import Foundation
 
 public enum FlightStatusWord: String, Sendable, Equatable {
     case scheduleOnly, scheduled, onTime, delayed, early, checkInOpen, boarding, gateClosed
-    case departed, inTheAir, landingSoon, landed, arrived, cancelled, diverted
+    case departed, inTheAir, arrivalUnconfirmed, landingSoon, landed, arrived, cancelled, diverted
 }
 
 public enum Punctuality: Hashable, Sendable {
@@ -21,6 +21,7 @@ public enum Punctuality: Hashable, Sendable {
 
 public enum StatusLine: Hashable, Sendable {
     case scheduleOnly
+    case arrivalUnconfirmed
     case beforeDeparture(Punctuality)
     case checkInOpen(Punctuality)
     case boarding(gate: String?, departure: Punctuality)
@@ -170,7 +171,8 @@ extension Flight {
         let departureDate = bestDep.map { FlightTimeFormat.localDate($0.instant, tz: depTz) } ?? flightDate
         // Estimate.swift: a fresh live fix ("Live"), else the shared time estimate ("Estimated"), which also
         // covers a flight whose stale data still says "not departed" (airplane mode).
-        let fix = progressFix(now: now)
+        let unconfirmed = arrivalUnconfirmed(now: now)
+        let fix = unconfirmed ? nil : progressFix(now: now)
         let arrival: FlightTimeModel? = bestArr.map { arrival in
             let offset = bestDep.map { FlightTimeFormat.arrivalDayOffset(dep: $0.instant, depTz: depTz, arr: arrival.instant, arrTz: arrTz) } ?? 0
             return timeModel(arrival, scheduled: schedArr, tz: arrTz, punctuality: arrivalPunctuality, dayOffset: offset)
@@ -184,16 +186,16 @@ extension Flight {
             depCity: depAirport?.displayCity ?? depIata,
             arrCity: arrAirport?.displayCity ?? arrIata,
             phase: phase,
-            statusWord: statusWord(departurePunctuality),
-            tone: cardTone(),
-            statusLine: statusLine(departurePunctuality, arrivalPunctuality),
+            statusWord: unconfirmed ? .arrivalUnconfirmed : statusWord(departurePunctuality),
+            tone: unconfirmed ? .estimated : cardTone(),
+            statusLine: unconfirmed ? .arrivalUnconfirmed : statusLine(departurePunctuality, arrivalPunctuality),
             departure: bestDep.map { timeModel($0, scheduled: schedDep, tz: depTz, punctuality: departurePunctuality, dayOffset: 0) },
             arrival: arrival,
             departureDate: departureDate,
             departureDay: relativeDay(target: departureDate, today: FlightTimeFormat.localDate(now, tz: depTz)),
             duration: duration,
             info: cardInfo(newFields),
-            countdown: countdown(now),
+            countdown: unconfirmed ? nil : countdown(now),
             progress: fix?.progress,
             updatedAt: [lastPolledAt, updatedAt].compactMap { $0 }.max(),
             asOf: now,

@@ -1,6 +1,9 @@
 package app.flytrack.feature.flights.presentation
 
 import app.flytrack.core.model.Flight
+import app.flytrack.core.model.LivePosition
+import app.flytrack.feature.addflight.LegStatus
+import app.flytrack.feature.addflight.legStatusAt
 import app.flytrack.core.model.FlightPhase
 import app.flytrack.core.model.FlightStatus
 import app.flytrack.core.model.FlightStatusTone
@@ -39,6 +42,25 @@ class FlightCardMapperTest {
         leftLateBy: Duration = 2.minutes,
         arrivalShift: Duration? = null,
     ) = TestData.flight(status = status, actDep = schedDep + leftLateBy, estArr = arrivalShift?.let { schedArr + it })
+
+    @Test
+    fun overdueSearchAndCardDoNotAssumeALanding() {
+        val flight = airborne(leftLateBy = 28.minutes, arrivalShift = 0.minutes)
+        val late = schedArr + 7.hours
+        assertEquals(LegStatus.InAir, flight.legStatusAt(schedArr + 87.minutes))
+        assertEquals(LegStatus.ArrivalUnconfirmed, flight.legStatusAt(schedArr + 88.minutes))
+        val result = card(flight, late)
+        assertEquals(FlightStatusWord.ARRIVAL_UNCONFIRMED, result.statusWord)
+        assertEquals(StatusLine.ArrivalUnconfirmed, result.statusLine)
+        assertEquals(FlightStatusTone.ESTIMATED, result.tone)
+        assertNull(result.progress)
+        assertNull(result.countdown)
+        assertEquals(LegStatus.InAir, flight.copy(estArr = late + 1.hours).legStatusAt(late))
+        val fix = LivePosition(19.0, 73.0, null, null, null, late)
+        assertEquals(LegStatus.InAir, flight.copy(live = fix).legStatusAt(late))
+        assertEquals(LegStatus.Landed, flight.copy(actArr = late).legStatusAt(late))
+        assertEquals(LegStatus.Diverted, flight.copy(status = FlightStatus.DIVERTED).legStatusAt(late))
+    }
 
     // ---- identity and route -------------------------------------------------------------------
 
