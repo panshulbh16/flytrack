@@ -871,6 +871,8 @@ private func flightErrorText(_ error: FlightInputError) -> String {
 struct DetailScreen: View {
     @ObservedObject var shell: AppShell
     let flightId: String
+    @State private var arrivalOverrides = ArrivalForm.cached
+    @State private var arrivalAirports: AirportList = .empty
     @State private var journey: [Flight] = []
     @State private var journeyExpanded = false
     @State private var store: DetailStore?
@@ -1030,6 +1032,7 @@ struct DetailScreen: View {
                 ))
             }
             await store?.load()
+            arrivalAirports = await shell.p3.airports.load()
             live = await FlightLiveActivities.offer(flightId, flights: shell.flights)
             // Unstructured: the status check must not hold up the minute loop below, and it is asked at most once per
             // ten minutes per app session (launch core A.9).
@@ -1124,6 +1127,27 @@ struct DetailScreen: View {
             .heroCard(tint: .landed)
         case .status:
             statusCard(detail)
+            if [.upcoming, .checkIn, .boarding, .inAir].contains(detail.card.phase),
+               let from = arrivalAirports[detail.departure.code]?.country, !from.isEmpty,
+               let to = arrivalAirports[detail.arrival.code]?.country, !to.isEmpty, from != to {
+                let form = arrivalOverrides[to] ?? ArrivalForm.directory[to]
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Entering \(to)").font(.headline)
+                    Text(form?.note ?? "Check which arrival forms apply to your nationality, airport and transit plans.")
+                    if let name = form?.name, let url = form?.url, url.scheme == "https" {
+                        Link(name, destination: url)
+                    }
+                    if let url = URL(string: "https://www.iatatravelcentre.com/") {
+                        Link("Check requirements with IATA", destination: url)
+                    }
+                }
+                .flyCard()
+                .task {
+                    if let data = await shell.stack.arrivalOverrides() {
+                        arrivalOverrides = ArrivalForm.decodeRows(data)
+                    }
+                }
+            }
         case .checkin:
             if let card = store.state.checkin {
                 CheckinCardView(card: card) { url in openURL(url) }
@@ -2147,4 +2171,28 @@ private struct TurbulenceForecastBrowser: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
+}
+
+private struct ArrivalForm: Decodable {
+    let country: String?
+    let name: String?
+    let url: URL?
+    let note: String?
+
+    static func decodeRows(_ data: Data) -> [String: ArrivalForm] {
+        let rows = (try? JSONDecoder().decode([ArrivalForm].self, from: data)) ?? []
+        var result: [String: ArrivalForm] = [:]
+        for row in rows { if let country = row.country { result[country] = row } }
+        return result
+    }
+
+    static var cached: [String: ArrivalForm] {
+        UserDefaults.standard.data(forKey: "arrivalRows").map(decodeRows) ?? [:]
+    }
+
+    static let directory: [String: ArrivalForm] = {
+        guard let url = Bundle.main.url(forResource: "arrival-forms", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? JSONDecoder().decode([String: ArrivalForm].self, from: data)) ?? [:]
+    }()
 }

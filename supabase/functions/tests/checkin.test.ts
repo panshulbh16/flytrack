@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { runCheckinReminders, runPollCycle, searchFlight, sweepUnpushedEvents } from "../_shared/engine.ts";
 import { checkinWindow, decideCheckin, isCheckinDue, safeCheckinUrl, SEED_RULES } from "../_shared/checkin.ts";
-import { buildAlertMessage, renderEvent } from "../_shared/notify.ts";
+import { buildAlertMessage, liveActivityState, renderEvent } from "../_shared/notify.ts";
 import { EVENT_TYPES, type FlightRow } from "../_shared/types.ts";
 import { makeDeps } from "./helpers.ts";
 
@@ -204,4 +204,36 @@ Deno.test("check-in: rendered text uses departure-airport local time and never p
   assert(!closing.body.includes("--:--"), closing.body);
   const noUrl = buildAlertMessage("tok", "f1", "e1", { ...e, payload: { ...e.payload, checkin_url: "http://x" } }, { dep: null, arr: null });
   assertEquals(noUrl.data!.checkin_url, undefined, "unsafe URL is dropped");
+});
+
+Deno.test("SQ booking reference window appears in Live Activity only while open", () => {
+  const rule = SEED_RULES.find(r => r.carrier_iata === "SQ");
+  const window = checkinWindow(rule, { sched_dep: "2026-12-25T12:00:00Z", est_dep: null }, true);
+  assertEquals(window, { opensAt: "2026-12-23T12:00:00.000Z", closesAt: "2026-12-25T10:30:00.000Z" });
+  assert(window);
+  const row = { checkin_opens_at: window.opensAt, checkin_closes_at: window.closesAt } as FlightRow;
+  const at = (time: number) => liveActivityState(row, new Date(time)).checkinCloses;
+  assertEquals(at(Date.parse(window.opensAt) - 1), undefined);
+  assertEquals(at(Date.parse(window.opensAt)), (Date.parse(window.closesAt) - Date.UTC(2001, 0, 1)) / 1000);
+  assertEquals(at(Date.parse(window.closesAt)), undefined);
+});
+
+Deno.test("unlisted airline gets one availability prompt, no invented deadline", async () => {
+  const h = withRules("2026-11-21T00:00:00Z");
+  const row = await trackedFlight(h, "UK 2340");
+  const dep = Date.parse(row.sched_dep ?? row.est_dep!);
+  h.clock.t = dep - 1440 * MIN - 1;
+  assertEquals(await runCheckinReminders(h.deps), 0);
+  h.clock.t++;
+  assertEquals(await runCheckinReminders(h.deps), 1);
+  assertEquals(await runCheckinReminders(h.deps), 0);
+  assertEquals(alerts(h).length, 1);
+  const event = h.repo.events.find(e => e.type === "CHECKIN_OPEN");
+  assert(event);
+  assertEquals(event.payload.reminder, "availability");
+  assertEquals(renderEvent(event, { dep: null, arr: null }).title, "Check-in reminder: UK 2340");
+  assertEquals(decideCheckin({ ...row, carrier_iata: "UA" }, null, new Date(h.clock.t))?.event.payload.checkin_url,
+    "https://www.united.com/en/us/checkin/");
+  assertEquals(isCheckinDue(row, new Date(dep - 120 * MIN)), false);
+  assertEquals(isCheckinDue({ ...row, status: "cancelled" }, new Date(dep - 360 * MIN)), false);
 });

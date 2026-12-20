@@ -84,6 +84,9 @@ internal fun CheckinRuleDto.toRule() = CheckinRule(
 
 /** The seed of `checkin_rules` (P1 contract, section 3), used only while the table cannot be read. */
 internal val BUILT_IN_RULES: Map<String, CheckinRule> = listOf(
+    CheckinRule("AA", 24, 45, 90, "https://www.aa.com/pubcontent/en_US/travel-info/check-in-and-arrival.html", verified = true),
+    CheckinRule("EK", 48, 90, 90, "https://www.emirates.com/us/english/manage-booking/online-check-in/", verified = true),
+    CheckinRule("SQ", 48, 90, 90, "https://www.singaporeair.com/checkInSecuredUser.form", verified = true),
     CheckinRule("6E", 48, 60, 75, "https://www.goindigo.in/web-check-in.html", verified = true),
     CheckinRule("AI", 48, 60, 75, "https://www.airindia.com/in/en/manage/web-checkin.html", verified = false),
     CheckinRule("IX", 48, 60, 75, "https://www.airindiaexpress.com/checkin-home", verified = false),

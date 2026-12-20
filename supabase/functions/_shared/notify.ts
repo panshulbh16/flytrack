@@ -272,6 +272,9 @@ export function liveActivityDone(r: FlightRow): boolean {
 export function liveActivityState(r: FlightRow, now: Date): Record<string, unknown> {
   return {
     status: r.status,
+    ...(r.checkin_opens_at && r.checkin_closes_at &&
+      Date.parse(r.checkin_opens_at) <= now.getTime() && now.getTime() < Date.parse(r.checkin_closes_at)
+      ? { checkinCloses: appleDate(r.checkin_closes_at) } : {}),
     schedDep: appleDate(r.sched_dep),
     estDep: appleDate(r.act_dep ?? r.est_dep), // best known time: the actual one once it happened
     schedArr: appleDate(r.sched_arr),

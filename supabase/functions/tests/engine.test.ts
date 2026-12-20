@@ -26,13 +26,14 @@ async function simulateFlight(n: number) {
   };
 }
 
+// This fixture has no airline rule, so a single availability prompt precedes the milestones.
 // P3 adds the free timeline milestones GATE_CLOSED, TAKEOFF and AT_GATE to every full journey.
 const BASE = ["GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "DEPARTED", "TAKEOFF", "LANDED", "AT_GATE", "BELT_ASSIGNED"];
 
 Deno.test("scenario 0 (on time): full journey, each alert exactly once, polling stops", async () => {
   const r = await simulateFlight(2340);
-  assertEquals(r.free, BASE);
-  assertEquals(r.pro, BASE);
+  assertEquals(r.free, ["CHECKIN_OPEN", ...BASE]);
+  assertEquals(r.pro, ["CHECKIN_OPEN", ...BASE]);
   assertEquals(r.final.next_poll_at, null, "polling stopped after belt window");
   assertEquals(r.final.status, "arrived");
   // Budget: one free+one Pro tracker, incl. the inbound leg for "Where's my plane".
@@ -42,7 +43,7 @@ Deno.test("scenario 0 (on time): full journey, each alert exactly once, polling 
 
 Deno.test("scenario 3 (delayed 45 → 70)", async () => {
   const r = await simulateFlight(2343);
-  assertEquals(r.free, ["DELAY", "GATE_ASSIGNED", "DELAY", ...BASE.slice(1)]);
+  assertEquals(r.free, ["CHECKIN_OPEN", "DELAY", "GATE_ASSIGNED", "DELAY", ...BASE.slice(1)]);
   const delays = r.h.pusher.sent.filter((m) => m.data?.event_type === "DELAY" && m.token.startsWith("tok-free"));
   assert(delays[0].data!.title.includes("45"), delays[0].data!.title);
   assert(delays[1].data!.title.includes("70"), delays[1].data!.title);
@@ -51,12 +52,12 @@ Deno.test("scenario 3 (delayed 45 → 70)", async () => {
 Deno.test("scenario 4 (delay reduced)", async () => {
   const r = await simulateFlight(2344);
   // delay 60 at T-4h, gate at T-2h, reduced to 25 at T-90m
-  assertEquals(r.free.slice(0, 3), ["DELAY", "GATE_ASSIGNED", "DELAY_REDUCED"]);
+  assertEquals(r.free.slice(0, 4), ["CHECKIN_OPEN", "DELAY", "GATE_ASSIGNED", "DELAY_REDUCED"]);
 });
 
 Deno.test("scenario 5 (gate change) — pushed within one poll interval", async () => {
   const r = await simulateFlight(2345);
-  assertEquals(r.free, ["GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
+  assertEquals(r.free, ["CHECKIN_OPEN", "GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
   const ev = r.h.repo.events.find((e) => e.type === "GATE_CHANGE")!;
   const sched = Date.parse(r.final.sched_dep!);
   const latencyMin = (Date.parse(ev.at) - (sched - 50 * 60_000)) / 60_000; // mock changes gate at T-50m
@@ -68,9 +69,9 @@ Deno.test("scenario 5 (gate change) — pushed within one poll interval", async 
   assertEquals(msg.android!.priority, "HIGH");
 });
 
-Deno.test("scenario 6 (cancelled) — single alert, polling winds down", async () => {
+Deno.test("scenario 6 (cancelled) — one cancellation after the earlier reminder, polling winds down", async () => {
   const r = await simulateFlight(2346);
-  assertEquals(r.free, ["CANCELLED"]);
+  assertEquals(r.free, ["CHECKIN_OPEN", "CANCELLED"]);
   assertEquals(r.final.status, "cancelled");
   assertEquals(r.final.next_poll_at, null);
 });
@@ -144,7 +145,7 @@ Deno.test("muted alert types are respected per user", async () => {
   h.repo.track(row.id, { userId: "m", isPro: false, prefs: { DEPARTED: false, LANDED: false }, devices: [{ id: "d", token: "tok-m-xxxxxxxxxxxxxxxxxxxx" }] });
   await runUntil(h, "2026-11-26T06:00:00Z", 1, (d) => runPollCycle(d, 5_000));
   const got = h.pusher.sent.filter((m) => m.data?.kind === "alert").map((m) => m.data!.event_type);
-  assertEquals(got, ["GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "TAKEOFF", "AT_GATE", "BELT_ASSIGNED"]);
+  assertEquals(got, ["CHECKIN_OPEN", "GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "TAKEOFF", "AT_GATE", "BELT_ASSIGNED"]);
 });
 
 Deno.test("untracked flights are never polled (cost)", async () => {
@@ -194,7 +195,7 @@ Deno.test("provider outage → backoff, then recovers without duplicate alerts",
   down = false;
   await runUntil(h, "2026-11-26T06:00:00Z", 1, (d) => runPollCycle(d, 5_000));
   const got = h.pusher.sent.filter((m) => m.data?.kind === "alert").map((m) => m.data!.event_type);
-  assertEquals(got, ["GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
+  assertEquals(got, ["CHECKIN_OPEN", "GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
 });
 
 Deno.test("webhook + poll race on the same change → exactly one push", async () => {

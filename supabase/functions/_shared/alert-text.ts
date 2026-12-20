@@ -249,6 +249,10 @@ const EN: Templates = {
     };
   },
   CHECKIN_OPEN: (c) => {
+    if (c.str("reminder") === "availability") return {
+      title: `Check-in reminder: ${c.f}`,
+      body: `${c.route}. Check your operating airline’s app or website for online check-in availability.`,
+    };
     const closes = c.depTime("closes_at"), d = c.depTime("estDep");
     return {
       title: `Web check-in is open: ${c.f}`,

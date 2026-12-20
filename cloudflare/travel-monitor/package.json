@@ -1,0 +1,8 @@
+{
+  "name":"flightnudge-travel-monitor",
+  "private":true,
+  "type":"module",
+  "scripts":{"test":"node --test monitor.test.js","dry-run":"wrangler deploy --dry-run --outdir dist"},
+  "dependencies":{"robots-parser":"3.0.1"},
+  "devDependencies":{"wrangler":"4.163.0"}
+}

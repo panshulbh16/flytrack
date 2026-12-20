@@ -1,5 +1,6 @@
 package app.flytrack.feature.flights
 
+import app.flytrack.feature.airports.ArrivalEntry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.core.model.Cabin
@@ -10,6 +11,8 @@ import app.flytrack.core.result.TrackField
 import app.flytrack.core.result.TrackResult
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.data.repo.ProfileRepository
+import app.flytrack.feature.airports.AirportCatalog
+import app.flytrack.feature.airports.AirportList
 import app.flytrack.feature.checkin.CheckinRule
 import app.flytrack.feature.checkin.CheckinRulesRepository
 import app.flytrack.feature.checkin.CheckinUiModel
@@ -75,6 +78,8 @@ data class FlightDetailUiState(
     /** The flight is no longer tracked from here: leave the screen. */
     val isClosed: Boolean = false,
     /** Web check-in card; null hides it (no rule for the airline, flight gone, cancelled). */
+    val arrivalEntries: Map<String, ArrivalEntry> = emptyMap(),
+    val arrivalCountry: String? = null,
     val checkin: CheckinUiModel? = null,
     /** `create_flight_share` is running. */
     val isSharing: Boolean = false,
@@ -96,6 +101,8 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val checkinRules: CheckinRulesRepository,
     /** P3 B13: a family member is Pro on the server (is_pro) while their own `plan` stays free. */
     social: SocialStore = NoSocialStore,
+    airports: AirportCatalog = AirportCatalog.Empty,
+    arrivalDirectory: app.flytrack.feature.airports.ArrivalDirectory? = null,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -114,6 +121,8 @@ class FlightDetailViewModel @AssistedInject constructor(
         val editor: BookingEditorState? = null,
         val message: FlightDetailMessage? = null,
         val isClosed: Boolean = false,
+        val entries: Map<String, ArrivalEntry> = emptyMap(),
+        val airports: AirportList? = null,
         val checkinRule: CheckinRule? = null,
         val isSharing: Boolean = false,
         val share: ShareRequest? = null,
@@ -155,6 +164,13 @@ class FlightDetailViewModel @AssistedInject constructor(
             editor = local.editor,
             message = local.message,
             isClosed = local.isClosed,
+            arrivalEntries = local.entries,
+            arrivalCountry = flight?.let {
+                val from = local.airports?.get(it.depIata)?.country
+                local.airports?.get(it.arrIata)?.country?.takeIf { to ->
+                    !from.isNullOrBlank() && to.isNotBlank() && from != to
+                }
+            },
             checkin = flight?.let { checkinUiModel(local.checkinRule, it, now) },
             isSharing = local.isSharing,
             share = local.share,
@@ -162,6 +178,13 @@ class FlightDetailViewModel @AssistedInject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
 
     init {
+        viewModelScope.launch {
+            arrivalDirectory?.entries()?.collect { entries -> local.update { it.copy(entries = entries) } }
+        }
+        viewModelScope.launch {
+            val catalog = airports.load()
+            local.update { it.copy(airports = catalog) }
+        }
         // Quiet: the cached flight is already on screen, and a failure only means it stays as it was.
         viewModelScope.launch {
             flights.applyServerSync(flightId)

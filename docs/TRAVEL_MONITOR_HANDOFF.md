@@ -1,0 +1,76 @@
+# FlightNudge travel rules — operating notes and handoff
+
+## Start here
+
+20 December 2026. Integrated with GitHub main d47f2d9 by three-way merge of the travel-specific files. Existing push retry, billing, email, authorization and mobile changes were retained. The original workspace has older migrations. Always start from current main. Production already had migrations through 20261219000062_yearly_price. The travel rollout adds only versions 20261220000053 through 20261220000056. Use the full timestamp to identify migrations.
+
+## Coverage and limitations
+
+- Both bundled airport catalogs have 234 distinct country/territory labels. The 217 distinct GOV.UK Content API documents in data/monitor/advisories.json cover labels through country and grouped regional references. Some dependencies share the parent country page. This is discovery for agents. GOV.UK advice is written for UK travellers and may omit local territory rules. No advisory can publish traveller-specific instructions.
+- data/travel/arrival-forms.json is the mobile fallback directory with 47 destinations, including guidance, optional registrations and health/customs declarations. A listed form does not imply a universal obligation. Eligibility, nationality, airport, transit and submission times need confirmation. No passport data is collected by the monitor. Missing entries get the IATA Travel Centre link on recognized international routes. Airport pairs with missing catalog data have no card.
+- data/monitor/airlines.json has 33 airline sources. Eight seeded carriers have windows (6E, AI, IX, QP, SG, SQ, AA, EK). AI, IX, QP and SG are inherited unverified defaults. Verify before relying on them. Check-in rules use one opening per carrier and domestic/international cutoffs. Route, airport, codeshare, operating airline, fare and ticket-specific variations cannot be inferred. Do not flatten variable policies into a single verified rule. SQ uses the booking-reference cutoff. Existing rules count back from estimated departure when known. Confirm scheduled versus estimated departure semantics with each airline.
+- All other tracked carriers qualify for one availability prompt from 24 hours until two hours before scheduled departure (estimated when missing). It reuses CHECKIN_OPEN with payload.reminder=availability, without a closing deadline. BA, DL and UA have additional links. Polling, tracking, crew mode, mute and quiet-hour settings still apply. Deduplication is per flight event. Late subscribers may miss an already sent event. There is no automatic check-in or form submission. Arrival cards appear on flight detail, without a separate form notification.
+- See [the initial probe](travel-source-checks.csv). 26 of 80 direct pages yielded readable text (7 airline and 19 arrival) using local requests. 54 require attention. An ok result proves extraction only. A robots refusal, redirect, timeout, anti-bot page or JavaScript shell does not prove a link is broken for users. Singapore uses ICA policy text plus a separate passenger link. All 217 advisory documents parsed in local fixtures. Cloudflare egress may differ. No claim of comprehensive direct-source coverage.
+
+## Data flow
+
+1. scripts/travel-sources.mjs validates both catalogs, HTTPS URLs and airline keys and generates migration 56. The policy-pages.json map separates monitoring from the passenger link. Migration 55 defines restricted tables and procedures. Mobile apps cannot read evidence or write rules.
+2. cloudflare/travel-monitor/wrangler.toml schedules one job per minute, with no public Worker route. At most 1,440 claims per day, including idle attempts. The Worker POSTs to supabase/functions/travel-monitor with a dedicated bearer secret. The Edge Function permits claim and report only. Its service key stays in Supabase. Each claim takes one row with SKIP LOCKED and a ten-minute lease. Failed reports become eligible again. A new lease rejects older reports.
+3. The Worker requests robots.txt and the registered HTTPS page with a bounded timeout and size. It does not follow redirects or crawl extracted links. Disallowed paths, positive crawl delays and inaccessible robots files are left for review. Check site terms before enabling a new source. Respect access restrictions. No credentials, flight details or user identifiers go to publishers.
+4. Normalize relevant text, hash it together with linked paths, retain only timing candidates and hostnames. Never trust page text or inferred numbers as instructions. Baselines, changes, failures, recoveries and reviews are recorded in travel_history. No full third-party pages are persisted. Daily cadence for arrival and advisory pages, weekly for airlines, with limited six-hour retries. Check travel_attention for stale rows and exceptions. A blocked source keeps its last result. There is no automatic expiry of previously published rules.
+5. An authorized reviewer verifies the source and publishes against its current digest. SQL transactions update arrival_overrides or checkin_rules. The existing database trigger retimes upcoming flights. Alert scheduling runs through poll-flights, engine.ts, checkin.ts, repo.ts, alert-text.ts and notify.ts. Migrations 53 and 54 add SQ, AA, EK and the generic prompt. Existing iPhone Live Activities get a closing time from remote updates. A push handles phones without an active activity. iOS normally starts activities near departure. Muted activity display and normal push preferences are separate.
+6. Both mobile apps cache the approved directory for an hour and keep it offline. A null URL overrides a bundled form. Android integration lives in feature/airports/ArrivalDirectory.kt, FlightDetailViewModel.kt, FlightDetailScreen.kt, CheckinRulesRepository.kt and app/build.gradle.kts. iOS uses FlyTrack/Backend.swift, Screens.swift, FlightActivity/*.swift and project.yml. Regenerate the Xcode project. The check-in cache may lag up to 12 hours. Offline bundled rules on older app versions may remain visible.
+
+## Deployment
+
+- Verify official source terms, failures and timing rules in staging. Use the existing backend workflow to apply migrations in order and deploy functions with supabase/config.toml. Ensure the travel-monitor endpoint rejects unauthenticated POSTs with 401. Verify poll-flights is scheduled.
+- The new .github/workflows/travel-monitor.yml tests changes on pull requests and deploys the Worker only on manual dispatch from main. It requires the production environment's SUPABASE_PROJECT_REF variable and SUPABASE_ACCESS_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and TRAVEL_MONITOR_SECRET secrets. Generate the last as 32 random bytes encoded into lowercase hex, stored only in secret management. The workflow installs it on Supabase and Cloudflare. Never paste secrets in agent notes, test output or commits. Use a separate staging project and Worker name for staging. The two deployment workflows can run concurrently. Check both succeeded before relying on coverage.
+- Confirm last_success advances, size of the first review queue, and that blocked pages stay unpublished. One complete initial pass takes roughly five hours at one claim per minute. Watch Worker CPU, subrequests and logs. Release the regenerated iOS and Android apps separately. Test tracked foreign/domestic routes, cached offline withdrawals, notification permission, check-in preferences, overdue flights, active and inactive Dynamic Island and real push delivery.
+
+## Operator queries
+
+Run with operator access in the intended Supabase project. Review the entire official page and verify destination, conditions, links, timing basis and local exceptions. Treat every candidate as untrusted input. Never send notifications, update secrets or publish a rule solely on the strength of a scraped value.
+
+```sql
+select kind,count(*),count(last_success),count(problem),max(checked_at)
+from public.travel_sources where enabled group by kind;
+select * from public.travel_attention order by problem nulls last, next_check;
+select * from public.unmonitored_airlines order by trackers desc;
+select source_id,created_at,action,digest,detail from public.travel_history
+where source_id='arrival:Singapore' order by seq desc limit 10;
+```
+
+Use the exact observed digest and real reviewer identity. Examples below use placeholders and run inside a rolled-back transaction. Only change to commit for an authorized publication. Acknowledgement alone marks the current fingerprint reviewed. A new digest requires another review.
+
+```sql
+begin;
+select public.travel_review('advisory:singapore','<digest>','<reviewer>','<evidence for no action>');
+select public.travel_review('arrival:Singapore','<digest>','<reviewer>','<official source and exceptions>',
+  '{"name":"SG Arrival Card","note":"<verified timing and eligibility>"}');
+select public.travel_review('airline:EK','<digest>','<reviewer>','<verified evidence>',
+  '{"uniform":true,"opens_hours_before":48,"closes_minutes_before":90,"closes_minutes_before_intl":90}');
+rollback;
+```
+
+- To withdraw a rule use the same review procedure with {"withdraw":true} after verification. Airline deletion switches to the generic prompt. To restore a prior rule, inspect travel_history.detail.previous and re-publish the verified fields. Restore any prior URL in the registry first. Emergency corrections on an inaccessible source require an audited manual database migration because review rejects failed or stale observations. To pause monitoring disable the schedule or set enabled=false and lease=null for affected sources. This leaves published rules unchanged.
+- Expand coverage by working down unmonitored_airlines, then failed and stale sources. For new countries check the immigration authority, customs and health departments. For airlines prefer official check-in instructions over booking forms. Verify ownership, public access terms, browser/mobile behavior and route scope. Add entries in data/monitor or data/travel. Use a policy-pages override when necessary. Run node probe.js from the Worker directory as shown below. Generate a **new** migration with node scripts/travel-sources.mjs. Update the workflow's comparison target and SQL harness to the latest migration. Removed sources need an explicit disable migration. Do not change historical migrations already deployed.
+- Track each follow-up in this file with date, source, affected rules, evidence, reviewer, test results, deployment ID and unresolved risks. No credentials or personal data.
+
+## Verification log
+
+20 December 2026. The integration checkout passed 578 backend tests with three ignored, the complete isolated SQL suite, five Worker tests, architecture checks and Wrangler dry run. The production migration dry run listed only the four new travel migrations. Check the release record for the actual deployment status.
+
+```sh
+# From flytrack
+node scripts/travel-sources.mjs | diff - supabase/migrations/20261220000056_travel_sources.sql
+(cd cloudflare/travel-monitor && npm ci && npm test && npm run dry-run)
+(cd cloudflare/travel-monitor && node probe.js arrival Singapore)
+(cd cloudflare/travel-monitor && node probe.js airline DL)
+(cd supabase/functions && deno check travel-monitor/index.ts && deno test -A)
+# Only on a disposable Postgres cluster. The script recreates the named database.
+DB=flytrack_disposable bash scripts/test-sql.sh
+(cd android && sh gradlew :app:compileDebugKotlin)
+(cd ios && xcodegen generate && xcodebuild -project FlyTrack.xcodeproj -scheme FlyTrack -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build)
+```
+
+References include the [GOV.UK Content API](https://content-api.publishing.service.gov.uk/reference.html), [ICA arrival requirements](https://www.ica.gov.sg/information-and-e-services/entry-and-departure/entering-singapore/sg-arrival-card-with-electronic-health-declaration), [Cloudflare limits](https://developers.cloudflare.com/workers/platform/limits/) and the individual publisher URLs in the registry.

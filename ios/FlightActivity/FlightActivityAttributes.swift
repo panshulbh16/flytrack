@@ -30,6 +30,7 @@ struct FlightActivityAttributes: ActivityAttributes {
         var depGate: String?
         var belt: String?
         var updatedAt: Date
+        var checkinCloses: Date?
 
         var isLanded: Bool { status == "landed" || status == "arrived" }
         var isAirborne: Bool { status == "departed" || status == "en_route" || status == "approaching" }

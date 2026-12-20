@@ -249,7 +249,8 @@ export async function fanOut(
   const recipientKey = (eventId: string, deviceId: string, userId: string) => JSON.stringify([eventId, deviceId, userId]);
   const completed = new Set(settled.map((recipient) => recipientKey(recipient.eventId, recipient.deviceId, recipient.userId)));
   // A Live Activity the user started keeps updating even if they muted notifications on that phone.
-  const activities = sendSync ? await deps.repo.getLiveActivities(row.id) : [];
+  const updateActivity = sendSync || events.some(e => e.type === "CHECKIN_OPEN" || e.type === "CHECKIN_CLOSING");
+  const activities = updateActivity ? await deps.repo.getLiveActivities(row.id) : [];
   if (!recipients.length && !activities.length) {
     if (events.length) await deps.repo.markEventsPushed(events.map((e) => e.id));
     return;
@@ -292,6 +293,8 @@ export async function fanOut(
       seen.add(r.fcm_token);
       jobs.push({ kind: "sync", eventId: null, r, msg: buildSyncMessage(r.fcm_token, row, near) });
     }
+  }
+  if (updateActivity) {
     for (const a of activities) {
       const msg = buildLiveActivityMessage(a.fcm_token, a.activity_token, row, deps.now(), events.length > 0);
       jobs.push({ kind: "live_activity", eventId: null, r: a, liveActivityId: a.id, msg });
@@ -601,7 +604,7 @@ export async function runCheckinReminders(deps: Deps, limit = 100): Promise<numb
   let sent = 0;
   for (const row of await deps.repo.getDueCheckins(limit)) {
     try {
-      const rule = await deps.repo.getCheckinRule(row.carrier_iata);
+      const rule = row.checkin_opens_at ? await deps.repo.getCheckinRule(row.carrier_iata) : null;
       const d = decideCheckin(row, rule?.checkin_url ?? null, now);
       if (!d) continue;
       const id = await deps.repo.insertEventIfNew(row.id, d.event);
