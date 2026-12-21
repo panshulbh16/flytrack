@@ -21,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       # v5, not v6: v6's default caching loads a closed-source component under separate terms.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: Test and build Android
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :wear:testDebugUnitTest
