@@ -23,8 +23,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # v5, not v6: v6's default caching loads a closed-source component under separate terms.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Use the open-source cache provider to avoid the separately licensed default.
+          cache-provider: basic
       - name: Unit tests
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest
@@ -65,8 +67,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - if: steps.secrets.outputs.ok == 'true'
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: basic
           # Release build outputs carry secret-derived config; don't save them where PR runs can restore them.
           cache-read-only: true
       - name: Write keystore and google-services.json
