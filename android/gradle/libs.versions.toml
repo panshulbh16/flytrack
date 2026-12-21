@@ -42,7 +42,7 @@ turbine = "1.2.1"
 androidxTestRunner = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 robolectric = "4.18.1"
-roborazzi = "1.79.0"
+roborazzi = "1.82.0"
 mockito = "5.24.0"
 
 [libraries]
