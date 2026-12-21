@@ -159,6 +159,10 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt inherits KSP dependencies. Keep its metadata reader aligned with the Kotlin compiler.
+    constraints {
+        add("ksp", libs.kotlin.metadata.jvm)
+    }
     implementation(libs.hilt.work)
     ksp(libs.hilt.androidx.compiler)
     implementation(libs.hilt.navigation.compose)
