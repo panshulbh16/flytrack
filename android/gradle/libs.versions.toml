@@ -29,7 +29,7 @@ playServicesAuth = "21.6.0"
 mlkitText = "16.0.1"
 codeScanner = "16.1.0"
 desugar = "2.1.5"
-playBilling = "9.1.0"
+playBilling = "9.2.1"
 glance = "1.2.0"
 # P3 B9 Wear OS (latest stable on Google Maven, Nov 2026). Used only by :wear, and play-services-wearable by :app.
 wearTiles = "1.6.2"
