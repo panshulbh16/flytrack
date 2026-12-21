@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install
@@ -61,7 +61,7 @@ jobs:
           INBOUND_EMAIL_WORKER_SIGNING_SECRET: ${{ secrets.INBOUND_EMAIL_WORKER_SIGNING_SECRET }}
           INBOUND_EMAIL_SECRET: ${{ secrets.INBOUND_EMAIL_SECRET }}
         run: bash .github/scripts/require-email-key.sh
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install
