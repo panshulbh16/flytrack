@@ -1,3 +1,4 @@
+import { verifyChallenge } from "../_shared/turnstile.ts";
 import { secretKey } from "../_shared/supabase-keys.ts";
 
 const headers = {
@@ -17,6 +18,10 @@ Deno.serve(async (request) => {
   const email = body.email.trim().toLowerCase();
   if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)) return reply(400);
 
+  if (Deno.env.get("TURNSTILE_ENFORCE") === "true" &&
+    !await verifyChallenge(Deno.env.get("TURNSTILE_SECRET") ?? "", body.captchaToken, "flightnudge.com", "waitlist")) {
+    return reply(403);
+  }
   const key = secretKey();
   if (!key) return reply(503);
   try {
