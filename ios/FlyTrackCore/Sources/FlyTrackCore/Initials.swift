@@ -29,6 +29,15 @@ public func cleanDisplayName(_ text: String) -> String {
 }
 
 /// The cleaned name fits the limit (an empty name is allowed: it clears the name).
+/// Private prefill only. Never derive a family-facing name from an email address.
+public func suggestedProfileName(_ candidates: [String?]) -> String? {
+    for case let raw? in candidates {
+        let name = cleanDisplayName(raw)
+        if !name.isEmpty && !name.contains("@") && name.count <= displayNameLimit { return name }
+    }
+    return nil
+}
+
 public func isDisplayNameValid(_ text: String) -> Bool {
     cleanDisplayName(text).count <= displayNameLimit
 }
@@ -89,9 +98,9 @@ public final class EditProfileModel {
     public var onChange: ((EditProfileState) -> Void)?
     private let saver: DisplayNameSaving
 
-    public init(stored: String?, saver: DisplayNameSaving) {
+    public init(stored: String?, suggestion: String? = nil, saver: DisplayNameSaving) {
         self.saver = saver
-        state = EditProfileState(text: stored ?? "", stored: stored)
+        state = EditProfileState(text: stored ?? suggestion ?? "", stored: stored)
     }
 
     public func setText(_ text: String) {

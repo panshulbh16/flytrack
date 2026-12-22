@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -27,6 +28,7 @@ data class RemoteSession(
     val isAnonymous: Boolean,
     val email: String?,
     val providers: Set<String> = emptySet(),
+    val suggestedName: String? = null,
 )
 
 sealed interface RemoteAuthState {
@@ -190,6 +192,10 @@ class SupabaseAuthGateway(
             // A missing flag (an old stored session) counts as a guest when there is no identity either: a guest
             // misread as saved would be offered Sign out and lose everything.
             isAnonymous = it.isAnonymous ?: it.identities.isNullOrEmpty(),
+            suggestedName = listOf("full_name", "name", "given_name").firstNotNullOfOrNull { key ->
+                (it.userMetadata?.get(key) as? JsonPrimitive)?.takeIf { value -> value.isString }
+                    ?.content?.takeIf { value -> value.isNotBlank() && '@' !in value }
+            },
             email = it.email?.takeIf(String::isNotBlank),
             providers = it.identities?.map { identity -> identity.provider }.orEmpty().toSet(),
         )

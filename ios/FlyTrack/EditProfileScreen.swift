@@ -43,7 +43,7 @@ struct EditProfileScreen: View {
         .task {
             if store == nil {
                 // The field is filled from the cached profile at once.
-                store = EditProfileStore(model: EditProfileModel(stored: shell.displayName, saver: shell.displayNames))
+                store = EditProfileStore(model: EditProfileModel(stored: shell.storedName, suggestion: shell.suggestedName, saver: shell.displayNames))
             }
         }
     }
@@ -75,7 +75,7 @@ struct EditProfileScreen: View {
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.cancelled)
                 } else {
-                    Text(String(localized: "People you connect with see this name."))
+                    Text(String(localized: "People you connect with see this name after you save it."))
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.muted)
                 }
@@ -113,7 +113,7 @@ struct EditProfileScreen: View {
         Task {
             guard await store.save() else { return }
             // The avatar on every tab updates at once.
-            shell.displayName = store.state.stored
+            shell.didSaveName(store.state.stored)
             savedTicks += 1
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved"))
             try? await Task.sleep(for: .milliseconds(600))

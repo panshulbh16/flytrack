@@ -1,5 +1,9 @@
 package app.flytrack.feature.profile
 
+import app.flytrack.data.remote.AuthGateway
+import app.flytrack.data.remote.RemoteAuthState
+import app.flytrack.data.remote.RemoteSession
+import kotlinx.coroutines.flow.combine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.core.result.ActionResult
@@ -11,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -40,6 +43,7 @@ data class EditProfileUiState(
 @HiltViewModel
 class EditProfileViewModel @Inject constructor(
     private val profiles: ProfileRepository,
+    auth: AuthGateway,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -54,7 +58,8 @@ class EditProfileViewModel @Inject constructor(
             if (cached == null) profiles.refresh()
             val profile = cached ?: profiles.observeProfile().filterNotNull().first()
             val name = cleanDisplayName(profile.displayName.orEmpty())
-            _uiState.update { if (edited) it.copy(stored = name) else it.copy(text = name, stored = name) }
+            val initial = name.ifEmpty { auth.currentSession().prefillFor(profile.id).orEmpty() }
+            _uiState.update { if (edited) it.copy(stored = name) else it.copy(text = initial, stored = name) }
         }
     }
 
@@ -84,8 +89,16 @@ class EditProfileViewModel @Inject constructor(
 
 /** The signed-in user's display name for the profile button on the tab roots; null for none. */
 @HiltViewModel
-class ProfileBadgeViewModel @Inject constructor(profiles: ProfileRepository) : ViewModel() {
+class ProfileBadgeViewModel @Inject constructor(profiles: ProfileRepository, auth: AuthGateway) : ViewModel() {
     val displayName: StateFlow<String?> = profiles.observeProfile()
-        .map { profile -> profile?.displayName?.let(::cleanDisplayName)?.ifEmpty { null } }
+        .combine(auth.state) { profile, state ->
+            val session = (state as? RemoteAuthState.SignedIn)?.session
+            if (profile == null || profile.id != session?.userId) null
+            else profile.displayName?.let(::cleanDisplayName)?.ifEmpty { null } ?: session.prefillFor(profile.id)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
+
+internal fun RemoteSession?.prefillFor(id: String): String? =
+    this?.takeIf { !it.isAnonymous && it.userId == id }?.suggestedName?.let(::cleanDisplayName)
+        ?.takeIf { it.isNotEmpty() && '@' !in it && isDisplayNameValid(it) }

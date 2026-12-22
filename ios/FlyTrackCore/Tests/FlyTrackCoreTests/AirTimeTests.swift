@@ -482,6 +482,23 @@ final class InitialsTests: XCTestCase {
         XCTAssertTrue(isDisplayNameValid(""))
     }
 
+    @MainActor
+    func testProfilePrefillIsPrivateUntilSave() async {
+        let saver = FakeNameSaver()
+        let name = suggestedProfileName([nil, " ", "me@example.com", String(repeating: "x", count: 41), " Ana  Ray "])
+        XCTAssertEqual(name, "Ana Ray")
+        XCTAssertNil(suggestedProfileName([nil, " ", "me@example.com"]))
+        let existing = EditProfileModel(stored: "Alias", suggestion: name, saver: saver)
+        XCTAssertEqual(existing.state.text, "Alias")
+        XCTAssertFalse(existing.state.canSave)
+        let fresh = EditProfileModel(stored: nil, suggestion: name, saver: saver)
+        XCTAssertEqual(fresh.state.text, "Ana Ray")
+        XCTAssertTrue(fresh.state.canSave)
+        XCTAssertTrue(saver.names.isEmpty)
+        _ = await fresh.save()
+        XCTAssertEqual(saver.names, ["Ana Ray"])
+    }
+
     // W5: Save is off when nothing changed; a failure keeps the text.
     @MainActor
     func testEditProfileModel() async {

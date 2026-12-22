@@ -213,7 +213,23 @@ final class AppShell: ObservableObject {
     /// Bumped when the Search tab is left after a flight was opened, so the next Search starts with a fresh Add flight.
     @Published var searchSession = 0
     /// The profile's display name, for the avatar on every tab. Nil when none is set.
-    @Published var displayName: String?
+    @Published var storedName: String?
+    @Published private(set) var suggestedName: String?
+    var displayName: String? { storedName ?? suggestedName }
+    private var appleName: (owner: UUID, name: String)?
+    private var clearedNameFor: UUID?
+
+    func didSaveName(_ name: String?) {
+        storedName = name
+        suggestedName = nil
+        clearedNameFor = name == nil ? stack.client?.auth.currentSession?.user.id : nil
+    }
+
+    func rememberAppleName(_ components: PersonNameComponents, subject: String) {
+        guard let user = stack.client?.auth.currentSession?.user, !user.isAnonymous,
+              user.identities?.contains(where: { $0.provider == "apple" && $0.id == subject }) == true else { return }
+        appleName = (user.id, components.formatted())
+    }
     /// "Your account was deleted": shown once over My flights after the local reset (launch core B.5).
     @Published var accountDeletedNotice = false
 
@@ -442,7 +458,10 @@ final class AppShell: ObservableObject {
             self?.calendarImport.clear()
             // Air Time numbers and the avatar belong to the previous user too.
             self?.airTimeStore.reset()
-            self?.displayName = nil
+            self?.storedName = nil
+            self?.suggestedName = nil
+            self?.appleName = nil
+            self?.clearedNameFor = nil
         }
         // The save flow switched this phone to a saved account, or brought a guest's flights into it.
         saveAccount.model.afterSwitch = { [weak self] in await self?.refreshAfterAccountChange() }
@@ -667,8 +686,21 @@ final class AppShell: ObservableObject {
 
     /// Reads the display name from the cached profile (after a profile refresh or a save).
     func reloadDisplayName() async {
-        let name = await profiles.profile()?.displayName.map { cleanDisplayName($0) }
-        displayName = name?.isEmpty == false ? name : nil
+        let owner = stack.client?.auth.currentSession?.user.id
+        let profile = await profiles.profile()
+        guard let user = stack.client?.auth.currentSession?.user, user.id == owner else { return }
+        let name = profile.flatMap { UUID(uuidString: $0.id) == owner ? $0.displayName : nil }.map(cleanDisplayName)
+        storedName = name?.isEmpty == false ? name : nil
+        suggestedName = nil
+        guard storedName == nil, !user.isAnonymous, clearedNameFor != owner else { return }
+        let google = user.identities?.first { $0.provider == "google" }?.identityData
+        let metadata = user.userMetadata
+        suggestedName = suggestedProfileName([
+            appleName?.owner == owner ? appleName?.name : nil,
+            metadata["full_name"]?.stringValue, metadata["name"]?.stringValue,
+            google?["full_name"]?.stringValue, google?["name"]?.stringValue,
+            metadata["given_name"]?.stringValue, google?["given_name"]?.stringValue
+        ])
     }
 
     func open(_ url: URL) {
@@ -1091,7 +1123,7 @@ private struct AccountLogin: View {
         let challenge = start()
         defer { busy = false }
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.email]
+        request.requestedScopes = [.email, .fullName]
         request.nonce = digest(challenge)
         do {
             let result = try await authorizationController.performRequest(request)
@@ -1102,6 +1134,10 @@ private struct AccountLogin: View {
             }
             let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
             await submit(ProviderCredential(provider: .apple, idToken: token, nonce: challenge, authorizationCode: code))
+            if let name = credential.fullName {
+                shell.rememberAppleName(name, subject: credential.user)
+                await shell.reloadDisplayName()
+            }
         } catch {
             if (error as? ASAuthorizationError)?.code != .canceled {
                 notice = "Apple sign-in is unavailable. Try again."
