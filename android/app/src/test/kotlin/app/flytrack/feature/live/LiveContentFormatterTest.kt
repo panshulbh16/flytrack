@@ -5,6 +5,7 @@ import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.testing.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -54,6 +55,23 @@ class LiveContentFormatterTest {
         assertEquals(FlightStatusTone.ESTIMATED, content.tone)
         assertEquals("20:40", content.shortCriticalText)
         assertEquals(LiveStage.AIRBORNE, content.progress.stage)
+    }
+
+    @Test fun arrivalRequiresConfirmationEvenAtTheExactEta() {
+        val flight = TestData.flight(status = FlightStatus.DEPARTED, actDep = at("12:55:00"),
+            lastPolledAt = at("12:58:00"), updatedAt = at("12:58:00"))
+        val early = formatter.notification(flight, at("13:00:00"))!!
+        val before = formatter.notification(flight, at("15:09:59"))!!
+        assertEquals(LiveStage.AIRBORNE, before.progress.stage)
+        assertTrue(before.progress.position > early.progress.position)
+        assertTrue(before.expandedText().indexOf('✈') > early.expandedText().indexOf('✈'))
+        val due = formatter.notification(flight, at("15:10:00"))!!
+        assertEquals(LiveStatusWord.ARRIVAL_UNCONFIRMED, due.statusWord)
+        assertEquals("ETA passed · Arrival unconfirmed", due.text)
+        assertNull(due.shortCriticalText)
+        assertEquals(due.text, due.expandedText())
+        val revised = flight.copy(estArr = at("15:40:00"))
+        assertEquals(LiveStage.AIRBORNE, formatter.notification(revised, at("15:11:00"))!!.progress.stage)
     }
 
     @Test fun freshlyDepartedSaysDeparted() {

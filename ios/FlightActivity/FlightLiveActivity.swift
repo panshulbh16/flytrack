@@ -136,7 +136,7 @@ private struct CabReminderActivity: Widget {
 struct FlightLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightActivityAttributes.self) { context in
-            LockScreenView(flight: context.attributes, state: context.state)
+            LockScreenView(flight: context.attributes, state: context.state, stale: context.isStale)
                 .padding(16)
                 .foregroundStyle(ActivityColor.ivory)
                 .activityBackgroundTint(ActivityColor.midnight.opacity(0.92))
@@ -145,6 +145,8 @@ struct FlightLiveActivity: Widget {
         } dynamicIsland: { context in
             let flight = context.attributes
             let state = context.state
+            let overdue = state.pastETA(stale: context.isStale)
+            let projected = state.scheduleOnly(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Endpoint(code: flight.dep, time: state.estDep ?? state.schedDep, tz: flight.depTz, alignment: .leading)
@@ -156,7 +158,9 @@ struct FlightLiveActivity: Widget {
                     HStack(spacing: 4) {
                         Text("\(flight.carrier) \(flight.number)")
                         Text("·")
-                        StatusText(state: state)
+                        if overdue { Text("ETA passed") }
+                        else if projected { Text("Schedule only") }
+                        else { StatusText(state: state) }
                     }
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
@@ -168,6 +172,14 @@ struct FlightLiveActivity: Widget {
                             LandedLine(flight: flight, state: state)
                             Spacer()
                             BeltBlock(belt: state.belt)
+                        }
+                    } else if overdue {
+                        Text("Arrival unconfirmed").font(.caption)
+                    } else if let range = state.journeyRange, state.isAirborne || projected {
+                        HStack {
+                            FlightProgress(range: range)
+                            if projected { Text("Unconfirmed").font(.caption) }
+                            else { CountdownLabel(state: state).font(.caption) }
                         }
                     } else {
                         HStack {
@@ -184,7 +196,9 @@ struct FlightLiveActivity: Widget {
                     .font(.caption.weight(.semibold))
                     .accessibilityLabel(next.spoken)
             } compactTrailing: {
-                if let target = countdownTarget(state) {
+                if overdue || projected {
+                    Text("ETA?").font(.caption)
+                } else if let target = countdownTarget(state) {
                     Countdown(to: target.date)
                         .font(.caption.weight(.semibold))
                         .frame(maxWidth: 56)
@@ -203,9 +217,39 @@ private func deepLink(_ flight: FlightActivityAttributes) -> URL? {
     URL(string: "flightnudge://flight/\(flight.flightId)")
 }
 
+/// System timer progress continues between renders. Plane position is an estimate at render time.
+private struct FlightProgress: View {
+    let range: ClosedRange<Date>
+
+    var body: some View {
+        let duration = range.upperBound.timeIntervalSince(range.lowerBound)
+        let fraction = min(1, max(0, Date.now.timeIntervalSince(range.lowerBound) / duration))
+        ProgressView(timerInterval: range, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+            .progressViewStyle(.linear)
+            .tint(ActivityColor.mint)
+            .padding(.horizontal, 9)
+            .overlay {
+                GeometryReader { proxy in
+                    Image(systemName: "airplane")
+                        .font(.caption)
+                        .foregroundStyle(ActivityColor.mint)
+                        .background(Circle().fill(ActivityColor.midnight))
+                        .position(x: 9 + max(0, proxy.size.width - 18) * fraction, y: proxy.size.height / 2)
+                }
+            }
+            .frame(height: 18)
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityLabel("Estimated flight progress")
+    }
+}
+
 private struct LockScreenView: View {
     let flight: FlightActivityAttributes
     let state: FlightActivityAttributes.ContentState
+
+    let stale: Bool
+    private var overdue: Bool { state.pastETA(stale: stale) }
+    private var projected: Bool { state.scheduleOnly(stale: stale) }
 
     var body: some View {
         if state.isLanded {
@@ -235,19 +279,27 @@ private struct LockScreenView: View {
             HStack {
                 Text("\(flight.carrier) \(flight.number)").font(.subheadline.weight(.semibold))
                 Spacer()
-                StatusText(state: state).font(.subheadline.weight(.semibold))
+                if overdue { Text("Arrival unconfirmed").font(.caption) }
+                else if projected { Text("Schedule only").font(.caption) }
+                else { StatusText(state: state).font(.subheadline.weight(.semibold)) }
             }
             HStack(alignment: .firstTextBaseline) {
                 Endpoint(code: flight.dep, time: state.estDep ?? state.schedDep, tz: flight.depTz, alignment: .leading)
                 Spacer()
-                Image(systemName: "airplane").foregroundStyle(.secondary).accessibilityHidden(true)
+                if let range = state.journeyRange, state.isAirborne || projected {
+                    FlightProgress(range: range)
+                } else {
+                    Image(systemName: "airplane").foregroundStyle(.secondary).accessibilityHidden(true)
+                }
                 Spacer()
                 Endpoint(code: flight.arr, time: state.estArr ?? state.schedArr, tz: flight.arrTz, alignment: .trailing)
             }
             HStack {
                 Details(state: state)
                 Spacer()
-                CountdownLabel(state: state)
+                if overdue { Text("ETA passed") }
+                else if projected { Text("Unconfirmed") }
+                else { CountdownLabel(state: state) }
             }
             .font(.footnote)
             Text("Updated \(state.updatedAt, style: .time)")
@@ -376,7 +428,7 @@ private func delayMinutes(_ state: FlightActivityAttributes.ContentState) -> Int
 /// Departure until wheels-up, then arrival. Nothing once landed or cancelled.
 private func countdownTarget(_ state: FlightActivityAttributes.ContentState) -> (label: LocalizedStringKey, date: Date)? {
     if state.isLanded || state.status == "cancelled" || state.status == "diverted" { return nil }
-    if state.isAirborne { return (state.estArr ?? state.schedArr).map { ("Lands in", $0) } }
+    if state.isAirborne { return (state.estArr ?? state.schedArr).map { ("ETA in", $0) } }
     return (state.estDep ?? state.schedDep).map { ("Departs in", $0) }
 }
 

@@ -4,6 +4,7 @@ import GoogleSignIn
 import Combine
 import EventKit
 import FlyTrackCore
+import Network
 import SwiftData
 import SwiftUI
 import UIKit
@@ -53,9 +54,20 @@ struct FlyTrackApp: App {
                 }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
+                    await shell.observeFlightConnection()
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
                     while !Task.isCancelled {
                         do { try await Task.sleep(for: .seconds(300)) } catch { return }
                         if shell.hasAccount { await CalendarAutoPickup.appOpened(shell: shell) }
+                    }
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(120)) } catch { return }
+                        await FlightLiveActivities.advanceMarkers()
                     }
                 }
                 .onOpenURL { url in
@@ -542,6 +554,26 @@ final class AppShell: ObservableObject {
             self.shared.offer(shared)
             showFlights()
             path.append(Route.importTicket)
+        }
+    }
+
+    /// Resume also covers reconnections that happened while iOS had suspended the app.
+    func observeFlightConnection() async {
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        var connected = false
+        for await path in monitor {
+            guard !Task.isCancelled else { return }
+            let wasConnected = connected
+            connected = path.status == .satisfied
+            guard connected, !wasConnected, case .signedIn(let owner, false, _) = session else { continue }
+            let visible = FlightLiveActivities.visibleFlightIDs
+            guard !visible.isEmpty else { continue }
+            let tracked = await flights.trackedFlights()
+            for row in tracked where visible.contains(row.flight.id) && row.tracking.userId == owner && row.tracking.archivedAt == nil {
+                guard !Task.isCancelled, case .signedIn(owner, false, _) = session else { break }
+                _ = await flights.applyServerSync(flightId: row.flight.id, compactFlightJSON: nil)
+            }
         }
     }
 
