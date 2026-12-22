@@ -68,17 +68,19 @@ class NextFlightWidgetModelBuilder(
         val progress = liveProgress(flight, now)
         val word = LiveContentFormatter.statusWord(flight, progress)
         val cancelled = word == LiveStatusWord.CANCELLED
+        val unconfirmed = word == LiveStatusWord.ARRIVAL_UNCONFIRMED
         val landed = word == LiveStatusWord.LANDED || flight.hasLanded
         val inAir = !landed && (flight.hasDeparted || word == LiveStatusWord.IN_AIR)
 
         val timeText = when {
+            unconfirmed -> null
             landed -> formatter.arrivalTime(flight)?.let(strings::landedAt)
             inAir -> formatter.arrivalTime(flight)?.let(strings::arrives)
             else -> formatter.departureTime(flight)?.let(strings::departs)
         }
         val departure = flight.bestDeparture
         val dateText = departure
-            ?.takeIf { !inAir && !landed && relativeDay(it, now, flight.depTz) != RelativeDay.Today }
+            ?.takeIf { !unconfirmed && !inAir && !landed && relativeDay(it, now, flight.depTz) != RelativeDay.Today }
             ?.let { FlightTimeFormat.weekdayDayMonth(it, flight.depTz, locale) }
         val gateBelt = if (inAir || landed) {
             listOfNotNull(flight.baggageBelt?.let(strings::belt))
@@ -86,7 +88,7 @@ class NextFlightWidgetModelBuilder(
             listOfNotNull(flight.depGate?.let(strings::gate), flight.depTerminal?.let(strings::terminal))
         }
         val countdown = when {
-            cancelled || landed -> null
+            cancelled || landed || unconfirmed -> null
             inAir -> flight.bestArrival?.let { formatter.countdown(it - now) }?.let(strings::landsIn)
             else -> departure?.let { formatter.countdown(it - now) }?.let(strings::departsIn)
         }
@@ -100,7 +102,7 @@ class NextFlightWidgetModelBuilder(
             tone = if (estimated) FlightStatusTone.ESTIMATED else flight.statusTone,
             timeText = timeText,
             dateText = dateText,
-            gateBeltText = gateBelt.takeIf { it.isNotEmpty() }?.let(strings::join),
+            gateBeltText = gateBelt.takeIf { !unconfirmed && it.isNotEmpty() }?.let(strings::join),
             countdownText = countdown,
             estimated = estimated,
             beltHero = landed && !cancelled && !flight.baggageBelt.isNullOrBlank(),
