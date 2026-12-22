@@ -11,7 +11,7 @@ public func cleanDisplayName(_ text: String) -> String {
     var kept = String.UnicodeScalarView()
     for scalar in text.unicodeScalars {
         let value = scalar.value
-        let removed = value <= 0x1F || value == 0x7F || (0x202A...0x202E).contains(value) || (0x2066...0x2069).contains(value)
+        let removed = (0x200B...0x200F).contains(value) || value == 0x2060 || value == 0xFEFF || value <= 0x1F || value == 0x7F || (0x202A...0x202E).contains(value) || (0x2066...0x2069).contains(value)
         if !removed { kept.append(scalar) }
     }
     var out = ""
@@ -28,9 +28,17 @@ public func cleanDisplayName(_ text: String) -> String {
     return out
 }
 
-/// The cleaned name fits the limit (an empty name is allowed: it clears the name).
+/// Private prefill only. Never derive a family-facing name from an email address.
+public func suggestedProfileName(_ candidates: [String?]) -> String? {
+    for case let raw? in candidates {
+        let name = cleanDisplayName(raw)
+        if !name.isEmpty && !name.contains("@") && name.count <= displayNameLimit { return name }
+    }
+    return nil
+}
+
 public func isDisplayNameValid(_ text: String) -> Bool {
-    cleanDisplayName(text).count <= displayNameLimit
+    (1...displayNameLimit).contains(cleanDisplayName(text).count)
 }
 
 /// The first user-perceived character of the first word and, with two or more words, of the last word, upper-cased.
@@ -46,7 +54,7 @@ public func initials(_ name: String?) -> String? {
 
 // MARK: - Edit profile
 
-/// Saves the caller's own `profiles.display_name` (nil clears it) and refreshes the cached profile. False on failure.
+/// Saves the caller's own `profiles.display_name` and refreshes the cached profile. False on failure.
 @MainActor
 public protocol DisplayNameSaving: AnyObject {
     func saveDisplayName(_ name: String?) async -> Bool
@@ -71,13 +79,13 @@ public struct EditProfileState: Equatable, Sendable {
         self.saved = saved
     }
 
-    /// What Save would store ("" clears the name).
+    /// What Save would store. Empty names cannot be saved.
     public var cleaned: String { cleanDisplayName(text) }
 
     public var isTooLong: Bool { cleaned.count > displayNameLimit }
 
     /// Save is on only when the cleaned name differs from the stored one and fits.
-    public var canSave: Bool { !isSaving && !isTooLong && cleaned != cleanDisplayName(stored ?? "") }
+    public var canSave: Bool { !isSaving && !cleaned.isEmpty && !isTooLong && cleaned != cleanDisplayName(stored ?? "") }
 
     /// The avatar follows the text as it is typed.
     public var initialsText: String? { initials(text) }
@@ -89,9 +97,9 @@ public final class EditProfileModel {
     public var onChange: ((EditProfileState) -> Void)?
     private let saver: DisplayNameSaving
 
-    public init(stored: String?, saver: DisplayNameSaving) {
+    public init(stored: String?, suggestion: String? = nil, saver: DisplayNameSaving) {
         self.saver = saver
-        state = EditProfileState(text: stored ?? "", stored: stored)
+        state = EditProfileState(text: stored ?? suggestion ?? "", stored: stored)
     }
 
     public func setText(_ text: String) {
@@ -109,10 +117,10 @@ public final class EditProfileModel {
         state.isSaving = true
         state.failed = false
         publish()
-        let ok = await saver.saveDisplayName(cleaned.isEmpty ? nil : cleaned)
+        let ok = await saver.saveDisplayName(cleaned)
         state.isSaving = false
         if ok {
-            state.stored = cleaned.isEmpty ? nil : cleaned
+            state.stored = cleaned
             state.text = cleaned
             state.saved = true
         } else {

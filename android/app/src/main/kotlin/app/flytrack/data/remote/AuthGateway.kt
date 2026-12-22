@@ -1,5 +1,8 @@
 package app.flytrack.data.remote
 
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.exception.AuthRestException
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -27,6 +31,7 @@ data class RemoteSession(
     val isAnonymous: Boolean,
     val email: String?,
     val providers: Set<String> = emptySet(),
+    val suggestedName: String? = null,
 )
 
 sealed interface RemoteAuthState {
@@ -166,7 +171,9 @@ class SupabaseAuthGateway(
     }
 
     override suspend fun linkGoogleIdToken(idToken: String, nonce: String?) = call {
+        val owner = auth().currentUserOrNull()?.id
         auth().linkIdentityWithIdToken(Google, idToken) { this.nonce = nonce }
+        initializeGoogleName(owner)
     }
 
     override suspend fun signInWithGoogleIdToken(idToken: String, nonce: String?) = call {
@@ -174,6 +181,19 @@ class SupabaseAuthGateway(
             this.idToken = idToken
             this.provider = Google
             this.nonce = nonce
+        }
+        initializeGoogleName(auth().currentUserOrNull()?.id)
+    }
+
+    private suspend fun initializeGoogleName(owner: String?) {
+        val client = provider.client ?: return
+        if (owner == null || client.auth.currentUserOrNull()?.id != owner) return
+        try {
+            client.postgrest.rpc("initialize_google_display_name", buildJsonObject { put("p_expected_user", owner) })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Sign-in succeeded. A missing name can still be completed from Edit profile.
         }
     }
 
@@ -190,6 +210,10 @@ class SupabaseAuthGateway(
             // A missing flag (an old stored session) counts as a guest when there is no identity either: a guest
             // misread as saved would be offered Sign out and lose everything.
             isAnonymous = it.isAnonymous ?: it.identities.isNullOrEmpty(),
+            suggestedName = listOf("full_name", "name", "given_name").firstNotNullOfOrNull { key ->
+                (it.userMetadata?.get(key) as? JsonPrimitive)?.takeIf { value -> value.isString }
+                    ?.content?.takeIf { value -> value.isNotBlank() && '@' !in value }
+            },
             email = it.email?.takeIf(String::isNotBlank),
             providers = it.identities?.map { identity -> identity.provider }.orEmpty().toSet(),
         )

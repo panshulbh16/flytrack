@@ -56,4 +56,5 @@
     <string name="live_widget_empty_title">No upcoming flights</string>
     <string name="live_widget_empty_message">Tap to add a flight</string>
     <string name="live_widget_caption">Next flight</string>
+    <string name="live_arrival_unconfirmed">Expected arrival time passed · Arrival unconfirmed</string>
 </resources>

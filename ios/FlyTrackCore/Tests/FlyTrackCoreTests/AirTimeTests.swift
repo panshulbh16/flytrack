@@ -479,7 +479,24 @@ final class InitialsTests: XCTestCase {
         XCTAssertFalse(isDisplayNameValid(forty + "b"))
         XCTAssertTrue(isDisplayNameValid("  " + forty + "  "), "the limit counts the cleaned name")
         XCTAssertEqual(initials(forty + "b"), "A")
-        XCTAssertTrue(isDisplayNameValid(""))
+        XCTAssertFalse(isDisplayNameValid(""))
+    }
+
+    @MainActor
+    func testProfilePrefillIsPrivateUntilSave() async {
+        let saver = FakeNameSaver()
+        let name = suggestedProfileName([nil, " ", "me@example.com", String(repeating: "x", count: 41), " Ana  Ray "])
+        XCTAssertEqual(name, "Ana Ray")
+        XCTAssertNil(suggestedProfileName([nil, " ", "me@example.com"]))
+        let existing = EditProfileModel(stored: "Alias", suggestion: name, saver: saver)
+        XCTAssertEqual(existing.state.text, "Alias")
+        XCTAssertFalse(existing.state.canSave)
+        let fresh = EditProfileModel(stored: nil, suggestion: name, saver: saver)
+        XCTAssertEqual(fresh.state.text, "Ana Ray")
+        XCTAssertTrue(fresh.state.canSave)
+        XCTAssertTrue(saver.names.isEmpty)
+        _ = await fresh.save()
+        XCTAssertEqual(saver.names, ["Ana Ray"])
     }
 
     // W5: Save is off when nothing changed; a failure keeps the text.
@@ -510,13 +527,13 @@ final class InitialsTests: XCTestCase {
         XCTAssertEqual(model.state.stored, "Asha R")
         XCTAssertFalse(model.state.canSave)
         XCTAssertEqual(saver.names, ["Asha R", "Asha R"])
-        // An empty name clears it: stored as null.
-        model.setText("   ")
-        XCTAssertTrue(model.state.canSave)
-        _ = await model.save()
-        XCTAssertEqual(saver.names.count, 3)
-        XCTAssertNil(saver.names[2])
-        XCTAssertNil(model.state.stored)
+        for invalid in ["", "   ", "\u{200B}"] {
+            model.setText(invalid)
+            XCTAssertFalse(model.state.canSave)
+            _ = await model.save()
+        }
+        XCTAssertEqual(saver.names.count, 2)
+        XCTAssertEqual(model.state.stored, "Asha R")
     }
 }
 

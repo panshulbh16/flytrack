@@ -13,7 +13,7 @@
     <string name="save_sheet_title">Save your account</string>
     <string name="save_sheet_body">Sign in to keep your flights, Air Time and Pro safe. Already saved it on another phone? Sign in with the same account and we\'ll bring this phone\'s flights along.</string>
     <string name="save_continue_google">Continue with Google</string>
-    <string name="save_sheet_privacy">We only use this to keep your account. We never post anything or read your mail.</string>
+    <string name="save_sheet_privacy">Your Google name is used for Family flights unless you already have a display name. You can edit it in Profile.</string>
     <string name="save_working">Saving your account…</string>
     <string name="save_done">Account saved. Your flights stay with you.</string>
     <string name="save_no_credential">No account was found on this phone.</string>

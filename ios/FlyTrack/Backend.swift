@@ -227,10 +227,18 @@ final class LiveAuthRepository: AuthRepository {
                                                              accessToken: credential.accessToken, nonce: credential.nonce)
         }
         do {
+            let owner: UUID?
             if link {
+                owner = client.auth.currentSession?.user.id
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)
             } else {
-                _ = try await client.auth.signInWithIdToken(credentials: credentials)
+                owner = try await client.auth.signInWithIdToken(credentials: credentials).user.id
+            }
+            // Only interactive Google grants initialize a public name. A failed
+            // profile request must never undo a successful authentication.
+            if credential.provider == .google, let owner, client.auth.currentSession?.user.id == owner {
+                _ = try? await client.rpc("initialize_google_display_name",
+                    params: ["p_expected_user": owner.uuidString]).execute()
             }
             return .success
         } catch let error as AuthError {
@@ -515,6 +523,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
 
 @MainActor
 final class LiveProfileRepository: ProfileRepository {
+    private(set) var generatedNameOwner: String?
     private let stack: SupabaseStack
     init(stack: SupabaseStack) { self.stack = stack }
 
@@ -527,7 +536,9 @@ final class LiveProfileRepository: ProfileRepository {
         do {
             let rows: [WireProfile] = try await client.from("profiles").select().eq("id", value: id).execute().value
             guard client.auth.currentSession?.user.id.uuidString.lowercased() == id else { return .failed("account changed") }
-            if let profile = rows.first?.profile(), profile.id == id { LocalCache.save(profile: profile, in: stack.context) }
+            guard let row = rows.first, row.id == id else { return .notFound }
+            generatedNameOwner = row.display_name_generated == true ? id : nil
+            LocalCache.save(profile: row.profile(), in: stack.context)
             return .success
         } catch is URLError {
             return .offline
@@ -771,12 +782,13 @@ private struct DetailsPatch: Encodable {
 private struct WireProfile: Decodable {
     var id: String
     var display_name: String?
+    var display_name_generated: Bool?
     var plan: String?
     var pro_until: String?
     var trial_flight_id: String?
     func profile() -> UserProfile {
         UserProfile(
-            id: id, displayName: display_name, plan: Plan.fromWire(plan), proUntil: parseInstant(pro_until),
+            id: id, displayName: display_name_generated == true ? nil : display_name, plan: Plan.fromWire(plan), proUntil: parseInstant(pro_until),
             trialFlightId: trial_flight_id
         )
     }

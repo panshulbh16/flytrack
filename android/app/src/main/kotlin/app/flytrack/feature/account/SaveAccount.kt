@@ -247,7 +247,10 @@ class SaveAccountMachine(
     private suspend fun link(token: String) {
         idToken = token
         when (val result = auth.linkGoogle(token)) {
-            AuthResult.Success -> finish(SaveAccountMessage.Saved)
+            AuthResult.Success -> {
+                effects.afterSwitch()
+                finish(SaveAccountMessage.Saved)
+            }
             AuthResult.IdentityInUse -> {
                 _state.value = SaveAccountState(SaveAccountPhase.PreparingSwitch)
                 prepareSwitch()

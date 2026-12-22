@@ -68,14 +68,19 @@ public func inviteInput(_ value: String, replacing current: String = "") -> Stri
 
 /// `flightnudge://friend?code=ABCDEFGH` or `flightnudge://friend/ABCD-EFGH`: the code, or nil for any other link.
 public func inviteCode(fromURL url: URL) -> String? {
+    if url.scheme?.lowercased() == "https", url.host?.lowercased() == "flightnudge.com",
+       url.user == nil, url.password == nil, url.port == nil, url.query == nil,
+       url.path == "/invite", let fragment = url.fragment {
+        return normalizeInviteCode(fragment)
+    }
     guard url.scheme?.lowercased() == "flightnudge", url.host?.lowercased() == "friend" else { return nil }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
     let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     return normalizeInviteCode(query ?? path)
 }
 
-/// The link that opens the accept screen with `code` filled in.
-public func inviteLink(code: String) -> String { "flightnudge://friend?code=\(code)" }
+/// The fragment stays off the server and is readable even when pasted into older builds.
+public func inviteLink(code: String) -> String { "https://flightnudge.com/invite/#\(formatInviteCode(code))" }
 
 // MARK: - models
 
@@ -267,6 +272,7 @@ public protocol FriendsRepository: AnyObject {
     /// `set_friend_alerts(p_friend, p_enabled)`: the alerts I get for that friend's flights.
     func setFriendAlerts(_ friendId: String, enabled: Bool) async -> RemoteResult<Bool>
     /// `friends_flights()`.
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool>
     func friendsFlights() async -> RemoteResult<[FriendFlight]>
     /// `user_flights.share_with_friends` of the user's own flight; `.ok(nil)` when the user does not track it.
     func shareWithFriends(flightId: String) async -> RemoteResult<Bool?>
@@ -321,7 +327,7 @@ public final class FriendsModel {
     public private(set) var state = FriendsState()
     public var onChange: ((FriendsState) -> Void)?
     private let repository: FriendsRepository
-    private var loading = false
+    private var latestLoad = 0
 
     public init(repository: FriendsRepository) {
         self.repository = repository
@@ -329,17 +335,20 @@ public final class FriendsModel {
 
     /// First load, pull-to-refresh and coming back from the accept screen.
     public func load() async {
-        if loading { return }
-        loading = true
-        defer { loading = false }
+        guard !Task.isCancelled else { return }
+        latestLoad += 1
+        let request = latestLoad
         state.isRefreshing = state.load == .loaded
         publish()
         let result = await repository.friends()
+        guard request == latestLoad else { return }
         state.isRefreshing = false
+        guard !Task.isCancelled else { publish(); return }
         switch result {
         case .ok(let friends):
             state.load = .loaded
             state.friends = friends
+            if state.message == .offline { state.message = nil }
         case .offline:
             // Keep a list that is already on screen; report the problem instead.
             if state.load == .loaded { state.message = .offline } else { state.load = .offline }
@@ -362,6 +371,7 @@ public final class FriendsModel {
         state.isCreatingInvite = false
         switch result {
         case .ok(let code):
+            if state.message == .offline { state.message = nil }
             state.inviteCode = code
             state.inviteShare = InviteShareRequest(code: code, target: target)
         case .offline: state.message = .offline
@@ -572,6 +582,7 @@ public final class FriendsFlightsModel {
         let result = await repository.friendsFlights()
         guard request == latestRequest else { return }
         state.isRefreshing = false
+        guard !Task.isCancelled else { render(); return }
         switch result {
         case .ok(let list):
             flights = list
@@ -581,6 +592,15 @@ public final class FriendsFlightsModel {
         case .refused, .failed: if state.load != .loaded { state.load = .failed }
         }
         render()
+    }
+
+    public func dismiss(_ row: FriendFlightRow) async -> Bool {
+        guard case .ok(true) = await repository.dismissSharedFlight(friendId: row.friendId, flightId: row.card.flightId) else { return false }
+        latestRequest += 1
+        state.isRefreshing = false
+        flights.removeAll { $0.friendId == row.friendId && $0.flight.id == row.card.flightId }
+        render()
+        return true
     }
 
     /// Re-renders the cards (countdown, progress) without a network call.

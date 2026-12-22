@@ -124,7 +124,7 @@ class AirTimeWordingTest {
             "flights_empty_title" to "Where to next?",
             "flights_empty_message" to "Tap Search and add your flight number. FlightNudge will watch the gate, delays and baggage belt for you.",
             "profile_name_label" to "Your name",
-            "profile_name_helper" to "People you connect with see this name.",
+            "profile_name_helper" to "People you connect with see this name on shared flights.",
             "profile_name_too_long" to "Use 40 characters or fewer",
             "profile_save" to "Save",
             "profile_saved" to "Saved",

@@ -41,7 +41,7 @@ private struct PastFlightsParams: Encodable {
 }
 
 /// The caller's own `profiles.display_name` (section 8.4): an update through PostgREST, then the cached profile is
-/// read again. Nil clears the name.
+/// read again. The name is required.
 @MainActor
 final class LiveDisplayName: DisplayNameSaving {
     private let backend: Wave2Backend
@@ -53,6 +53,7 @@ final class LiveDisplayName: DisplayNameSaving {
     }
 
     func saveDisplayName(_ name: String?) async -> Bool {
+        guard let name, isDisplayNameValid(name) else { return false }
         let result: RemoteResult<Bool> = await backend.call { client, userId in
             _ = try await client.from("profiles").update(DisplayNamePatch(display_name: name)).eq("id", value: userId).execute()
             return true
@@ -68,7 +69,7 @@ private struct DisplayNamePatch: Encodable {
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(display_name, forKey: .display_name) // explicit null clears the name
+        try container.encode(display_name, forKey: .display_name)
     }
 
     private enum CodingKeys: String, CodingKey { case display_name }

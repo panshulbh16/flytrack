@@ -2,6 +2,8 @@ package app.flytrack.feature.profile
 
 import app.flytrack.core.result.ActionResult
 import app.flytrack.testing.FakeProfileRepository
+import app.flytrack.testing.FakeAuthGateway
+import app.flytrack.data.remote.RemoteSession
 import app.flytrack.testing.MainDispatcherRule
 import app.flytrack.testing.TestData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,11 +21,22 @@ import org.junit.Test
 class EditProfileViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
+    private val auth = FakeAuthGateway().signedIn(anonymous = false)
+
+    @Test
+    fun providerNameOnlyForMatchingAccount() {
+        val session = RemoteSession("a", false, null, suggestedName = " Ana  Ray ")
+        assertEquals("Ana Ray", session.prefillFor("a"))
+        assertNull(session.prefillFor("b"))
+        assertNull(session.copy(isAnonymous = true).prefillFor("a"))
+        assertNull(session.copy(suggestedName = "a@example.org").prefillFor("a"))
+    }
+
     private val profiles = FakeProfileRepository(TestData.profile(displayName = "Asha Iyer"))
 
     @Test
     fun `the field is filled from the cached profile and Save is off while nothing changed`() = runTest {
-        val vm = EditProfileViewModel(profiles)
+        val vm = EditProfileViewModel(profiles, auth)
         val state = vm.uiState.value
         assertEquals("Asha Iyer", state.text)
         assertEquals("Asha Iyer", state.stored)
@@ -40,7 +53,7 @@ class EditProfileViewModelTest {
 
     @Test
     fun `saving sends the cleaned name and the profile everyone observes follows`() = runTest {
-        val vm = EditProfileViewModel(profiles)
+        val vm = EditProfileViewModel(profiles, auth)
         vm.onTextChange("  Asha‮   Rao ")
         vm.save()
         assertEquals(listOf<String?>("Asha Rao"), profiles.savedNames)
@@ -55,7 +68,7 @@ class EditProfileViewModelTest {
     @Test
     fun `W4 a failed save keeps the typed text and says so`() = runTest {
         profiles.updateNameResult = ActionResult.Offline
-        val vm = EditProfileViewModel(profiles)
+        val vm = EditProfileViewModel(profiles, auth)
         vm.onTextChange("Asha Rao")
         vm.save()
         val state = vm.uiState.value
@@ -75,7 +88,7 @@ class EditProfileViewModelTest {
 
     @Test
     fun `a name over 40 characters cannot be saved`() = runTest {
-        val vm = EditProfileViewModel(profiles)
+        val vm = EditProfileViewModel(profiles, auth)
         vm.onTextChange("x".repeat(41))
         assertTrue(vm.uiState.value.tooLong)
         assertFalse(vm.uiState.value.canSave)
@@ -87,19 +100,21 @@ class EditProfileViewModelTest {
     }
 
     @Test
-    fun `an empty name clears the name`() = runTest {
-        val vm = EditProfileViewModel(profiles)
-        vm.onTextChange("   ")
-        assertTrue(vm.uiState.value.canSave)
-        vm.save()
-        assertEquals(listOf<String?>(null), profiles.savedNames)
-        assertNull(profiles.observeProfile().first()?.displayName)
-        assertEquals("", vm.uiState.value.stored)
+    fun `a required name cannot be cleared`() = runTest {
+        val vm = EditProfileViewModel(profiles, auth)
+        for (invalid in listOf("", "   ", "\u200B")) {
+            vm.onTextChange(invalid)
+            assertFalse(vm.uiState.value.canSave)
+            vm.save()
+        }
+        assertTrue(profiles.savedNames.isEmpty())
+        assertEquals("Asha Iyer", profiles.observeProfile().first()?.displayName)
+        assertEquals("Asha Iyer", vm.uiState.value.stored)
     }
 
     @Test
     fun `an account without a name starts empty with nothing to save`() = runTest {
-        val vm = EditProfileViewModel(FakeProfileRepository(TestData.profile()))
+        val vm = EditProfileViewModel(FakeProfileRepository(TestData.profile()), auth)
         assertEquals("", vm.uiState.value.text)
         assertFalse(vm.uiState.value.canSave)
     }
@@ -107,7 +122,7 @@ class EditProfileViewModelTest {
     @Test
     fun `a profile that is not cached yet is fetched without overwriting what was typed`() = runTest {
         val late = FakeProfileRepository(initial = null)
-        val vm = EditProfileViewModel(late)
+        val vm = EditProfileViewModel(late, auth)
         assertEquals(1, late.refreshCalls)
         vm.onTextChange("New Name")
         late.profile.value = TestData.profile(displayName = "Old Name")

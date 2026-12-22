@@ -10,6 +10,7 @@ object FakeLiveStrings : LiveStrings {
         LiveStatusWord.GATE_CLOSED -> "Gate closed"
         LiveStatusWord.DEPARTED -> "Departed"
         LiveStatusWord.IN_AIR -> "In the air"
+        LiveStatusWord.ARRIVAL_UNCONFIRMED -> "ETA passed · Arrival unconfirmed"
         LiveStatusWord.LANDED -> "Landed"
         LiveStatusWord.CANCELLED -> "Cancelled"
         LiveStatusWord.DIVERTED -> "Diverted"

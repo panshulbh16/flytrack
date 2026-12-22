@@ -73,6 +73,10 @@ fun inviteCodeFromLink(link: String): String? {
     } catch (_: URISyntaxException) {
         return null
     }
+    if (uri.scheme.equals("https", ignoreCase = true) && uri.rawAuthority.equals("flightnudge.com", ignoreCase = true) &&
+        uri.rawPath == "/invite/" && uri.rawQuery == null) {
+        return uri.rawFragment?.let(::normalizeInviteCode)
+    }
     if (!uri.scheme.equals("flightnudge", ignoreCase = true) || !uri.rawAuthority.equals("friend", ignoreCase = true)) {
         return null
     }
@@ -84,7 +88,7 @@ fun inviteCodeFromLink(link: String): String? {
 /** Share both a readable code and the app link so the recipient can choose how to open it. */
 fun inviteMessage(template: String, code: String): String {
     val instructions = String.format(Locale.ROOT, template, formatInviteCode(code)).trim()
-    return "$instructions\nflightnudge://friend?code=$code"
+    return "$instructions\n\nhttps://flightnudge.com/invite/#${formatInviteCode(code)}"
 }
 
 /** "ABCD-EFGH": easier to read aloud and to type. The server ignores the dash. */

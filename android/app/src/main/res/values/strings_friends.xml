@@ -17,7 +17,7 @@
     <string name="friends_action_copy_code">Copy my code</string>
     <string name="friends_action_enter_code">Have a code? Enter it</string>
     <!-- The invite message. %1$s is the code, e.g. "ABCD-EFGH". -->
-    <string name="friends_invite_text_english">Follow my flights on FlightNudge. Open Family flights and enter my invite code: %1$s</string>
+    <string name="friends_invite_text_english">✈️ Join me on FlightNudge!\nFollow my flights and get arrival updates.\n\nInvite code: %1$s</string>
     <string name="friends_invite_subject">See my flights on FlightNudge</string>
     <string name="friends_invite_chooser">Invite someone</string>
 
@@ -61,4 +61,8 @@
     <string name="friends_share_title">Share with family</string>
     <string name="friends_share_on">Your connections can see this flight and choose to get alerts</string>
     <string name="friends_share_off">Hidden from your connections</string>
+    <string name="shared_flight_remove_flight">Remove</string>
+    <string name="shared_flight_remove_title">Remove from Shared flights?</string>
+    <string name="shared_flight_remove_explanation">This stops alerts for this shared flight. Your connection and the traveler’s flight stay unchanged.</string>
+    <string name="shared_flight_remove_failed">Couldn’t remove shared flight. Try again.</string>
 </resources>

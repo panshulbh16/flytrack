@@ -10,11 +10,12 @@ const val DISPLAY_NAME_MAX = 40
 
 /**
  * Removes control characters and the bidirectional override / isolate marks, collapses runs of whitespace
- * to one space and trims. The result may be empty (the name is then cleared).
+ * to one space and trims. An empty result cannot be saved.
  */
 fun cleanDisplayName(text: String): String {
     val kept = text.filterNot { c ->
-        c.code <= 0x1F || c.code == 0x7F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069
+        c.code in 0x200B..0x200F || c.code == 0x2060 || c.code == 0xFEFF ||
+            c.code <= 0x1F || c.code == 0x7F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069
     }
     val out = StringBuilder(kept.length)
     var pendingSpace = false
@@ -48,8 +49,8 @@ internal fun graphemes(text: String): List<String> {
 /** The length the 40-character limit counts: user-perceived characters of the cleaned name. */
 fun displayNameLength(text: String): Int = graphemes(cleanDisplayName(text)).size
 
-/** True when the cleaned name fits the limit. An empty name is valid: it clears the name. */
-fun isDisplayNameValid(text: String): Boolean = displayNameLength(text) <= DISPLAY_NAME_MAX
+/** True when the cleaned name fits the limit. */
+fun isDisplayNameValid(text: String): Boolean = displayNameLength(text) in 1..DISPLAY_NAME_MAX
 
 /**
  * The avatar initials: the first user-perceived character of the first word and, with two or more words,

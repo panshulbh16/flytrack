@@ -31,9 +31,33 @@ struct FlightActivityAttributes: ActivityAttributes {
         var belt: String?
         var updatedAt: Date
         var checkinCloses: Date?
+        // Local render hint only. Remote pushes omit it and supply a new flight snapshot.
+        var markerMinute: Int?
 
         var isLanded: Bool { status == "landed" || status == "arrived" }
         var isAirborne: Bool { status == "departed" || status == "en_route" || status == "approaching" }
+        // If the phone goes offline at the gate, switch to a schedule-only view at departure.
+        var nextDeadline: Date? {
+            if isAirborne { return estArr ?? schedArr }
+            return journeyRange?.lowerBound
+        }
+
+        func scheduleOnly(stale: Bool, now: Date = .now) -> Bool {
+            guard !isAirborne, let range = journeyRange else { return false }
+            return stale || now >= range.lowerBound
+        }
+
+        func pastETA(stale: Bool, now: Date = .now) -> Bool {
+            guard let eta = estArr ?? schedArr, isAirborne || journeyRange != nil else { return false }
+            return (isAirborne && stale) || now >= eta
+        }
+
+        var journeyRange: ClosedRange<Date>? {
+            guard !isLanded, status != "cancelled", status != "diverted", status != "unknown",
+                  let start = estDep ?? schedDep, let end = estArr ?? schedArr, start < end else { return nil }
+            return start...end
+        }
+
         /// Nothing left to wait for. liveActivityDone in notify.ts uses the same rule.
         var isDone: Bool { status == "cancelled" || (isLanded && belt != nil) }
     }
