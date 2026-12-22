@@ -10,7 +10,7 @@ Use the project that holds the iOS OAuth client (`GOOGLE_IOS_CLIENT_ID`).
 
 - [x] **APIs & Services → Library → Google Calendar API → Enable.**
 - [x] **Google Auth Platform → Data access → Add or remove scopes:** add the permission above. Check that the console lists it as sensitive.
-- [x] **Google Auth Platform → Audience** showed Testing on 22 December 2026. Approval remains outstanding. See [release hold](calendar-auto-handoff.md).
+- [x] **Google Auth Platform → Audience** changed to In production on 22 December 2026. Approval remains outstanding. See [release hold](calendar-auto-handoff.md).
   - **In production:** Google shows an "unverified app" warning on this permission. Each new user who passes it uses one of 100 places for the life of the project; they cannot be reset. If Google blocks the permission, use a separate test project.
   - **Testing:** add the owner's address under **Test users**. Google asks to reconnect after 7 days.
   - Do not move the project from In production back to Testing without a separate decision: it can affect sign-in with Google.

@@ -30,7 +30,7 @@ Use the project that already holds the Android and iOS OAuth clients (`GOOGLE_WE
 
 ## 2. Test users (before verification)
 
-- [ ] **Google Auth Platform → Audience**: publishing status **Testing**. Add each tester under **Test users**, up to 100.
+- [x] Google Auth Platform → Audience changed to In production on 22 December. Scope approval is still pending. Keep public Gmail import disabled.
 - [ ] Testers use a debug build, which has the switch on. Grants can expire after 7 days while the app is in Testing, and the app then shows "Reconnect Gmail".
 - [ ] Run the manual test on an Android device and the iOS simulator: connect (the account picker appears), scan, add, back out of Add flight (the suggestion stays), a background find with a notification, Track, Not now, disconnect, sign out.
 
@@ -69,12 +69,8 @@ Add captions at steps 3 and 5: "Emails are read on this phone only. Nothing from
 
 ## 6. Verification submission
 
-- [ ] Submit from **Google Auth Platform → Verification Center**: switch the publishing status to **In production** and submit for verification. Attach the YouTube link and the privacy policy URL.
-- [ ] In the additional information field, and in replies to the review team, paste:
-
-  > All Gmail data that the app accesses with gmail.readonly, and everything derived from it, is processed only on the user's device. The Android and iOS apps call the Gmail API directly from the phone over HTTPS with the user's OAuth token, and that token never leaves the device. No Gmail data, and no data derived from it, is stored on or transmitted to our servers or to any third party, including AI services. The only values that ever reach our server are a flight number, a date and a booking reference that the user reviews and confirms by hand on our Add flight screen. These are the same fields a user can type in manually.
-  >
-  > Question about the security assessment: given that no restricted-scope data is stored on or transmitted through our servers, does the app need a CASA security assessment? Please confirm in writing. If an assessment is required, please tell us which tier applies, and we will complete it before launch.
+- [ ] Submit from **Google Auth Platform → Verification Center**: complete branding verification and publication, check client coverage, then submit. The iOS video and scope justifications are saved. See [Google review packet](calendar-oauth-review.md).
+- [ ] Confirm the precise Android and iOS data flow before making any declaration. Gmail messages and attachments are parsed locally. Describe any flight details sent after user review separately. Ask Google whether this specific flow requires CASA and which tier applies. Obtain approval for any expense.
 
 - [ ] File Google's written answer about CASA with this checklist.
 
