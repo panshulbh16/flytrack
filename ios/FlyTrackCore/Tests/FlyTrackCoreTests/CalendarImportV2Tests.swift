@@ -740,8 +740,8 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: nil, now: now))
         XCTAssertFalse(calendarAutoScanDue(autoPickup: false, permissionGranted: true, lastAutoScanAt: nil, now: now))
         XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: false, lastAutoScanAt: nil, now: now))
-        XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 12 * 3_600 + 1, now: now))
-        XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 12 * 3_600, now: now))
+        XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 300 + 1, now: now))
+        XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 300, now: now))
         XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now + 60, now: now), "clock set back")
     }
 
@@ -848,14 +848,15 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertEqual(store.state.lastAutoScanAt, Int64(clock.now().timeIntervalSince1970))
         XCTAssertEqual(device.ranges.first?.0, clock.now().addingTimeInterval(-86_400))
         XCTAssertEqual(device.ranges.first?.1, clock.now().addingTimeInterval(366 * 86_400))
-        // Throttled for 12 hours.
-        clock.advance(seconds: 3_600)
+        // A foreground refresh is due at five minutes, without duplicate suggestions.
+        clock.advance(seconds: 299)
         let second = await model.runIfDue()
         XCTAssertEqual(second, .skipped)
         XCTAssertEqual(device.ranges.count, 1)
-        clock.advance(seconds: 11 * 3_600)
+        clock.advance(seconds: 1)
         let third = await model.runIfDue()
         XCTAssertEqual(third, .scanned(added: 0))
+        XCTAssertEqual(store.state.pending.count, 1)
         // Off, or no permission: nothing is read and nothing is asked.
         store.state.autoPickup = false
         clock.advance(seconds: 13 * 3_600)

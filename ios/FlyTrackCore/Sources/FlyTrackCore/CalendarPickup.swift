@@ -1,12 +1,12 @@
 import Foundation
 
 // Calendar import v2 auto-pickup (docs/CALENDAR_IMPORT_V2_CONTRACTS.md section 6): a quiet re-scan at app start and
-// on foreground, at most every 12 hours, that surfaces new upcoming flights as a banner on the Flights screen.
+// on foreground, at most every five minutes, that surfaces new upcoming flights as a banner on the Flights screen.
 // No notification and no background task in v2. The store is local to this device, never synced, and holds parsed
 // fields only. Same rules as Android's CalendarAutoPickup.kt / CalendarImportStore.kt.
 
-/// At most one auto scan every 12 hours.
-public let calendarAutoScanIntervalSeconds: Int64 = 12 * 3_600
+/// At most one auto scan every five minutes.
+public let calendarAutoScanIntervalSeconds: Int64 = 5 * 60
 
 /// Store caps (section 6.1).
 public let calendarPickupMaxSeen = 2_000

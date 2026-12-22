@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoKit
 import GoogleSignIn
 import Combine
+import EventKit
 import FlyTrackCore
 import SwiftData
 import SwiftUI
@@ -45,6 +46,18 @@ struct FlyTrackApp: App {
         WindowGroup {
             RootView(shell: shell)
                 .font(FlyFont.text(.body))
+                .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)
+                    .debounce(for: .seconds(2), scheduler: RunLoop.main)) { _ in
+                    guard shell.hasAccount else { return }
+                    shell.calendarImport.calendarChanged(active: scenePhase == .active)
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                        if shell.hasAccount { await CalendarAutoPickup.appOpened(shell: shell) }
+                    }
+                }
                 .onOpenURL { url in
                     if !GIDSignIn.sharedInstance.handle(url) { shell.open(url) }
                 }
@@ -58,7 +71,7 @@ struct FlyTrackApp: App {
             Task { await shell.receipts.sweepDelivered() }
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
             Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
-            // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
+            // Calendar import v2 section 6: a quiet calendar re-scan when due (only with access).
             Task { await CalendarAutoPickup.appOpened(shell: shell) }
             Task { await shell.refreshFamilyPickupsIfNeeded() }
             Task { await shell.checkCabPrompt() }

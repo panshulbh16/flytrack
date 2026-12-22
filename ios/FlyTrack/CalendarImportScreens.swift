@@ -1007,7 +1007,7 @@ struct CalendarImportSettingsSection: View {
             Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Check my calendar for new flights"))
-                    Text(String(localized: "About twice a day, on this phone only. New flights show up on your Flights screen."))
+                    Text(String(localized: "Checks while FlightNudge is open. Includes Google calendars synced to Apple Calendar. Review new flights on the Flights screen."))
                         .font(FlyFont.sans(13, relativeTo: .footnote))
                         .foregroundStyle(FlyColor.muted)
                 }

@@ -154,7 +154,7 @@ final class CalendarImportCenter: ObservableObject {
         guard !autoRunning else { return .skipped }
         autoRunning = true
         defer { autoRunning = false }
-        // Never throws and logs nothing: an unreadable calendar is simply tried again after 12 hours.
+        // Never throws and logs nothing: an unreadable calendar is simply tried again at the next interval.
         let outcome = await auto.runIfDue(manual: manual)
         reload()
         await refreshBanner()
@@ -169,6 +169,15 @@ final class CalendarImportCenter: ObservableObject {
 
     func setAutoPickup(_ on: Bool) {
         pickup = pickupStore.update(today: today) { $0.autoPickup = on }
+        if on { calendarChanged(active: true) }
+    }
+
+    // Keep automatic filtering (including dismissed flights) when the source changes.
+    func calendarChanged(active: Bool) {
+        guard pickupStore.load().autoPickup else { return }
+        pickup = pickupStore.update(today: today) { $0.lastAutoScanAt = nil }
+        guard active, !autoRunning else { return }
+        Task { await appOpened() }
     }
 
     /// Either button of the one-time card.
@@ -244,6 +253,7 @@ final class CalendarImportCenter: ObservableObject {
         case .writeOnly, .denied, .restricted: granted = false
         }
         reload()
+        if granted { calendarChanged(active: true) }
         return granted
     }
 
