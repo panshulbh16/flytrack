@@ -81,6 +81,7 @@ final class CalendarImportCenter: ObservableObject {
     let calendar: DeviceCalendar
     /// The iPhone's calendars plus the connected Google account: what both scans read.
     private let sources: CombinedCalendar
+    private let watchService: CalendarWatchService
     private let googleReader: GoogleCalendarReader
     private let googleAuth: GoogleCalendarAuth
     let airports: BundledAirports
@@ -105,7 +106,7 @@ final class CalendarImportCenter: ObservableObject {
     /// Google's sign-in window is open.
     @Published private(set) var googleBusy = false
 
-    init(calendar: DeviceCalendar, airports: BundledAirports, flights: LiveFlightRepository, backend: Wave2Backend, clock: FlyClock) {
+    init(calendar: DeviceCalendar, airports: BundledAirports, flights: LiveFlightRepository, backend: Wave2Backend, clock: FlyClock, client: SupabaseClient?, push: LivePush) {
         self.calendar = calendar
         self.airports = airports
         self.flights = flights
@@ -115,6 +116,7 @@ final class CalendarImportCenter: ObservableObject {
         pickupStore = store
         let googleAuth = GoogleCalendarAuth(store: store)
         self.googleAuth = googleAuth
+        watchService = CalendarWatchService(store: store, client: client, push: push, auth: googleAuth)
         let reader = GoogleCalendarReader.live(store: store, auth: googleAuth, clock: clock)
         googleReader = reader
         let sources = CombinedCalendar(device: calendar, google: reader)
@@ -173,9 +175,19 @@ final class CalendarImportCenter: ObservableObject {
         }
         // Never throws and logs nothing: an unreadable calendar is simply tried again at the next interval.
         let outcome = await auto.runIfDue(manual: manual)
+        if case .scanned(_, .ok) = outcome { await watchService.maintain() }
         reload()
         await refreshBanner()
         return outcome
+    }
+
+    func receiveCalendarChange(_ channel: String) async -> Bool {
+        guard AppConfig.isGoogleCalendarEnabled,
+              pickupStore.load().acceptsWatch(channel, user: flights.calendarUser, now: Date()) else { return false }
+        pickup = pickupStore.update(today: today) { $0.lastAutoScanAt = nil }
+        if autoRunning { rescanRequested = true; return true }
+        if case .scanned = await appOpened() { return true }
+        return false
     }
 
     func refreshBanner() async {
@@ -192,6 +204,7 @@ final class CalendarImportCenter: ObservableObject {
 
     func setAutomatic(_ enabled: Bool) {
         guard !enabled || flights.calendarUser != nil else { return }
+        if !enabled { watchService.invalidate() }
         pickup = pickupStore.update(today: today) {
             $0.automaticTracking = enabled
             $0.automaticOwner = enabled ? flights.calendarUser : nil
@@ -302,6 +315,7 @@ final class CalendarImportCenter: ObservableObject {
             await GoogleSession.shared.revokeIfUnused(email: email)
             return .cancelled
         }
+        watchService.invalidate()
         googleReader.invalidate()
         pickup = pickupStore.update(today: today) { $0 = $0.connectingGoogle(email) }
         await refreshBanner()
@@ -312,6 +326,7 @@ final class CalendarImportCenter: ObservableObject {
     /// Forgets the account and its waiting flights at once, then ends Google's access unless Gmail import uses it.
     /// Flights already added stay.
     func disconnectGoogle() async {
+        watchService.invalidate()
         googleReader.invalidate()
         guard let email = pickupStore.load().googleEmail else { return }
         pickup = pickupStore.update(today: today) { $0 = $0.withoutGoogle() }
@@ -325,6 +340,7 @@ final class CalendarImportCenter: ObservableObject {
             Task { await GoogleSession.shared.revokeIfUnused(email: email) }
         }
         rescanRequested = false
+        watchService.invalidate()
         googleReader.invalidate()
         CalendarRefresh.schedule(false)
         pickupStore.clear()

@@ -112,6 +112,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) {
         let data = stringMap(userInfo)
         Task { @MainActor in
+            if let channel = data["calendar_channel"] {
+                let scanned = await self.shell?.calendarImport.receiveCalendarChange(channel)
+                completionHandler(scanned == true ? .newData : .noData)
+                return
+            }
             await self.shell?.handlePush(data)
             completionHandler(.newData)
         }
@@ -314,7 +319,7 @@ final class AppShell: ObservableObject {
         intel = LiveFlightIntel(backend: wave2)
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
-        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
+        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock, client: stack.client, push: push)
         let pendingMergeStore = UserDefaultsPendingMergeStore()
         self.pendingMergeStore = pendingMergeStore
         saveAccount = SaveAccountStore(

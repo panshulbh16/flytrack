@@ -137,6 +137,7 @@ public struct CalendarPickupState: Hashable, Sendable, Codable {
     /// The connected Google Calendar account, and whether Google refused it. Optional, so a store saved before they
     /// existed still decodes: a missing key of any other type fails the whole store and resets the user's choices.
     public var googleEmail: String?
+    public var googleWatch: CalendarWatch?
     public var googleNeedsReconnect: Bool?
 
     public init() {}

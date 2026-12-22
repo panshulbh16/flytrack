@@ -304,6 +304,7 @@ extension CalendarPickupState {
     public func withoutGoogle() -> CalendarPickupState {
         var copy = self
         copy.googleEmail = nil
+        copy.googleWatch = nil
         copy.googleNeedsReconnect = nil
         let prefix = CalendarFlightParser.deviceSourcePrefix + googleEventPrefix
         copy.pending.removeAll { $0.id.hasPrefix(prefix) }
