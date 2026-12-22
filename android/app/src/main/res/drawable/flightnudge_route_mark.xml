@@ -1,32 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- FlightNudge route-nudge mark, same geometry as web/assets/icon.svg (64-unit art centred in the
-         66dp safe zone). The dotted trail is circles because VectorDrawable has no dashes. -->
-    <group
-        android:scaleX="1.17"
-        android:scaleY="1.17"
-        android:translateX="16.56"
-        android:translateY="16.56">
-        <path
-            android:pathData="M14,46 C18,37 24,30 31,25.5"
-            android:strokeColor="#FFF2F7F5"
-            android:strokeWidth="3.4"
-            android:strokeLineCap="round" />
-        <path
-            android:fillColor="#FFA1DBBE"
-            android:pathData="M33.89,21.67 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M38.529999999999994,19.87 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0 M43.4,18.88 a1.2,1.2 0 1,0 2.4,0 a1.2,1.2 0 1,0 -2.4,0" />
-        <path
-            android:fillColor="#FFF2F7F5"
-            android:pathData="M10.2,46 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0" />
-        <path
-            android:strokeColor="#FFF2F7F5"
-            android:strokeWidth="2.4"
-            android:pathData="M47.2,19 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0" />
-        <path
-            android:fillColor="#FFA1DBBE"
-            android:pathData="M27.8,25.5 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1800" android:viewportHeight="1800">
+    <group android:translateX="273" android:translateY="273">
+        <path android:fillColor="#F4F5F5" android:pathData="M294,816 Q350,710 439,611 L448,678 Q395,744 350,844Z"/>
+        <path android:fillColor="#F4F5F5" android:pathData="M225,885 a70,70 0 1,0 140,0 a70,70 0 1,0 -140,0Z"/>
+        <path android:fillColor="#F4F5F5" android:fillType="evenOdd" android:pathData="M886,387 a92,92 0 1,0 184,0 a92,92 0 1,0 -184,0Z M930,387 a48,48 0 1,0 96,0 a48,48 0 1,0 -96,0Z"/>
+        <path android:fillColor="#9FE6C0" android:pathData="M370,587 L400,569 461,571 521,519 407,456 446,438 583,471 C623,446 658,438 666,447 Q676,462 619,518 L613,673 595,692 553,564 485,603 472,662 448,685 441,613Z M673,436 a21,21 0 1,0 42,0 a21,21 0 1,0 -42,0Z M748,403 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0Z M838,385 a22,22 0 1,0 44,0 a22,22 0 1,0 -44,0Z"/>
     </group>
 </vector>
