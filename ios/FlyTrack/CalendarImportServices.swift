@@ -81,6 +81,7 @@ final class CalendarImportCenter: ObservableObject {
     let calendar: DeviceCalendar
     /// The iPhone's calendars plus the connected Google account: what both scans read.
     private let sources: CombinedCalendar
+    private let googleReader: GoogleCalendarReader
     private let googleAuth: GoogleCalendarAuth
     let airports: BundledAirports
     private let flights: LiveFlightRepository
@@ -114,11 +115,14 @@ final class CalendarImportCenter: ObservableObject {
         pickupStore = store
         let googleAuth = GoogleCalendarAuth(store: store)
         self.googleAuth = googleAuth
-        let sources = CombinedCalendar(device: calendar, google: GoogleCalendarReader.live(store: store, auth: googleAuth, clock: clock))
+        let reader = GoogleCalendarReader.live(store: store, auth: googleAuth, clock: clock)
+        googleReader = reader
+        let sources = CombinedCalendar(device: calendar, google: reader)
         self.sources = sources
         auto = CalendarAutoPickupModel(
             calendar: sources, airports: airports, flights: flights, store: store, clock: clock,
-            homeTimeZone: TimeZone.current.identifier, trackedKeys: { await flights.trackedKeys() }
+            homeTimeZone: TimeZone.current.identifier, currentUser: { flights.calendarUser },
+            trackedKeys: { await flights.trackedKeys() }
         )
         pickup = store.load()
         authorization = calendar.authorization()
@@ -153,7 +157,11 @@ final class CalendarImportCenter: ObservableObject {
         reload()
         // One scan at a time: Re-fetch waits for an app-open scan in flight and reports its own (as Android scanNow).
         if let owner = pickup.automaticOwner, owner != flights.calendarUser { return .skipped }
-        if manual { while autoRunning { if Task.isCancelled { return .skipped }; try? await Task.sleep(for: .milliseconds(100)) } }
+        if manual {
+            while autoRunning {
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return .skipped }
+            }
+        }
         guard !autoRunning else { return .skipped }
         autoRunning = true
         defer {
@@ -294,6 +302,7 @@ final class CalendarImportCenter: ObservableObject {
             await GoogleSession.shared.revokeIfUnused(email: email)
             return .cancelled
         }
+        googleReader.invalidate()
         pickup = pickupStore.update(today: today) { $0 = $0.connectingGoogle(email) }
         await refreshBanner()
         calendarChanged(active: true)
@@ -303,6 +312,7 @@ final class CalendarImportCenter: ObservableObject {
     /// Forgets the account and its waiting flights at once, then ends Google's access unless Gmail import uses it.
     /// Flights already added stay.
     func disconnectGoogle() async {
+        googleReader.invalidate()
         guard let email = pickupStore.load().googleEmail else { return }
         pickup = pickupStore.update(today: today) { $0 = $0.withoutGoogle() }
         await refreshBanner()
@@ -315,6 +325,7 @@ final class CalendarImportCenter: ObservableObject {
             Task { await GoogleSession.shared.revokeIfUnused(email: email) }
         }
         rescanRequested = false
+        googleReader.invalidate()
         CalendarRefresh.schedule(false)
         pickupStore.clear()
         bannerEntries = []

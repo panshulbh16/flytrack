@@ -121,7 +121,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         NSCameraUsageDescription: FlightNudge reads the barcode on your boarding pass to add the flight.
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
-        NSCalendarsFullAccessUsageDescription: FlightNudge looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.
+        NSCalendarsFullAccessUsageDescription: FlightNudge reads events to suggest flights. If you turn on automatic import, it checks flight numbers and dates online and adds matching flights. It never edits events.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
         NSLocationWhenInUseUsageDescription: FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
         NSLocationDefaultAccuracyReduced: true

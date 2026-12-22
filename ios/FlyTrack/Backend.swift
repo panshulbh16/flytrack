@@ -314,11 +314,12 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                     .execute()
                     .value
                 guard let row = rows.first, let tracking = row.tracking() else { return .failed("empty insert") }
+                guard calendarUser == userId else { return .notConfigured }
                 LocalCache.save(tracking: tracking, in: stack.context)
                 await onCacheChanged?()
                 return .tracked(tracking)
             } catch let error as PostgrestError {
-                if error.code == "23505" { return await alreadyTracked(flightId: flightId, pnr: pnr, seat: seat) }
+                if error.code == "23505" { return await alreadyTracked(flightId: flightId, pnr: pnr, seat: seat, restore: extras.restoreArchived) }
                 if error.code == "23503" { return .flightNotFound }
                 if error.message.contains("tracking_limit") { return .trackingLimitReached(error.hint) }
                 return .failed(error.message)
@@ -465,12 +466,12 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
         }
     }
 
-    private func alreadyTracked(flightId: String, pnr: String?, seat: String?) async -> TrackResult {
+    private func alreadyTracked(flightId: String, pnr: String?, seat: String?, restore: Bool) async -> TrackResult {
         guard let client = stack.client else { return .notConfigured }
         do {
             let rows: [WireTracking] = try await client.from("user_flights").select().eq("flight_id", value: flightId).execute().value
             guard var tracking = rows.first?.tracking() else { return .failed("missing row") }
-            if tracking.isArchived {
+            if tracking.isArchived && restore {
                 let revived: [WireTracking] = try await client.from("user_flights")
                     .update(ArchivePatch(archived_at: nil))
                     .eq("id", value: tracking.id)

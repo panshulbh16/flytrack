@@ -63,7 +63,7 @@
 		<string>whatsapp</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>FlightNudge looks through your calendar for flights so you can add them in a tap. Your calendar stays on your phone and is never changed.</string>
+	<string>FlightNudge reads events to suggest flights. If you turn on automatic import, it checks flight numbers and dates online and adds matching flights. It never edits events.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>FlightNudge reads the barcode on your boarding pass to add the flight.</string>
 	<key>NSLocationDefaultAccuracyReduced</key>

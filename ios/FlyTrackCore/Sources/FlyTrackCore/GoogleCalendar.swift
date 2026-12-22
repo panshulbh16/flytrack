@@ -35,7 +35,7 @@ public protocol GoogleCalendarReading: AnyObject {
 
 // MARK: - the API
 
-public func googleCalendarRequest(token: String, from: Date, to: Date, pageToken: String?) -> URLRequest {
+public func googleCalendarRequest(token: String, from: Date, to: Date, pageToken: String?, syncToken: String? = nil) -> URLRequest {
     var components = URLComponents(string: "https://www.googleapis.com/calendar/v3/calendars/primary/events")!
     components.queryItems = [
         URLQueryItem(name: "timeMin", value: calendarInstantText(from)),
@@ -46,8 +46,12 @@ public func googleCalendarRequest(token: String, from: Date, to: Date, pageToken
         // Flights Google adds from booking emails are "fromGmail"; "default" alone leaves them out.
         URLQueryItem(name: "eventTypes", value: "default"),
         URLQueryItem(name: "eventTypes", value: "fromGmail"),
-        URLQueryItem(name: "fields", value: "nextPageToken,items(id,status,summary,description,location,start,end,eventType)"),
+        URLQueryItem(name: "fields", value: "nextPageToken,nextSyncToken,items(id,status,summary,description,location,start,end,eventType)"),
     ] + (pageToken.map { [URLQueryItem(name: "pageToken", value: $0)] } ?? [])
+    if let syncToken {
+        components.queryItems?.removeAll { ["timeMin", "timeMax", "orderBy"].contains($0.name) }
+        components.queryItems?.append(URLQueryItem(name: "syncToken", value: syncToken))
+    }
     // "+" reads as a space in a form-decoded query; encode it so a page token survives.
     components.percentEncodedQuery = components.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
     var request = URLRequest(url: components.url!)
@@ -74,6 +78,7 @@ private struct GoogleEventsPage: Decodable {
     }
     var items: [Item]?
     var nextPageToken: String?
+    var nextSyncToken: String?
 }
 
 private let googleEventPrefix = "google:"
@@ -97,6 +102,21 @@ public func parseGoogleEvents(_ data: Data) -> (events: [CalendarEvent], next: S
 @MainActor
 public final class GoogleCalendarReader: GoogleCalendarReading {
     /// As the iPhone reader: more than this is cut, and the screen says so.
+    // Short-lived, memory-only snapshot for overlapping foreground checks. Never persist event text.
+    private struct Snapshot {
+        let owner: CalendarScanOwner
+        let start: Date
+        let end: Date
+        let cursor: String
+        let events: [CalendarEvent]
+    }
+    private var snapshot: Snapshot?
+    private var revision = 0
+    public func invalidate() {
+        revision += 1
+        snapshot = nil
+    }
+
     private let maxEvents: Int
     /// Pages can come back short or empty, so this is more than `maxEvents` needs. It only stops a list that never ends.
     static let maxPages = 10
@@ -124,6 +144,8 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
 
     public func events(from: Date, to: Date) async -> GoogleCalendarRead {
         guard isEnabled, let email = store.load().googleEmail else { return .notConnected }
+        let owner = store.scanOwner
+        let generation = revision
         let answer: GoogleCalendarRead
         do {
             answer = try await read(from: from, to: to)
@@ -134,7 +156,8 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
             }
         }
         // Disconnected or another account meanwhile: this answer, and its "needs reconnect", belong to nobody now.
-        guard store.load().googleEmail == email else { return .notConnected }
+        guard store.scanOwner == owner, generation == revision, store.load().googleEmail == email else { return .notConnected }
+        if answer == .needsReconnect { invalidate() }
         let lost: Bool? = switch answer {
         case .needsReconnect: true
         case .events: nil
@@ -148,19 +171,42 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
 
     /// From now forward first, then the past, so the cap drops the oldest past events first, as the iPhone reader does.
     private func read(from: Date, to: Date) async throws -> GoogleCalendarRead {
+        let owner = store.scanOwner
+        let generation = revision
         var token = try granted(await tokens.silentToken())
+        guard owner == store.scanOwner, revision == generation else { return .notConnected }
         var ids = Set<String>()
         var truncated = false
         func half(_ start: Date, _ end: Date) async throws -> [CalendarEvent] {
             var found: [CalendarEvent] = []
             guard start < end else { return found }
+            let future = start >= clock.now().addingTimeInterval(-5)
+            if future, let saved = snapshot, saved.owner == owner,
+               start >= saved.start, start.timeIntervalSince(saved.start) < 1800,
+               abs(saved.end.timeIntervalSince(end)) < 1800 {
+                // A change can move an event outside the bounded window. Rebuild on any change
+                // (including tombstones), pagination or expired cursor instead of merging stale rows.
+                let delta = try await page(&token, from: start, to: end, pageToken: nil, sync: saved.cursor)
+                guard generation == revision, owner == store.scanOwner else { return [] }
+                if delta.events.isEmpty, delta.next == nil, let cursor = delta.cursor {
+                    snapshot = Snapshot(owner: owner, start: saved.start, end: saved.end, cursor: cursor, events: saved.events)
+                    return saved.events.filter { ids.insert($0.id).inserted }
+                }
+                snapshot = nil
+            }
             var next: String?
             for _ in 0..<Self.maxPages {
                 let page = try await page(&token, from: start, to: end, pageToken: next)
                 // An event going on now is in both halves.
                 found += page.events.filter { ids.insert($0.id).inserted }
                 next = page.next
-                if next == nil { return found }
+                if next == nil {
+                    if future, let cursor = page.cursor, found.count <= maxEvents,
+                       owner == store.scanOwner, generation == revision {
+                        snapshot = Snapshot(owner: owner, start: start, end: end, cursor: cursor, events: found)
+                    }
+                    return found
+                }
             }
             truncated = true
             return found
@@ -174,15 +220,16 @@ public final class GoogleCalendarReader: GoogleCalendarReading {
     }
 
     /// One page. After a 401 it asks for a token again and retries once.
-    private func page(_ token: inout String, from: Date, to: Date, pageToken: String?) async throws -> (events: [CalendarEvent], next: String?) {
-        var (data, status) = try await fetch(googleCalendarRequest(token: token, from: from, to: to, pageToken: pageToken))
+    private func page(_ token: inout String, from: Date, to: Date, pageToken: String?, sync: String? = nil) async throws -> (events: [CalendarEvent], next: String?, cursor: String?) {
+        var (data, status) = try await fetch(googleCalendarRequest(token: token, from: from, to: to, pageToken: pageToken, syncToken: sync))
         if status == 401 {
             token = try granted(await tokens.refresh())
-            (data, status) = try await fetch(googleCalendarRequest(token: token, from: from, to: to, pageToken: pageToken))
+            (data, status) = try await fetch(googleCalendarRequest(token: token, from: from, to: to, pageToken: pageToken, syncToken: sync))
         }
+        if status == 410, sync != nil { return ([], nil, nil) }
         if let failure = gmailFailure(status: status, body: data) { throw failure }
         guard let page = parseGoogleEvents(data) else { throw GmailFailure.other }
-        return page
+        return (page.events, page.next, try JSONDecoder().decode(GoogleEventsPage.self, from: data).nextSyncToken)
     }
 
     private func granted(_ result: GmailTokenResult) throws -> String {

@@ -395,6 +395,8 @@ public struct TrackedFlightDetails: Hashable, Sendable {
 }
 
 public struct TrackExtras: Hashable, Sendable {
+    /// Local insert policy only. Background discovery must never restore archived flights.
+    public var restoreArchived = true
     public static let maxSeatLength = 5
     public static let maxNoteLength = 200
 

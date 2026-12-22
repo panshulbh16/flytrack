@@ -111,11 +111,16 @@ public struct CalendarPendingFind: Hashable, Sendable, Codable, Identifiable {
     }
 }
 
+public enum CalendarImportIssue: String, Codable, Sendable {
+    case quota, retry, review
+}
+
 /// Everything the store holds (section 6.1).
 public struct CalendarPickupState: Hashable, Sendable, Codable {
     // Missing on upgrade means suggestions only. All data is local and cleared on logout.
     public var automaticTracking: Bool?
     public var automaticOwner: String?
+    public var importIssue: CalendarImportIssue?
     public var importedCount: Int?
     public var resolvedCalendarKeys: [String: String]?
     public var retryAfter: [String: Int64]?
@@ -375,12 +380,14 @@ public final class CalendarAutoPickupModel {
     private let clock: FlyClock
     private let homeTimeZone: String
     private let trackedKeys: () async -> Set<TrackedKey>
+    private let currentUser: () -> String?
     private var running = false
 
     /// `trackedKeys`: every flight the user added, archived (Passport) ones included, which `flights` leaves out.
     public init(
         calendar: DeviceCalendarReading, airports: AirportCatalogLoading, flights: FlightRepository,
         store: CalendarPickupStoring, clock: FlyClock, homeTimeZone: String,
+        currentUser: @escaping () -> String? = { nil },
         trackedKeys: @escaping () async -> Set<TrackedKey> = { [] }
     ) {
         self.calendar = calendar
@@ -389,6 +396,7 @@ public final class CalendarAutoPickupModel {
         self.store = store
         self.clock = clock
         self.homeTimeZone = homeTimeZone
+        self.currentUser = currentUser
         self.trackedKeys = trackedKeys
     }
 
@@ -412,20 +420,36 @@ public final class CalendarAutoPickupModel {
         guard case .events(let events, _, let google) = read else { return .unreadable }
         let catalog = await airports.load()
         let tracked = await flights.trackedFlights().map(\.flight)
-        let finds = await Task.detached(priority: .utility) {
+        let (finds, conflicts) = await Task.detached(priority: .utility) {
             let parser = CalendarFlightParser(catalog: catalog)
-            return buildCalendarFinds(events.flatMap(parser.candidates), trackedUpcoming: tracked, known: .empty, today: today)
+            let candidates = events.flatMap(parser.candidates)
+            // Detect disagreement before the normal review UI collapses duplicate number/date rows.
+            var signatures = [String: Set<String>]()
+            for c in candidates {
+                guard let flight = parseFlightNumber(c.number), let date = calendarCandidateDate(c),
+                      let from = c.from, let to = c.to else { continue }
+                let key = calendarNKey(carrier: flight.carrier, number: flight.number, date: date)
+                signatures[key, default: []].insert(from.iata + to.iata + c.departLocal)
+            }
+            let conflicts = Set(signatures.filter { $0.value.count > 1 }.keys)
+            return (buildCalendarFinds(candidates, trackedUpcoming: tracked, known: .empty, today: today), conflicts)
         }.value
         let added = await trackedKeys()
         // A sign-out or another Google account while reading: the next user starts clean.
         guard store.scanOwner == owner else { return .skipped }
         let before = Set(store.load().pending.map(\.id))
-        let new = finds.upcoming.filter { $0.trackedKey.map(added.contains) != true }
+        let resolved = store.load().resolvedCalendarKeys ?? [:]
+        let new = finds.upcoming.filter {
+            $0.trackedKey.map(added.contains) != true && resolved[$0.pickupKey] == nil
+        }
         let saved = store.update(today: today) {
             $0 = $0.withoutMoved(finds.upcoming).withAutoScan(new, now: epoch, manual: manual, wasRead: read.wasRead)
         }
         if state.automaticTracking == true && saved.automaticTracking == true && read.wasRead {
-            let candidates = new.filter { $0.issues.isEmpty && !$0.dateInherited && $0.from != nil && $0.to != nil }
+            let candidates = new.filter {
+                $0.issues.isEmpty && !$0.dateInherited && $0.from != nil && $0.to != nil &&
+                    !conflicts.contains($0.pickupKey) && SearchWindow.contains($0.date, now: now)
+            }
             await resolveFresh(candidates, today: today, tracked: tracked, epoch: epoch)
         }
         return .scanned(added: store.load().pending.filter { !before.contains($0.id) }.count, google: google)
@@ -435,19 +459,35 @@ public final class CalendarAutoPickupModel {
         let owner = store.scanOwner
         func eligible(_ find: CalendarFind) -> Bool {
             let state = store.load()
-            return !Task.isCancelled && owner == store.scanOwner && state.autoPickup && state.automaticTracking == true
+            let moved = state.seen.contains { entry in
+                guard entry.key != find.pickupKey, state.resolvedCalendarKeys?[entry.key] != nil,
+                      let event = calendarEventIdentity(entry.id) else { return false }
+                return event == calendarEventIdentity(find.id)
+            }
+            return !moved && state.automaticOwner == currentUser() && !Task.isCancelled && owner == store.scanOwner && state.autoPickup && state.automaticTracking == true
                 && calendar.authorization() == .fullAccess && state.lastAutoScanAt == epoch
                 && state.resolvedCalendarKeys?[find.pickupKey] == nil
                 && (state.retryAfter?[find.pickupKey] ?? 0) <= epoch
                 && !state.dismissed.contains { $0.key == find.pickupKey || $0.id == find.id }
                 && find.state == .new && find.confidence == .confident && find.flight != nil
         }
-        let queue = finds.filter { eligible($0) }
-        guard !queue.isEmpty, let quota = await flights.trackingQuota() else { return }
+        func issue(_ value: CalendarImportIssue?) {
+            guard owner == store.scanOwner else { return }
+            store.update(today: today) { $0.importIssue = value }
+        }
+        issue(nil)
+        var queue = [CalendarFind]()
+        for find in finds where eligible(find) {
+            queue.append(find)
+            if queue.count == 10 { break }
+        }
+        guard !queue.isEmpty else { return }
+        guard let quota = await flights.trackingQuota() else { issue(.retry); return }
         var remaining = quota.remaining
         var known = tracked
-        for find in queue.prefix(10) {
-            guard remaining > 0, eligible(find), let number = find.flight else { return }
+        for find in queue {
+            guard remaining > 0 else { issue(.quota); return }
+            guard eligible(find), let number = find.flight else { return }
             let key = find.pickupKey
             func record(imported: Bool) {
                 store.update(today: today) {
@@ -469,20 +509,23 @@ public final class CalendarAutoPickupModel {
                       [.scheduled, .checkIn, .boarding].contains(leg.status),
                       let departure = leg.schedDep, departure > clock.now(),
                       find.departTime == nil || find.departTime == FlightTimeFormat.time(departure, tz: find.from?.tz)
-                else { record(imported: false); continue }
+                else { issue(.review); record(imported: false); continue }
                 if known.contains(where: { $0.id == leg.id || ($0.depIata == leg.depIata &&
                     $0.arrIata == leg.arrIata && $0.schedDep == departure) }) {
                     record(imported: false)
                     continue
                 }
-                let outcome = await flights.track(flightId: leg.id, extras: TrackExtras(source: .calendar))
-                guard owner == store.scanOwner else { return }
+                var extras = TrackExtras(source: .calendar)
+                extras.restoreArchived = false
+                let outcome = await flights.track(flightId: leg.id, extras: extras)
+                guard owner == store.scanOwner, currentUser() == store.load().automaticOwner else { return }
                 switch outcome {
                 case .tracked:
                     remaining -= 1
                     record(imported: true)
                 case .alreadyTracked: record(imported: false)
-                default: return
+                case .trackingLimitReached: issue(.quota); return
+                default: issue(.retry); return
                 }
                 known.append(leg)
                 store.update(today: today) { $0.pending.removeAll { $0.key == key } }
@@ -493,8 +536,9 @@ public final class CalendarAutoPickupModel {
                     $0.retryAfter?[key] = epoch + 86_400
                 }
                 if case .notFound = result { continue }
+                issue(.retry)
                 return
-            default: return
+            default: issue(.retry); return
             }
         }
     }

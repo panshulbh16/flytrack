@@ -165,7 +165,7 @@ private struct CalendarExplainer: View {
                         .font(.system(size: 20))
                         .foregroundStyle(FlyColor.onTime)
                         .accessibilityHidden(true)
-                    Text(String(localized: "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to FlightNudge."))
+                    Text(String(localized: "Event text stays on your device. Flight lookups use flight numbers and dates. Saved flights include airports and times."))
                         .font(FlyFont.sans(15, relativeTo: .subheadline))
                         .foregroundStyle(FlyColor.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1038,20 +1038,27 @@ struct CalendarImportSettingsSection: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             LabeledContent("Automatically imported", value: String(center.pickup.importedCount ?? 0))
+            if center.pickup.automaticTracking == true, let issue = center.pickup.importIssue {
+                switch issue {
+                case .quota: Text("Your tracking limit is full. We’ll retry when a slot opens.")
+                case .retry: Text("Some flights couldn’t be checked. We’ll retry automatically.")
+                case .review: Text("Some flights need your review before tracking.")
+                }
+            }
             if center.hasAccess {
                 Button("Manage or disconnect Apple Calendar") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
             if center.pickup.automaticTracking != true {
-            Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "Check my calendar for new flights"))
-                    Text(String(localized: "Checks while FlightNudge is open. Includes Google calendars synced to Apple Calendar. Review new flights on the Flights screen."))
-                        .font(FlyFont.sans(13, relativeTo: .footnote))
-                        .foregroundStyle(FlyColor.muted)
+                Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Check my calendar for new flights"))
+                        Text(String(localized: "Checks while FlightNudge is open. Includes Google calendars synced to Apple Calendar. Review new flights on the Flights screen."))
+                            .font(FlyFont.sans(13, relativeTo: .footnote))
+                            .foregroundStyle(FlyColor.muted)
+                    }
                 }
-            }
             }
             if center.hasSource {
                 Button("Sync Now") {
@@ -1081,7 +1088,7 @@ struct CalendarImportSettingsSection: View {
                 .hitTarget()
             }
             GoogleCalendarSettings(shell: shell, center: center)
-            Button(String(localized: "Scan again"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
+            Button(String(localized: "Review calendar flights"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
                 .hitTarget()
         } header: {
             Text(String(localized: "Automatic Flight Import"))
