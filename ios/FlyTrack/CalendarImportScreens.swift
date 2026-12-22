@@ -1002,8 +1002,29 @@ struct CalendarImportSettingsSection: View {
     @ObservedObject var center: CalendarImportCenter
     @Environment(\.openURL) private var openURL
 
+    @State private var connectingBoth = false
+    @State private var connectionMessage: String?
+
     var body: some View {
         Section {
+            if AppConfig.isGoogleCalendarEnabled && center.authorization == .notDetermined && center.googleEmail == nil {
+                Button(String(localized: "Set up Apple and Google Calendar")) {
+                    connectingBoth = true
+                    connectionMessage = nil
+                    Task {
+                        defer { connectingBoth = false }
+                        let device = await center.requestAccess()
+                        guard shell.hasAccount else { return }
+                        let google = await center.connectGoogle()
+                        if device || google == .connected { center.setAutoPickup(true) }
+                        if google != .connected {
+                            connectionMessage = String(localized: "Google Calendar isn’t connected. You can retry below.")
+                        }
+                    }
+                }
+                .disabled(connectingBoth || center.googleBusy)
+            }
+            if let connectionMessage, center.googleEmail == nil { Text(connectionMessage) }
             Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(String(localized: "Check my calendar for new flights"))

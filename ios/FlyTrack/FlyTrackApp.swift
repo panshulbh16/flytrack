@@ -72,7 +72,7 @@ struct FlyTrackApp: App {
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
             Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
             // Calendar import v2 section 6: a quiet calendar re-scan when due (only with access).
-            Task { await CalendarAutoPickup.appOpened(shell: shell) }
+            shell.calendarImport.calendarChanged(active: true)
             Task { await shell.refreshFamilyPickupsIfNeeded() }
             Task { await shell.checkCabPrompt() }
         }
@@ -523,7 +523,7 @@ final class AppShell: ObservableObject {
             _ = await flights.refresh()
             // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
             // would look new.
-            Task { await CalendarAutoPickup.appOpened(shell: self) }
+            calendarImport.calendarChanged(active: true)
             _ = await profiles.refresh()
             await reloadDisplayName()
             await p3.refresh()

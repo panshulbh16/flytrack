@@ -86,6 +86,7 @@ final class CalendarImportCenter: ObservableObject {
     private let clock: FlyClock
     private let auto: CalendarAutoPickupModel
     private var autoRunning = false
+    private var rescanRequested = false
     private var messageTask: Task<Void, Never>?
 
     /// The stored switches and lists (promo card, banner, Settings).
@@ -153,7 +154,13 @@ final class CalendarImportCenter: ObservableObject {
         if manual { while autoRunning { try? await Task.sleep(for: .milliseconds(100)) } }
         guard !autoRunning else { return .skipped }
         autoRunning = true
-        defer { autoRunning = false }
+        defer {
+            autoRunning = false
+            if rescanRequested {
+                rescanRequested = false
+                Task { await appOpened() }
+            }
+        }
         // Never throws and logs nothing: an unreadable calendar is simply tried again at the next interval.
         let outcome = await auto.runIfDue(manual: manual)
         reload()
@@ -176,7 +183,8 @@ final class CalendarImportCenter: ObservableObject {
     func calendarChanged(active: Bool) {
         guard pickupStore.load().autoPickup else { return }
         pickup = pickupStore.update(today: today) { $0.lastAutoScanAt = nil }
-        guard active, !autoRunning else { return }
+        guard active else { return }
+        if autoRunning { rescanRequested = true; return }
         Task { await appOpened() }
     }
 
@@ -274,6 +282,7 @@ final class CalendarImportCenter: ObservableObject {
         }
         pickup = pickupStore.update(today: today) { $0 = $0.connectingGoogle(email) }
         await refreshBanner()
+        calendarChanged(active: true)
         return .connected
     }
 
@@ -291,6 +300,7 @@ final class CalendarImportCenter: ObservableObject {
         if let email = pickupStore.load().googleEmail {
             Task { await GoogleSession.shared.revokeIfUnused(email: email) }
         }
+        rescanRequested = false
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil
