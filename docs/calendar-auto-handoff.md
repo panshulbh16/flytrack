@@ -67,3 +67,12 @@ Before shipping, verify Google's approval of both requested scopes and the actua
 - Draft #97 changes both share sheets to HTTPS and keeps legacy parsing. On iOS, cancelled and superseded refreshes cannot overwrite newer results, a successful refresh clears the stale offline banner and users can retry. Family RPCs observed near the report returned HTTP 200. No phone-specific trace established the cause.
 - The local profile header and edit form prefer the saved alias. Otherwise they suggest a name from sign-in metadata. Apple may only supply a name on first authorization and the iOS suggestion from that credential is session-only. No email-derived fallback. Only Save writes the name visible to connections. A cleared public name remains unpublished even if private suggestions return.
 - Swift core passed 942 tests. Android profile and friends passed 51 tests. Before release, test fresh and returning Google and Apple accounts, switch accounts, verify a saved alias wins, check recipient visibility before and after Save, interrupt a Family refresh and retry, and open a real WhatsApp invite on installed and uninstalled devices. No app or Supabase rollout for these changes. Keep the Google approval hold.
+
+### Device check · 22 December 2026
+
+Signed Debug 1.1 (261222.1731) from 99b2df1 installed over the existing com.flightnudge.ios session on iPhone 17 Pro. Verify both generated bundle IDs and the Firebase plist against the 1.1 archive before installation. An older local configuration produced a separate app that was removed without launching. No public distribution.
+
+- Edit Profile showed a nonempty unsaved prefill on restored login. No name was saved. Fresh provider sign-in remains untested.
+- Family loaded initially and after three tab switches plus background/foreground without errors. No forced network outage on device. Cancellation and recovery tested in core. The recipient's original banner remains unconfirmed.
+- iOS share preview contained the current formatted HTTPS invite. WhatsApp opened its recipient picker. The approved invite was sent once via the linked Mac WhatsApp chat. Do not resend. Recipient acceptance, shared flight display and live push delivery remain unverified.
+- All local SQL suites passed in isolated PostgreSQL, including multi-user invite, privacy, notification targeting and removal. All 29 focused Swift tests passed, including pickup planning. Do not infer production push delivery from those checks.
