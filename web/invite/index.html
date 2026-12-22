@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#edf5f1">
+  <title>Family flights invitation · FlightNudge</title>
+  <meta property="og:title" content="Join me on FlightNudge ✈️">
+  <meta property="og:description" content="Connect in Family flights to follow takeoffs, delays and landings.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://flightnudge.com/assets/social.png">
+  <meta property="og:image:alt" content="FlightNudge">
+  <link rel="icon" href="/assets/icon.svg">
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;padding:32px 16px;background:#edf5f1;color:#123c34;font:16px/1.5 system-ui,sans-serif;text-align:center}
+    main{margin:auto;max-width:420px}
+    header{display:flex;align-items:center;justify-content:center;gap:10px;font-size:21px;font-weight:700;letter-spacing:-.6px}
+    article{margin:24px 0;border-radius:26px;background:white;padding:28px 22px 22px;box-shadow:0 10px 34px #164d4310}
+    h1{font-size:clamp(25px,7vw,32px);letter-spacing:-1px;line-height:1.15;margin:12px 0}
+    p{color:#47625d;margin:12px 0 20px}
+    small{font-weight:700;letter-spacing:2px;font-size:11px}
+    code{font:bold 26px ui-monospace,monospace;letter-spacing:2px;display:block;margin:6px 0 10px;user-select:all}
+    a{color:#145547}
+    button,#open{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:30px;padding:13px 18px;min-height:48px}
+    button{background:#fff;color:#154d43;border:1px solid #abc8be}
+    #open{display:block;background:#154d43;color:white;text-decoration:none;margin:18px 0}
+    section{padding:14px 8px;border:1px dashed #a1c4b6;border-radius:16px;background:#f5faf7}
+    footer,p.note{font-size:14px;color:#48645d;margin-bottom:0}
+    #status:not(:empty){margin-top:10px;font-size:14px}
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="/assets/icon.svg" width="38" height="38" alt="">FlightNudge</header>
+    <article>
+      <small>FAMILY FLIGHTS</small>
+      <h1>Follow each other’s flights</h1>
+      <p>Once you accept, you’ll both see each other’s tracked flights by default. You can hide individual flights.</p>
+      <div id="invite" hidden>
+        <section>
+          <small>YOUR INVITE CODE</small>
+          <code id="code"></code>
+          <button id="copy" type="button">Copy code</button>
+          <div id="status" role="status"></div>
+        </section>
+        <a id="open">Open in FlightNudge ↗</a>
+      </div>
+      <p id="missing">Open the full link you received or ask the sender for the eight-character code.</p>
+      <p class="note">You can also open FlightNudge, go to <b>Family flights</b> and tap <b>Enter invite code</b>.</p>
+    </article>
+    <footer>Each code works once and expires after 7 days.<br><a href="/support/">Get help</a> · <a href="/privacy/">Privacy</a></footer>
+  </main>
+  <script src="invite.js"></script>
+</body>
+</html>
