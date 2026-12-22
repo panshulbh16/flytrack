@@ -343,6 +343,23 @@ class FriendsTest {
         assertEquals(TestData.OTHER_FLIGHT_ID, cards.single().card.flightId)
     }
 
+    @Test fun dismissSharedFlightOnlyAfterServerSuccess() = runTest {
+        val api = FakeWave2Api().apply { answers["friends_flights"] = Json.parseToJsonElement(FRIENDS_FLIGHTS) }
+        val vm = FriendsFlightsViewModel(SupabaseFriendsRepository(caller(api)), app.flytrack.testing.FakeClock(Instant.parse("2026-11-25T13:30:00Z")))
+        vm.refresh()
+        val row = vm.uiState.first { it.flights.isNotEmpty() }.flights.single()
+        api.answers["dismiss_family_flight"] = BackendException.Network(java.io.IOException())
+        var failed = false
+        vm.dismiss(row) { failed = true }
+        assertTrue(failed)
+        assertEquals(row, vm.uiState.value.flights.single())
+        api.answers.remove("dismiss_family_flight")
+        vm.dismiss(row) { error("unexpected failure") }
+        assertEquals(row.friendId, api.calls.last().second.getValue("p_friend").jsonPrimitive.content)
+        assertEquals(row.card.flightId, api.calls.last().second.getValue("p_flight").jsonPrimitive.content)
+        assertTrue(vm.uiState.first { it.flights.isEmpty() }.flights.isEmpty())
+    }
+
     @Test fun friendsFlightsViewModelKeepsOldListWhenOffline() = runTest {
         val api = FakeWave2Api().apply { answers["friends_flights"] = Json.parseToJsonElement(FRIENDS_FLIGHTS) }
         val vm = FriendsFlightsViewModel(SupabaseFriendsRepository(caller(api)), app.flytrack.testing.FakeClock(Instant.parse("2026-11-25T13:30:00Z")))

@@ -55,6 +55,19 @@ class FriendsFlightsViewModel @Inject constructor(
     private val load = MutableStateFlow(FriendsFlightsLoad.LOADING)
     private val pulling = MutableStateFlow(false)
     private var refreshing = false
+    private var revision = 0
+
+    fun dismiss(item: FriendFlightUiModel, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            when (repository.dismissSharedFlight(item.friendId, item.card.flightId)) {
+                is RemoteResult.Ok -> {
+                    revision++
+                    loaded.update { list -> list.filterNot { it.friendId == item.friendId && it.flight.id == item.card.flightId } }
+                }
+                else -> onFailure()
+            }
+        }
+    }
 
     val uiState: StateFlow<FriendsFlightsUiState> = combine(loaded, load, pulling, ticks()) { flights, load, pulling, now ->
         FriendsFlightsUiState(friendFlightCards(flights, now), load, pulling)
@@ -64,13 +77,14 @@ class FriendsFlightsViewModel @Inject constructor(
     fun refresh(pull: Boolean = false) {
         if (refreshing) return
         refreshing = true
+        val started = revision
         // "Try again" after a failed first load shows the loading state again.
         if (pull && load.value != FriendsFlightsLoad.LOADED) load.value = FriendsFlightsLoad.LOADING
         pulling.value = pull && load.value == FriendsFlightsLoad.LOADED
         viewModelScope.launch {
             when (val result = repository.friendsFlights()) {
                 is RemoteResult.Ok -> {
-                    loaded.value = result.value
+                    if (started == revision) loaded.value = result.value
                     load.value = FriendsFlightsLoad.LOADED
                 }
                 // Offline or failing after a first answer: keep what is on screen.

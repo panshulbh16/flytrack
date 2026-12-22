@@ -272,6 +272,7 @@ public protocol FriendsRepository: AnyObject {
     /// `set_friend_alerts(p_friend, p_enabled)`: the alerts I get for that friend's flights.
     func setFriendAlerts(_ friendId: String, enabled: Bool) async -> RemoteResult<Bool>
     /// `friends_flights()`.
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool>
     func friendsFlights() async -> RemoteResult<[FriendFlight]>
     /// `user_flights.share_with_friends` of the user's own flight; `.ok(nil)` when the user does not track it.
     func shareWithFriends(flightId: String) async -> RemoteResult<Bool?>
@@ -591,6 +592,15 @@ public final class FriendsFlightsModel {
         case .refused, .failed: if state.load != .loaded { state.load = .failed }
         }
         render()
+    }
+
+    public func dismiss(_ row: FriendFlightRow) async -> Bool {
+        guard case .ok(true) = await repository.dismissSharedFlight(friendId: row.friendId, flightId: row.card.flightId) else { return false }
+        latestRequest += 1
+        state.isRefreshing = false
+        flights.removeAll { $0.friendId == row.friendId && $0.flight.id == row.card.flightId }
+        render()
+        return true
     }
 
     /// Re-renders the cards (countdown, progress) without a network call.

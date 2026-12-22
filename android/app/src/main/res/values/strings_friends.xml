@@ -61,4 +61,8 @@
     <string name="friends_share_title">Share with family</string>
     <string name="friends_share_on">Your connections can see this flight and choose to get alerts</string>
     <string name="friends_share_off">Hidden from your connections</string>
+    <string name="shared_flight_remove_flight">Remove</string>
+    <string name="shared_flight_remove_title">Remove from Shared flights?</string>
+    <string name="shared_flight_remove_explanation">This stops alerts for this shared flight. Your connection and the traveler’s flight stay unchanged.</string>
+    <string name="shared_flight_remove_failed">Couldn’t remove shared flight. Try again.</string>
 </resources>

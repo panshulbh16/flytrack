@@ -100,6 +100,15 @@ final class LiveFriends: FriendsRepository {
         }
     }
 
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool> {
+        await backend.call { client, owner in
+            _ = try await client.rpc("dismiss_family_flight", params: ["p_friend": friendId, "p_flight": flightId]).execute()
+            guard client.auth.currentSession?.user.id.uuidString.lowercased() == owner else { return false }
+            lastAppliedFetch = nextFetch
+            return true
+        }
+    }
+
     func friendsFlights() async -> RemoteResult<[FriendFlight]> {
         nextFetch += 1
         let fetch = nextFetch

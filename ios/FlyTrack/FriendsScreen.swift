@@ -25,6 +25,9 @@ struct FriendsScreen: View {
     @State private var flights: FriendsFlightsStore?
     @State private var shareText: ShareText?
     @State private var removing: Friend?
+    @State private var dismissingFlight: FriendFlightRow?
+    @State private var removalFailed = false
+    @State private var removingFlight = false
     @Environment(\.scenePhase) private var scenePhase
     /// Bumped on each copy: a success tap goes with the "Code copied" pop-up.
     @State private var copyTicks = 0
@@ -47,6 +50,27 @@ struct FriendsScreen: View {
         }
         .sheet(item: $shareText) { item in TextShareSheet(text: item.text).ignoresSafeArea() }
         .sensoryFeedback(.success, trigger: copyTicks)
+        .alert("Couldn’t remove shared flight. Try again.", isPresented: $removalFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .confirmationDialog(
+            "Remove \(dismissingFlight?.card.designator ?? "") from Shared flights?",
+            isPresented: Binding(get: { dismissingFlight != nil }, set: { if !$0 { dismissingFlight = nil } }),
+            titleVisibility: .visible, presenting: dismissingFlight
+        ) { row in
+            Button("Remove from my list", role: .destructive) {
+                guard let owner = shell.pickupOwner, let flights, !removingFlight else { return }
+                removingFlight = true
+                Task {
+                    defer { removingFlight = false }
+                    guard await flights.model.dismiss(row) else { removalFailed = true; return }
+                    shell.pickupReminders.remove(FamilyPickupKey(owner: owner, friend: row.friendId, flight: row.card.flightId))
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This stops alerts and pickup reminders for this shared flight. Your connection and the traveler’s flight stay unchanged.")
+        }
         .confirmationDialog(
             String(localized: "Remove \(friendDisplayName(removing?.displayName))?"),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
@@ -128,9 +152,23 @@ struct FriendsScreen: View {
         if !flights.state.rows.isEmpty {
             Section(String(localized: "Shared flights")) {
                 ForEach(flights.state.rows, id: \.self) { row in
-                    FriendFlightRowView(row: row) {
-                        guard let owner = shell.pickupOwner else { return }
-                        shell.path.append(Route.familyPickup(FamilyPickupKey(owner: owner, friend: row.friendId, flight: row.card.flightId)))
+                    HStack {
+                        FriendFlightRowView(row: row) {
+                            guard let owner = shell.pickupOwner else { return }
+                            shell.path.append(Route.familyPickup(FamilyPickupKey(owner: owner, friend: row.friendId, flight: row.card.flightId)))
+                        }
+                        .buttonStyle(.plain)
+                        Menu {
+                            Button("Remove from my list", systemImage: "trash", role: .destructive) { dismissingFlight = row }
+                        } label: {
+                            Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Options for \(row.card.designator)")
+                        .disabled(removingFlight)
+                    }
+                    .swipeActions(allowsFullSwipe: false) {
+                        Button("Remove", systemImage: "trash", role: .destructive) { dismissingFlight = row }
+                            .disabled(removingFlight)
                     }
                 }
             }

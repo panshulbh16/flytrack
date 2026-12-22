@@ -418,6 +418,7 @@ final class FakeFriends: FriendsRepository {
         alertCalls.append((friendId, enabled))
         return commandResult
     }
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool> { commandResult }
     func friendsFlights() async -> RemoteResult<[FriendFlight]> {
         let response = flightsResult
         await beforeFlightResponse?()
@@ -614,6 +615,25 @@ final class FriendsFlightsAndShareTests: XCTestCase {
         await model.load()
         XCTAssertEqual(model.state.load, .loaded, "an earlier list stays")
         XCTAssertEqual(model.state.rows.count, 2)
+    }
+
+    func testDismissOnlyOneSharedFlightAndKeepOnFailure() async throws {
+        let repo = FakeFriends()
+        let item = try XCTUnwrap(parseFriendsFlights(try fixture("friends_flights"))?.first)
+        let other = FriendFlight(friendId: "other", friendName: nil, flight: item.flight)
+        repo.flightsResult = .ok([item, other])
+        let model = FriendsFlightsModel(repository: repo, clock: ManualClock(instant("2026-11-25T10:00:00Z")))
+        await model.load()
+        let row = try XCTUnwrap(model.state.rows.first)
+        repo.commandResult = .offline
+        let failed = await model.dismiss(row)
+        XCTAssertFalse(failed)
+        XCTAssertEqual(model.state.rows.count, 2)
+        repo.commandResult = .ok(true)
+        let removed = await model.dismiss(row)
+        XCTAssertTrue(removed)
+        model.tick()
+        XCTAssertEqual(model.state.rows.map(\.friendId), ["other"])
     }
 
     func testEarlierRefreshCannotRestoreAFlightAfterSharingStops() async throws {
