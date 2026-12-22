@@ -23,7 +23,7 @@ import javax.inject.Inject
 data class EditProfileUiState(
     /** The field as typed. */
     val text: String = "",
-    /** The name saved on the server, cleaned; "" for none. */
+    /** The stored name, or an empty field until the first valid name is saved. */
     val stored: String = "",
     val saving: Boolean = false,
     /** The last save failed: an inline notice, the typed text stays. */
@@ -33,10 +33,10 @@ data class EditProfileUiState(
 ) {
     /** What would be saved. */
     val cleaned: String get() = cleanDisplayName(text)
-    val tooLong: Boolean get() = !isDisplayNameValid(text)
+    val tooLong: Boolean get() = displayNameLength(text) > DISPLAY_NAME_MAX
 
     /** Save is offered only for a valid name that differs from the stored one. */
-    val canSave: Boolean get() = !saving && !tooLong && cleaned != stored
+    val canSave: Boolean get() = !saving && cleaned.isNotEmpty() && !tooLong && cleaned != stored
 }
 
 /** Edit profile: one field, the display name friends see (docs/AIR_TIME_SPEC.md section 7). */
@@ -74,8 +74,7 @@ class EditProfileViewModel @Inject constructor(
         val name = state.cleaned
         _uiState.update { it.copy(saving = true, failed = false) }
         viewModelScope.launch {
-            // An empty name is stored as null: the name is cleared.
-            val result = profiles.updateDisplayName(name.ifEmpty { null })
+            val result = profiles.updateDisplayName(name)
             _uiState.update {
                 if (result == ActionResult.Success) {
                     it.copy(saving = false, stored = name, saved = true)

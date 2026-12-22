@@ -479,7 +479,7 @@ final class InitialsTests: XCTestCase {
         XCTAssertFalse(isDisplayNameValid(forty + "b"))
         XCTAssertTrue(isDisplayNameValid("  " + forty + "  "), "the limit counts the cleaned name")
         XCTAssertEqual(initials(forty + "b"), "A")
-        XCTAssertTrue(isDisplayNameValid(""))
+        XCTAssertFalse(isDisplayNameValid(""))
     }
 
     @MainActor
@@ -527,13 +527,13 @@ final class InitialsTests: XCTestCase {
         XCTAssertEqual(model.state.stored, "Asha R")
         XCTAssertFalse(model.state.canSave)
         XCTAssertEqual(saver.names, ["Asha R", "Asha R"])
-        // An empty name clears it: stored as null.
-        model.setText("   ")
-        XCTAssertTrue(model.state.canSave)
-        _ = await model.save()
-        XCTAssertEqual(saver.names.count, 3)
-        XCTAssertNil(saver.names[2])
-        XCTAssertNil(model.state.stored)
+        for invalid in ["", "   ", "\u{200B}"] {
+            model.setText(invalid)
+            XCTAssertFalse(model.state.canSave)
+            _ = await model.save()
+        }
+        XCTAssertEqual(saver.names.count, 2)
+        XCTAssertEqual(model.state.stored, "Asha R")
     }
 }
 

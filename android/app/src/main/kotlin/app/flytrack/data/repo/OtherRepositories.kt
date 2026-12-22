@@ -21,6 +21,7 @@ import app.flytrack.feature.gmailimport.GmailConnection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -170,6 +171,9 @@ class AirportRepositoryImpl @Inject constructor(
 // ---- profile / plan -------------------------------------------------------------------------------
 
 interface ProfileRepository {
+    /** Only a fresh response can request completion. Never block a cold offline start. */
+    val nameRequiredFor: Flow<String?> get() = flowOf(null)
+
     /** The signed-in user's profile from Room; null until the first [refresh] or while signed out. */
     fun observeProfile(): Flow<UserProfile?>
 
@@ -177,7 +181,7 @@ interface ProfileRepository {
     suspend fun refresh(): ActionResult
 
     /**
-     * Saves the user's display name ([name] already cleaned; null clears it) and puts the answer into Room, so
+     * Saves the user's display name ([name] must be nonblank) and puts the answer into Room, so
      * every observer of [observeProfile] sees it at once. [ActionResult.NotFound] when the profile row is missing.
      */
     suspend fun updateDisplayName(name: String?): ActionResult
@@ -189,6 +193,7 @@ class ProfileRepositoryImpl @Inject constructor(
     private val profileDao: ProfileDao,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ProfileRepository {
+    override val nameRequiredFor = MutableStateFlow<String?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeProfile(): Flow<UserProfile?> = auth.session
@@ -206,6 +211,10 @@ class ProfileRepositoryImpl @Inject constructor(
         try {
             val profile = api.profile(userId) ?: return@withContext ActionResult.NotFound
             profileDao.upsert(profile.toEntity())
+            val current = auth.session.value as? SessionState.SignedIn
+            if (current?.userId == profile.id) {
+                nameRequiredFor.value = profile.id.takeIf { profile.generatedName && !current.isAnonymous }
+            }
             ActionResult.Success
         } catch (e: BackendException) {
             e.toActionResult()
@@ -217,8 +226,9 @@ class ProfileRepositoryImpl @Inject constructor(
         if (signedIn != ActionResult.Success) return@withContext signedIn
         val userId = auth.currentUserId ?: return@withContext ActionResult.Failed("no user")
         try {
-            val profile = api.updateDisplayName(userId, name?.ifEmpty { null }) ?: return@withContext ActionResult.NotFound
+            val profile = api.updateDisplayName(userId, name) ?: return@withContext ActionResult.NotFound
             profileDao.upsert(profile.toEntity())
+            nameRequiredFor.compareAndSet(userId, null)
             ActionResult.Success
         } catch (e: BackendException) {
             e.toActionResult()

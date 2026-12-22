@@ -40,6 +40,18 @@ import app.flytrack.R
 import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.PrimaryButton
 
+@Composable
+fun RequiredNameDialog(owner: String) {
+    val model: EditProfileViewModel = hiltViewModel(key = "required-name-$owner")
+    val state by model.uiState.collectAsStateWithLifecycle()
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        EditProfileScreen(state, null, model::onTextChange, model::save)
+    }
+}
+
 /** Entry point of Edit profile, opened from the profile menu's header. */
 @Composable
 fun EditProfileRoute(onBack: () -> Unit, viewModel: EditProfileViewModel = hiltViewModel()) {
@@ -60,7 +72,7 @@ fun EditProfileRoute(onBack: () -> Unit, viewModel: EditProfileViewModel = hiltV
 @Composable
 fun EditProfileScreen(
     state: EditProfileUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -90,9 +102,13 @@ fun EditProfileScreen(
                 modifier = Modifier.fillMaxWidth().semantics { contentType = nameType },
                 label = { Text(stringResource(R.string.profile_name_label)) },
                 supportingText = {
-                    Text(stringResource(if (state.tooLong) R.string.profile_name_too_long else R.string.profile_name_helper))
+                    Text(stringResource(when {
+                        state.cleaned.isEmpty() -> R.string.profile_name_required
+                        state.tooLong -> R.string.profile_name_too_long
+                        else -> R.string.profile_name_helper
+                    }))
                 },
-                isError = state.tooLong,
+                isError = state.tooLong || state.cleaned.isEmpty(),
                 singleLine = true,
                 enabled = !state.saving,
                 keyboardOptions = KeyboardOptions(

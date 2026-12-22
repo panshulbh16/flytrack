@@ -373,6 +373,7 @@ private fun AccountSection(
             loading = saveBusy,
             modifier = Modifier.fillMaxWidth(),
         )
+        Text(stringResource(R.string.save_sheet_privacy), style = MaterialTheme.typography.bodySmall)
         if (!state.googleConfigured) {
             Text(
                 text = stringResource(R.string.save_not_configured),

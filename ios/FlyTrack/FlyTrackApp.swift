@@ -217,12 +217,12 @@ final class AppShell: ObservableObject {
     @Published private(set) var suggestedName: String?
     var displayName: String? { storedName ?? suggestedName }
     private var appleName: (owner: UUID, name: String)?
-    private var clearedNameFor: UUID?
+    @Published var needsProfileName = false
 
     func didSaveName(_ name: String?) {
         storedName = name
         suggestedName = nil
-        clearedNameFor = name == nil ? stack.client?.auth.currentSession?.user.id : nil
+        needsProfileName = false
     }
 
     func rememberAppleName(_ components: PersonNameComponents, subject: String) {
@@ -461,7 +461,7 @@ final class AppShell: ObservableObject {
             self?.storedName = nil
             self?.suggestedName = nil
             self?.appleName = nil
-            self?.clearedNameFor = nil
+            self?.needsProfileName = false
         }
         // The save flow switched this phone to a saved account, or brought a guest's flights into it.
         saveAccount.model.afterSwitch = { [weak self] in await self?.refreshAfterAccountChange() }
@@ -560,8 +560,11 @@ final class AppShell: ObservableObject {
             // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
             // would look new.
             calendarImport.calendarChanged(active: true)
-            _ = await profiles.refresh()
+            let refreshed = await profiles.refresh()
             await reloadDisplayName()
+            if refreshed == .success, let owner = currentUserId {
+                needsProfileName = profiles.generatedNameOwner == owner && storedName == nil && hasAccount
+            }
             await p3.refresh()
         }
         await pro.identifyAndReload()
@@ -692,7 +695,7 @@ final class AppShell: ObservableObject {
         let name = profile.flatMap { UUID(uuidString: $0.id) == owner ? $0.displayName : nil }.map(cleanDisplayName)
         storedName = name?.isEmpty == false ? name : nil
         suggestedName = nil
-        guard storedName == nil, !user.isAnonymous, clearedNameFor != owner else { return }
+        guard storedName == nil, !user.isAnonymous else { return }
         let google = user.identities?.first { $0.provider == "google" }?.identityData
         let metadata = user.userMetadata
         suggestedName = suggestedProfileName([
@@ -885,6 +888,10 @@ struct RootView: View {
                 AccountLogin(shell: shell)
             }
         }
+        .sheet(isPresented: $shell.needsProfileName) {
+            NavigationStack { EditProfileScreen(shell: shell) }
+                .interactiveDismissDisabled()
+        }
         .alert("Select departure terminal", isPresented: Binding(
             get: { shell.manualCabMessage != nil }, set: { if !$0 { shell.manualCabMessage = nil } }
         )) {
@@ -1073,6 +1080,10 @@ private struct AccountLogin: View {
             providerButton("Continue with Google", mark: .google) {
                 Task { await signInWithGoogle() }
             }
+            Text("Your Google name is used for Family flights unless you already have a display name. You can edit it in Profile.")
+                .font(FlyFont.text(.footnote))
+                .foregroundStyle(FlyColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
             if phoneAvailable {
                 providerButton("Continue with phone number", mark: .phone) {
                     notice = nil

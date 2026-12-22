@@ -76,3 +76,11 @@ Signed Debug 1.1 (261222.1731) from 99b2df1 installed over the existing com.flig
 - Family loaded initially and after three tab switches plus background/foreground without errors. No forced network outage on device. Cancellation and recovery tested in core. The recipient's original banner remains unconfirmed.
 - iOS share preview contained the current formatted HTTPS invite. WhatsApp opened its recipient picker. The approved invite was sent once via the linked Mac WhatsApp chat. Do not resend. Recipient acceptance, shared flight display and live push delivery remain unverified.
 - All local SQL suites passed in isolated PostgreSQL, including multi-user invite, privacy, notification targeting and removal. All 29 focused Swift tests passed, including pickup planning. Do not infer production push delivery from those checks.
+
+### Required Family flights name · supersedes private Google prefill above
+
+Draft #97 only. The installed 261222.1731 build predates this change. No server deployment, public app rollout, or new policy publication in this step. Keep the Google review hold.
+
+1. Before rollout, publish the updated privacy copy and rehearse migration 20261222000065_google_display_name.sql against a recent staging copy. Check the merge wrapper still matches migration 60. The migration updates unnamed profiles and takes a table lock. Existing named rows stay unchanged. Older apps attempting to clear a name will receive a validation failure.
+2. Deploy migration 65 before the new clients. Temporary Traveler labels use random characters unrelated to emails or account IDs. No Google names are published by migration. Explicit Google sign-in or linking from an updated app calls the authenticated initializer with the expected owner ID. It only replaces a generated label. No extra OAuth scopes. Login remains successful on RPC failure. A fresh profile marked generated prompts for completion on signed-in accounts. Editing or choosing an alias takes precedence over future logins.
+3. Local checks cover missing Google data, malformed values, another account, repeated login, invalid saves, shared flight and connection names, and guest merge. Rehearse fresh login on both platforms with a second account viewing the flight, network failure at profile fetch/save, and Google link from a guest. No end-to-end device login was run against this migration.

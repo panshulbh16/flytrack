@@ -24,7 +24,7 @@ for t in supabase/tests/sql/[1-9]*.sql; do
 done
 # The original fixtures exercise the five-active-flight policy through migration 59.
 # Test the upgrade against that populated DB, including existing tracks and subscriptions.
-for f in supabase/migrations/20261219000060_launch_limits.sql supabase/migrations/20261219000061_free_features.sql supabase/migrations/20261219000062_yearly_price.sql supabase/migrations/2026122000005*.sql supabase/migrations/20261222000064_calendar_watch.sql supabase/tests/launch/*.sql; do
+for f in supabase/migrations/20261219000060_launch_limits.sql supabase/migrations/20261219000061_free_features.sql supabase/migrations/20261219000062_yearly_price.sql supabase/migrations/2026122000005*.sql supabase/migrations/20261222000064_calendar_watch.sql supabase/migrations/20261222000065_google_display_name.sql supabase/tests/launch/*.sql; do
   echo "== $f"
   $PSQL -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
 done

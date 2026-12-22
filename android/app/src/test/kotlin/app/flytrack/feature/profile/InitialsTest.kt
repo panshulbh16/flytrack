@@ -40,7 +40,7 @@ class InitialsTest {
         assertTrue(isDisplayNameValid(forty))
         assertFalse(isDisplayNameValid(forty + "k"))
         assertEquals("AA", initials(forty + "k"))
-        assertTrue("an empty name clears the name", isDisplayNameValid("  "))
+        assertFalse(isDisplayNameValid("  "))
         // The limit counts what the user sees: forty accented letters typed as two code points each.
         assertTrue(isDisplayNameValid("é".repeat(40)))
         assertFalse(isDisplayNameValid("é".repeat(41)))

@@ -100,14 +100,16 @@ class EditProfileViewModelTest {
     }
 
     @Test
-    fun `an empty name clears the name`() = runTest {
+    fun `a required name cannot be cleared`() = runTest {
         val vm = EditProfileViewModel(profiles, auth)
-        vm.onTextChange("   ")
-        assertTrue(vm.uiState.value.canSave)
-        vm.save()
-        assertEquals(listOf<String?>(null), profiles.savedNames)
-        assertNull(profiles.observeProfile().first()?.displayName)
-        assertEquals("", vm.uiState.value.stored)
+        for (invalid in listOf("", "   ", "\u200B")) {
+            vm.onTextChange(invalid)
+            assertFalse(vm.uiState.value.canSave)
+            vm.save()
+        }
+        assertTrue(profiles.savedNames.isEmpty())
+        assertEquals("Asha Iyer", profiles.observeProfile().first()?.displayName)
+        assertEquals("Asha Iyer", vm.uiState.value.stored)
     }
 
     @Test
