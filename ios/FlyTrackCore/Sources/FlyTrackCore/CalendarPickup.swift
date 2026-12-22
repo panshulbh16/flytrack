@@ -544,3 +544,15 @@ public final class CalendarAutoPickupModel {
         }
     }
 }
+
+/// iOS permits one pending app refresh across both import sources.
+public enum ImportRefreshPlan {
+    public static func delay(calendar: Bool, gmail: Bool) -> TimeInterval? {
+        if calendar { return 1800 }
+        return gmail ? TimeInterval(GmailNotice.appOpenThrottleSeconds) : nil
+    }
+
+    public static func calendarEnabled(_ state: CalendarPickupState) -> Bool {
+        state.autoPickup && state.automaticTracking == true && state.automaticOwner != nil
+    }
+}

@@ -35,3 +35,27 @@ final class CalendarWatchTests: XCTestCase {
         XCTAssertFalse(state.acceptsWatch("abc", user: "user", now: now))
     }
 }
+
+final class ImportRefreshPlanTests: XCTestCase {
+    func testEachSourceCanBeDisabledIndependently() {
+        XCTAssertNil(ImportRefreshPlan.delay(calendar: false, gmail: false))
+        XCTAssertEqual(ImportRefreshPlan.delay(calendar: true, gmail: false), 1800)
+        XCTAssertEqual(ImportRefreshPlan.delay(calendar: false, gmail: true), 3600)
+        XCTAssertEqual(ImportRefreshPlan.delay(calendar: true, gmail: true), 1800)
+    }
+
+    func testLegacySettingsAndMissingOwnerCannotEnableBackgroundImport() {
+        var state = CalendarPickupState()
+        state.autoPickup = true
+        XCTAssertFalse(ImportRefreshPlan.calendarEnabled(state))
+        state.automaticTracking = true
+        XCTAssertFalse(ImportRefreshPlan.calendarEnabled(state))
+        state.automaticOwner = "test"
+        XCTAssertTrue(ImportRefreshPlan.calendarEnabled(state))
+        state.autoPickup = false
+        XCTAssertFalse(ImportRefreshPlan.calendarEnabled(state))
+        state.autoPickup = true
+        state.automaticTracking = false
+        XCTAssertFalse(ImportRefreshPlan.calendarEnabled(state))
+    }
+}

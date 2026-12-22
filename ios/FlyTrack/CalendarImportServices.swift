@@ -210,7 +210,7 @@ final class CalendarImportCenter: ObservableObject {
             $0.automaticOwner = enabled ? flights.calendarUser : nil
             if enabled { $0.autoPickup = true }
         }
-        CalendarRefresh.schedule(enabled)
+        ImportRefresh.setCalendar(enabled)
         if enabled { calendarChanged(active: true) }
     }
 
@@ -342,7 +342,7 @@ final class CalendarImportCenter: ObservableObject {
         rescanRequested = false
         watchService.invalidate()
         googleReader.invalidate()
-        CalendarRefresh.schedule(false)
+        ImportRefresh.setCalendar(false)
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil
@@ -360,38 +360,91 @@ enum CalendarAutoPickup {
 }
 
 @MainActor
-enum CalendarRefresh {
+enum ImportRefresh {
     static let identifier = "com.flightnudge.app.calendar-refresh"
+    private static var calendar = false
+    private static var gmail: Bool?
+    private static var revision = 0
 
-    static func schedule(_ enabled: Bool) {
-        guard enabled else {
+    static func setCalendar(_ enabled: Bool) {
+        calendar = enabled
+        reconcile()
+    }
+
+    static func setGmail(_ enabled: Bool) {
+        gmail = enabled
+        reconcile()
+    }
+
+    // A foreground return must not push an already scheduled wake further into the future.
+    private static func reconcile() {
+        revision += 1
+        let version = revision
+        guard let gmail else { return }
+        guard let delay = ImportRefreshPlan.delay(calendar: calendar, gmail: gmail) else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
             return
         }
+        let id = identifier
+        let due = Date(timeIntervalSinceNow: delay)
+        BGTaskScheduler.shared.getPendingTaskRequests { requests in
+            if let existing = requests.first(where: { $0.identifier == id }),
+               (existing.earliestBeginDate ?? .distantPast) <= due { return }
+            Task { @MainActor in
+                guard revision == version else { return }
+                submit(at: due)
+            }
+        }
+    }
+
+    private static func submit(at date: Date) {
         let request = BGAppRefreshTaskRequest(identifier: identifier)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: 1800)
+        request.earliestBeginDate = date
         try? BGTaskScheduler.shared.submit(request)
     }
 
     static func register(_ shell: AppShell) {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
-            let work = Task { @MainActor in
-                let center = shell.calendarImport
-                center.reload()
-                guard center.pickup.automaticTracking == true else {
-                    task.setTaskCompleted(success: true)
-                    return
+        // An upgrade may launch via the old Gmail identifier before any foreground session.
+        for id in [identifier, GmailNotice.backgroundTaskId] {
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { task in
+                let work = Task { @MainActor in
+                    let success = await refresh(shell)
+                    task.setTaskCompleted(success: success && !Task.isCancelled)
                 }
-                schedule(true)
-                guard case .signedIn(let id, false, _) = await shell.auth.session(),
-                      id.lowercased() == center.pickup.automaticOwner, !Task.isCancelled else {
-                    task.setTaskCompleted(success: false)
-                    return
-                }
-                let outcome = await center.appOpened()
-                task.setTaskCompleted(success: !Task.isCancelled && outcome != .unreadable)
+                task.expirationHandler = { @Sendable in work.cancel() }
             }
-            task.expirationHandler = { @Sendable in work.cancel() }
         }
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: GmailNotice.backgroundTaskId)
+        calendar = ImportRefreshPlan.calendarEnabled(shell.calendarImport.pickup)
+        Task { @MainActor in
+            let enabled = await GmailBackground.enabled(shell.settings)
+            if gmail == nil { setGmail(enabled) }
+        }
+    }
+
+    private static func refresh(_ shell: AppShell) async -> Bool {
+        let center = shell.calendarImport
+        let mailEnabled = await GmailBackground.enabled(shell.settings)
+        center.reload()
+        let state = center.pickup
+        calendar = ImportRefreshPlan.calendarEnabled(state)
+        gmail = mailEnabled
+        revision += 1
+        // Queue the next wake before doing network work, even if this run expires.
+        if let delay = ImportRefreshPlan.delay(calendar: calendar, gmail: mailEnabled) {
+            submit(at: Date(timeIntervalSinceNow: delay))
+        }
+        var success = true
+        if calendar && !Task.isCancelled {
+            if case .signedIn(let id, false, _) = await shell.auth.session(),
+               id.lowercased() == state.automaticOwner, !Task.isCancelled {
+                center.reload()
+                if ImportRefreshPlan.calendarEnabled(center.pickup), center.pickup.automaticOwner == state.automaticOwner {
+                    success = await center.appOpened() != .unreadable
+                }
+            } else { success = false }
+        }
+        if mailEnabled && !Task.isCancelled { await GmailBackground.appOpened(shell: shell) }
+        return success
     }
 }

@@ -52,29 +52,8 @@ enum GmailNotifications {
 enum GmailBackground {
     private static var running = false
 
-    /// Called from `application(_:didFinishLaunchingWithOptions:)`: registering after launch finishes crashes,
-    /// and `AppShell.bootstrap()` does not run on a background launch.
-    static func register(shell: AppShell) {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: GmailNotice.backgroundTaskId, using: .main) { task in
-            let work = Task { @MainActor in
-                await check(shell: shell)
-                task.setTaskCompleted(success: !Task.isCancelled)
-            }
-            // Cancelling stops the scan early, like the 50-message cap: lastCheck stays, seen ids are kept.
-            task.expirationHandler = { @Sendable in work.cancel() }
-        }
-    }
-
-    /// Replaces any pending request. Fails on the simulator and when Background App Refresh is off; the app-open check still runs.
-    static func submit() {
-        let request = BGAppRefreshTaskRequest(identifier: GmailNotice.backgroundTaskId)
-        request.earliestBeginDate = Date(timeIntervalSinceNow: TimeInterval(GmailNotice.appOpenThrottleSeconds))
-        try? BGTaskScheduler.shared.submit(request)
-    }
-
-    static func cancel() {
-        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: GmailNotice.backgroundTaskId)
-    }
+    static func submit() { ImportRefresh.setGmail(true) }
+    static func cancel() { ImportRefresh.setGmail(false) }
 
     /// Scene became active. A scan from the Gmail screen is separate and always runs.
     static func appOpened(shell: AppShell) async {
@@ -107,7 +86,7 @@ enum GmailBackground {
     }
 
     /// Release switch on, connected, Auto-check on, and access not lost: background checks stop until the user reconnects.
-    private static func enabled(_ settings: DeviceSettings) async -> Bool {
+    static func enabled(_ settings: DeviceSettings) async -> Bool {
         GmailNotice.autoCheckEnabled(
             importEnabled: AppConfig.isGmailImportEnabled,
             accountEmail: await settings.gmailAccountEmail(),
