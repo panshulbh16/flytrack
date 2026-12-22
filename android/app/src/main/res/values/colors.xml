@@ -5,5 +5,5 @@
     <!-- Midnight navy: the notification accent. -->
     <color name="midnight">#1C2433</color>
     <!-- Pine green behind the FlightNudge launcher mark (same as web/assets/icon.svg and the iOS icon). -->
-    <color name="launcher_background">#154D43</color>
+    <color name="launcher_background">#0A4940</color>
 </resources>
