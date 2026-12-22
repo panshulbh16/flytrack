@@ -2,7 +2,7 @@ name: FlyTrack
 options:
   bundleIdPrefix: com.flightnudge
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "18.0"
   createIntermediateGroups: true
   groupSortPosition: top
   developmentLanguage: en
@@ -13,7 +13,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: $(DEVELOPMENT_TEAM)
@@ -52,7 +52,7 @@ targets:
   FlyTrack:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "18.0"
     sources:
       - path: FlyTrack
         excludes:
@@ -168,7 +168,7 @@ targets:
   ShareExtension:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "18.0"
     sources:
       - path: ShareExtension
         excludes:
@@ -203,7 +203,7 @@ targets:
   FlightActivity:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "18.0"
     sources:
       - path: FlightActivity
         excludes:
@@ -226,7 +226,7 @@ targets:
   FlyTrackWidget:
     type: app-extension
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "18.0"
     sources:
       - path: FlyTrackWidget
         excludes:
@@ -263,7 +263,7 @@ targets:
   FlyTrackWatch:
     type: application
     platform: watchOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "11.0"
     sources:
       - path: FlyTrackWatch
         excludes:
@@ -281,7 +281,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).watchkitapp
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
-        WATCHOS_DEPLOYMENT_TARGET: "26.0"
+        WATCHOS_DEPLOYMENT_TARGET: "11.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: FlightNudge
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: $(FLYTRACK_BUNDLE_ID)
@@ -307,7 +307,7 @@ targets:
   FlyTrackWatchComplication:
     type: app-extension
     platform: watchOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "11.0"
     sources:
       - path: FlyTrackWatchComplication
         excludes:
@@ -322,7 +322,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(FLYTRACK_BUNDLE_ID).watchkitapp.widgets
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
-        WATCHOS_DEPLOYMENT_TARGET: "26.0"
+        WATCHOS_DEPLOYMENT_TARGET: "11.0"
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: FlyTrackWatchComplication/FlyTrackWatchComplication.entitlements
         SKIP_INSTALL: YES
