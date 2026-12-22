@@ -256,6 +256,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
 
     /// Runs after the cached flights changed (refresh, sync push, track, untrack, archive). P3: the widget snapshot
     /// in the App Group is rewritten here (docs/P3_CONTRACTS.md A4).
+    var calendarUser: String? { stack.client?.auth.currentSession?.user.id.uuidString.lowercased() }
     var onCacheChanged: (@MainActor () async -> Void)?
 
     func trackedFlights() async -> [TrackedFlightDetails] {
@@ -337,9 +338,21 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
     }
 
     func untrack(flightId: String) async -> ActionResult {
-        guard let tracking = await trackedFlight(flightId: flightId)?.tracking else { return .notFound }
+        guard let details = await trackedFlight(flightId: flightId) else { return .notFound }
+        let tracking = details.tracking
+        let owner = calendarUser
         let result = await command {
             try await self.stack.client?.from("user_flights").delete().eq("id", value: tracking.id).execute()
+            if owner != nil, owner == self.calendarUser {
+                let flight = details.flight
+                let key = calendarNKey(carrier: flight.carrierIata, number: flight.flightNumber, date: flight.flightDate)
+                let store = UserDefaultsCalendarPickupStore()
+                var state = store.load()
+                if state.resolvedCalendarKeys == nil { state.resolvedCalendarKeys = [:] }
+                state.resolvedCalendarKeys?[key] = flight.flightDate.iso
+                state.pending.removeAll { $0.key == key }
+                store.save(state)
+            }
             LocalCache.deleteTracking(id: tracking.id, in: self.stack.context)
         }
         await onCacheChanged?()

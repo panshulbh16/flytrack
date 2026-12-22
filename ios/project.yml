@@ -130,6 +130,7 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - com.flightnudge.app.gmail-check
+          - com.flightnudge.app.calendar-refresh
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: com.flightnudge.app

@@ -1,9 +1,10 @@
+import BackgroundTasks
 import FlyTrackCore
 import Foundation
 import Supabase
 
 // Calendar import v2 ("Find my flights", docs/CALENDAR_IMPORT_V2_CONTRACTS.md) on iOS: the logbook RPCs, the local
-// auto-pickup store and the quiet scan at app start / foreground. No notification and no BGTask in v2. Event text
+// auto-pickup store and the quiet scan at app start / foreground. Background refresh requires explicit opt-in. Event text
 // never leaves the phone and is never logged: only parsed fields are sent, and errors are logged by type name only.
 
 private struct AddLegsParams: Encodable { var p_legs: [LogbookLegRequest] }
@@ -151,7 +152,8 @@ final class CalendarImportCenter: ObservableObject {
     func appOpened(manual: Bool = false) async -> CalendarAutoScanOutcome {
         reload()
         // One scan at a time: Re-fetch waits for an app-open scan in flight and reports its own (as Android scanNow).
-        if manual { while autoRunning { try? await Task.sleep(for: .milliseconds(100)) } }
+        if let owner = pickup.automaticOwner, owner != flights.calendarUser { return .skipped }
+        if manual { while autoRunning { if Task.isCancelled { return .skipped }; try? await Task.sleep(for: .milliseconds(100)) } }
         guard !autoRunning else { return .skipped }
         autoRunning = true
         defer {
@@ -175,8 +177,20 @@ final class CalendarImportCenter: ObservableObject {
     }
 
     func setAutoPickup(_ on: Bool) {
+        if !on { setAutomatic(false) }
         pickup = pickupStore.update(today: today) { $0.autoPickup = on }
         if on { calendarChanged(active: true) }
+    }
+
+    func setAutomatic(_ enabled: Bool) {
+        guard !enabled || flights.calendarUser != nil else { return }
+        pickup = pickupStore.update(today: today) {
+            $0.automaticTracking = enabled
+            $0.automaticOwner = enabled ? flights.calendarUser : nil
+            if enabled { $0.autoPickup = true }
+        }
+        CalendarRefresh.schedule(enabled)
+        if enabled { calendarChanged(active: true) }
     }
 
     // Keep automatic filtering (including dismissed flights) when the source changes.
@@ -301,6 +315,7 @@ final class CalendarImportCenter: ObservableObject {
             Task { await GoogleSession.shared.revokeIfUnused(email: email) }
         }
         rescanRequested = false
+        CalendarRefresh.schedule(false)
         pickupStore.clear()
         bannerEntries = []
         bannerMessage = nil
@@ -314,5 +329,42 @@ enum CalendarAutoPickup {
     @MainActor
     static func appOpened(shell: AppShell) async {
         await shell.calendarImport.appOpened()
+    }
+}
+
+@MainActor
+enum CalendarRefresh {
+    static let identifier = "com.flightnudge.app.calendar-refresh"
+
+    static func schedule(_ enabled: Bool) {
+        guard enabled else {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
+            return
+        }
+        let request = BGAppRefreshTaskRequest(identifier: identifier)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 1800)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    static func register(_ shell: AppShell) {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+            let work = Task { @MainActor in
+                let center = shell.calendarImport
+                center.reload()
+                guard center.pickup.automaticTracking == true else {
+                    task.setTaskCompleted(success: true)
+                    return
+                }
+                schedule(true)
+                guard case .signedIn(let id, false, _) = await shell.auth.session(),
+                      id.lowercased() == center.pickup.automaticOwner, !Task.isCancelled else {
+                    task.setTaskCompleted(success: false)
+                    return
+                }
+                let outcome = await center.appOpened()
+                task.setTaskCompleted(success: !Task.isCancelled && outcome != .unreadable)
+            }
+            task.expirationHandler = { @Sendable in work.cancel() }
+        }
     }
 }

@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // without Firebase, and AppShell.bootstrap() does not run on a background launch.
         UNUserNotificationCenter.current().delegate = PushBridge.shared
         GmailNotifications.registerCategory()
-        if let shell { GmailBackground.register(shell: shell) }
+        if let shell { GmailBackground.register(shell: shell); CalendarRefresh.register(shell) }
         return true
     }
 

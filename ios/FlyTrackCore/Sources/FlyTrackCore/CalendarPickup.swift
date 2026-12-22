@@ -113,6 +113,12 @@ public struct CalendarPendingFind: Hashable, Sendable, Codable, Identifiable {
 
 /// Everything the store holds (section 6.1).
 public struct CalendarPickupState: Hashable, Sendable, Codable {
+    // Missing on upgrade means suggestions only. All data is local and cleared on logout.
+    public var automaticTracking: Bool?
+    public var automaticOwner: String?
+    public var importedCount: Int?
+    public var resolvedCalendarKeys: [String: String]?
+    public var retryAfter: [String: Int64]?
     public var autoPickup: Bool = true
     /// Epoch seconds of the last auto scan (set before reading).
     public var lastAutoScanAt: Int64?
@@ -135,6 +141,7 @@ public struct CalendarPickupState: Hashable, Sendable, Codable {
         let floor = today.adding(days: -2)
         var copy = self
         copy.seen = Self.cap(seen.filter { $0.date >= floor }, calendarPickupMaxSeen, date: \.date)
+        copy.resolvedCalendarKeys = resolvedCalendarKeys?.filter { $0.value >= floor.iso }
         copy.dismissed = Self.cap(dismissed.filter { $0.date >= floor }, calendarPickupMaxDismissed, date: \.date)
         // Pending finds are upcoming flights: keep the soonest, drop the furthest away.
         copy.pending = Self.cap(pending.filter { $0.date >= floor }, calendarPickupMaxPending, date: \.date, keepSoonest: true)
@@ -417,6 +424,78 @@ public final class CalendarAutoPickupModel {
         let saved = store.update(today: today) {
             $0 = $0.withoutMoved(finds.upcoming).withAutoScan(new, now: epoch, manual: manual, wasRead: read.wasRead)
         }
-        return .scanned(added: saved.pending.filter { !before.contains($0.id) }.count, google: google)
+        if state.automaticTracking == true && saved.automaticTracking == true && read.wasRead {
+            let candidates = new.filter { $0.issues.isEmpty && !$0.dateInherited && $0.from != nil && $0.to != nil }
+            await resolveFresh(candidates, today: today, tracked: tracked, epoch: epoch)
+        }
+        return .scanned(added: store.load().pending.filter { !before.contains($0.id) }.count, google: google)
+    }
+    // Only freshly parsed rows may initiate a write. A pending suggestion alone can be stale.
+    private func resolveFresh(_ finds: [CalendarFind], today: LocalDate, tracked: [Flight], epoch: Int64) async {
+        let owner = store.scanOwner
+        func eligible(_ find: CalendarFind) -> Bool {
+            let state = store.load()
+            return !Task.isCancelled && owner == store.scanOwner && state.autoPickup && state.automaticTracking == true
+                && calendar.authorization() == .fullAccess && state.lastAutoScanAt == epoch
+                && state.resolvedCalendarKeys?[find.pickupKey] == nil
+                && (state.retryAfter?[find.pickupKey] ?? 0) <= epoch
+                && !state.dismissed.contains { $0.key == find.pickupKey || $0.id == find.id }
+                && find.state == .new && find.confidence == .confident && find.flight != nil
+        }
+        let queue = finds.filter { eligible($0) }
+        guard !queue.isEmpty, let quota = await flights.trackingQuota() else { return }
+        var remaining = quota.remaining
+        var known = tracked
+        for find in queue.prefix(10) {
+            guard remaining > 0, eligible(find), let number = find.flight else { return }
+            let key = find.pickupKey
+            func record(imported: Bool) {
+                store.update(today: today) {
+                    if $0.resolvedCalendarKeys == nil { $0.resolvedCalendarKeys = [:] }
+                    $0.resolvedCalendarKeys?[key] = find.date.iso
+                    $0.retryAfter?[key] = nil
+                    if imported { $0.importedCount = ($0.importedCount ?? 0) + 1 }
+                }
+            }
+            let result = await flights.search(flightText: number, date: find.date)
+            guard eligible(find) else { return }
+            switch result {
+            case .found(let legs):
+                let matches = legs.filter {
+                    $0.flightDate == find.date && $0.depIata == find.from?.iata && $0.arrIata == find.to?.iata
+                        && $0.designator == number
+                }
+                guard matches.count == 1, let leg = matches.first,
+                      [.scheduled, .checkIn, .boarding].contains(leg.status),
+                      let departure = leg.schedDep, departure > clock.now(),
+                      find.departTime == nil || find.departTime == FlightTimeFormat.time(departure, tz: find.from?.tz)
+                else { record(imported: false); continue }
+                if known.contains(where: { $0.id == leg.id || ($0.depIata == leg.depIata &&
+                    $0.arrIata == leg.arrIata && $0.schedDep == departure) }) {
+                    record(imported: false)
+                    continue
+                }
+                let outcome = await flights.track(flightId: leg.id, extras: TrackExtras(source: .calendar))
+                guard owner == store.scanOwner else { return }
+                switch outcome {
+                case .tracked:
+                    remaining -= 1
+                    record(imported: true)
+                case .alreadyTracked: record(imported: false)
+                default: return
+                }
+                known.append(leg)
+                store.update(today: today) { $0.pending.removeAll { $0.key == key } }
+            case .badInput: record(imported: false)
+            case .notFound, .providerError, .providerBudget, .rateLimited:
+                store.update(today: today) {
+                    $0.retryAfter = ($0.retryAfter ?? [:]).filter { $0.value > epoch }
+                    $0.retryAfter?[key] = epoch + 86_400
+                }
+                if case .notFound = result { continue }
+                return
+            default: return
+            }
+        }
     }
 }

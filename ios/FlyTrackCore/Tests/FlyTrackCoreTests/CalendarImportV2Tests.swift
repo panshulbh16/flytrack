@@ -830,6 +830,43 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertEqual(state.pending.first?.upcomingRow, row("device:a", from: "DEL", to: "BOM"))
     }
 
+    func testConsentOfflineQuotaAndNoReimport() async {
+        let clock = ManualClock(parseInstant("2026-12-01T04:00:00Z")!)
+        let device = FakeDeviceCalendar()
+        device.auth = .fullAccess
+        device.read = .events([CalendarEvent(
+            id: "e1", summary: "Flight 6E 2341 DEL → BOM",
+            start: CalendarEventTime(dateTime: "2026-12-12T06:00:00+05:30"), end: CalendarEventTime(dateTime: "2026-12-12T08:10:00+05:30")
+        )], truncated: false)
+        let store = InMemoryCalendarPickupStore()
+        let flights = ScriptedFlights()
+        let model = CalendarAutoPickupModel(
+            calendar: device, airports: FixedCatalog(), flights: flights, store: store, clock: clock, homeTimeZone: "Asia/Kolkata"
+        )
+        _ = await model.runIfDue()
+        XCTAssertEqual(flights.quotaCalls, 0)
+        store.state.automaticTracking = true
+        flights.quota = TrackingQuota(plan: "free", limit: 5, active: 5, remaining: 0, overLimit: false)
+        _ = await model.runIfDue(manual: true)
+        XCTAssertTrue(flights.searches.isEmpty)
+        flights.quota?.remaining = 1
+        flights.defaultSearch = .offline
+        _ = await model.runIfDue(manual: true)
+        XCTAssertTrue(flights.tracks.isEmpty)
+        var match = leg("one")
+        match.status = .scheduled
+        match.schedDep = parseInstant("2026-12-12T00:30:00Z")
+        flights.defaultSearch = .found([match])
+        for _ in 0..<3 { _ = await model.runIfDue(manual: true) }
+        XCTAssertEqual(flights.tracks.map { $0.0 }, ["one"])
+        XCTAssertEqual(flights.searches.count, 2)
+        XCTAssertEqual(store.state.importedCount, 1)
+        let restored = try? JSONDecoder().decode(CalendarPickupState.self, from: JSONEncoder().encode(store.state))
+        XCTAssertEqual(restored, store.state)
+        store.clear()
+        XCTAssertNil(store.state.automaticTracking)
+    }
+
     func testTheQuietScan() async {
         let clock = ManualClock(parseInstant("2026-12-01T04:00:00Z")!)
         let device = FakeDeviceCalendar()
