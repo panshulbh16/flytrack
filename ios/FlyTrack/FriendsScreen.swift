@@ -13,7 +13,7 @@ func friendDisplayName(_ name: String?) -> String {
 /// The text sent with an invite: the code in its readable form and a link that opens the accept screen.
 func inviteMessage(code: String) -> String {
     let readable = formatInviteCode(code)
-    return String(localized: "Follow my flights on FlightNudge. Open Family flights, tap Enter invite code, and use \(readable)") + "\n" + inviteLink(code: code)
+    return String(localized: "✈️ Join me on FlightNudge!\nFollow my flights and get arrival updates.\n\nInvite code: \(readable)") + "\n\n" + inviteLink(code: code)
 }
 
 struct FriendsScreen: View {
@@ -75,10 +75,12 @@ struct FriendsScreen: View {
             if store == nil { store = FriendsStore(model: FriendsModel(repository: shell.friends)) }
             if flights == nil { flights = FriendsFlightsStore(model: FriendsFlightsModel(repository: shell.friends, clock: shell.clock)) }
             await store?.load()
+            guard !Task.isCancelled else { return }
             await flights?.load()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 if Task.isCancelled { break }
+                if store?.state.load == .offline || store?.state.message == .offline { await store?.load() }
                 await flights?.load()
             }
         }
@@ -90,7 +92,16 @@ struct FriendsScreen: View {
             if let message = store.state.message {
                 Section {
                     HStack(alignment: .top) {
-                        Text(friendsMessageText(message)).font(FlyFont.sans(14, relativeTo: .footnote))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(friendsMessageText(message)).font(FlyFont.sans(14, relativeTo: .footnote))
+                            if message == .offline {
+                                Button("Refresh family flights") {
+                                    Task { await store.load(); await flights.load() }
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(store.state.isRefreshing)
+                            }
+                        }
                         Spacer()
                         Button(String(localized: "Dismiss"), systemImage: "xmark") { store.messageShown(message) }
                             .labelStyle(.iconOnly)
@@ -140,7 +151,7 @@ struct FriendsScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(String(localized: "Couldn’t load family flights"))
                         .font(FlyFont.text(.headline, weight: .semibold))
-                    Text(flights.state.load == .offline ? FlyStateText.offline : FlyStateText.error)
+                    Text(flights.state.load == .offline ? friendsMessageText(.offline) : FlyStateText.error)
                         .font(FlyFont.text(.subheadline))
                         .foregroundStyle(FlyColor.muted)
                 }
@@ -217,7 +228,7 @@ struct FriendsScreen: View {
             case .loading:
                 ProgressView()
             case .offline:
-                Text(String(localized: "Your connections will appear when you’re back online."))
+                Text(String(localized: "Couldn’t refresh your connections."))
                 Button(String(localized: "Try again")) { Task { await store.load() } }
                     .hitTarget()
             case .notConfigured:
@@ -508,7 +519,7 @@ private struct InviteCodeBoxes: View {
 
 func friendsMessageText(_ message: FriendsMessage) -> String {
     switch message {
-    case .offline: String(localized: "You're offline. Try again when you're connected.")
+    case .offline: String(localized: "Couldn’t reach Family flights. Please try again.")
     case .failed: FlyStateText.error
     case .removed: String(localized: "Connection removed.")
     }

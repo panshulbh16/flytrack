@@ -61,7 +61,10 @@ class FriendsTest {
 
     @Test fun inviteMessageCarriesAReadableCodeAndTheAppLink() {
         val message = inviteMessage(" Enter %1\$s ", "ABCD2345")
-        assertEquals("Enter ABCD-2345\nflightnudge://friend?code=ABCD2345", message)
+        assertEquals("Enter ABCD-2345\n\nhttps://flightnudge.com/invite/#ABCD-2345", message)
+        assertEquals("ABCD2345", inviteCodeFromLink(message.substringAfterLast('\n')))
+        assertEquals("ABCDEFGH", extractInviteCode("https://flightnudge.com/invite/#ABCD-EFGH"))
+        assertNull(inviteCodeFromLink("https://example.org/invite/#ABCD-2345"))
         assertEquals("ABCD2345", extractInviteCode(message))
     }
 

@@ -68,14 +68,19 @@ public func inviteInput(_ value: String, replacing current: String = "") -> Stri
 
 /// `flightnudge://friend?code=ABCDEFGH` or `flightnudge://friend/ABCD-EFGH`: the code, or nil for any other link.
 public func inviteCode(fromURL url: URL) -> String? {
+    if url.scheme?.lowercased() == "https", url.host?.lowercased() == "flightnudge.com",
+       url.user == nil, url.password == nil, url.port == nil, url.query == nil,
+       url.path == "/invite", let fragment = url.fragment {
+        return normalizeInviteCode(fragment)
+    }
     guard url.scheme?.lowercased() == "flightnudge", url.host?.lowercased() == "friend" else { return nil }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value
     let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     return normalizeInviteCode(query ?? path)
 }
 
-/// The link that opens the accept screen with `code` filled in.
-public func inviteLink(code: String) -> String { "flightnudge://friend?code=\(code)" }
+/// The fragment stays off the server and is readable even when pasted into older builds.
+public func inviteLink(code: String) -> String { "https://flightnudge.com/invite/#\(formatInviteCode(code))" }
 
 // MARK: - models
 
@@ -321,7 +326,7 @@ public final class FriendsModel {
     public private(set) var state = FriendsState()
     public var onChange: ((FriendsState) -> Void)?
     private let repository: FriendsRepository
-    private var loading = false
+    private var latestLoad = 0
 
     public init(repository: FriendsRepository) {
         self.repository = repository
@@ -329,17 +334,20 @@ public final class FriendsModel {
 
     /// First load, pull-to-refresh and coming back from the accept screen.
     public func load() async {
-        if loading { return }
-        loading = true
-        defer { loading = false }
+        guard !Task.isCancelled else { return }
+        latestLoad += 1
+        let request = latestLoad
         state.isRefreshing = state.load == .loaded
         publish()
         let result = await repository.friends()
+        guard request == latestLoad else { return }
         state.isRefreshing = false
+        guard !Task.isCancelled else { publish(); return }
         switch result {
         case .ok(let friends):
             state.load = .loaded
             state.friends = friends
+            if state.message == .offline { state.message = nil }
         case .offline:
             // Keep a list that is already on screen; report the problem instead.
             if state.load == .loaded { state.message = .offline } else { state.load = .offline }
@@ -362,6 +370,7 @@ public final class FriendsModel {
         state.isCreatingInvite = false
         switch result {
         case .ok(let code):
+            if state.message == .offline { state.message = nil }
             state.inviteCode = code
             state.inviteShare = InviteShareRequest(code: code, target: target)
         case .offline: state.message = .offline
@@ -572,6 +581,7 @@ public final class FriendsFlightsModel {
         let result = await repository.friendsFlights()
         guard request == latestRequest else { return }
         state.isRefreshing = false
+        guard !Task.isCancelled else { render(); return }
         switch result {
         case .ok(let list):
             flights = list
