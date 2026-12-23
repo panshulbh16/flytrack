@@ -118,7 +118,7 @@ export function drawGlobe(canvas, f, now = Date.now()) {
   const a = [f.dep.lon, f.dep.lat], b = [f.arr.lon, f.arr.lat];
   const haveRoute = a.every(Number.isFinite) && b.every(Number.isFinite);
   const interp = haveRoute ? d3.geoInterpolate(a, b) : null;
-  const mid = interp ? interp(0.5) : [78.9, 21.5]; // India
+  const mid = interp ? interp(0.5) : [0, 20]; // Global view when route coordinates are unavailable
   const dist = haveRoute ? d3.geoDistance(a, b) : 0.6;
   // Zoom so the route spans about 55% of the narrow side (a domestic hop fills the card); long routes
   // zoom out until the whole globe shows, as on HeyTurbulence.

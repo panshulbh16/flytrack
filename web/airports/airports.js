@@ -9,16 +9,16 @@ const MIN = 60_000;
 
 /** The metros listed on index.html, in this order. Names are only a fallback until the API answers. */
 export const METROS = [
-  { iata: "DEL", city: "New Delhi", name: "Indira Gandhi International" },
-  { iata: "BOM", city: "Mumbai", name: "Chhatrapati Shivaji Maharaj International" },
-  { iata: "BLR", city: "Bengaluru", name: "Kempegowda International" },
-  { iata: "HYD", city: "Hyderabad", name: "Rajiv Gandhi International" },
-  { iata: "MAA", city: "Chennai", name: "Chennai International" },
-  { iata: "CCU", city: "Kolkata", name: "Netaji Subhas Chandra Bose International" },
-  { iata: "COK", city: "Kochi", name: "Cochin International" },
-  { iata: "AMD", city: "Ahmedabad", name: "Sardar Vallabhbhai Patel International" },
-  { iata: "PNQ", city: "Pune", name: "Pune International" },
-  { iata: "GOX", city: "Goa (Mopa)", name: "Manohar International" },
+  { iata: "LHR", city: "London", name: "Heathrow" },
+  { iata: "JFK", city: "New York", name: "John F. Kennedy International" },
+  { iata: "HND", city: "Tokyo", name: "Haneda" },
+  { iata: "DXB", city: "Dubai", name: "Dubai International" },
+  { iata: "SIN", city: "Singapore", name: "Changi" },
+  { iata: "SYD", city: "Sydney", name: "Sydney Airport" },
+  { iata: "GRU", city: "São Paulo", name: "Guarulhos International" },
+  { iata: "JNB", city: "Johannesburg", name: "O. R. Tambo International" },
+  { iata: "CDG", city: "Paris", name: "Charles de Gaulle" },
+  { iata: "LAX", city: "Los Angeles", name: "Los Angeles International" },
 ];
 
 // ---------- pure helpers (tested in supabase/functions/tests/public-web.test.ts) ----------

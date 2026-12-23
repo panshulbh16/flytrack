@@ -151,7 +151,7 @@ Deno.test("radar: auth, input, Pro, feed and quota errors in contract order", as
   assertEquals((await run(harness().deps, "mode=ground&iata=DEL", "Bearer good", "POST")).status, 400);
   assertEquals((await run(harness().deps, "mode=ground")).body, {
     error: "bad_input",
-    message: "use ?mode=ground&iata=DEL or ?mode=proximity&lat=..&lon=..",
+    message: "use ?mode=ground&iata=LHR or ?mode=proximity&lat=..&lon=..",
   });
   const free = await run(harness({ isPro: () => Promise.resolve(false) }).deps, "mode=ground&iata=DEL");
   assertEquals([free.status, free.body], [402, { error: "pro_required" }]);

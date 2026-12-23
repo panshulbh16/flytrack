@@ -22,12 +22,12 @@ import kotlin.time.Instant
 
 /** Sample data for the `@Preview` functions of this feature. Built through the real mappers. */
 internal object PreviewFlights {
-    /** 25 Nov 2026, 17:40 in India. */
+    /** 25 Nov 2026, 12:10 UTC. */
     private val now = Instant.parse("2026-11-25T12:10:00Z")
 
-    private val del = Airport("DEL", "Indira Gandhi International Airport", "New Delhi", "Asia/Kolkata", 28.5665, 77.1031)
-    private val bom = Airport("BOM", "Chhatrapati Shivaji Maharaj International Airport", "Mumbai", "Asia/Kolkata", 19.0887, 72.8679)
-    private val blr = Airport("BLR", "Kempegowda International Airport", "Bengaluru", "Asia/Kolkata", 13.1979, 77.7063)
+    private val lhr = Airport("LHR", "Heathrow Airport", "London", "Europe/London", 51.47, -0.4543)
+    private val mad = Airport("MAD", "Adolfo Suárez Madrid–Barajas Airport", "Madrid", "Europe/Madrid", 40.47, -3.56)
+    private val bcn = Airport("BCN", "Barcelona–El Prat Airport", "Barcelona", "Europe/Madrid", 41.30, 2.08)
     private val dxb = Airport("DXB", "Dubai International Airport", "Dubai", "Asia/Dubai", 25.2528, 55.3644)
 
     private fun flight(
@@ -60,14 +60,14 @@ internal object PreviewFlights {
         depTerminal = depTerminal, depGate = depGate, depCheckin = depCheckin,
         schedArr = Instant.parse(schedArr), estArr = estArr?.let(Instant::parse), actArr = actArr?.let(Instant::parse),
         arrTerminal = arrTerminal, arrGate = null, baggageBelt = belt,
-        aircraftModel = "Airbus A321neo", aircraftReg = "VT-ISR", delayReason = delayReason,
+        aircraftModel = "Airbus A321neo", aircraftReg = "G-NEOR", delayReason = delayReason,
         live = null, lastPolledAt = Instant.parse("2026-11-25T12:06:00Z"), updatedAt = Instant.parse("2026-11-25T11:40:00Z"),
         depAirport = from, arrAirport = to, inboundFlightId = null, prediction = prediction, hasProInsight = hasProInsight,
     )
 
     private val delayed = flight(
-        id = "preview-delayed", carrier = "6E", number = "2341", airline = "IndiGo", date = "2026-11-25",
-        from = del, to = bom, status = FlightStatus.CHECK_IN,
+        id = "preview-delayed", carrier = "BA", number = "456", airline = "British Airways", date = "2026-11-25",
+        from = lhr, to = mad, status = FlightStatus.CHECK_IN,
         schedDep = "2026-11-25T12:55:00Z", estDep = "2026-11-25T13:20:00Z",
         schedArr = "2026-11-25T15:10:00Z", estArr = "2026-11-25T15:35:00Z",
         depTerminal = "1", depGate = "42B", depCheckin = "C12-C18", arrTerminal = "2",
@@ -75,23 +75,23 @@ internal object PreviewFlights {
     )
 
     private val inAir = flight(
-        id = "preview-in-air", carrier = "AI", number = "865", airline = "Air India", date = "2026-11-25",
-        from = bom, to = blr, status = FlightStatus.EN_ROUTE,
+        id = "preview-in-air", carrier = "IB", number = "411", airline = "Iberia", date = "2026-11-25",
+        from = mad, to = bcn, status = FlightStatus.EN_ROUTE,
         schedDep = "2026-11-25T11:00:00Z", actDep = "2026-11-25T11:08:00Z",
         schedArr = "2026-11-25T12:50:00Z", estArr = "2026-11-25T12:46:00Z",
         depTerminal = "2", depGate = "67", arrTerminal = "1",
     )
 
     private val overnight = flight(
-        id = "preview-overnight", carrier = "EK", number = "511", airline = "Emirates", date = "2026-11-28",
-        from = dxb, to = del, status = FlightStatus.SCHEDULED,
+        id = "preview-overnight", carrier = "EK", number = "001", airline = "Emirates", date = "2026-11-28",
+        from = dxb, to = lhr, status = FlightStatus.SCHEDULED,
         schedDep = "2026-11-28T18:35:00Z", schedArr = "2026-11-28T21:50:00Z",
         depTerminal = "3",
     )
 
     private val landed = flight(
-        id = "preview-landed", carrier = "UK", number = "955", airline = "Vistara", date = "2026-11-21",
-        from = blr, to = del, status = FlightStatus.ARRIVED,
+        id = "preview-landed", carrier = "BA", number = "473", airline = "British Airways", date = "2026-11-21",
+        from = bcn, to = lhr, status = FlightStatus.ARRIVED,
         schedDep = "2026-11-21T04:30:00Z", actDep = "2026-11-21T04:34:00Z",
         schedArr = "2026-11-21T07:15:00Z", actArr = "2026-11-21T07:09:00Z",
         arrTerminal = "3", belt = "7",
@@ -136,9 +136,9 @@ internal object PreviewFlights {
             computedAt = now,
             predictedDep = Instant.parse("2026-11-25T13:40:00Z"),
             lateMin = 20,
-            reason = "Inbound aircraft 6E 2032 from BLR is running 45 min late.",
+            reason = "Inbound aircraft BA 475 from BCN is running 45 min late.",
             inbound = InboundAircraft(
-                flight = "6E 2032", fromIata = "BLR", status = FlightStatus.EN_ROUTE,
+                flight = "BA 475", fromIata = "BCN", status = FlightStatus.EN_ROUTE,
                 schedArr = Instant.parse("2026-11-25T12:05:00Z"), estArr = Instant.parse("2026-11-25T12:50:00Z"),
                 actArr = null, live = null,
             ),

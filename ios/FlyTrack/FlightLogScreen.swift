@@ -268,7 +268,7 @@ struct FlightLogScreen: View {
         }
     }
 
-    /// "BLR · Bengaluru", or the code alone when the city is not known.
+    /// "SYD · Sydney", or the code alone when the city is not known.
     private func placeTitle(_ code: String, city: String?) -> String {
         guard let city, !city.isEmpty else { return code }
         return String(localized: "\(code) · \(city)")
@@ -328,8 +328,8 @@ private struct FlightLogSkeleton: View {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: 8).fill(FlyColor.outlineVariant).frame(width: 40, height: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "6E 1248 · SIN → BLR").font(FlyFont.text(.footnote))
-                        Text(verbatim: "Singapore to Bengaluru").font(FlyFont.text(.headline))
+                        Text(verbatim: "SQ 221 · SIN → SYD").font(FlyFont.text(.footnote))
+                        Text(verbatim: "Singapore to Sydney").font(FlyFont.text(.headline))
                     }
                     Spacer(minLength: 0)
                 }

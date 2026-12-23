@@ -5,12 +5,12 @@
 
     <!-- Flight number field -->
     <string name="addflight_flight_label">Flight number</string>
-    <string name="addflight_flight_placeholder" translatable="false">6E 2341</string>
-    <string name="addflight_flight_hint">Airline code and number, as printed on your ticket: 6E 2341 or AI 101.</string>
-    <!-- %1$s is the tidied flight number, e.g. "AI 101" for the typed "ai101" -->
+    <string name="addflight_flight_placeholder" translatable="false">BA 117</string>
+    <string name="addflight_flight_hint">Airline code and number, as printed on your ticket: BA 117 or SQ 321.</string>
+    <!-- %1$s is the tidied flight number, e.g. "SQ 321" for the typed "sq321" -->
     <string name="addflight_flight_valid">We\'ll look for %1$s.</string>
-    <string name="addflight_flight_error_required">Enter a flight number, like 6E 2341.</string>
-    <string name="addflight_flight_error_invalid">That doesn\'t read as a flight number. Use the two-character airline code and the number, like 6E 2341 or AI 101.</string>
+    <string name="addflight_flight_error_required">Enter a flight number, like BA 117.</string>
+    <string name="addflight_flight_error_invalid">That doesn\'t read as a flight number. Use the two-character airline code and the number, like BA 117 or SQ 321.</string>
     <string name="addflight_flight_clear">Clear flight number</string>
 
     <!-- Date -->
@@ -101,12 +101,12 @@
 
     <!-- Not found. %1$s flight number, %2$s date -->
     <string name="addflight_not_found_title">No %1$s on %2$s</string>
-    <string name="addflight_not_found_message">Check the date first: it must be the day the flight takes off, in local time at the departure airport. A flight that leaves just after midnight belongs to the new day. Then check the airline code, for example 6E for IndiGo and AI for Air India.</string>
+    <string name="addflight_not_found_message">Check the date first: it must be the day the flight takes off, in local time at the departure airport. A flight that leaves just after midnight belongs to the new day. Then check the airline code, for example BA for British Airways and SQ for Singapore Airlines.</string>
     <string name="addflight_not_found_change_date">Change the date</string>
 
     <!-- Daily search limit -->
     <string name="addflight_rate_limited_title">Search limit reached</string>
-    <string name="addflight_rate_limited_message">You\'ve used your fresh searches for today. Your limit resets at midnight India time. Cached searches are still free.</string>
+    <string name="addflight_rate_limited_message">You\'ve used your fresh searches for today. Your limit resets at 18:30 UTC. Cached searches are still free.</string>
     <string name="addflight_rate_limited_google_hint">See your plan in Settings.</string>
     <string name="addflight_rate_limited_open_settings">Open Settings</string>
 

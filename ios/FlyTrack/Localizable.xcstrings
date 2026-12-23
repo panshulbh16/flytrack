@@ -1173,10 +1173,10 @@
     "Airline check-in page" : {
 
     },
-    "Airline code (optional), e.g. 6E" : {
+    "Airline code (optional), e.g. BA" : {
 
     },
-    "Airline code and number, as printed on your ticket: 6E 2341 or AI 101." : {
+    "Airline code and number, as printed on your ticket: BA 117 or SQ 321." : {
 
     },
     "Airlines" : {
@@ -1328,7 +1328,7 @@
     "Always makes a sound" : {
 
     },
-    "An airline code has two letters or digits, such as 6E." : {
+    "An airline code has two letters or digits, such as BA." : {
 
     },
     "An alert when your plane's earlier flight will make your flight late, often before the airline says so." : {
@@ -2953,13 +2953,13 @@
     "End family sharing" : {
 
     },
-    "Enter a flight number such as 6E 2341." : {
+    "Enter a flight number such as BA 117." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enter a flight number such as 6E 2341."
+            "value" : "Enter a flight number such as BA 117."
           }
         }
       }
@@ -6137,7 +6137,7 @@
         }
       }
     },
-    "That is not a flight number. Use the airline code and the number, like 6E 2341 or AI 101." : {
+    "That is not a flight number. Use the airline code and the number, like BA 117 or SQ 321." : {
 
     },
     "That person is no longer in your family." : {
@@ -7409,13 +7409,13 @@
         }
       }
     },
-    "You've used today's fresh searches. Your limit resets at midnight India time. Cached searches are still free." : {
+    "You've used today's fresh searches. Your limit resets at 18:30 UTC. Cached searches are still free." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You've used today's fresh searches. Your limit resets at midnight India time. Cached searches are still free."
+            "value" : "You've used today's fresh searches. Your limit resets at 18:30 UTC. Cached searches are still free."
           }
         }
       }

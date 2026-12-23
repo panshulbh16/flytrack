@@ -319,11 +319,11 @@ private fun IntelBlocksPreview() {
                 PredictionBlockUiModel.Ready(
                     delay = DelayPredictionUiModel(
                         17, false, app.flytrack.core.model.FlightStatusTone.DELAYED, 42, 8,
-                        listOf(FactorUiModel("inbound", "Your plane is running 20 min late", 20), FactorUiModel("weather", "Fog at DEL", 15)),
+                        listOf(FactorUiModel("inbound", "Your plane is running 20 min late", 20), FactorUiModel("weather", "Fog at LHR", 15)),
                         PredictionConfidence.MEDIUM, 12,
                     ),
                     gate = GatePredictionUiModel("42B", "1", 7, 9),
-                    taxiOut = TaxiLineUiModel("DEL", true, 18, 27),
+                    taxiOut = TaxiLineUiModel("LHR", true, 18, 27),
                     taxiIn = null,
                 ),
             )
