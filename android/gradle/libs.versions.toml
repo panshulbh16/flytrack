@@ -25,7 +25,7 @@ credentials = "1.6.0"
 googleid = "1.2.1"
 # Gmail authorization: setPrompt needs 21.5.0+, clearToken/revokeAccess 21.4.0+. Stay on 21.x:
 # 22.0.0 removed the Google Sign-In APIs and credentials-play-services-auth 1.6.0 was built against 21.1.1.
-playServicesAuth = "21.6.0"
+playServicesAuth = "22.0.0"
 mlkitText = "16.0.1"
 codeScanner = "16.1.0"
 desugar = "2.1.5"
