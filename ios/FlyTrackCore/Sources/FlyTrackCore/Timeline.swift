@@ -299,6 +299,7 @@ public enum TimelineSummary: Hashable, Sendable {
     /// Takeoff and landing both happened.
     case flown(takeoff: MilestoneTime?, landing: MilestoneTime?)
     /// Airborne: lands in `landsIn` at `landing`.
+    case arrivalUnconfirmed
     case inAir(landsIn: RelativeTime?, landing: MilestoneTime?)
     /// Not departed yet. `departs` is the takeoff time, else the pushback time. Minutes against the timetable at
     /// landing (positive = late).
@@ -450,6 +451,7 @@ private func timelineSummary(_ kind: TimelineGroupKind, _ rows: [TimelineRow], f
         if landing?.happened == true {
             return .flown(takeoff: takeoff?.time, landing: landing?.time)
         }
+        if flight.arrivalUnconfirmed(now: now) { return .arrivalUnconfirmed }
         if takeoff?.happened == true || row(.pushback)?.happened == true {
             let landsIn = landing?.time.flatMap { $0.instant > now ? relativeTime(target: $0.instant, now: now) : nil }
             return .inAir(landsIn: landsIn, landing: landing?.time)

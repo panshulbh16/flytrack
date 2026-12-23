@@ -330,6 +330,17 @@
     "Already flew? Add a past flight" : {
 
     },
+    "Arrival unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrival unconfirmed"
+          }
+        }
+      }
+    },
     "Calendar scan pending" : {
 
     },
@@ -438,6 +449,17 @@
     },
     "Using Outlook or another calendar? Add its account in iPhone Settings → Apps → Calendar → Calendar Accounts, then scan again." : {
 
+    },
+    "Waiting for a confirmed arrival time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for a confirmed arrival time."
+          }
+        }
+      }
     },
     "You're a guest. Save your account so your flights stay with you if you reinstall or change phones." : {
       "extractionState" : "manual",

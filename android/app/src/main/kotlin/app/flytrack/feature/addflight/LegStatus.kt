@@ -1,5 +1,6 @@
 package app.flytrack.feature.addflight
 
+import app.flytrack.core.estimate.arrivalUnconfirmed
 import app.flytrack.core.model.DELAY_THRESHOLD_MINUTES
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightPhase
@@ -21,6 +22,7 @@ sealed interface LegStatus {
 
     data object Boarding : LegStatus
 
+    data object ArrivalUnconfirmed : LegStatus
     data object InAir : LegStatus
 
     data object Landed : LegStatus
@@ -64,3 +66,6 @@ val Flight.listedDuration: Duration?
         val arr = listedArrival ?: return null
         return (arr - dep).takeIf { it.isPositive() }
     }
+
+fun Flight.legStatusAt(now: Instant): LegStatus =
+    if (arrivalUnconfirmed(now)) LegStatus.ArrivalUnconfirmed else legStatus

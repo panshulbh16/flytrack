@@ -88,8 +88,7 @@ android {
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
         }
         release {
-            // Free launch. Keep the release manifest overlay in sync with this flag.
-            buildConfigField("boolean", "PLAY_BILLING_ENABLED", "false")
+            // Use the native Play gateway. New purchases also require server approval.
             buildConfigField("boolean", "GMAIL_IMPORT_ENABLED", "false")
             isMinifyEnabled = true
             isShrinkResources = true

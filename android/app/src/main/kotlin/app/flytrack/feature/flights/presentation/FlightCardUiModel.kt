@@ -29,6 +29,7 @@ enum class FlightStatusWord {
     BOARDING,
     GATE_CLOSED,
     DEPARTED,
+    ARRIVAL_UNCONFIRMED,
     IN_THE_AIR,
     LANDING_SOON,
     LANDED,
@@ -62,6 +63,7 @@ sealed interface Punctuality {
 /** The plain-language sentence under the status word ("Running 25 min late"). */
 sealed interface StatusLine {
     /** Nothing live yet: the times shown are the timetable. */
+    data object ArrivalUnconfirmed : StatusLine
     data object ScheduleOnly : StatusLine
 
     data class BeforeDeparture(val departure: Punctuality) : StatusLine

@@ -83,6 +83,7 @@ import app.flytrack.feature.checkin.CheckinUiModel
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.flights.presentation.ArrivalMoment
 import app.flytrack.feature.flights.presentation.DetailSection
+import app.flytrack.feature.flights.presentation.FlightStatusWord
 import app.flytrack.feature.flights.presentation.byJourney
 import app.flytrack.feature.flights.presentation.detailSectionOrder
 import app.flytrack.feature.flights.ui.ArrivalHeroContent
@@ -355,7 +356,9 @@ private fun DetailContent(
                     WhenToLeaveCard(card.flightId)
                     // In the air the forecast sits right under the header: no Pro teaser there.
                     val airborne = card.phase == FlightPhase.IN_AIR || card.phase == FlightPhase.DIVERTED
-                    ForecastBlock(card.flightId, showTeaser = !airborne)
+                    if (card.statusWord != FlightStatusWord.ARRIVAL_UNCONFIRMED) {
+                        ForecastBlock(card.flightId, showTeaser = !airborne)
+                    }
                 }
                 DetailSection.INSIGHTS -> {
                     // P3 intelligence: delay prediction / usual gate / taxi (Pro), connections (Pro), aircraft, Pro insight.

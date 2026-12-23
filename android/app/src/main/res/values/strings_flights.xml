@@ -84,6 +84,8 @@
     <string name="flights_word_boarding">Boarding</string>
     <string name="flights_word_gate_closed">Gate closed</string>
     <string name="flights_word_departed">Departed</string>
+    <string name="flights_word_arrival_unconfirmed">Arrival unconfirmed</string>
+    <string name="flights_line_arrival_unconfirmed">Waiting for a confirmed arrival time.</string>
     <string name="flights_word_in_the_air">In the air</string>
     <string name="flights_word_landing_soon">Landing soon</string>
     <string name="flights_word_landed">Landed</string>

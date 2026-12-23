@@ -51,6 +51,15 @@ val Flight.routeEnds: RouteEnds?
         return RouteEnds(GeoPoint(a.lat, a.lon), GeoPoint(b.lat, b.lon))
     }
 
+// A late takeoff can invalidate an unchanged ETA. Never infer a landing from the clock.
+fun Flight.arrivalUnconfirmed(now: Instant): Boolean {
+    if (phase != FlightPhase.IN_AIR || freshLivePosition(now) != null) return false
+    val eta = estArr ?: schedArr ?: return false
+    val planned = schedDep?.let { dep -> schedArr?.minus(dep) }
+    val projected = planned?.takeIf { it > Duration.ZERO }?.let { actDep?.plus(it) }
+    return now - maxOf(eta, projected ?: eta) >= 60.minutes
+}
+
 /** The live fix when it is fresher than [EstimateRules.LIVE_FRESH_FOR] and has sane coordinates, else null. */
 fun Flight.freshLivePosition(now: Instant): LivePosition? {
     val fix = live ?: return null

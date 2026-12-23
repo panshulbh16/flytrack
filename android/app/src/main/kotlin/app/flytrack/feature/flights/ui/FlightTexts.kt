@@ -34,6 +34,7 @@ fun statusWordText(word: FlightStatusWord): String = stringResource(
         FlightStatusWord.BOARDING -> R.string.flights_word_boarding
         FlightStatusWord.GATE_CLOSED -> R.string.flights_word_gate_closed
         FlightStatusWord.DEPARTED -> R.string.flights_word_departed
+        FlightStatusWord.ARRIVAL_UNCONFIRMED -> R.string.flights_word_arrival_unconfirmed
         FlightStatusWord.IN_THE_AIR -> R.string.flights_word_in_the_air
         FlightStatusWord.LANDING_SOON -> R.string.flights_word_landing_soon
         FlightStatusWord.LANDED -> R.string.flights_word_landed
@@ -59,6 +60,7 @@ fun minutesAmountText(totalMinutes: Int): String {
 @Composable
 @ReadOnlyComposable
 fun statusLineText(line: StatusLine, arrCity: String): String = when (line) {
+    StatusLine.ArrivalUnconfirmed -> stringResource(R.string.flights_line_arrival_unconfirmed)
     StatusLine.ScheduleOnly -> stringResource(R.string.flights_line_schedule_only)
     is StatusLine.BeforeDeparture -> when (val p = line.departure) {
         is Punctuality.Late -> stringResource(R.string.flights_line_departure_late, minutesAmountText(p.minutes))
