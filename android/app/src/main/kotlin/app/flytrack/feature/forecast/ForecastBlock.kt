@@ -159,7 +159,7 @@ private fun ForecastPreview() {
                         ForecastMethod.HISTORY,
                         ForecastConfidence.HIGH,
                     ),
-                    arrTz = "Asia/Kolkata",
+                    arrTz = "Europe/London",
                     scheduledArrival = Instant.parse("2026-11-25T15:10:00Z"),
                 ),
             )

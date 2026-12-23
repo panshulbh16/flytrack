@@ -16,11 +16,11 @@
     <!-- %1$d is how many days ahead a route can be searched -->
     <string name="search_route_date_hint">Local date at the departure airport. Route search covers the next %1$d days.</string>
     <string name="search_route_airline">Airline code (optional)</string>
-    <string name="search_route_airline_hint">Two characters, like 6E for IndiGo or AI for Air India.</string>
+    <string name="search_route_airline_hint">Two characters, like BA for British Airways or SQ for Singapore Airlines.</string>
     <string name="search_route_search">Search departures</string>
     <string name="search_route_error_from">Choose the airport you\'re flying from.</string>
     <string name="search_route_error_same">Choose two different airports.</string>
-    <string name="search_route_error_airline">An airline code has two characters, like 6E.</string>
+    <string name="search_route_error_airline">An airline code has two characters, like BA.</string>
     <!-- Caption of a route search without a destination. %1$s is an airport code -->
     <string name="search_route_label_from">Departures from %1$s</string>
     <!-- %1$s is the route caption, %2$s the airline code -->
@@ -36,7 +36,7 @@
     <!-- From / To boxes and their suggestions -->
     <!-- A picked airport. %1$s city, %2$s airport code -->
     <string name="search_airport_value">%1$s · %2$s</string>
-    <string name="search_airport_query_hint">City, airport or code, like Delhi or BOM</string>
+    <string name="search_airport_query_hint">City, airport or code, like Tokyo or JFK</string>
     <string name="search_airport_none">No airport matches. Try the city name or the three-letter code.</string>
 
     <!-- Past flights (B6) -->
@@ -45,7 +45,7 @@
     <string name="search_past_add">Add to Air Time</string>
     <!-- Accessibility label. %1$s flight number, %2$s and %3$s cities -->
     <string name="search_past_add_description">Add %1$s from %2$s to %3$s to your Air Time</string>
-    <string name="search_past_not_found_message">Check the date: it is the day the flight took off, in local time at the departure airport. Then check the airline code, for example 6E for IndiGo and AI for Air India.</string>
+    <string name="search_past_not_found_message">Check the date: it is the day the flight took off, in local time at the departure airport. Then check the airline code, for example BA for British Airways and SQ for Singapore Airlines.</string>
 
     <!-- Calendar suggestions opening add-flight (A3) -->
     <string name="search_prefill_calendar">Filled in from your calendar. Check the details before you track.</string>

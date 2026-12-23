@@ -50,7 +50,7 @@ export async function searchPastFlight(
   limits: SearchLimits = { perUserPerDay: 30, freshForMinutes: 10 },
 ): Promise<FlightRow[]> {
   const fn = parseFlightNumber(input.flight ?? "");
-  if (!fn) throw new SearchError("bad_input", "Flight number looks wrong. Example: 6E 2341");
+  if (!fn) throw new SearchError("bad_input", "Flight number looks wrong. Example: BA 117");
   const now = deps.now();
   validatePastDate(input.date, now);
 

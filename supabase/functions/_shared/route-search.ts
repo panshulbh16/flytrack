@@ -134,13 +134,13 @@ export function normalizeRouteQuery(input: RouteSearchInput, now: Date): Normali
   const arrRaw = input.arr == null ? "" : String(input.arr).trim().toUpperCase();
   const airlineRaw = input.airline == null ? "" : String(input.airline).trim().toUpperCase();
   const date = String(input.date ?? "").trim();
-  if (!IATA_RE.test(dep)) throw new SearchError("bad_input", "Departure airport must be a 3-letter code, e.g. DEL");
+  if (!IATA_RE.test(dep)) throw new SearchError("bad_input", "Departure airport must be a 3-letter code, e.g. LHR");
   if (arrRaw && !IATA_RE.test(arrRaw)) {
-    throw new SearchError("bad_input", "Arrival airport must be a 3-letter code, e.g. BOM");
+    throw new SearchError("bad_input", "Arrival airport must be a 3-letter code, e.g. JFK");
   }
   if (arrRaw && arrRaw === dep) throw new SearchError("bad_input", "Departure and arrival airports must differ");
   if (airlineRaw && !AIRLINE_RE.test(airlineRaw)) {
-    throw new SearchError("bad_input", "Airline must be a 2-character code, e.g. 6E");
+    throw new SearchError("bad_input", "Airline must be a 2-character code, e.g. BA");
   }
   const limit = input.limit == null ? ROUTE_SEARCH_PAGE_SIZE : Number(input.limit);
   const offset = input.offset == null ? 0 : Number(input.offset);

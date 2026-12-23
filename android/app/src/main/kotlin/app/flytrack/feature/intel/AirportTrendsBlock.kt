@@ -196,7 +196,7 @@ private fun AxisLabels(labels: List<String>) {
 @Composable
 private fun TrendsChartPreview() {
     val trends = AirportTrends(
-        iata = "DEL",
+        iata = "LHR",
         days = 14,
         byHour = (5..23).map { HourTrend(it, avgDepDelay = (it * 7) % 40, delayedPct = (it * 5) % 60, samples = 20) },
         byDay = (1..14).map { DayTrend(LocalDate(2026, 11, it + 10), avgDepDelay = (it * 9) % 35, cancelled = it % 5 / 4, samples = 120) },

@@ -46,7 +46,7 @@ import kotlinx.datetime.LocalDate
 /**
  * Entry point of the add-flight screen.
  *
- * @param prefillFlight flight number text from the ticket importer, e.g. "6E 2341"
+ * @param prefillFlight flight number text from the ticket importer, e.g. "BA 117"
  * @param prefillDate ISO local departure date from the importer, e.g. "2026-11-25"
  * @param prefillPnr booking reference from the importer
  * @param onDone called with the tracked flight's id (the app then shows its detail screen), or
@@ -264,9 +264,9 @@ private fun AddFlightScreenIdlePreview() {
 private fun AddFlightScreenNotFoundPreview() {
     FlyTrackTheme(darkTheme = true) {
         val state = previewState().copy(
-            flightInput = "6e2341",
-            normalisedFlight = "6E 2341",
-            search = SearchUiState.NotFound(SearchQuery("6E 2341", LocalDate(2026, 11, 22))),
+            flightInput = "ba117",
+            normalisedFlight = "BA 117",
+            search = SearchUiState.NotFound(SearchQuery("BA 117", LocalDate(2026, 11, 22))),
         )
         AddFlightScreen(state = state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }

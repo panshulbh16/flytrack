@@ -275,7 +275,7 @@ export async function handleRadar(
   const userId = await deps.authUser(authorization);
   if (!userId) return fail("unauthorized");
   const q = parseRadarQuery(url);
-  if (!q) return fail("bad_input", "use ?mode=ground&iata=DEL or ?mode=proximity&lat=..&lon=..");
+  if (!q) return fail("bad_input", "use ?mode=ground&iata=LHR or ?mode=proximity&lat=..&lon=..");
   if (!await deps.isPro(userId)) return fail("pro_required");
 
   const choice = deps.feed();

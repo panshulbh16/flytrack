@@ -831,7 +831,7 @@ export async function searchFlight(
   limits: SearchLimits = { perUserPerDay: 30, freshForMinutes: 10 },
 ): Promise<FlightRow[]> {
   const fn = parseFlightNumber(input.flight ?? "");
-  if (!fn) throw new SearchError("bad_input", "Flight number looks wrong. Example: 6E 2341");
+  if (!fn) throw new SearchError("bad_input", "Flight number looks wrong. Example: BA 117");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date ?? "")) throw new SearchError("bad_input", "Date must be YYYY-MM-DD");
   const now = deps.now();
   const day = Date.parse(`${input.date}T00:00:00Z`);
