@@ -13,7 +13,7 @@ Use the paid copy only after each advertised product works on the target store. 
 | Account deletion | https://flightnudge.com/delete-account/ |
 | Contact | hello@flightnudge.com |
 
-Keep HeyTurbulence as the feature name for the route turbulence outlook. Use FlightNudge for the app, widgets, share cards, notifications and store screenshots.
+Use FlightNudge for the app, widgets, share cards, notifications and store screenshots.
 
 Screenshots: Google Play phone screenshots and the feature graphic are in `docs/screenshots/store/` (re-render with `./gradlew :app:testDebugUnitTest --tests 'app.flytrack.preview.ScreenPreviewTest.store*'`). iOS App Store screenshots (6.9", 1320 x 2868) still have to be taken from the app.
 
@@ -71,7 +71,6 @@ At a glance
 - Apple Watch app and complications
 - Live Activity and Dynamic Island with gate, boarding time and progress
 - Flight map with your route and the plane's position
-- HeyTurbulence outlook for your route and date
 - Airport health: the current delay level at your airports
 
 Air Time
@@ -178,7 +177,6 @@ At a glance
 - Next flight home screen widget
 - Live notification with your flight's progress
 - Flight map with your route and the plane's position
-- HeyTurbulence outlook for your route and date
 - Airport health: the current delay level at your airports
 
 Air Time

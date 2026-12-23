@@ -1,5 +1,4 @@
 import FlyTrackCore
-import SafariServices
 import SwiftUI
 import PDFKit
 import PassKit
@@ -883,7 +882,6 @@ struct DetailScreen: View {
     @State private var live: Bool? // nil = Live Activity not offered for this flight
     @State private var activity: ActivityText?
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
-    @State private var showTurbulence = false
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -1159,22 +1157,6 @@ struct DetailScreen: View {
                 revision: detail.card.asOf, checkinURL: store.state.checkin.flatMap { $0.window.isClosed ? nil : $0.url }
             )
         case .map:
-            // Merge of #33: keep the in-app HeyTurbulence sheet, opened on this flight's route and date.
-            if [.upcoming, .checkIn, .boarding, .inAir].contains(detail.card.phase),
-               let url = URL(string: "https://heyturbulence.com/#turbulence")?.appending(queryItems: [
-                   URLQueryItem(name: "from", value: detail.departure.code),
-                   URLQueryItem(name: "to", value: detail.arrival.code),
-                   URLQueryItem(name: "date", value: detail.flightDate.iso)
-               ]) {
-                Button {
-                    showTurbulence = true
-                } label: {
-                    Label("Check turbulence with HeyTurbulence", systemImage: "wind")
-                }
-                .buttonStyle(.borderless)
-                .hitTarget()
-                .sheet(isPresented: $showTurbulence) { TurbulenceForecastBrowser(url: url) }
-            }
             if let map = store.state.map {
                 FlightMapCard(model: map).flyCard(padding: 12)
             }
@@ -2161,16 +2143,6 @@ private struct BoardingWallet: UIViewControllerRepresentable {
         PKAddPassesViewController(pass: pass) ?? UIViewController()
     }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
-}
-
-private struct TurbulenceForecastBrowser: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: url)
-    }
-
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }
 
 private struct ArrivalForm: Decodable {

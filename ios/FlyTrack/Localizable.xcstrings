@@ -1812,9 +1812,6 @@
         }
       }
     },
-    "Check turbulence with HeyTurbulence" : {
-
-    },
     "Check-in" : {
       "extractionState" : "manual",
       "localizations" : {
