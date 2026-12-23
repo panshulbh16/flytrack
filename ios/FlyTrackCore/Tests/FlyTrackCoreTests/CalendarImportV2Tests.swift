@@ -69,6 +69,7 @@ final class ScriptedFlights: FlightRepository {
     var defaultSearch: SearchResult = .notFound
     var trackResults: [String: TrackResult] = [:]
     var defaultTrack: TrackResult = .tracked(TrackedFlight(id: "t", userId: "u", flightId: "x"))
+    var onLookup: (() -> Void)?
     var searches: [String] = []
     var tracks: [(String, TrackSource)] = []
     /// `tracking_quota()`; nil = unknown (offline, old server).
@@ -84,6 +85,7 @@ final class ScriptedFlights: FlightRepository {
     func flight(id: String) async -> Flight? { nil }
     func search(flightText: String, date: LocalDate) async -> SearchResult {
         searches.append(flightText)
+        onLookup?()
         return searchResults[flightText] ?? defaultSearch
     }
     func track(flightId: String, extras: TrackExtras) async -> TrackResult {
@@ -740,8 +742,8 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: nil, now: now))
         XCTAssertFalse(calendarAutoScanDue(autoPickup: false, permissionGranted: true, lastAutoScanAt: nil, now: now))
         XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: false, lastAutoScanAt: nil, now: now))
-        XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 12 * 3_600 + 1, now: now))
-        XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 12 * 3_600, now: now))
+        XCTAssertFalse(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 300 + 1, now: now))
+        XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now - 300, now: now))
         XCTAssertTrue(calendarAutoScanDue(autoPickup: true, permissionGranted: true, lastAutoScanAt: now + 60, now: now), "clock set back")
     }
 
@@ -830,6 +832,162 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertEqual(state.pending.first?.upcomingRow, row("device:a", from: "DEL", to: "BOM"))
     }
 
+    func testTwoSourcesAndConflictingCopies() async {
+        for conflict in [true, false] {
+            let (model, store, flights, device) = automaticFixture()
+            guard case .events(let events, _, _) = device.read, var other = events.first else { return XCTFail() }
+            other.id = "google:copy"
+            if conflict { other.summary = "Flight 6E 2341 DEL → BLR" }
+            device.read = .events(events + [other], truncated: false)
+            _ = await model.runIfDue()
+            XCTAssertEqual(flights.searches.count, conflict ? 0 : 1)
+            XCTAssertEqual(store.state.importedCount ?? 0, conflict ? 0 : 1)
+        }
+    }
+
+    func testCancelledOrMissingEventDoesNotRetryPendingBooking() async {
+        for cancelled in [true, false] {
+            let (model, store, flights, device) = automaticFixture()
+            store.state.automaticTracking = false
+            _ = await model.runIfDue()
+            XCTAssertEqual(store.state.pending.count, 1)
+            guard case .events(let events, _, _) = device.read, var event = events.first else { return XCTFail() }
+            event.status = "cancelled"
+            device.read = .events(cancelled ? [event] : [], truncated: false)
+            store.state.automaticTracking = true
+            _ = await model.runIfDue(manual: true)
+            XCTAssertTrue(flights.searches.isEmpty)
+        }
+    }
+
+    func testUnknownQuotaOrDifferentOwnerNeverStartsSearch() async {
+        for mismatch in [true, false] {
+            let (model, store, flights, _) = automaticFixture()
+            if mismatch { store.state.automaticOwner = "another-user" } else { flights.quota = nil }
+            _ = await model.runIfDue()
+            XCTAssertTrue(flights.searches.isEmpty)
+        }
+    }
+
+    func testUnsafeAutomaticMatchesStayForReview() async {
+        var good = leg("a")
+        good.status = .scheduled
+        good.schedDep = parseInstant("2026-12-12T00:30:00Z")
+        var cancelled = good
+        cancelled.status = .cancelled
+        var moved = good
+        moved.schedDep = parseInstant("2026-12-12T06:30:00Z")
+        var wrongRoute = good
+        wrongRoute.arrIata = "BLR"
+        var wrongDay = good
+        wrongDay.flightDate = day("2026-12-13")
+        var wrongCarrier = good
+        wrongCarrier.carrierIata = "AI"
+        for legs in [[cancelled], [good, good], [wrongRoute], [wrongDay], [wrongCarrier], [moved]] {
+            let (model, store, flights, _) = automaticFixture()
+            flights.defaultSearch = .found(legs)
+            for _ in 0..<2 { _ = await model.runIfDue(manual: true) }
+            XCTAssertTrue(flights.tracks.isEmpty, "Unexpected track for \(legs.first?.id ?? "-")")
+            XCTAssertEqual(flights.searches.count, 1)
+            XCTAssertEqual(store.state.pending.count, 1)
+        }
+    }
+
+    func testRevokeLogoutOptOutOrDismissDuringLookup() async {
+        for scenario in 0...4 {
+            let (model, store, flights, device) = automaticFixture()
+            flights.onLookup = {
+                switch scenario {
+                case 0: store.clear()
+                case 1: store.state.automaticTracking = false
+                case 2: device.auth = .denied
+                case 3: store.state = store.state.dismissing(store.state.pending)
+                default: store.state.lastAutoScanAt = nil
+                }
+            }
+            _ = await model.runIfDue()
+            XCTAssertEqual(flights.searches.count, 1)
+            XCTAssertTrue(flights.tracks.isEmpty)
+            XCTAssertNil(store.state.importedCount)
+        }
+    }
+
+    func testNoProviderCostForTrackedDismissedOrDeleted() async {
+        for scenario in 0...2 {
+            let (model, store, flights, _) = automaticFixture()
+            switch scenario {
+            case 0: flights.tracked = [tracked(leg("a"))]
+            case 1:
+                store.state.automaticTracking = false
+                _ = await model.runIfDue()
+                store.state = store.state.dismissing(store.state.pending)
+                store.state.automaticTracking = true
+            default: store.state.resolvedCalendarKeys = ["n:6E2341:2026-12-12": "2026-12-12"]
+            }
+            _ = await model.runIfDue(manual: true)
+            XCTAssertTrue(flights.searches.isEmpty)
+        }
+    }
+
+    private func automaticFixture() -> (CalendarAutoPickupModel, InMemoryCalendarPickupStore, ScriptedFlights, FakeDeviceCalendar) {
+        let clock = ManualClock(parseInstant("2026-12-01T04:00:00Z")!)
+        let device = FakeDeviceCalendar()
+        device.auth = .fullAccess
+        device.read = .events([CalendarEvent(
+            id: "e1", summary: "Flight 6E 2341 DEL → BOM",
+            start: CalendarEventTime(dateTime: "2026-12-12T06:00:00+05:30"), end: CalendarEventTime(dateTime: "2026-12-12T08:10:00+05:30")
+        )], truncated: false)
+        let store = InMemoryCalendarPickupStore()
+        store.state.automaticTracking = true
+        let flights = ScriptedFlights()
+        flights.quota = TrackingQuota(plan: "pro", limit: 300, active: 0, remaining: 300, overLimit: false)
+        var match = leg("a")
+        match.status = .scheduled
+        match.schedDep = parseInstant("2026-12-12T00:30:00Z")
+        flights.defaultSearch = .found([match])
+        let model = CalendarAutoPickupModel(
+            calendar: device, airports: FixedCatalog(), flights: flights, store: store, clock: clock, homeTimeZone: "Asia/Kolkata"
+        )
+        return (model, store, flights, device)
+    }
+
+    func testConsentOfflineQuotaAndNoReimport() async {
+        let clock = ManualClock(parseInstant("2026-12-01T04:00:00Z")!)
+        let device = FakeDeviceCalendar()
+        device.auth = .fullAccess
+        device.read = .events([CalendarEvent(
+            id: "e1", summary: "Flight 6E 2341 DEL → BOM",
+            start: CalendarEventTime(dateTime: "2026-12-12T06:00:00+05:30"), end: CalendarEventTime(dateTime: "2026-12-12T08:10:00+05:30")
+        )], truncated: false)
+        let store = InMemoryCalendarPickupStore()
+        let flights = ScriptedFlights()
+        let model = CalendarAutoPickupModel(
+            calendar: device, airports: FixedCatalog(), flights: flights, store: store, clock: clock, homeTimeZone: "Asia/Kolkata"
+        )
+        _ = await model.runIfDue()
+        XCTAssertEqual(flights.quotaCalls, 0)
+        store.state.automaticTracking = true
+        flights.quota = TrackingQuota(plan: "free", limit: 5, active: 5, remaining: 0, overLimit: false)
+        _ = await model.runIfDue(manual: true)
+        XCTAssertTrue(flights.searches.isEmpty)
+        flights.quota?.remaining = 1
+        flights.defaultSearch = .offline
+        _ = await model.runIfDue(manual: true)
+        XCTAssertTrue(flights.tracks.isEmpty)
+        var match = leg("one")
+        match.status = .scheduled
+        match.schedDep = parseInstant("2026-12-12T00:30:00Z")
+        flights.defaultSearch = .found([match])
+        for _ in 0..<3 { _ = await model.runIfDue(manual: true) }
+        XCTAssertEqual(flights.tracks.map { $0.0 }, ["one"])
+        XCTAssertEqual(flights.searches.count, 2)
+        XCTAssertEqual(store.state.importedCount, 1)
+        let restored = try? JSONDecoder().decode(CalendarPickupState.self, from: JSONEncoder().encode(store.state))
+        XCTAssertEqual(restored, store.state)
+        store.clear()
+        XCTAssertNil(store.state.automaticTracking)
+    }
+
     func testTheQuietScan() async {
         let clock = ManualClock(parseInstant("2026-12-01T04:00:00Z")!)
         let device = FakeDeviceCalendar()
@@ -848,14 +1006,15 @@ final class CalendarAutoPickupTests: XCTestCase {
         XCTAssertEqual(store.state.lastAutoScanAt, Int64(clock.now().timeIntervalSince1970))
         XCTAssertEqual(device.ranges.first?.0, clock.now().addingTimeInterval(-86_400))
         XCTAssertEqual(device.ranges.first?.1, clock.now().addingTimeInterval(366 * 86_400))
-        // Throttled for 12 hours.
-        clock.advance(seconds: 3_600)
+        // A foreground refresh is due at five minutes, without duplicate suggestions.
+        clock.advance(seconds: 299)
         let second = await model.runIfDue()
         XCTAssertEqual(second, .skipped)
         XCTAssertEqual(device.ranges.count, 1)
-        clock.advance(seconds: 11 * 3_600)
+        clock.advance(seconds: 1)
         let third = await model.runIfDue()
         XCTAssertEqual(third, .scanned(added: 0))
+        XCTAssertEqual(store.state.pending.count, 1)
         // Off, or no permission: nothing is read and nothing is asked.
         store.state.autoPickup = false
         clock.advance(seconds: 13 * 3_600)

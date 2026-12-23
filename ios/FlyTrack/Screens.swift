@@ -125,6 +125,7 @@ struct FlightsScreen: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
         // Background and app-open checks, Not now and the sign-out wipe change suggestions behind this screen.
+        .onChange(of: shell.calendarImport.pickup.importedCount) { Task { await store?.reload(session: shell.session) } }
         .onChange(of: shell.gmailRevision) { Task { await gmail?.refresh() } }
         // The save flow switched accounts or brought flights over: show the account's flights.
         .onChange(of: shell.saveAccount.revision) { Task { await store?.reload(session: shell.session) } }

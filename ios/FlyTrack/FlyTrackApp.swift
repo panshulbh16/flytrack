@@ -2,6 +2,7 @@ import AuthenticationServices
 import CryptoKit
 import GoogleSignIn
 import Combine
+import EventKit
 import FlyTrackCore
 import SwiftData
 import SwiftUI
@@ -45,6 +46,18 @@ struct FlyTrackApp: App {
         WindowGroup {
             RootView(shell: shell)
                 .font(FlyFont.text(.body))
+                .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)
+                    .debounce(for: .seconds(2), scheduler: RunLoop.main)) { _ in
+                    guard shell.hasAccount else { return }
+                    shell.calendarImport.calendarChanged(active: scenePhase == .active)
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                        if shell.hasAccount { await CalendarAutoPickup.appOpened(shell: shell) }
+                    }
+                }
                 .onOpenURL { url in
                     if !GIDSignIn.sharedInstance.handle(url) { shell.open(url) }
                 }
@@ -58,8 +71,8 @@ struct FlyTrackApp: App {
             Task { await shell.receipts.sweepDelivered() }
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
             Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
-            // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
-            Task { await CalendarAutoPickup.appOpened(shell: shell) }
+            // Calendar import v2 section 6: a quiet calendar re-scan when due (only with access).
+            shell.calendarImport.calendarChanged(active: true)
             Task { await shell.refreshFamilyPickupsIfNeeded() }
             Task { await shell.checkCabPrompt() }
         }
@@ -75,7 +88,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // without Firebase, and AppShell.bootstrap() does not run on a background launch.
         UNUserNotificationCenter.current().delegate = PushBridge.shared
         GmailNotifications.registerCategory()
-        if let shell { GmailBackground.register(shell: shell) }
+        if let shell { ImportRefresh.register(shell) }
         return true
     }
 
@@ -99,6 +112,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) {
         let data = stringMap(userInfo)
         Task { @MainActor in
+            if let channel = data["calendar_channel"] {
+                let scanned = await self.shell?.calendarImport.receiveCalendarChange(channel)
+                completionHandler(scanned == true ? .newData : .noData)
+                return
+            }
             await self.shell?.handlePush(data)
             completionHandler(.newData)
         }
@@ -301,7 +319,7 @@ final class AppShell: ObservableObject {
         intel = LiveFlightIntel(backend: wave2)
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
-        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
+        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock, client: stack.client, push: push)
         let pendingMergeStore = UserDefaultsPendingMergeStore()
         self.pendingMergeStore = pendingMergeStore
         saveAccount = SaveAccountStore(
@@ -510,7 +528,7 @@ final class AppShell: ObservableObject {
             _ = await flights.refresh()
             // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
             // would look new.
-            Task { await CalendarAutoPickup.appOpened(shell: self) }
+            calendarImport.calendarChanged(active: true)
             _ = await profiles.refresh()
             await reloadDisplayName()
             await p3.refresh()

@@ -165,7 +165,7 @@ private struct CalendarExplainer: View {
                         .font(.system(size: 20))
                         .foregroundStyle(FlyColor.onTime)
                         .accessibilityHidden(true)
-                    Text(String(localized: "Your calendar stays on your phone. Only the flight number, airports, date and time of the flights you add are sent to FlightNudge."))
+                    Text(String(localized: "Event text stays on your device. Flight lookups use flight numbers and dates. Saved flights include airports and times."))
                         .font(FlyFont.sans(15, relativeTo: .subheadline))
                         .foregroundStyle(FlyColor.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1002,17 +1002,71 @@ struct CalendarImportSettingsSection: View {
     @ObservedObject var center: CalendarImportCenter
     @Environment(\.openURL) private var openURL
 
+    @State private var connectingBoth = false
+    @State private var connectionMessage: String?
+
     var body: some View {
         Section {
-            Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "Check my calendar for new flights"))
-                    Text(String(localized: "About twice a day, on this phone only. New flights show up on your Flights screen."))
-                        .font(FlyFont.sans(13, relativeTo: .footnote))
-                        .foregroundStyle(FlyColor.muted)
+            Toggle("Automatically add flights", isOn: Binding(
+                get: { center.pickup.automaticTracking == true },
+                set: { enabled in
+                    connectionMessage = nil
+                    center.setAutomatic(enabled)
+                    guard enabled else { return }
+                    connectingBoth = true
+                    Task {
+                        defer { connectingBoth = false }
+                        let device = await center.requestAccess()
+                        guard shell.hasAccount, center.pickup.automaticTracking == true else { return }
+                        if AppConfig.isGoogleCalendarEnabled && center.googleEmail == nil {
+                            if await center.connectGoogle() != .connected {
+                                connectionMessage = String(localized: "Google Calendar isn’t connected. You can retry below.")
+                            }
+                        } else if !device {
+                            connectionMessage = String(localized: "Allow full calendar access in Settings to start importing.")
+                        }
+                    }
+                }
+            ))
+            .disabled(connectingBoth || center.googleBusy)
+            Text("Matching flight numbers and dates are sent for lookup. Verified flights use your tracking allowance. Other matches stay available for review. Background checks depend on iOS.")
+                .font(.footnote).foregroundStyle(.secondary)
+            if let connectionMessage { Text(connectionMessage) }
+            LabeledContent("Apple Calendar", value: center.hasAccess ? "Connected" : "Not connected")
+            if !AppConfig.isGoogleCalendarEnabled {
+                Text("Google Calendar is available through accounts synced to Apple Calendar.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            LabeledContent("Automatically imported", value: String(center.pickup.importedCount ?? 0))
+            if center.pickup.automaticTracking == true, let issue = center.pickup.importIssue {
+                switch issue {
+                case .quota: Text("Your tracking limit is full. We’ll retry when a slot opens.")
+                case .retry: Text("Some flights couldn’t be checked. We’ll retry automatically.")
+                case .review: Text("Some flights need your review before tracking.")
+                }
+            }
+            if center.hasAccess {
+                Button("Manage or disconnect Apple Calendar") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
+            if center.pickup.automaticTracking != true {
+                Toggle(isOn: Binding(get: { center.pickup.autoPickup }, set: { center.setAutoPickup($0) })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(String(localized: "Check my calendar for new flights"))
+                        Text(String(localized: "Checks while FlightNudge is open. Includes Google calendars synced to Apple Calendar. Review new flights on the Flights screen."))
+                            .font(FlyFont.sans(13, relativeTo: .footnote))
+                            .foregroundStyle(FlyColor.muted)
+                    }
                 }
             }
             if center.hasSource {
+                Button("Sync Now") {
+                    Task {
+                        let outcome = await center.appOpened(manual: true)
+                        connectionMessage = outcome == .unreadable ? String(localized: "Calendar unavailable. Check your access and retry.") : nil
+                    }
+                }
                 Text(lastChecked)
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                     .foregroundStyle(FlyColor.muted)
@@ -1034,10 +1088,10 @@ struct CalendarImportSettingsSection: View {
                 .hitTarget()
             }
             GoogleCalendarSettings(shell: shell, center: center)
-            Button(String(localized: "Scan again"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
+            Button(String(localized: "Review calendar flights"), systemImage: "calendar") { shell.path.append(Route.calendarImport) }
                 .hitTarget()
         } header: {
-            Text(String(localized: "Calendar import"))
+            Text(String(localized: "Automatic Flight Import"))
         }
         .onAppear { center.reload() }
     }

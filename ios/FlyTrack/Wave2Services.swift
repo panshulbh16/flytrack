@@ -319,7 +319,7 @@ enum AirportCab {
                                             latitudinalMeters: 16000, longitudinalMeters: 16000)
         guard let results = try? await MKLocalSearch(request: request).start() else { return nil }
         let points = results.mapItems.compactMap { item -> GeoPoint? in
-            let coordinate = item.location.coordinate
+            let coordinate = item.routeCoordinate
             let point = GeoPoint(lat: coordinate.latitude, lon: coordinate.longitude)
             guard matchesCabDropoff(name: item.name ?? "", point: point, airport: airport, terminal: code) else { return nil }
             return point

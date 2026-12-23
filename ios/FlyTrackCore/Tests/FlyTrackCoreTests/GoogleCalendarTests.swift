@@ -86,7 +86,7 @@ final class GoogleCalendarReaderTests: XCTestCase {
         XCTAssertEqual(query(request, "orderBy"), ["startTime"])
         XCTAssertEqual(query(request, "maxResults"), ["2500"])
         XCTAssertEqual(query(request, "eventTypes"), ["default", "fromGmail"])
-        XCTAssertEqual(query(request, "fields"), ["nextPageToken,items(id,status,summary,description,location,start,end,eventType)"])
+        XCTAssertEqual(query(request, "fields"), ["nextPageToken,nextSyncToken,items(id,status,summary,description,location,start,end,eventType)"])
         XCTAssertEqual(query(request, "pageToken"), ["a+b/c="])
         XCTAssertTrue(request.url!.absoluteString.contains("a%2Bb"), "a bare + would reach Google as a space")
         XCTAssertFalse(request.url!.absoluteString.contains("abc"), "no token in the address")
@@ -109,6 +109,24 @@ final class GoogleCalendarReaderTests: XCTestCase {
         XCTAssertEqual(reply.events[2].status, "cancelled")
         XCTAssertNil(parseGoogleEvents(Data("<html>".utf8)))
         XCTAssertEqual(parseGoogleEvents(Data("{}".utf8))?.events, [])
+    }
+
+    func testIncrementalCheckAndExpiredCursorRecovery() async {
+        let server = GoogleServer([(200, #"{"nextSyncToken":"one+"}"#), (200, #"{"nextSyncToken":"two"}"#),
+                                   (410, "{}"), (200, page([item("new")]))])
+        let client = reader(server)
+        _ = await read(client)
+        _ = await read(client)
+        let answer = await read(client)
+        guard case .events(let rows, false) = answer else { return XCTFail() }
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(server.requests.count, 4)
+        guard server.requests.count == 4 else { return }
+        XCTAssertEqual(query(server.requests[1], "syncToken"), ["one+"])
+        XCTAssertTrue(query(server.requests[1], "timeMin").isEmpty)
+        XCTAssertTrue(query(server.requests[1], "orderBy").isEmpty)
+        XCTAssertEqual(query(server.requests[2], "syncToken"), ["two"])
+        XCTAssertTrue(query(server.requests[3], "syncToken").isEmpty)
     }
 
     func testReadsEveryPage() async {
