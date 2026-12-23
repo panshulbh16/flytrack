@@ -355,9 +355,9 @@ struct FlightListSkeleton: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: "Next take-off · in 2 hr")
                     .font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
-                Text(verbatim: "Mumbai to Bengaluru")
+                Text(verbatim: "Sydney to Melbourne")
                     .font(FlyFont.text(.title, weight: .bold))
-                Text(verbatim: "6E 2341 · Today · 18:25")
+                Text(verbatim: "QF 431 · Today · 18:25")
                     .font(FlyFont.sans(14, relativeTo: .subheadline))
                 Capsule().fill(FlyColor.outlineVariant).frame(height: 2).padding(.top, 10)
             }
@@ -368,8 +368,8 @@ struct FlightListSkeleton: View {
                     HStack(spacing: 12) {
                         Circle().fill(FlyColor.outlineVariant).frame(width: 44, height: 44)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: "BOM → BLR").font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
-                            Text(verbatim: "Mumbai to Bengaluru").font(FlyFont.sans(14, relativeTo: .subheadline))
+                            Text(verbatim: "SYD → MEL").font(FlyFont.sans(17, weight: .medium, relativeTo: .headline))
+                            Text(verbatim: "Sydney to Melbourne").font(FlyFont.sans(14, relativeTo: .subheadline))
                         }
                     }
                     Text(verbatim: "On time").font(FlyFont.text(.title, weight: .bold))
@@ -396,8 +396,8 @@ struct FlightDetailSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: "IndiGo · Today · Wed, 25 Nov").font(FlyFont.sans(15, relativeTo: .subheadline))
-                Text(verbatim: "Mumbai to Bengaluru").font(FlyFont.text(.largeTitle, weight: .bold))
+                Text(verbatim: "Qantas · Today · Wed, 25 Nov").font(FlyFont.sans(15, relativeTo: .subheadline))
+                Text(verbatim: "Sydney to Melbourne").font(FlyFont.text(.largeTitle, weight: .bold))
             }
             .shimmering()
             VStack(alignment: .leading, spacing: 10) {
@@ -412,8 +412,8 @@ struct FlightDetailSkeleton: View {
                     Text(verbatim: "Departure").font(FlyFont.sans(11, weight: .medium, relativeTo: .caption2))
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: "BOM").numeralFont(30)
-                            Text(verbatim: "Mumbai").font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
+                            Text(verbatim: "SYD").numeralFont(30)
+                            Text(verbatim: "Sydney").font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
                         }
                         Spacer()
                         Text(verbatim: "18:25").numeralFont(40)

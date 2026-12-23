@@ -65,9 +65,9 @@ struct FlightProvider: TimelineProvider {
     /// Gallery preview only; never shown as a real flight.
     private func sampleFlight(now: Date) -> WidgetFlight {
         WidgetFlight(
-            id: "00000000-0000-0000-0000-000000000000", designator: "6E 2134", dep: "DEL", arr: "BOM",
-            depCity: "Delhi", arrCity: "Mumbai", depTz: "Asia/Kolkata", arrTz: "Asia/Kolkata", status: "scheduled",
-            schedDep: now.addingTimeInterval(2 * 3600), schedArr: now.addingTimeInterval(4 * 3600 + 10 * 60),
+            id: "00000000-0000-0000-0000-000000000000", designator: "QF 431", dep: "SYD", arr: "MEL",
+            depCity: "Sydney", arrCity: "Melbourne", depTz: "Australia/Sydney", arrTz: "Australia/Melbourne", status: "scheduled",
+            schedDep: now.addingTimeInterval(2 * 3600), schedArr: now.addingTimeInterval(3 * 3600 + 35 * 60),
             depTerminal: "1", depGate: "42B"
         )
     }

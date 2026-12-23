@@ -65,13 +65,13 @@ struct RouteSearchSection: View {
             }
             dateInput
             LabeledInput(
-                label: String(localized: "Airline code (optional), e.g. 6E"),
-                error: store.state.formError == .badAirline ? String(localized: "An airline code has two letters or digits, such as 6E.") : nil
+                label: String(localized: "Airline code (optional), e.g. BA"),
+                error: store.state.formError == .badAirline ? String(localized: "An airline code has two letters or digits, such as BA.") : nil
             ) {
-                TextField(String(localized: "Airline code (optional), e.g. 6E"), text: Binding(
+                TextField(String(localized: "Airline code (optional), e.g. BA"), text: Binding(
                     get: { store.state.airlineInput },
                     set: { store.model.setAirline($0) }
-                ), prompt: Text(verbatim: "6E"))
+                ), prompt: Text(verbatim: "BA"))
                 .focused($airlineFocused)
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
@@ -123,7 +123,7 @@ struct RouteSearchSection: View {
         isTyping(end) ? airports.search(query(end), limit: Self.suggestionLimit) : []
     }
 
-    /// A box you type a code, city or airport into; once picked it reads "Delhi · DEL" with a clear button. The
+    /// A box you type a code, city or airport into; once picked it reads "Tokyo · HND" with a clear button. The
     /// matching airports list right under it while typing.
     private func airportBox(_ end: RouteEnd) -> some View {
         let name = label(end)
@@ -329,7 +329,7 @@ struct RouteSearchSection: View {
             }
         case .notFound: notice(String(localized: "No departures found for that day."), systemImage: "magnifyingglass")
         case .rateLimited:
-            notice(String(localized: "You've used today's fresh searches. Your limit resets at midnight India time. Cached searches are still free."), systemImage: "hourglass", color: FlyColor.delayed)
+            notice(String(localized: "You've used today's fresh searches. Your limit resets at 18:30 UTC. Cached searches are still free."), systemImage: "hourglass", color: FlyColor.delayed)
         case .providerBudget:
             // Launch core A.9: lookups are paused on the server. The Search departures button above tries again.
             Section {

@@ -598,14 +598,14 @@ struct AddFlightScreen: View {
             }
             LabeledInput(
                 label: String(localized: "Flight number"),
-                helper: String(localized: "Airline code and number, as printed on your ticket: 6E 2341 or AI 101."),
+                helper: String(localized: "Airline code and number, as printed on your ticket: BA 117 or SQ 321."),
                 error: store.state.flightError.map(flightErrorText),
                 confirmation: store.state.normalisedFlight.map { String(localized: "We'll look for \($0).") }
             ) {
                 TextField(String(localized: "Flight number"), text: Binding(
                     get: { store.state.flightInput },
                     set: { store.setFlight($0) }
-                ), prompt: Text(verbatim: "6E 2341"))
+                ), prompt: Text(verbatim: "BA 117"))
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -806,7 +806,7 @@ struct AddFlightScreen: View {
         case .rateLimited:
             noticeSection(
                 String(localized: "Search limit reached"),
-                String(localized: "You've used today's fresh searches. Your limit resets at midnight India time. Cached searches are still free."),
+                String(localized: "You've used today's fresh searches. Your limit resets at 18:30 UTC. Cached searches are still free."),
                 systemImage: "hourglass", color: FlyColor.delayed
             )
         case .providerBudget:
@@ -864,8 +864,8 @@ struct DateShortcut: Hashable {
 
 private func flightErrorText(_ error: FlightInputError) -> String {
     switch error {
-    case .required: String(localized: "Enter a flight number such as 6E 2341.")
-    case .notAFlightNumber: String(localized: "That is not a flight number. Use the airline code and the number, like 6E 2341 or AI 101.")
+    case .required: String(localized: "Enter a flight number such as BA 117.")
+    case .notAFlightNumber: String(localized: "That is not a flight number. Use the airline code and the number, like BA 117 or SQ 321.")
     }
 }
 
