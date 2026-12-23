@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate country keys, source URLs and generated registry
-        run: node scripts/travel-sources.mjs | diff - supabase/migrations/20261220000056_travel_sources.sql
+        run: node scripts/travel-sources.mjs | diff - supabase/migrations/20261221000064_travel_sources.sql
       - name: Test and bundle
         working-directory: cloudflare/travel-monitor
         run: npm ci && npm test && npm run dry-run
