@@ -31,10 +31,19 @@ jobs:
         run: |
           [[ "$SITE_KEY" =~ ^[a-zA-Z0-9_-]*$ ]] || exit 1
           sed -i "s/data-sitekey=\"\"/data-sitekey=\"$SITE_KEY\"/" web/index.html
+      - name: Build verified flight links
+        env:
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID }}
+          ANDROID_PLAY_SHA256: ${{ vars.ANDROID_PLAY_SHA256 }}
+        run: |
+          node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs
+          node scripts/build-app-links.mjs
       - name: Upload web/ as the Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: web
+          include-hidden-files: true
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
