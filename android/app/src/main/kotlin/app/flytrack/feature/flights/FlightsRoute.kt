@@ -102,7 +102,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -494,13 +493,11 @@ private fun FlightList(
     LaunchedEffect(chrome) {
         snapshotFlow { chrome.reselected }.drop(1).collect { listState.animateScrollToItem(0) }
     }
-    // Past flights is always the footer: its header (and open rows) sit at the bottom, just above the bottom bar,
-    // while the list is short (also with no current flights); on a long list it is the last thing in the scroll.
-    val tail = if (state.past.isEmpty()) 0 else 1 + if (pastExpanded) state.past.size else 0
+    // Past flights follows current content without stretching the gap to the bottom bar.
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = remember(tail) { FooterAtBottom(tail) },
+        verticalArrangement = Arrangement.Top,
         // Bottom room so the last card's menu is not hidden behind the floating bottom bar.
         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp + bottomClearance),
     ) {
@@ -571,16 +568,6 @@ private fun FlightList(
             }
             if (pastExpanded) groupedRows(state.past, past = true, reduced, onOpenFlight, onArchive, onUntrack)
         }
-    }
-}
-
-/** Top-aligned, but the last [tail] items sit together at the bottom while the list is shorter than the screen. */
-internal class FooterAtBottom(private val tail: Int) : Arrangement.Vertical {
-    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-        var y = 0
-        sizes.forEachIndexed { i, size -> outPositions[i] = y; y += size }
-        val spare = totalSize - y
-        if (spare > 0) for (i in maxOf(0, sizes.size - tail) until sizes.size) outPositions[i] += spare
     }
 }
 
