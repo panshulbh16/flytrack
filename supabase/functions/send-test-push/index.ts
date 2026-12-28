@@ -2,6 +2,7 @@
 // Sends a fixed test alert to that one device, through the same FCM sender and message settings as real
 // alerts, and logs it in push_log (kind 'test'). The device must belong to the caller, so the test answers
 // "do alerts reach THIS phone?" and nobody can push to a device that is not theirs.
+import { serveObserved } from "../_shared/security.ts";
 import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { pusherFromEnv } from "../_shared/fcm.ts";
 import { cors, json, log } from "../_shared/http.ts";
@@ -12,7 +13,7 @@ import { serviceClient, SupabaseRepo } from "../_shared/supabase-repo.ts";
 // Harmless while a caller can only reach their own device.
 const MAX_SENDS_PER_10_MIN = 6;
 
-Deno.serve(async (req) => {
+serveObserved("send-test-push", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -49,8 +50,8 @@ Deno.serve(async (req) => {
 
     // A dry run (PUSH_DRY_RUN=true) delivers nothing, so it is not "sent".
     return json({ sent: result.ok && !result.dryRun, error: result.error ?? null });
-  } catch (e) {
-    log("send-test-push failed", { error: String(e) });
+  } catch {
+    log("send-test-push failed");
     return json({ error: "internal" }, 500);
   }
 });

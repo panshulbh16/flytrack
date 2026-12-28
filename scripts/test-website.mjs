@@ -13,3 +13,24 @@ test("rate binding refuses requests before origin", async () => {
     {PUBLIC_LIMIT:{limit: async ({key}) => ({success:key !== "192.0.2.1"})}});
   assert.equal(r.status, 429);
 });
+
+test("logs sensitive hits and rejections once without path, query, identifiers or headers", async (t) => {
+  const events = [];
+  t.mock.method(console, "log", (line) => events.push(JSON.parse(line)));
+  t.mock.method(globalThis, "fetch", () => Promise.resolve(new Response("origin", { status: 404 })));
+  const req = (path) => new Request("https://example.org/" + path + "?token=private", {
+    headers: { "CF-Connecting-IP": "192.0.2.1", authorization: "Bearer private" },
+  });
+  for (const path of ["%2Eenv.local", "admin/private", "private.sql.gz", "private.js.map", "%zz"]) {
+    assert.equal(await (await worker.fetch(req(path), {})).text(), "origin");
+  }
+  await worker.fetch(req("private"), { PUBLIC_LIMIT: { limit: () => ({ success: false }) } });
+  assert.deepEqual(events.map(({ at, ...event }) => {
+    assert.ok(Number.isFinite(Date.parse(at)));
+    return event;
+  }), [
+    ...Array(4).fill({ event: "sensitive_path", endpoint: "website", status: 404 }),
+    { event: "request_rejected", endpoint: "website", status: 404 },
+    { event: "request_rejected", endpoint: "website", status: 429 },
+  ]);
+});

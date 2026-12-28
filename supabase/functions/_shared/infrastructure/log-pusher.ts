@@ -6,10 +6,7 @@ export class LogPusher implements Pusher {
   constructor(private readonly verbose = false) {}
   send(message: FcmMessage): Promise<PushResult> {
     this.sent.push(message);
-    if (this.verbose) {
-      const n = message.android?.notification as Record<string, string> | undefined;
-      console.log(`[push:dry-run] ${message.data?.kind} → …${message.token.slice(-6)} ${n ? `"${n.title}" — ${n.body}` : ""}`);
-    }
+    if (this.verbose) console.log("[push:dry-run] notification suppressed");
     return Promise.resolve({ ok: true, dryRun: true, messageId: `dry-${this.sent.length}` });
   }
 }

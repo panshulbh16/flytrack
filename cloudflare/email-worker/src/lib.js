@@ -2,7 +2,7 @@
 //
 // Everything here runs the same in Cloudflare Workers and in Node 22 (tests): only Web APIs are used
 // (TextEncoder, crypto.subtle, btoa, AbortSignal, fetch passed in). Nothing here logs addresses, subjects
-// or bodies; `handleEmail` logs the status, sizes and a 6-character prefix of the token's SHA-256 only.
+// or bodies; `handleEmail` logs only operational outcomes, counts and sizes.
 
 import { attestCloudflareSender, senderAddress } from "../../../supabase/functions/_shared/sender-auth.js";
 
@@ -283,15 +283,6 @@ export function retryDecision(status) {
 }
 
 /**
- * First six hex characters of the token's SHA-256: enough to match log lines, useless to send mail.
- * @param {string} token
- */
-export async function tokenRef(token) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(token)));
-  return Array.from(digest.slice(0, 3), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/**
  * POSTs the body with a fresh signature per attempt, at most 1 + RETRY_DELAYS_MS.length attempts.
  * @param {{ url: string, secret: string, body: string, fetch: typeof fetch, sleep?: (ms: number) => Promise<void>,
  *           now?: () => number, timeoutMs?: number, delays?: readonly number[] }} opts
@@ -346,46 +337,44 @@ export async function handleEmail(message, env, deps) {
     log({ event: "rejected", reason: "unknown_address" });
     return "rejected_unknown";
   }
-  const ref = await tokenRef(token);
   const rawSize = Number(message.rawSize) || 0;
   if (rawSize > maxRawBytes(env.MAX_RAW_BYTES)) {
     message.setReject(REJECT_TOO_LARGE);
-    log({ event: "rejected", reason: "too_large", token: ref, raw_bytes: rawSize });
+    log({ event: "rejected", reason: "too_large", raw_bytes: rawSize });
     return "rejected_too_large";
   }
   if (isBounceSender(message.from)) {
-    log({ event: "dropped", reason: "bounce", token: ref, raw_bytes: rawSize });
+    log({ event: "dropped", reason: "bounce", raw_bytes: rawSize });
     return "dropped_bounce";
   }
   const url = typeof env.INBOUND_URL === "string" ? env.INBOUND_URL.trim() : "";
   const secret = typeof env.INBOUND_EMAIL_WORKER_SIGNING_SECRET === "string" ? env.INBOUND_EMAIL_WORKER_SIGNING_SECRET : "";
   if (!url.startsWith("https://") || url.includes("<") || !/^[a-f0-9]{64}$/i.test(secret)) {
     // not deployed correctly yet: tell the sender to try later rather than losing the mail silently
-    log({ event: "deferred", reason: "not_configured", token: ref });
+    log({ event: "deferred", reason: "not_configured" });
     throw new Error("Inbound email temporarily unavailable");
   }
   let email;
   try {
     email = await deps.parse(message.raw);
   } catch {
-    log({ event: "dropped", reason: "unparseable", token: ref, raw_bytes: rawSize });
+    log({ event: "dropped", reason: "unparseable", raw_bytes: rawSize });
     return "dropped_unparseable";
   }
   const sender = attestCloudflareSender(email);
   if (sender.status === "unavailable") {
-    log({ event: "deferred", reason: "sender_authentication_unavailable", token: ref });
+    log({ event: "deferred", reason: "sender_authentication_unavailable" });
     throw new Error("Sender authentication temporarily unavailable");
   }
   if (sender.status !== "verified") {
     message.setReject(REJECT_SENDER);
-    log({ event: "rejected", reason: "sender_authentication_failed", token: ref });
+    log({ event: "rejected", reason: "sender_authentication_failed" });
     return "rejected_sender";
   }
   const built = buildPayload({ to: message.to, token, envelopeFrom: message.from, email, senderAuth: sender.proof });
   const { body, bytes, payload } = fitPayload(built);
   const result = await deliver({ url, secret, body, fetch: deps.fetch, sleep: deps.sleep, now: deps.now });
   const base = {
-    token: ref,
     raw_bytes: rawSize,
     json_bytes: bytes,
     attachments: payload.attachments.length,
