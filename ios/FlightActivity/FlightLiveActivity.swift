@@ -136,7 +136,7 @@ private struct CabReminderActivity: Widget {
 struct FlightLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FlightActivityAttributes.self) { context in
-            LockScreenView(flight: context.attributes, state: context.state)
+            LockScreenView(flight: context.attributes, state: displayState(context))
                 .padding(16)
                 .foregroundStyle(ActivityColor.ivory)
                 .activityBackgroundTint(ActivityColor.midnight.opacity(0.92))
@@ -144,7 +144,7 @@ struct FlightLiveActivity: Widget {
                 .widgetURL(deepLink(context.attributes))
         } dynamicIsland: { context in
             let flight = context.attributes
-            let state = context.state
+            let state = displayState(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Endpoint(code: flight.dep, time: state.estDep ?? state.schedDep, tz: flight.depTz, alignment: .leading)
@@ -197,6 +197,16 @@ struct FlightLiveActivity: Widget {
             .widgetURL(deepLink(flight))
         }
     }
+}
+
+/// ActivityKit re-renders at the stale date even when no further flight message arrives.
+private func displayState(_ context: ActivityViewContext<FlightActivityAttributes>) -> FlightActivityAttributes.ContentState {
+    var state = context.state
+    if context.isStale || (state.checkinCloses ?? .distantPast) <= .now ||
+        !["scheduled", "check_in", "unknown"].contains(state.status) {
+        state.checkinCloses = nil
+    }
+    return state
 }
 
 private func deepLink(_ flight: FlightActivityAttributes) -> URL? {
@@ -358,8 +368,8 @@ private struct StatusText: View {
             if late >= 5 {
                 Text("\(late) min late")
             } else {
-                if let close = state.checkinCloses, close > Date() {
-                    Text("Check in by \(close, style: .time)")
+                if state.checkinCloses != nil {
+                    Text("Check-in open")
                 } else {
                     Text(state.estDep == nil ? "Scheduled" : "On time")
                 }
@@ -423,6 +433,10 @@ private struct NextThing {
             text = flight.arr
             icon = "airplane"
             spoken = String(localized: "Flying to \(flight.arr)")
+        } else if state.checkinCloses != nil && state.depGate == nil {
+            text = String(localized: "Check in")
+            icon = "ticket"
+            spoken = String(localized: "Check-in is open for \(flight.carrier) \(flight.number)")
         } else {
             text = state.depGate ?? flight.dep
             icon = "airplane.departure"

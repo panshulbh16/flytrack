@@ -29,7 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.feature.flights.ui.FlightCard
@@ -54,7 +54,19 @@ class FriendsFlightsHandle internal constructor(
 fun rememberFriendsFlights(): FriendsFlightsHandle {
     val viewModel = hiltViewModel<FriendsFlightsViewModel>()
     val state = viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewModel) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                while (true) {
+                    viewModel.refresh()
+                    kotlinx.coroutines.delay(30_000)
+                }
+            } finally {
+                viewModel.clear()
+            }
+        }
+    }
     return FriendsFlightsHandle(state, viewModel)
 }
 

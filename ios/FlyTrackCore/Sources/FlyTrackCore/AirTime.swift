@@ -104,11 +104,12 @@ public struct AirTime: Hashable, Sendable {
     /// The years whose answer would be cut to the last 12 months for this account.
     public var lockedYears: [Int]
     public var memberSince: LocalDate?
+    public var completedOnly: Bool
 
     public init(
         base: Passport, longHaul: Int, earthLaps: Double, aircraftTop: CountedAircraft?, delayed: DelayedStats,
         avgDelayMin: Int?, airlineDelay: [AirlineDelay], routes: [AirTimeRoute], routesTotal: Int, years: [Int],
-        lockedYears: [Int], memberSince: LocalDate?
+        lockedYears: [Int], memberSince: LocalDate?, completedOnly: Bool = false
     ) {
         self.base = base
         self.longHaul = longHaul
@@ -122,6 +123,7 @@ public struct AirTime: Hashable, Sendable {
         self.years = years
         self.lockedYears = lockedYears
         self.memberSince = memberSince
+        self.completedOnly = completedOnly
     }
 
     public var isEmpty: Bool { base.isEmpty }
@@ -196,7 +198,8 @@ public func parseAirTime(_ o: [String: Any], fallbackYear: Int) -> AirTime {
         routesTotal: max(routes.count, JSON.int(o["routes_total"]) ?? routes.count),
         years: years("years") ?? [base.year],
         lockedYears: years("locked_years") ?? [],
-        memberSince: text(o["member_since"]).flatMap(LocalDate.parse)
+        memberSince: text(o["member_since"]).flatMap(LocalDate.parse),
+        completedOnly: JSON.bool(o["completed_only"]) == true
     )
 }
 

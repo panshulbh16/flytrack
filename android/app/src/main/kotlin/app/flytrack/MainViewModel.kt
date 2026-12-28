@@ -25,6 +25,7 @@ import javax.inject.Inject
 /** Where the app shell should navigate because of an incoming intent. */
 sealed interface ShellDestination {
     data class Flight(val flightId: String) : ShellDestination
+    data object Family : ShellDestination
     data object ImportTicket : ShellDestination
     data class FamilyFlightInvite(val code: String) : ShellDestination
 
@@ -59,8 +60,13 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    val sharedFlight = kotlinx.coroutines.flow.MutableStateFlow<LaunchRequest.SharedFlight?>(null)
+
     fun onIntent(intent: IncomingIntent) {
+        sharedFlight.value = null
         when (val request = resolveLaunchRequest(intent)) {
+            is LaunchRequest.SharedFlight -> sharedFlight.value = request
+            LaunchRequest.OpenFamily -> _destinations.trySend(ShellDestination.Family)
             is LaunchRequest.OpenFlight -> {
                 _destinations.trySend(ShellDestination.Flight(request.flightId))
                 // The tap usually follows a push: make sure the detail screen shows the change it announced.

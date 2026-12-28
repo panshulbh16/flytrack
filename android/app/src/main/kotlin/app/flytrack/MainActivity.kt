@@ -176,6 +176,7 @@ class MainActivity : ComponentActivity() {
             action = action,
             mimeType = type,
             data = dataString,
+            familyAlert = getStringExtra("role") == "friend",
             flightId = getStringExtra(PushContract.KEY_FLIGHT_ID),
             text = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
             streamUris = streams.map(Uri::toString),
@@ -189,10 +190,17 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
     val navController = rememberNavController()
     val navigator = remember(navController) { NavControllerNavigator(navController) }
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val link by viewModel.sharedFlight.collectAsStateWithLifecycle()
+    link?.let { request ->
+        androidx.compose.runtime.key(request) {
+            app.flytrack.feature.share.SharedFlightDialog(request.token) { viewModel.sharedFlight.value = null }
+        }
+    }
 
     LaunchedEffect(navigator) {
         viewModel.destinations.collect { destination ->
             when (destination) {
+                ShellDestination.Family -> navigator.openFriendsTab()
                 is ShellDestination.Flight -> navigator.openFlight(destination.flightId)
                 ShellDestination.ImportTicket -> navigator.openImportTicket()
                 is ShellDestination.FamilyFlightInvite -> {

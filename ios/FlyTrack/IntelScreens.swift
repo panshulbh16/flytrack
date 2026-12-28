@@ -21,8 +21,6 @@ struct FlightIntelView: View {
     var proAccess: FlightProAccess?
     /// Changes whenever the detail screen re-renders (refresh, push, the minute tick).
     var revision: Date?
-    /// The airline's check-in page, when the check-in card has one (the check-in row links to it).
-    var checkinURL: URL?
 
     var body: some View {
         switch part {
@@ -46,7 +44,6 @@ struct FlightIntelView: View {
                     if proAccess?.unlocked == true { target.flightID = flightId }
                     shell.path.append(Route.terminalMap(target))
                 },
-                checkinURL: checkinURL,
                 openPaywall: shell.hidesUpsells ? nil : { shell.path.append(Route.paywall) }
             )
             .id(flightId)

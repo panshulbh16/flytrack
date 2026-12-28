@@ -340,7 +340,6 @@ fun FlyTrackNavHost(
                 }
                 composable<FriendsTab> {
                     FriendsTabRoute(
-                        onOpenFlight = { flightId -> navigator.openFlight(flightId) },
                         onAddFriend = navigator::openFriends,
                         onEnterCode = { navigator.openAcceptFriendInvite() },
                     )

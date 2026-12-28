@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -44,11 +46,23 @@ import kotlinx.coroutines.flow.drop
  * [onAddFriend] opens.
  */
 @Composable
-fun FriendsTabRoute(onOpenFlight: (flightId: String) -> Unit, onAddFriend: () -> Unit, onEnterCode: () -> Unit) {
+fun FriendsTabRoute(onAddFriend: () -> Unit, onEnterCode: () -> Unit) {
     val friends = rememberFriendsFlights()
+    // The regular detail route saves to the personal cache. Keep family details tied to the live grant.
+    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val state = friends.state.value
+    val current = state.flights.firstOrNull { it.card.flightId == selected }
+    if (current != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(stringResource(R.string.friends_flight_of, friendName(current.friendName))) },
+            text = { app.flytrack.feature.flights.ui.FlightCard(current.card) },
+            confirmButton = { TextButton(onClick = { selected = null }) { Text(stringResource(android.R.string.ok)) } },
+        )
+    }
     FriendsTabScreen(
-        state = friends.state.value,
-        onOpenFlight = onOpenFlight,
+        state = state,
+        onOpenFlight = { selected = it },
         onAddFriend = onAddFriend,
         onEnterCode = onEnterCode,
         onRefresh = friends::refresh,

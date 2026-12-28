@@ -8,7 +8,7 @@
     <string name="friends_name_fallback">Your connection</string>
 
     <string name="friends_invite_title">Connect with someone</string>
-    <string name="friends_invite_message">When they accept, upcoming tracked flights are visible both ways by default. Turn off Share with family on a flight to hide it from every connection.</string>
+    <string name="friends_invite_message">Connecting keeps your flights private. Turn on Share with family for one flight to share it with your current connections for 24 hours.</string>
     <string name="friends_code_label">Invite code</string>
     <string name="friends_code_expiry">Valid for 7 days, for one person.</string>
     <string name="friends_code_copied">Code copied</string>
@@ -44,7 +44,7 @@
     <string name="friends_code_hint">8 letters and numbers. Codes never use 0, O, 1, I or L.</string>
     <string name="friends_action_paste">Paste</string>
     <string name="friends_action_add_friend">Connect</string>
-    <string name="friends_accept_privacy">Tracked flights are shared both ways by default. Use Share with family on any flight to hide it.</string>
+    <string name="friends_accept_privacy">Each flight stays private until you choose to share it for 24 hours.</string>
     <!-- %1$s is the friend's name. -->
     <string name="friends_accept_done_title">You and %1$s are connected</string>
     <string name="friends_view_flights">View family flights</string>
@@ -59,6 +59,6 @@
     <string name="friends_flight_of">%1$s\'s flight</string>
 
     <string name="friends_share_title">Share with family</string>
-    <string name="friends_share_on">Your connections can see this flight and choose to get alerts</string>
-    <string name="friends_share_off">Hidden from your connections</string>
+    <string name="friends_share_on">Shared for 24 hours with the people connected when you turned this on</string>
+    <string name="friends_share_off">Share just this flight with your current connections for 24 hours</string>
 </resources>

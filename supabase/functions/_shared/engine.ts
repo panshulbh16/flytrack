@@ -25,7 +25,7 @@ import { ProviderError } from "./providers/provider.ts";
 import { shiftDate } from "./domain/dates.ts";
 import type { PushLogRow, Repo } from "./repo.ts";
 import { nextPollAt } from "./schedule.ts";
-import { decideCheckin } from "./checkin.ts";
+import { decideCheckin, isCheckinOpen } from "./checkin.ts";
 import { isQuietFor } from "./quiet-hours.ts";
 import { legHistoryRow, shouldFinalize } from "./history.ts";
 import { fogEvent } from "./health.ts";
@@ -249,7 +249,7 @@ export async function fanOut(
   const recipientKey = (eventId: string, deviceId: string, userId: string) => JSON.stringify([eventId, deviceId, userId]);
   const completed = new Set(settled.map((recipient) => recipientKey(recipient.eventId, recipient.deviceId, recipient.userId)));
   // A Live Activity the user started keeps updating even if they muted notifications on that phone.
-  const updateActivity = sendSync || events.some(e => e.type === "CHECKIN_OPEN" || e.type === "CHECKIN_CLOSING");
+  const updateActivity = sendSync || events.some(e => e.type === "CHECKIN_OPEN");
   const activities = updateActivity ? await deps.repo.getLiveActivities(row.id) : [];
   if (!recipients.length && !activities.length) {
     if (events.length) await deps.repo.markEventsPushed(events.map((e) => e.id));
@@ -261,6 +261,7 @@ export async function fanOut(
     eventId: string | null;
     r: { device_id: string; user_id: string; fcm_token: string };
     liveActivityId?: string;
+    canDeliver?: () => Promise<boolean>;
     msg: ReturnType<typeof buildSyncMessage>;
   }[] = [];
 
@@ -277,10 +278,17 @@ export async function fanOut(
       const opts = {
         lang: r.alert_language ?? "en",
         quiet: isQuietFor(r, deps.now()),
+        now: deps.now(),
         ...(friend ? { friend: { name: r.friend_name ?? null } } : {}),
       };
       const msg = buildAlertMessage(r.fcm_token, row.id, e.id, withFlightContext(e, row), tz, opts);
-      jobs.push({ kind: "alert", eventId: e.id, r, msg });
+      // The grant can expire or be revoked between fan-out and transport retries.
+      const grant = r.friend_grant_id;
+      if (friend && !grant) continue;
+      const canDeliver = friend && grant
+        ? () => deps.repo.canSendFriendAlert(grant, r.device_id, r.fcm_token, e.id)
+        : undefined;
+      jobs.push({ kind: "alert", eventId: e.id, r, msg, canDeliver });
     }
   }
   if (sendSync) {
@@ -307,7 +315,7 @@ export async function fanOut(
   const results = await Promise.all(jobs.map(async (job): Promise<PushResult> => {
     let result: PushResult;
     try {
-      result = await deps.pusher.send(job.msg);
+      result = await deps.pusher.send(job.msg, job.canDeliver);
     } catch {
       result = { ok: false, retryable: true, error: "push_transport_failure" };
     }
@@ -559,11 +567,9 @@ async function maybeManageWebhook(deps: Deps, row: FlightRow) {
 /** Deliver events that were inserted but never pushed (crash/timeout between insert and fan-out). */
 export async function sweepUnpushedEvents(deps: Deps): Promise<number> {
   const stuck = await deps.repo.getUnpushedEvents(2, 60, 50); // older than 2 min, younger than 60 min
-  // A check-in reminder whose window already closed is useless (the airline page says "closed"): drop it.
-  const now = deps.now().getTime();
-  const expired = stuck.filter((e) =>
-    (e.type === "CHECKIN_OPEN" || e.type === "CHECKIN_CLOSING") &&
-    Date.parse(String((e.payload as Record<string, unknown>)?.closes_at ?? "")) <= now
+  // Drop pending reminders from older deployments. Only a current opening can be retried.
+  const expired = stuck.filter((e) => e.type === "CHECKIN_CLOSING" ||
+    (e.type === "CHECKIN_OPEN" && !(Date.parse(String(e.payload?.closes_at ?? "")) > deps.now().getTime()))
   );
   if (expired.length) await deps.repo.markEventsPushed(expired.map((e) => e.id));
   const byFlight = new Map<string, (FlightEvent & { id: string })[]>();
@@ -578,7 +584,10 @@ export async function sweepUnpushedEvents(deps: Deps): Promise<number> {
     // CONNECTION_AT_RISK concerns only the users who have that connection: the trackers of both legs
     // (runConnectionAlerts targets them the same way), never every Pro tracker of the arriving flight.
     const conn = evs.filter((e) => e.type === "CONNECTION_AT_RISK");
-    const rest = evs.filter((e) => e.type !== "CONNECTION_AT_RISK");
+    const obsolete = evs.filter((e) => e.type === "CHECKIN_OPEN" && (!isCheckinOpen(row, deps.now()) ||
+      Date.parse(String(e.payload?.closes_at)) !== Date.parse(row.checkin_closes_at ?? "")));
+    if (obsolete.length) await deps.repo.markEventsPushed(obsolete.map((e) => e.id));
+    const rest = evs.filter((e) => e.type !== "CONNECTION_AT_RISK" && !obsolete.includes(e));
     if (rest.length) await fanOut(deps, row, rest, false);
     for (const e of conn) {
       const outId = (e.payload as Record<string, unknown> | null)?.out_flight_id;
@@ -588,14 +597,14 @@ export async function sweepUnpushedEvents(deps: Deps): Promise<number> {
       if (users.size) await fanOut(deps, row, [e], false, { onlyUsers: users });
       else await deps.repo.markEventsPushed([e.id]); // nobody to tell (connection gone): don't retry it
     }
-    n += evs.length;
+    n += rest.length + conn.length;
   }
   if (n) deps.log?.("swept unpushed events", { n });
   return n;
 }
 
 /**
- * Check-in reminders (CHECKIN_OPEN / CHECKIN_CLOSING). DB only: the window comes from checkin_rules via
+ * Check-in opening only (CHECKIN_OPEN). DB only: the window comes from checkin_rules via
  * the flights trigger, so this never calls the provider. Event row first, then the flags, then the push:
  * a crash in between is covered by the dedupe key and the sweeper, like every other alert.
  */

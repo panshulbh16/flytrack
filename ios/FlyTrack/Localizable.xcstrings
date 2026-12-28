@@ -1167,6 +1167,9 @@
         }
       }
     },
+    "Air time may include estimates. Late arrivals count known times only." : {
+
+    },
     "Airline" : {
 
     },
@@ -3041,6 +3044,9 @@
     "Faster updates" : {
       "extractionState" : "manual"
     },
+    "Post · 4:5" : {
+
+    },
     "Find my flights" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3224,7 +3230,7 @@
     "Flights you already added stay. We stop looking for new booking emails." : {
 
     },
-    "Flights you track show up here once they take off." : {
+    "Flights you track show up here once they land." : {
 
     },
     "Flying with FlightNudge since %@" : {
@@ -3707,6 +3713,9 @@
     "If your phone can't read a ticket, we send only the words from it (never the file) to find the flight number. Off until you turn it on." : {
 
     },
+    "Image format" : {
+
+    },
     "Import a ticket" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4001,6 +4010,9 @@
       }
     },
     "Last updated %@" : {
+
+    },
+    "Late arrivals" : {
 
     },
     "Late flights arrived %@ late on average" : {
@@ -4327,6 +4339,9 @@
     "Most-flown plane" : {
 
     },
+    "My %@ in the air" : {
+
+    },
     "My %@ in the air: %@ flights, %@ km. Tracked with FlightNudge." : {
 
     },
@@ -4635,7 +4650,7 @@
     "Not used yet" : {
 
     },
-    "Nothing flown in %@ yet. Flights you track show up here once they take off." : {
+    "Nothing flown in %@ yet. Flights you track show up here once they land." : {
 
     },
     "Nothing forwarded yet." : {
@@ -5603,6 +5618,9 @@
     "See all" : {
 
     },
+    "See my %@ recap" : {
+
+    },
     "See my Air Time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5952,6 +5970,9 @@
       }
     },
     "Stop tracking this flight?" : {
+
+    },
+    "Story · 9:16" : {
 
     },
     "Subscribe in Apple Calendar" : {

@@ -101,7 +101,10 @@ public struct FriendFlight: Hashable, Sendable {
     public var friendName: String?
     public var flight: Flight
 
-    public init(friendId: String, friendName: String?, flight: Flight) {
+    public let access: SharedFlightAccess
+
+    public init(friendId: String, friendName: String?, flight: Flight, access: SharedFlightAccess) {
+        self.access = access
         self.friendId = friendId
         self.friendName = friendName
         self.flight = flight
@@ -144,16 +147,17 @@ public func parseFriends(_ data: Data) -> [Friend]? {
 
 /// `friends_flights()`. Nil when the answer is not a list. Rows without a usable flight (no id, carrier, number,
 /// date or airports) are skipped.
-public func parseFriendsFlights(_ data: Data) -> [FriendFlight]? {
+public func parseFriendsFlights(_ data: Data, requestedAt: ContinuousClock.Instant = .now) -> [FriendFlight]? {
     if rpcIsNull(data) { return [] }
     guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return nil }
     return rows.compactMap { value in
         guard let row = value as? [String: Any],
               let friendId = JSON.string(row["friend_id"]),
+              let access = SharedFlightAccess(row: row, requestedAt: requestedAt),
               let flightId = JSON.string(row["flight_id"]),
               let object = JSON.object(row["flight"]),
               let flight = publicFlight(object, id: flightId) else { return nil }
-        return FriendFlight(friendId: friendId, friendName: cleanName(JSON.string(row["display_name"])), flight: flight)
+        return FriendFlight(friendId: friendId, friendName: cleanName(JSON.string(row["display_name"])), flight: flight, access: access)
     }
 }
 
@@ -557,6 +561,15 @@ public final class FriendsFlightsModel {
     private let repository: FriendsRepository
     private let clock: FlyClock
     private var flights: [FriendFlight] = []
+    private var expiration: Task<Void, Never>?
+
+    public func clear() {
+        latestRequest += 1
+        expiration?.cancel()
+        flights = []
+        state = FriendsFlightsState()
+        publish()
+    }
     private var latestRequest = 0
 
     public init(repository: FriendsRepository, clock: FlyClock) {
@@ -570,15 +583,16 @@ public final class FriendsFlightsModel {
         state.isRefreshing = state.load == .loaded
         publish()
         let result = await repository.friendsFlights()
-        guard request == latestRequest else { return }
+        guard request == latestRequest, !Task.isCancelled else { return }
         state.isRefreshing = false
+        flights = []
         switch result {
         case .ok(let list):
             flights = list
             state.load = .loaded
-        case .offline: if state.load != .loaded { state.load = .offline }
+        case .offline: state.load = .offline
         case .notConfigured: state.load = .notConfigured
-        case .refused, .failed: if state.load != .loaded { state.load = .failed }
+        case .refused, .failed: state.load = .failed
         }
         render()
     }
@@ -588,6 +602,14 @@ public final class FriendsFlightsModel {
 
     private func render() {
         let now = clock.now()
+        expiration?.cancel()
+        flights.removeAll { $0.access.remaining <= 0 }
+        if let deadline = flights.map({ $0.access.deadline }).min() {
+            expiration = Task { [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                self?.render()
+            }
+        }
         state.rows = flights.map { FriendFlightRow(friendId: $0.friendId, friendName: $0.friendName, card: $0.flight.card(now: now)) }
         publish()
     }

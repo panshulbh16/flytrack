@@ -360,8 +360,8 @@ private struct GlobeSheet: View {
 
     private func emptyText(_ airTime: AirTime) -> String {
         if airTime.base.scope == .year {
-            return String(localized: "Nothing flown in \(String(airTime.base.year)) yet. Flights you track show up here once they take off.")
+            return String(localized: "Nothing flown in \(String(airTime.base.year)) yet. Flights you track show up here once they land.")
         }
-        return String(localized: "Flights you track show up here once they take off.")
+        return String(localized: "Flights you track show up here once they land.")
     }
 }

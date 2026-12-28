@@ -241,6 +241,8 @@ export interface Recipient {
   role?: RecipientRole | null;
   /** For role "friend": the tracker's display name, null when unset. */
   friend_name?: string | null;
+  /** Internal only. Binds each delivery attempt to the exact grant used to render the alert. */
+  friend_grant_id?: string | null;
   /** profiles.crew_mode (P3 B12): CHECKIN_OPEN / CHECKIN_CLOSING / BOARDING / GATE_CLOSED are not pushed. Missing = off. */
   crew_mode?: boolean | null;
 }

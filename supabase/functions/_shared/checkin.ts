@@ -4,9 +4,6 @@
 import type { FlightEvent, FlightRow } from "./types.ts";
 
 const MIN = 60_000;
-/** CHECKIN_CLOSING goes out this long before the close (the apps use the same lead). */
-export const CLOSING_LEAD_MIN = 30;
-
 /** One row of public.checkin_rules. */
 export interface CheckinRule {
   carrier_iata: string;
@@ -50,20 +47,17 @@ export function checkinWindow(
 
 const GONE = new Set(["cancelled", "diverted", "departed", "en_route", "approaching", "landed", "arrived"]);
 
+/** Live Activity and push use the same half-open window, including after a retime. */
+export function isCheckinOpen(r: FlightRow, now: Date): boolean {
+  if (r.act_dep || GONE.has(r.status)) return false;
+  const t = now.getTime();
+  // Missing or invalid windows are never evidence that the airline has opened check-in.
+  return Date.parse(r.checkin_opens_at ?? "") <= t && t < Date.parse(r.checkin_closes_at ?? "");
+}
+
 /** Same predicate as public.due_checkin_flights(). */
 export function isCheckinDue(r: FlightRow, now: Date): boolean {
-  const opens = Date.parse(r.checkin_opens_at ?? "");
-  const closes = Date.parse(r.checkin_closes_at ?? "");
-  const t = now.getTime();
-  if (r.checkin_closing_notified) return false;
-  if (r.tracker_count <= 0 || r.act_dep || GONE.has(r.status)) return false;
-  // Unknown window: one availability prompt, never an inferred closing deadline.
-  if (r.checkin_opens_at == null && r.checkin_closes_at == null) {
-    const remaining = Date.parse(r.sched_dep ?? r.est_dep ?? "") - t;
-    return !r.checkin_open_notified && remaining <= 24 * 60 * MIN && remaining > 120 * MIN;
-  }
-  if (Number.isNaN(closes) || closes <= t) return false;
-  return (!r.checkin_open_notified && !Number.isNaN(opens) && opens <= t) || closes - CLOSING_LEAD_MIN * MIN <= t;
+  return r.tracker_count > 0 && !r.checkin_open_notified && !r.checkin_closing_notified && isCheckinOpen(r, now);
 }
 
 /** Only an absolute https link ever reaches a phone. */
@@ -82,29 +76,16 @@ export function safeCheckinUrl(url: unknown): string | null {
 export interface CheckinDecision {
   event: FlightEvent;
   /** Flags to store once the event row exists. */
-  patch: Pick<FlightRow, "checkin_open_notified" | "checkin_closing_notified"> | Pick<FlightRow, "checkin_open_notified">;
+  patch: Pick<FlightRow, "checkin_open_notified">;
 }
 
-/**
- * Which reminder is due now, if any. Inside the last 30 minutes only CHECKIN_CLOSING is sent (an
- * "opens" alert next to a "closes soon" one is noise), and it also marks the open reminder done.
- * Dedupe keys are per flight and type: each reminder goes out once per leg, whatever retimes follow.
- */
+/** A new tracker inside the window can still receive an opening reminder. Never send a second one. */
 export function decideCheckin(r: FlightRow, checkinUrl: string | null, now: Date): CheckinDecision | null {
   if (!isCheckinDue(r, now)) return null;
-  const closes = Date.parse(r.checkin_closes_at!);
-  const closing = closes - CLOSING_LEAD_MIN * MIN <= now.getTime();
-  const type = closing ? "CHECKIN_CLOSING" : "CHECKIN_OPEN";
-  // These carriers publish a 24-hour opening but have airport-specific deadlines.
-  const links: Record<string, string> = {
-    UA: "https://www.united.com/en/us/checkin/",
-    DL: "https://www.delta.com/us/en/check-in-security/overview",
-    BA: "https://www.britishairways.com/content/en/us/information/checking-in-and-boarding/checking-in",
-  };
-  const url = safeCheckinUrl(checkinUrl ?? links[r.carrier_iata]);
+  const url = safeCheckinUrl(checkinUrl);
   const event: FlightEvent = {
-    type,
-    severity: closing ? "critical" : "info",
+    type: "CHECKIN_OPEN",
+    severity: "info",
     proOnly: false,
     oldValue: null,
     newValue: r.checkin_closes_at ?? null,
@@ -112,17 +93,16 @@ export function decideCheckin(r: FlightRow, checkinUrl: string | null, now: Date
       flight: `${r.carrier_iata} ${r.flight_number}`,
       dep: r.dep_iata,
       arr: r.arr_iata,
-      ...(r.checkin_closes_at == null ? { reminder: "availability" } : {}),
       checkin_url: url,
       opens_at: r.checkin_opens_at ?? null,
       closes_at: r.checkin_closes_at ?? null,
       estDep: r.est_dep ?? r.sched_dep,
       terminal: r.dep_terminal,
     },
-    dedupeKey: `${r.id}:${type.toLowerCase()}`,
+    dedupeKey: `${r.id}:checkin_open`,
   };
   return {
     event,
-    patch: closing ? { checkin_open_notified: true, checkin_closing_notified: true } : { checkin_open_notified: true },
+    patch: { checkin_open_notified: true },
   };
 }

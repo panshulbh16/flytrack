@@ -5,7 +5,6 @@ import app.flytrack.feature.flights.presentation.DetailSection.AIRPORT_HEALTH
 import app.flytrack.feature.flights.presentation.DetailSection.AIRPORT_LINKS
 import app.flytrack.feature.flights.presentation.DetailSection.ALERTS
 import app.flytrack.feature.flights.presentation.DetailSection.ARRIVAL
-import app.flytrack.feature.flights.presentation.DetailSection.CHECKIN
 import app.flytrack.feature.flights.presentation.DetailSection.INSIGHTS
 import app.flytrack.feature.flights.presentation.DetailSection.LEGS
 import app.flytrack.feature.flights.presentation.DetailSection.MAP
@@ -20,9 +19,9 @@ import org.junit.Test
 /** docs/UI_LIVELY_SPEC.md 7.1 and section 9, cases L1-L3. */
 class DetailSectionsTest {
     @Test
-    fun `L1 upcoming`() {
+    fun `upcoming and check-in show the timeline after status without a web check-in section`() {
         assertEquals(
-            listOf(STATUS, CHECKIN, TIMELINE, LEGS, PREPARE, AIRPORT_HEALTH, MAP, AIRPORT_LINKS, INSIGHTS, YOUR_TRIP, ALERTS),
+            listOf(STATUS, TIMELINE, LEGS, PREPARE, AIRPORT_HEALTH, MAP, AIRPORT_LINKS, INSIGHTS, YOUR_TRIP, ALERTS),
             detailSectionOrder(FlightPhase.UPCOMING, arrivalActive = false, isCancelled = false),
         )
         assertEquals(

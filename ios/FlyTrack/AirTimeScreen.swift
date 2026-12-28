@@ -106,6 +106,7 @@ struct AirTimeScreen: View {
     @State private var chipsHeight: CGFloat = 52
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
+    @State private var reviewFormat: ReviewFormat = .story
     /// The full-screen globe (section 6), a cover over the tab.
     @State private var showsGlobe = false
     /// "Your stats": closed until the person opens it, then kept open.
@@ -193,6 +194,16 @@ struct AirTimeScreen: View {
             if airTime.isEmpty {
                 empty(airTime)
             } else {
+                if let year = airTime.reviewYear(selection: state.selection, today: state.today) {
+                    if state.selection == .overview {
+                        Button(String(localized: "See my \(String(year)) recap")) {
+                            Task { await store.select(.year(year)) }
+                        }
+                        .hitTarget()
+                    } else {
+                        review(airTime)
+                    }
+                }
                 statsToggle
                 if statsExpanded {
                     AirTimeSummaryCard(
@@ -284,7 +295,7 @@ struct AirTimeScreen: View {
     @ViewBuilder
     private func empty(_ airTime: AirTime) -> some View {
         if airTime.base.scope == .year {
-            Text(String(localized: "Nothing flown in \(String(airTime.base.year)) yet. Flights you track show up here once they take off."))
+            Text(String(localized: "Nothing flown in \(String(airTime.base.year)) yet. Flights you track show up here once they land."))
                 .font(FlyFont.text(.body))
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -292,7 +303,7 @@ struct AirTimeScreen: View {
         } else {
             FlyStateView(
                 title: String(localized: "No flights yet"),
-                message: String(localized: "Flights you track show up here once they take off."),
+                message: String(localized: "Flights you track show up here once they land."),
                 systemImage: "airplane",
                 actionTitle: String(localized: "Add flight"),
                 action: { shell.path.append(Route.add(AddFlightPrefill())) }
@@ -338,6 +349,40 @@ struct AirTimeScreen: View {
     private func openAction(_ row: PastFlight) -> (() -> Void)? {
         guard let flightId = row.flightId else { return nil }
         return { shell.openFlight(flightId) }
+    }
+
+    private func review(_ airTime: AirTime) -> some View {
+        let card = AirTimeReviewCard(airTime: airTime, format: reviewFormat)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: "Year in review"))
+                .font(FlyFont.text(.title2, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Picker(String(localized: "Image format"), selection: $reviewFormat) {
+                Text(String(localized: "Story · 9:16")).tag(ReviewFormat.story)
+                Text(String(localized: "Post · 4:5")).tag(ReviewFormat.feed)
+            }
+            .pickerStyle(.segmented)
+            GeometryReader { geo in
+                card.scaleEffect(geo.size.width / card.size.width, anchor: .topLeading)
+            }
+            .aspectRatio(card.size.width / card.size.height, contentMode: .fit)
+            .frame(maxWidth: min(360, 480 * card.size.width / card.size.height))
+            .clipShape(.rect(cornerRadius: 16))
+            .frame(maxWidth: .infinity)
+            Button {
+                guard let image = card.render() else {
+                    shareFailed = true
+                    return
+                }
+                shareItem = ShareImageItem(image: image, text: card.title)
+            } label: {
+                Label(String(localized: "Share my year"), systemImage: "square.and.arrow.up")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .foregroundStyle(FlyColor.paper)
+            .hitTarget()
+        }
     }
 
     private func share(_ airTime: AirTime) {

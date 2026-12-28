@@ -30,7 +30,7 @@ class CheckinWindowTest {
     }
 
     @Test
-    fun `closing soon in the last 30 minutes, like CHECKIN_CLOSING`() {
+    fun `the window enters its last 30 minutes`() {
         assertEquals(false, (checkinWindow(indigo, domestic, dep - 91.minutes) as CheckinWindow.Open).closingSoon)
         assertEquals(true, (checkinWindow(indigo, domestic, dep - 90.minutes) as CheckinWindow.Open).closingSoon)
         assertEquals(true, (checkinWindow(indigo, domestic, dep - 61.minutes) as CheckinWindow.Open).closingSoon)
@@ -44,7 +44,10 @@ class CheckinWindowTest {
 
     @Test
     fun `a check-in alert tap opens the airline page only while check-in is open`() {
+        assertFalse("retimed before opening", checkinPageStillUseful(domestic, indigo, dep - 49.hours))
+        assertTrue(checkinPageStillUseful(domestic, indigo, dep - 48.hours))
         assertTrue(checkinPageStillUseful(domestic, indigo, dep - 2.hours))
+        assertFalse("exact close", checkinPageStillUseful(domestic, indigo, dep - 60.minutes))
         assertFalse("after the close", checkinPageStillUseful(domestic, indigo, dep - 30.minutes))
         assertFalse("after departure", checkinPageStillUseful(domestic, indigo, dep + 1.minutes))
         assertFalse(checkinPageStillUseful(TestData.flight(schedDep = dep, status = FlightStatus.CANCELLED), indigo, dep - 2.hours))
@@ -82,17 +85,6 @@ class CheckinWindowTest {
         assertNull(checkinWindow(indigo, TestData.flight(schedDep = dep, actDep = now), now))
         assertNull(checkinWindow(indigo, domestic, dep))
         assertNull(checkinWindow(indigo, domestic, dep + 1.hours))
-    }
-
-    @Test
-    fun `the button is offered only while open and with a link`() {
-        val open = checkinUiModel(indigo, domestic, dep - 5.hours)!!
-        assertTrue(open.canCheckInNow)
-        assertEquals("Asia/Kolkata", open.depTz)
-        assertTrue(open.verified)
-        assertFalse(checkinUiModel(indigo.copy(checkinUrl = null), domestic, dep - 5.hours)!!.canCheckInNow)
-        assertFalse(checkinUiModel(indigo, domestic, dep - 50.hours)!!.canCheckInNow)
-        assertFalse(checkinUiModel(BUILT_IN_RULES.getValue("SG"), domestic, dep - 5.hours)!!.verified)
     }
 
     @Test

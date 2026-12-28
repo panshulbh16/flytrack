@@ -61,7 +61,7 @@ Deno.test("check-in: MemoryRepo mirrors the trigger (domestic, DXB international
   assertEquals(none.checkin_opens_at, null);
 });
 
-Deno.test("check-in: OPEN once when the window opens, CLOSING once 30 min before the close, with checkin_url", async () => {
+Deno.test("check-in: OPEN once when the window opens with checkin_url, no closing alert", async () => {
   const h = withRules("2026-11-21T00:00:00Z");
   const row = await trackedFlight(h);
   const opens = Date.parse(row.checkin_opens_at!);
@@ -76,12 +76,12 @@ Deno.test("check-in: OPEN once when the window opens, CLOSING once 30 min before
   h.clock.t = closes - 31 * MIN;
   assertEquals(await runCheckinReminders(h.deps), 0);
   h.clock.t = closes - 30 * MIN;
-  assertEquals(await runCheckinReminders(h.deps), 1);
+  assertEquals(await runCheckinReminders(h.deps), 0, "no closing reminder");
   h.clock.t = closes - 10 * MIN;
-  assertEquals(await runCheckinReminders(h.deps), 0, "closing sent once");
+  assertEquals(await runCheckinReminders(h.deps), 0, "still no second alert");
 
   const sent = alerts(h);
-  assertEquals(sent.map((m) => m.data!.event_type), ["CHECKIN_OPEN", "CHECKIN_CLOSING"]);
+  assertEquals(sent.map((m) => m.data!.event_type), ["CHECKIN_OPEN"]);
   for (const m of sent) {
     assertEquals(m.data!.kind, "alert");
     assertEquals(m.data!.flight_id, row.id);
@@ -95,30 +95,28 @@ Deno.test("check-in: OPEN once when the window opens, CLOSING once 30 min before
   }
   const channel = (i: number) => (sent[i].android!.notification as Record<string, string>).channel_id;
   assertEquals(channel(0), "flight_updates");
-  assertEquals(channel(1), "flight_critical");
   assertEquals((sent[0].android!.notification as Record<string, string>).tag, `${row.id}:checkin_open`);
-  assertEquals((sent[1].android!.notification as Record<string, string>).tag, `${row.id}:checkin_closing`);
-  assertEquals(sent[1].android!.ttl, "1800s");
   const aps = (i: number) => ((sent[i].apns as { payload: { aps: Record<string, unknown> } }).payload.aps)["interruption-level"];
   assertEquals(aps(0), "active");
-  assertEquals(aps(1), "time-sensitive");
 
   const ev = h.repo.events.filter((e) => e.type.startsWith("CHECKIN"));
-  assertEquals(ev.map((e) => [e.type, e.severity, e.proOnly]), [["CHECKIN_OPEN", "info", false], ["CHECKIN_CLOSING", "critical", false]]);
+  assertEquals(ev.map((e) => [e.type, e.severity, e.proOnly]), [["CHECKIN_OPEN", "info", false]]);
   assertEquals(ev[0].payload.closes_at, row.checkin_closes_at);
   assertEquals(ev[0].payload.checkin_url, "https://www.goindigo.in/web-check-in.html");
   const f = (await h.repo.getFlight(row.id))!;
-  assert(f.checkin_open_notified && f.checkin_closing_notified);
+  assert(f.checkin_open_notified && !f.checkin_closing_notified);
   assertEquals(h.provider.calls, 1, "reminders never call the provider (1 = the search)");
 });
 
-Deno.test("check-in: tracked inside the last 30 min → only CLOSING; after the close → nothing", async () => {
+Deno.test("check-in: tracked inside the last 30 min → one opening with delivery capped at close; after the close → nothing", async () => {
   const h = withRules("2026-11-21T00:00:00Z");
   const row = await trackedFlight(h);
   const closes = Date.parse(row.checkin_closes_at!);
   h.clock.t = closes - 20 * MIN;
   assertEquals(await runCheckinReminders(h.deps), 1);
-  assertEquals(alerts(h).map((m) => m.data!.event_type), ["CHECKIN_CLOSING"]);
+  assertEquals(alerts(h).map((m) => m.data!.event_type), ["CHECKIN_OPEN"]);
+  assertEquals(alerts(h)[0].android?.ttl, "1200s");
+  assertEquals((alerts(h)[0].apns?.headers as Record<string, string>)["apns-expiration"], String(closes / 1000));
   assertEquals(await runCheckinReminders(h.deps), 0, "the open reminder is not sent late");
 
   const h2 = withRules("2026-11-21T00:00:00Z");
@@ -165,16 +163,16 @@ Deno.test("check-in: the sweeper drops a reminder whose window already closed", 
   const row = await trackedFlight(h);
   h.clock.t = Date.parse(row.checkin_closes_at!) - 30 * MIN;
   assertEquals(await runCheckinReminders(h.deps), 1);
-  const ev = h.repo.events.find((e) => e.type === "CHECKIN_CLOSING")!;
+  const ev = h.repo.events.find((e) => e.type === "CHECKIN_OPEN")!;
   ev.pushed = false; // crash before the push
   h.pusher.sent.length = 0;
   h.clock.advance(35); // now past the close
   assertEquals(await sweepUnpushedEvents(h.deps), 0);
-  assertEquals(h.pusher.sent.length, 0, "no 'closes soon' after the close");
+  assertEquals(h.pusher.sent.length, 0, "no opening reminder after the close");
   assert(ev.pushed, "marked done so it is not retried");
 });
 
-Deno.test("check-in: full simulated day sends each reminder exactly once, before departure", async () => {
+Deno.test("check-in: full simulated day sends only the opening reminder, before departure", async () => {
   const h = withRules("2026-11-21T00:00:00Z");
   const row = await trackedFlight(h);
   const end = Date.parse("2026-11-26T06:00:00Z");
@@ -184,8 +182,8 @@ Deno.test("check-in: full simulated day sends each reminder exactly once, before
   }
   const types = alerts(h).map((m) => m.data!.event_type);
   assertEquals(types.filter((t) => t === "CHECKIN_OPEN").length, 1);
-  assertEquals(types.filter((t) => t === "CHECKIN_CLOSING").length, 1);
-  assert(types.indexOf("CHECKIN_CLOSING") < types.indexOf("DEPARTED"), types.join(","));
+  assertEquals(types.filter((t) => t === "CHECKIN_CLOSING").length, 0);
+  assert(types.indexOf("CHECKIN_OPEN") < types.indexOf("DEPARTED"), types.join(","));
   const f = (await h.repo.getFlight(row.id))!;
   assertEquals(f.next_poll_at, null);
 });
@@ -218,22 +216,54 @@ Deno.test("SQ booking reference window appears in Live Activity only while open"
   assertEquals(at(Date.parse(window.closesAt)), undefined);
 });
 
-Deno.test("unlisted airline gets one availability prompt, no invented deadline", async () => {
+Deno.test("unknown or malformed windows never trigger a generic reminder or Live Activity deadline", async () => {
   const h = withRules("2026-11-21T00:00:00Z");
   const row = await trackedFlight(h, "UK 2340");
   const dep = Date.parse(row.sched_dep ?? row.est_dep!);
-  h.clock.t = dep - 1440 * MIN - 1;
-  assertEquals(await runCheckinReminders(h.deps), 0);
-  h.clock.t++;
-  assertEquals(await runCheckinReminders(h.deps), 1);
-  assertEquals(await runCheckinReminders(h.deps), 0);
+  for (const minutes of [1441, 1440, 600, 120, 0]) {
+    h.clock.t = dep - minutes * MIN;
+    assertEquals(await runCheckinReminders(h.deps), 0);
+    assertEquals(liveActivityState(row, h.clock.now()).checkinCloses, undefined);
+  }
+  assertEquals(alerts(h).length, 0);
+  assertEquals(isCheckinDue({ ...row, checkin_opens_at: "bad", checkin_closes_at: row.sched_dep }, new Date(dep - 60 * MIN)), false);
+});
+
+Deno.test("check-in: concurrent polls send one notification plus one silent activity update", async () => {
+  const h = withRules("2026-11-21T00:00:00Z");
+  const row = await trackedFlight(h);
+  h.repo.liveActivities.push({
+    id: "a", flightId: row.id, user_id: "u", device_id: "d1", fcm_token: "tok-checkin-xxxxxxxxxxxxxxxx", activity_token: "active",
+  });
+  h.clock.t = Date.parse(row.checkin_opens_at!);
+  await Promise.all([runCheckinReminders(h.deps), runCheckinReminders(h.deps)]);
   assertEquals(alerts(h).length, 1);
-  const event = h.repo.events.find(e => e.type === "CHECKIN_OPEN");
-  assert(event);
-  assertEquals(event.payload.reminder, "availability");
-  assertEquals(renderEvent(event, { dep: null, arr: null }).title, "Check-in reminder: UK 2340");
-  assertEquals(decideCheckin({ ...row, carrier_iata: "UA" }, null, new Date(h.clock.t))?.event.payload.checkin_url,
-    "https://www.united.com/en/us/checkin/");
-  assertEquals(isCheckinDue(row, new Date(dep - 120 * MIN)), false);
-  assertEquals(isCheckinDue({ ...row, status: "cancelled" }, new Date(dep - 360 * MIN)), false);
+  const updates = h.pusher.sent.filter((m) => m.apns?.live_activity_token === "active");
+  assertEquals(updates.length, 1);
+  const aps = (updates[0].apns!.payload as { aps: Record<string, unknown> }).aps;
+  assertEquals(aps.alert, undefined);
+  assertEquals(aps.event, "update");
+  assertEquals(aps["stale-date"], Math.floor(Date.parse(row.checkin_closes_at!) / 1000));
+  assert((aps["content-state"] as Record<string, unknown>).checkinCloses);
+  for (const status of ["cancelled", "diverted", "departed", "landed"] as const) {
+    assertEquals(liveActivityState({ ...row, status }, h.clock.now()).checkinCloses, undefined);
+  }
+});
+
+Deno.test("check-in: never replay old closing or generic alerts, or an opening after cancellation or a retime", async () => {
+  for (const change of ["closing", "generic", "cancel", "retime"]) {
+    const h = withRules("2026-11-21T00:00:00Z");
+    const row = await trackedFlight(h);
+    h.clock.t = Date.parse(row.checkin_opens_at!);
+    const event = decideCheckin(row, null, h.clock.now())!.event;
+    if (change === "closing") event.type = "CHECKIN_CLOSING";
+    if (change === "generic") event.payload = { reminder: "availability" };
+    await h.repo.insertEventIfNew(row.id, event);
+    if (change === "cancel") await h.repo.updateFlight(row.id, { status: "cancelled" });
+    if (change === "retime") await h.repo.updateFlight(row.id, { est_dep: new Date(Date.parse(row.sched_dep!) + 3600000).toISOString() });
+    h.clock.advance(3);
+    assertEquals(await sweepUnpushedEvents(h.deps), 0, change);
+    assertEquals(h.pusher.sent.length, 0, change);
+    assert(h.repo.events.at(-1)!.pushed, change);
+  }
 });

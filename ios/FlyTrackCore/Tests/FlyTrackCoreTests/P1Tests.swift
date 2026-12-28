@@ -380,16 +380,24 @@ final class CheckinWindowTests: XCTestCase {
     func testNotOpenYet() {
         let window = checkinWindow(rule: indigo, flight: flight(dep: "2026-11-28T16:00:00Z"), now: now)
         XCTAssertEqual(window, .notOpenYet(opensAt: parseInstant("2026-11-26T16:00:00Z")!, closesAt: parseInstant("2026-11-28T15:00:00Z")!))
-        let card = checkinCard(rule: indigo, flight: flight(dep: "2026-11-28T16:00:00Z"), now: now)
-        XCTAssertEqual(card?.countdown, RelativeTime(amount: 6, unit: .hours, isPast: false))
-        XCTAssertEqual(card?.opensTime, "21:30")
-        XCTAssertEqual(card?.canCheckInNow, false)
+    }
+
+    func testLiveActivityDeadlineExistsOnlyInsideTheOpeningWindowBeforeBoarding() {
+        let opens = parseInstant("2026-11-25T10:00:00Z")!
+        let closes = parseInstant("2026-11-27T09:00:00Z")!
+        XCTAssertNil(liveCheckinDeadline(rule: indigo, flight: flight(), now: opens.addingTimeInterval(-1)))
+        XCTAssertEqual(liveCheckinDeadline(rule: indigo, flight: flight(), now: opens), closes)
+        XCTAssertEqual(liveCheckinDeadline(rule: indigo, flight: flight(status: .checkIn), now: now), closes)
+        XCTAssertNil(liveCheckinDeadline(rule: indigo, flight: flight(), now: closes))
+        XCTAssertNil(liveCheckinDeadline(rule: nil, flight: flight(), now: now))
+        for status: FlightStatus in [.cancelled, .diverted, .boarding, .departed, .landed] {
+            XCTAssertNil(liveCheckinDeadline(rule: indigo, flight: flight(status: status), now: now))
+        }
     }
 
     func testOpenAndClosingSoon() {
         let open = checkinWindow(rule: indigo, flight: flight(), now: now)
         XCTAssertEqual(open, .open(opensAt: parseInstant("2026-11-25T10:00:00Z")!, closesAt: parseInstant("2026-11-27T09:00:00Z")!, closingSoon: false))
-        XCTAssertEqual(checkinCard(rule: indigo, flight: flight(), now: now)?.canCheckInNow, true)
         let soon = checkinWindow(rule: indigo, flight: flight(dep: "2026-11-26T11:20:00Z"), now: now)
         if case .open(_, _, let closingSoon) = soon { XCTAssertTrue(closingSoon) } else { XCTFail("\(String(describing: soon))") }
     }
@@ -422,10 +430,6 @@ final class CheckinWindowTests: XCTestCase {
         XCTAssertNil(safeCheckinURL("https://"))
         XCTAssertNil(safeCheckinURL("https://a b.com"))
         XCTAssertNil(safeCheckinURL(nil))
-        let card = checkinCard(rule: CheckinRule(carrierIata: "6E", opensHoursBefore: 48, closesMinutesBefore: 60, closesMinutesBeforeIntl: 75, checkinUrl: "ftp://x", verified: false), flight: flight(), now: now)
-        XCTAssertNil(card?.url)
-        XCTAssertEqual(card?.canCheckInNow, false)
-        XCTAssertEqual(card?.verified, false)
     }
 
     func testRulesFromJSON() {
@@ -525,12 +529,6 @@ final class FakeSharing: FlightSharing {
 }
 
 @MainActor
-final class FakeRules: CheckinRuleSource {
-    var rules: [String: CheckinRule] = [:]
-    func rule(carrier: String) async -> CheckinRule? { rules[carrier] }
-}
-
-@MainActor
 final class FakeProState: ProStateProviding {
     var state = ProState.free
     func proState() async -> ProState { state }
@@ -594,10 +592,10 @@ final class FlightDetailP1Tests: XCTestCase {
         return repo
     }
 
-    private func makeModel(_ repo: RecordingFlights, pro: FakeProState? = nil, rules: FakeRules? = nil, sharing: FakeSharing? = nil) -> FlightDetailScreenModel {
+    private func makeModel(_ repo: RecordingFlights, pro: FakeProState? = nil, sharing: FakeSharing? = nil) -> FlightDetailScreenModel {
         FlightDetailScreenModel(
             flightId: flightId, flights: repo, profiles: FakeProfiles(), clock: ManualClock(now),
-            pro: pro, checkinRules: rules, sharing: sharing, shareBaseURL: "https://flightnudge.com/f/"
+            pro: pro, sharing: sharing, shareBaseURL: "https://flightnudge.com/f/"
         )
     }
 
@@ -672,18 +670,6 @@ final class FlightDetailP1Tests: XCTestCase {
         XCTAssertEqual(model.state.proAccess, .trial)
         await model.load()
         XCTAssertEqual(profiles.refreshes, 1, "a known trial flight needs no refresh")
-    }
-
-    func testCheckinCardFromRules() async {
-        let rules = FakeRules()
-        rules.rules["6E"] = CheckinRule(carrierIata: "6E", opensHoursBefore: 48, closesMinutesBefore: 60, closesMinutesBeforeIntl: 75,
-                                         checkinUrl: "https://www.goindigo.in/web-check-in.html", verified: true)
-        let model = makeModel(makeRepo(), rules: rules)
-        await model.load()
-        XCTAssertEqual(model.state.checkin?.canCheckInNow, true)
-        rules.rules = [:]
-        await model.reload()
-        XCTAssertNil(model.state.checkin)
     }
 
     func testShareBuildsLinkFromToken() async {

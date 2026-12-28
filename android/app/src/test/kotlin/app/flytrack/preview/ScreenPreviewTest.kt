@@ -62,8 +62,6 @@ import app.flytrack.feature.billing.ui.PlanRow
 import app.flytrack.feature.billing.ui.ProSettingsContent
 import app.flytrack.feature.billing.ui.ProSettingsUiState
 import app.flytrack.feature.calendar.AddToCalendarViewModel
-import app.flytrack.feature.checkin.CheckinUiModel
-import app.flytrack.feature.checkin.CheckinWindow
 import app.flytrack.feature.flights.FlightDetailScreen
 import app.flytrack.feature.flights.FlightDetailUiState
 import app.flytrack.feature.flights.FlightsScreen
@@ -218,13 +216,13 @@ class ScreenPreviewTest {
     @Test
     @Config(qualifiers = "$PHONE_W-h3750dp-xxhdpi")
     fun flightDetailLight() = shoot("02-flight-detail-light", owner = detailViewModels(pro = false)) {
-        Detail(PreviewFlights.detail(), checkin())
+        Detail(PreviewFlights.detail())
     }
 
     @Test
     @Config(qualifiers = "$PHONE_W-h3750dp-xxhdpi")
     fun flightDetailDark() = shoot("02-flight-detail-dark", dark = true, owner = detailViewModels(pro = false)) {
-        Detail(PreviewFlights.detail(), checkin())
+        Detail(PreviewFlights.detail())
     }
 
     // ---- 3. Flight detail (Pro) -----------------------------------------------------------------------
@@ -232,7 +230,7 @@ class ScreenPreviewTest {
     @Test
     @Config(qualifiers = "$PHONE_W-h4050dp-xxhdpi")
     fun flightDetailPro() = shoot("03-flight-detail-pro", pro = PRO, owner = detailViewModels(pro = true)) {
-        Detail(PreviewFlights.detailPro(), checkin())
+        Detail(PreviewFlights.detailPro())
     }
 
     // ---- 4. Paywall -----------------------------------------------------------------------------------
@@ -537,7 +535,7 @@ class ScreenPreviewTest {
     @Test
     @Config(qualifiers = STORE)
     fun storeFlightDetail() = shoot("02-flight-detail", pro = PRO, owner = detailViewModels(pro = true), folder = STORE_DIR) {
-        Detail(PreviewFlights.detailPro(), checkin())
+        Detail(PreviewFlights.detailPro())
     }
 
     @Test
@@ -677,19 +675,14 @@ class ScreenPreviewTest {
     }
 
     @Composable
-    private fun Detail(detail: FlightDetailUiModel, checkin: CheckinUiModel?) {
+    private fun Detail(detail: FlightDetailUiModel) {
         FlightDetailScreen(
-            state = FlightDetailUiState(isLoading = false, detail = detail, checkin = checkin),
+            state = FlightDetailUiState(isLoading = false, detail = detail),
             onBack = {}, onRefresh = {}, onAlertChange = { _, _ -> }, onTrack = {}, onArchiveChange = {},
             onUntrack = {}, onEditBooking = {}, onPnrChange = {}, onSeatChange = {}, onSaveBooking = {},
             onDismissBookingEditor = {}, onMessageShown = {}, onCabinChange = {}, onShare = {}, onShareHandled = {},
         )
     }
-
-    private fun checkin() = CheckinUiModel(
-        CheckinWindow.Open(Instant.parse("2026-11-23T12:55:00Z"), Instant.parse("2026-11-25T12:35:00Z"), closingSoon = true),
-        "https://www.goindigo.in/web-check-in.html", verified = true, depTz = "Asia/Kolkata", now = NOW,
-    )
 
     /** Stand-ins for the detail screen's self-loading blocks. */
     private fun detailViewModels(pro: Boolean): FakeViewModels {
@@ -920,6 +913,7 @@ private val friendFlights = listOf(
             "friend-1", "QP", "1104", "Akasa Air", "2026-11-25", bom, goi, FlightStatus.EN_ROUTE,
             "2026-11-25T11:30:00Z", "2026-11-25T12:40:00Z", actDep = "2026-11-25T11:41:00Z", estArr = "2026-11-25T12:47:00Z",
         ),
+        deadline = kotlin.time.TimeSource.Monotonic.markNow() + kotlin.time.Duration.parse("1h"),
     ),
     FriendFlight(
         "f2", "Rohan (Papa)",
@@ -927,6 +921,7 @@ private val friendFlights = listOf(
             "friend-2", "AI", "763", "Air India", "2026-11-25", ccu, del, FlightStatus.SCHEDULED,
             "2026-11-25T14:15:00Z", "2026-11-25T16:40:00Z", depTerminal = "2",
         ),
+        deadline = kotlin.time.TimeSource.Monotonic.markNow() + kotlin.time.Duration.parse("1h"),
     ),
 )
 

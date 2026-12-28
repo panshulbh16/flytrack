@@ -51,8 +51,8 @@
     <string name="passport_pro_action">See plans</string>
 
     <string name="passport_empty_title">No flights yet</string>
-    <string name="passport_empty_message">Flights you track show up here once they take off.</string>
-    <string name="passport_empty_year_message">Nothing flown in %1$d yet. Flights you track show up here once they take off.</string>
+    <string name="passport_empty_message">Flights you track show up here once they land.</string>
+    <string name="passport_empty_year_message">Nothing flown in %1$d yet. Flights you track show up here once they land.</string>
     <string name="passport_error_title">Couldn\'t load your Air Time</string>
 
     <!-- Year in Review share card. -->
@@ -69,4 +69,9 @@
     <string name="passport_share_subject">My %1$d in the air</string>
     <string name="passport_share_chooser">Share your year</string>
     <string name="passport_share_failed">Couldn\'t share the card. Try again.</string>
+    <string name="review_open">See my %1$d recap</string>
+    <string name="review_story">Story · 9:16</string>
+    <string name="review_feed">Post · 4:5</string>
+    <string name="review_delayed">Late arrivals</string>
+    <string name="review_estimates">Air time may include estimates. Late arrivals count known times only.</string>
 </resources>

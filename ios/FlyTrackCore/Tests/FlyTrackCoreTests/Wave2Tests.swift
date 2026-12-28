@@ -593,8 +593,8 @@ final class FriendsFlightsAndShareTests: XCTestCase {
         XCTAssertEqual(model.state.rows.first?.friendName, "Asha")
         repo.flightsResult = .offline
         await model.load()
-        XCTAssertEqual(model.state.load, .loaded, "an earlier list stays")
-        XCTAssertEqual(model.state.rows.count, 2)
+        XCTAssertEqual(model.state.load, .offline)
+        XCTAssertTrue(model.state.rows.isEmpty)
     }
 
     func testEarlierRefreshCannotRestoreAFlightAfterSharingStops() async throws {

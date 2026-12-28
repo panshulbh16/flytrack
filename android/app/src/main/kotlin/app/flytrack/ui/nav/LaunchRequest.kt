@@ -17,10 +17,14 @@ data class IncomingIntent(
     /** String extra [EXTRA_GMAIL_SUGGESTION_ID] of a Gmail suggestion notification (Track, or a tap on its body). */
     val gmailSuggestionId: String? = null,
     val data: String? = null,
+    val familyAlert: Boolean = false,
 )
 
 /** What an incoming intent asks the app to show. */
 sealed interface LaunchRequest {
+    // A bearer token must never be saved as a route argument, logged or used to track a flight.
+    class SharedFlight(val token: String?) : LaunchRequest
+    data object OpenFamily : LaunchRequest
     data class OpenFlight(val flightId: String) : LaunchRequest
     data class ImportShared(val content: SharedContent) : LaunchRequest
     data class OpenGmailSuggestion(val suggestionId: String) : LaunchRequest
@@ -54,6 +58,16 @@ private fun isImportableType(mimeType: String?): Boolean =
  * - anything else (plain launcher start) -> null.
  */
 fun resolveLaunchRequest(intent: IncomingIntent): LaunchRequest? {
+    if (intent.action == ACTION_VIEW && intent.data != null) {
+        val uri = runCatching { java.net.URI(intent.data) }.getOrNull()
+        if (uri != null && uri.scheme.equals("https", true) && uri.rawAuthority.equals("flightnudge.com", true) &&
+            uri.rawPath in setOf("/f/", "/share/")) {
+            return LaunchRequest.SharedFlight(uri.rawFragment?.takeIf {
+                uri.rawQuery == null && it.matches(Regex("[A-Za-z0-9_-]{22,128}"))
+            })
+        }
+    }
+    if (intent.familyAlert) return LaunchRequest.OpenFamily
     val flightId = intent.flightId?.trim()
     if (flightId != null && UUID_REGEX.matches(flightId)) return LaunchRequest.OpenFlight(flightId)
     val suggestionId = intent.gmailSuggestionId?.trim()

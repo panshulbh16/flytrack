@@ -8,7 +8,7 @@
     <string name="family_settings_row">Pro family plan</string>
     <string name="family_settings_row_message">Share Pro with up to 5 people</string>
     <string name="family_load_failed">We couldn\'t load your family</string>
-    <string name="family_privacy">Family members share Pro only. Nobody in the family sees anyone else\'s flights unless you are also friends.</string>
+    <string name="family_privacy">Family members share Pro only. Flights stay private until you share one for 24 hours.</string>
 
     <!-- Not in a family -->
     <string name="family_start_title">Share Pro with your family</string>

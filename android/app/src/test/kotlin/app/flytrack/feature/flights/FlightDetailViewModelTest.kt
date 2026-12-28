@@ -10,8 +10,6 @@ import app.flytrack.core.result.TrackField
 import app.flytrack.core.result.TrackResult
 import app.flytrack.core.time.RelativeTime
 import app.flytrack.core.time.RelativeUnit
-import app.flytrack.feature.checkin.CheckinWindow
-import app.flytrack.feature.checkin.FakeCheckinRulesRepository
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.share.FakeShareRepository
 import app.flytrack.feature.share.ShareFlight
@@ -45,7 +43,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -63,10 +60,9 @@ class FlightDetailViewModelTest {
     private val prediction = InboundPrediction(computedAt = clock.now(), predictedDep = schedDep + 20.minutes, lateMin = 20, reason = null, inbound = null)
 
     private val shares = FakeShareRepository()
-    private val checkinRules = FakeCheckinRulesRepository()
 
     private fun viewModel(flightId: String = TestData.FLIGHT_ID) =
-        FlightDetailViewModel(flightId, flights, profiles, clock, changes, shares, checkinRules)
+        FlightDetailViewModel(flightId, flights, profiles, clock, changes, shares)
 
     /** Keeps [FlightDetailViewModel.uiState] subscribed and returns a reader of its current value. */
     private fun TestScope.observe(vm: FlightDetailViewModel): () -> FlightDetailUiState {
@@ -203,7 +199,7 @@ class FlightDetailViewModelTest {
         val profile = TestData.profile()
         profiles.profile.value = profile
         val social = app.flytrack.feature.social.InMemorySocialStore()
-        val state = observe(FlightDetailViewModel(TestData.FLIGHT_ID, flights, profiles, clock, changes, shares, checkinRules, social))
+        val state = observe(FlightDetailViewModel(TestData.FLIGHT_ID, flights, profiles, clock, changes, shares, social))
         assertTrue(alert(state(), AlertGroup.INBOUND_AIRCRAFT).locked)
 
         social.setFamilyGrant(profile.id, app.flytrack.feature.social.FamilyGrant(profile.id, "Asha"))
@@ -598,33 +594,13 @@ class FlightDetailViewModelTest {
         assertNull(state().share)
     }
 
-    // ---- check-in -----------------------------------------------------------------------------
-
     @Test
-    fun `the check-in card follows the airline rule and the clock`() = runTest {
-        // TestData's flight departs 2026-11-25T12:55Z; the clock starts 2026-11-22T10:00Z.
+    fun `check-in alerts remain configurable without an airline card`() = runTest {
         flights.setTracked(TestData.tracked())
         val vm = viewModel()
         val state = observe(vm)
-
-        val before = state().checkin?.window
-        assertTrue(before is CheckinWindow.NotOpenYet)
-        assertEquals(Instant.parse("2026-11-23T12:55:00Z"), before?.opensAt)
-        assertEquals(listOf("6E"), checkinRules.asked)
-
-        clock.advance(2.days + 3.hours) // 2026-11-24T13:00Z: open
-        advanceTimeBy(31.seconds)
-        assertTrue(state().checkin?.window is CheckinWindow.Open)
-        assertTrue(state().checkin!!.canCheckInNow)
-    }
-
-    @Test
-    fun `no rule for the airline hides the card`() = runTest {
-        checkinRules.rules = emptyMap()
-        flights.setTracked(TestData.tracked())
-        val vm = viewModel()
-        val state = observe(vm)
-        assertNotNull(state().detail)
-        assertNull(state().checkin)
+        assertTrue(alert(state(), AlertGroup.CHECK_IN).enabled)
+        vm.setAlertEnabled(AlertGroup.CHECK_IN, false)
+        assertFalse(alert(state(), AlertGroup.CHECK_IN).enabled)
     }
 }

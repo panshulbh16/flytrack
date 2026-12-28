@@ -16,6 +16,7 @@ export interface PushResult {
 }
 
 export interface Pusher {
-  send(message: PushMessage): Promise<PushResult>;
+  /** When present, authorize after any transport setup and immediately before every delivery attempt. */
+  send(message: PushMessage, canDeliver?: () => Promise<boolean>): Promise<PushResult>;
 }
 

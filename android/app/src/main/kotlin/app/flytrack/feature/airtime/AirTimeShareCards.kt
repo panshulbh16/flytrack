@@ -80,6 +80,8 @@ data class ShareCardContent(
     /** What goes with the image as text. */
     val shareText: String,
     val fileName: String,
+    val reviewFormat: ReviewFormat? = null,
+    val highlights: List<ShareField> = emptyList(),
 )
 
 /** Builds what the image of [kind] shows for [airTime], with every text read from the resources. */
@@ -190,9 +192,37 @@ fun parseLandRings(geoJson: String): List<List<GeoPoint>> {
 const val SHARE_MAP_NORTH = 75.0
 const val SHARE_MAP_SOUTH = -58.0
 
-/** Draws [content] onto a new 1080 × 1350 bitmap. [land] is only needed for the route map. */
+/** Reuse only the totals and geometry of the canonical map, excluding membership and individual flights. */
+internal fun reviewContent(
+    context: Context, airTime: AirTime, year: Int, today: java.time.LocalDate, format: ReviewFormat,
+): ShareCardContent? {
+    if (airTime.reviewYear(year, today) != year) return null
+    val base = shareCardContent(context, ShareCardKind.ROUTE_MAP, airTime)
+    val core = airTime.core
+    // ROUTE_MAP fields are in flight, distance, time, airport, airline and country order.
+    val fields = base.fields
+    fun value(index: Int, known: Boolean) = if (known) fields[index] else fields[index].copy(value = "—")
+    val metrics = listOfNotNull(
+        fields[0], value(2, core.airborneMinutes > 0), value(1, core.distanceKm > 0),
+        value(3, core.airports.isNotEmpty()), value(5, core.countries.isNotEmpty()),
+        airTime.reviewDelay?.let { ShareField(context.getString(R.string.review_delayed), it) },
+    )
+    val highlights = listOfNotNull(
+        airTime.reviewRoute?.let { ShareField(context.getString(R.string.passport_card_top_route), it) },
+        airTime.reviewAirline?.let { ShareField(context.getString(R.string.passport_card_airline), it) },
+    )
+    return base.copy(
+        reviewFormat = format, fields = metrics, highlights = highlights, flags = emptyList(), note = null,
+        heroCaption = context.getString(R.string.passport_card_caption),
+        footer = context.getString(R.string.review_estimates),
+        shareText = context.getString(R.string.passport_share_subject, year),
+        fileName = "flightnudge-$year-${format.name.lowercase()}.png",
+    )
+}
+
+/** Draws at the selected social format's native resolution. */
 fun drawShareCard(content: ShareCardContent, land: List<List<GeoPoint>> = emptyList()): Bitmap {
-    val bitmap = Bitmap.createBitmap(SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(SHARE_CARD_WIDTH, content.reviewFormat?.pixelHeight ?: SHARE_CARD_HEIGHT, Bitmap.Config.ARGB_8888)
     ShareCardPainter(Canvas(bitmap), content, land).draw()
     return bitmap
 }
@@ -200,7 +230,7 @@ fun drawShareCard(content: ShareCardContent, land: List<List<GeoPoint>> = emptyL
 /** All sizes are in pixels of the 1080 × 1350 image: 3 px per point of the spec's 360 × 450 layout. */
 private class ShareCardPainter(private val canvas: Canvas, private val c: ShareCardContent, private val land: List<List<GeoPoint>>) {
     private val margin = 72f
-    private val pad = 60f
+    private val pad = if (c.reviewFormat == null) 60f else 0f
     private val left = margin + pad
     private val right = SHARE_CARD_WIDTH - margin - pad
     private val inner = right - left
@@ -230,6 +260,7 @@ private class ShareCardPainter(private val canvas: Canvas, private val c: ShareC
     }
 
     fun draw() {
+        c.reviewFormat?.let { return review(it) }
         canvas.drawColor(SharePalette.BACKGROUND)
         canvas.drawRoundRect(RectF(margin, margin, SHARE_CARD_WIDTH - margin, bottomEdge), 60f, 60f, fill(SharePalette.CARD))
         // Header: the word mark on the left, the scope line on the right.
@@ -292,8 +323,7 @@ private class ShareCardPainter(private val canvas: Canvas, private val c: ShareC
         }
     }
 
-    private fun routeMapTop(): Float {
-        val top = 230f
+    private fun routeMapTop(top: Float = 230f, ink: Int = SharePalette.LINE): Float {
         val height = inner * ((SHARE_MAP_NORTH - SHARE_MAP_SOUTH) / 360.0).toFloat()
         val frame = RectF(left, top, right, top + height)
         canvas.save()
@@ -316,7 +346,7 @@ private class ShareCardPainter(private val canvas: Canvas, private val c: ShareC
         val landPaint = fill(SharePalette.LAND)
         land.forEach { canvas.drawPath(path(it, close = true), landPaint) }
         val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = SharePalette.LINE
+            color = ink
             style = Paint.Style.STROKE
             strokeWidth = 4.5f
             strokeCap = Paint.Cap.ROUND
@@ -328,7 +358,7 @@ private class ShareCardPainter(private val canvas: Canvas, private val c: ShareC
         }
         val dotFill = fill(SharePalette.BACKGROUND)
         val dotRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = SharePalette.LINE
+            color = ink
             style = Paint.Style.STROKE
             strokeWidth = 3f
         }
@@ -344,6 +374,35 @@ private class ShareCardPainter(private val canvas: Canvas, private val c: ShareC
             fitted(c.flags.joinToString(" "), left, bottom, text(54f, SharePalette.TEXT), inner)
         }
         return bottom + 48f
+    }
+
+    /** Keep the Story header and footer clear of social app controls. */
+    private fun review(format: ReviewFormat) {
+        val mint = 0xFF85EBD3.toInt()
+        val story = format == ReviewFormat.STORY
+        val inset = if (story) 200f else 0f
+        canvas.drawColor(0xFF09242A.toInt())
+        fitted(c.wordmark, left, 112f + inset, text(50f, mint, semi = true), inner)
+        fitted(c.scope, left, 288f + inset, text(184f, SharePalette.TEXT, bold = true), inner * 0.55f)
+        fitted(c.heroCaption, right, 282f + inset, text(46f, mint, semi = true), inner * 0.43f, alignRight = true)
+        val gap = if (story) 56f else 0f
+        if (c.routes.isNotEmpty()) routeMapTop(340f + inset + gap, mint)
+        val gridY = (if (c.routes.isEmpty()) 430f else 783f) + inset + gap * 2
+        val column = inner / 3
+        c.fields.forEachIndexed { index, field ->
+            val x = left + index % 3 * column
+            val y = gridY + index / 3 * (148f + gap / 2)
+            fitted(field.label, x, y, text(35f, SharePalette.SECONDARY), column - 12f)
+            fitted(field.value, x, y + 72f, text(62f, SharePalette.TEXT, semi = true), column - 12f)
+        }
+        val detailsY = gridY + 272f + gap / 2
+        if (c.highlights.isNotEmpty()) canvas.drawRect(left, detailsY, right, detailsY + 3f, fill(SharePalette.LAND))
+        c.highlights.forEachIndexed { index, field ->
+            val y = detailsY + 72f + index * 76f
+            fitted(field.label, left, y, text(36f, SharePalette.SECONDARY), 320f)
+            fitted(field.value, right, y, text(46f, mint, semi = true), inner - 336f, alignRight = true)
+        }
+        fitted(c.footer, left, format.pixelHeight - 64f - inset, text(30f, SharePalette.SECONDARY), inner)
     }
 
     private fun delayBottom(top: Float) {
@@ -377,17 +436,28 @@ class AirTimeShare internal constructor(private val context: Context, private va
     /** Draws the image of [kind] for [airTime] off screen and hands it to the system share sheet. */
     fun share(kind: ShareCardKind, airTime: AirTime) {
         if (busy) return
-        busy = true
         Toast.makeText(context, R.string.passport_share_preparing, Toast.LENGTH_SHORT).show()
+        send(shareCardContent(context, kind, airTime), preview = null)
+    }
+
+    /** Hand off the same pixels the user inspected. */
+    fun shareReview(content: ShareCardContent, bitmap: Bitmap) {
+        if (!busy && content.reviewFormat != null) send(content, bitmap)
+    }
+
+    internal suspend fun render(content: ShareCardContent): Bitmap = withContext(Dispatchers.Default) {
+        val land = if (content.kind == ShareCardKind.ROUTE_MAP) loadLand() else emptyList()
+        drawShareCard(content, land)
+    }
+
+    private fun send(content: ShareCardContent, preview: Bitmap?) {
+        busy = true
         scope.launch {
             val ok = try {
-                val content = shareCardContent(context, kind, airTime)
-                val bitmap = withContext(Dispatchers.Default) {
-                    val land = if (kind == ShareCardKind.ROUTE_MAP) loadLand(context) else emptyList()
-                    drawShareCard(content, land)
-                }
-                val uri = writeSharePng(context, bitmap, content.fileName)
-                uri != null && shareCardImage(context, uri, content.shareText, content.wordmark, context.getString(R.string.passport_title), ShareTarget.SHARE_SHEET)
+                val uri = writeSharePng(context, preview ?: render(content), content.fileName)
+                val chooser = if (content.reviewFormat == null) R.string.passport_title else R.string.passport_share_chooser
+                uri != null && shareCardImage(context, uri, content.shareText, content.wordmark,
+                    context.getString(chooser), ShareTarget.SHARE_SHEET)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -400,7 +470,7 @@ class AirTimeShare internal constructor(private val context: Context, private va
     }
 
     /** The bundled land outline; an unreadable file only leaves the map without land. */
-    private fun loadLand(context: Context): List<List<GeoPoint>> = try {
+    private fun loadLand(): List<List<GeoPoint>> = try {
         parseLandRings(context.assets.open("map/land-110m.geojson").bufferedReader().use { it.readText() })
     } catch (_: Exception) {
         emptyList()

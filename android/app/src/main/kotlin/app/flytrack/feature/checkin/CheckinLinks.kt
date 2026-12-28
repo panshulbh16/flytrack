@@ -55,7 +55,8 @@ fun checkinPageStillUseful(flight: Flight?, rule: CheckinRule?, now: Instant): B
     if (flight.status == FlightStatus.CANCELLED || flight.status == FlightStatus.DIVERTED || flight.hasDeparted) return false
     val departure = flight.checkinBaseDeparture
     if (departure != null && now >= departure) return false
-    return checkinWindow(rule, flight, now) !is CheckinWindow.Closed
+    val window = checkinWindow(rule, flight, now)
+    return window == null || window is CheckinWindow.Open
 }
 
 /** Tap on a check-in alert: opens the airline's page. Call with the String extras of the launch intent. */

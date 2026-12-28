@@ -107,6 +107,12 @@ export class SupabaseRepo implements Repo {
     return must(await this.db.rpc("get_flight_recipients", { p_flight_id: flightId }), "recipients") ?? [];
   }
 
+  async canSendFriendAlert(grantId: string, deviceId: string, token: string, eventId: string): Promise<boolean> {
+    return must(await this.db.rpc("can_send_friend_alert", {
+      p_grant_id: grantId, p_device_id: deviceId, p_token: token, p_event_id: eventId,
+    }), "canSendFriendAlert") === true;
+  }
+
   async getDependentsOfInbound(inboundId: string) {
     return must(await this.db.from("flights").select("*").eq("inbound_flight_id", inboundId), "dependents") as FlightRow[];
   }

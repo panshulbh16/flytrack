@@ -60,6 +60,7 @@ export interface Repo {
   /** Events with pushed_at null, created between maxAgeMin and minAgeMin ago. */
   getUnpushedEvents(minAgeMin: number, maxAgeMin: number, limit: number): Promise<(FlightEvent & { id: string; flightId: string })[]>;
   getRecipients(flightId: string): Promise<Recipient[]>;
+  canSendFriendAlert(grantId: string, deviceId: string, token: string, eventId: string): Promise<boolean>;
   getDependentsOfInbound(inboundFlightId: string): Promise<FlightRow[]>;
   logPushes(rows: PushLogRow[]): Promise<void>;
   /** Previously accepted, invalid-token, dry-run or permanent-rejection alerts; never replay these recipients. */
@@ -135,6 +136,8 @@ export interface MemTracker {
  */
 export interface MemFriend {
   userId: string;
+  grantId?: string;
+  expiresAt?: string;
   /** The tracker's display name (friend_name), null when unset. */
   friendName: string | null;
   devices: { id: string; token: string }[];
@@ -186,7 +189,10 @@ export class MemoryRepo implements Repo {
 
   /** Test helper: a friend of a tracker of this flight, with friend alerts on (get_flight_recipients). */
   addFriend(flightId: string, f: MemFriend) {
-    this.friends.set(flightId, [...(this.friends.get(flightId) ?? []), f]);
+    this.friends.set(flightId, [...(this.friends.get(flightId) ?? []), {
+      ...f, grantId: f.grantId ?? crypto.randomUUID(),
+      expiresAt: f.expiresAt ?? new Date(this.now().getTime() + 86400_000).toISOString(),
+    }]);
   }
 
   claimDueFlights(limit: number, leaseSeconds: number): Promise<FlightRow[]> {
@@ -291,13 +297,14 @@ export class MemoryRepo implements Repo {
     const trackerIds = new Set((this.trackers.get(flightId) ?? []).map((t) => t.userId));
     const seen = new Set<string>();
     for (const f of this.friends.get(flightId) ?? []) {
+      if (!f.expiresAt || Date.parse(f.expiresAt) <= this.now().getTime()) continue;
       if (trackerIds.has(f.userId)) continue; // tracking it themselves: the tracker alert only
       for (const d of f.devices) {
         if (seen.has(d.id)) continue; // two friends track it: one row per device (the first one's name)
         seen.add(d.id);
         out.push({
           user_id: f.userId, is_pro: false, notify_prefs: {}, device_id: d.id, fcm_token: d.token, ...f.profile,
-          role: "friend", friend_name: f.friendName,
+          role: "friend", friend_name: f.friendName, friend_grant_id: f.grantId,
         });
       }
     }
@@ -308,6 +315,17 @@ export class MemoryRepo implements Repo {
     return Promise.resolve(
       [...this.flights.values()].filter((f) => f.inbound_flight_id === inboundId).map((f) => structuredClone(f)),
     );
+  }
+
+  async canSendFriendAlert(grantId: string, deviceId: string, token: string, eventId: string): Promise<boolean> {
+    const event = this.events.find((e) => e.id === eventId);
+    for (const flightId of this.friends.keys()) {
+      if (event && (event.flightId !== flightId || event.proOnly)) continue;
+      if ((await this.getRecipients(flightId)).some((r) =>
+        r.friend_grant_id === grantId && r.device_id === deviceId && r.fcm_token === token
+      )) return true;
+    }
+    return false;
   }
 
   getSettledAlertRecipients(eventIds: string[]): Promise<SettledAlertRecipient[]> {
@@ -383,11 +401,10 @@ export class MemoryRepo implements Repo {
     const s = this.shares.find((x) => x.token === token && x.revokedAt == null);
     const f = s && this.flights.get(s.flightId);
     if (!s || !f) return Promise.resolve(null);
-    const arr = Date.parse(f.act_arr ?? f.est_arr ?? f.sched_arr ?? "");
-    const until = Math.max(Date.parse(s.expiresAt), Number.isNaN(arr) ? -Infinity : arr + 2 * 86400_000);
-    if (until <= now) return Promise.resolve(null);
+    if (!(Date.parse(s.expiresAt) > now)) return Promise.resolve(null);
     const ap = (iata: string) => ({ iata, name: null, city: null, lat: null, lon: null, tz: this.tz[iata] ?? null });
     return Promise.resolve({
+      expires_at: s.expiresAt, server_time: new Date(now).toISOString(),
       carrier: f.carrier_iata, number: f.flight_number, date: f.flight_date, airline: f.airline_name, status: f.status,
       sched_dep: f.sched_dep, est_dep: f.est_dep, act_dep: f.act_dep, sched_arr: f.sched_arr, est_arr: f.est_arr, act_arr: f.act_arr,
       dep: { ...ap(f.dep_iata), terminal: f.dep_terminal, gate: f.dep_gate },

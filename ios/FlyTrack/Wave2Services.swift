@@ -50,7 +50,7 @@ private struct FriendCodeParams: Encodable { var p_code: String }
 private struct FriendParams: Encodable { var p_friend: String }
 private struct FriendAlertParams: Encodable { var p_friend: String; var p_enabled: Bool }
 private struct ForecastParams: Encodable { var p_flight_id: String }
-private struct SharePatch: Encodable { var share_with_friends: Bool }
+private struct SharingParams: Encodable { var p_flight_id: String; var p_enabled: Bool }
 
 /// Friends RPCs (contract section 1) and `user_flights.share_with_friends`.
 @MainActor
@@ -104,7 +104,10 @@ final class LiveFriends: FriendsRepository {
         nextFetch += 1
         let fetch = nextFetch
         return await backend.call { client, owner in
-            guard let list = parseFriendsFlights(try await client.rpc("friends_flights").execute().data) else { throw UnexpectedAnswer() }
+            let start = ContinuousClock.now
+            let data = try await client.rpc("friends_flights").execute().data
+            guard let list = parseFriendsFlights(data, requestedAt: start),
+                  client.auth.currentSession?.user.id.uuidString.lowercased() == owner else { throw UnexpectedAnswer() }
             if fetch > lastAppliedFetch, client.auth.currentSession?.user.id.uuidString.lowercased() == owner {
                 lastAppliedFetch = fetch
                 onSharedFlights?(owner, list)
@@ -114,28 +117,18 @@ final class LiveFriends: FriendsRepository {
     }
 
     func shareWithFriends(flightId: String) async -> RemoteResult<Bool?> {
-        await backend.call { client, userId in
-            let data = try await client.from("user_flights").select("share_with_friends")
-                .eq("user_id", value: userId).eq("flight_id", value: flightId)
-                .execute().data
-            return Self.shareFlag(data)
+        await backend.call { client, _ in
+            let data = try await client.rpc("flight_sharing_enabled", params: ForecastParams(p_flight_id: flightId)).execute().data
+            return try JSONDecoder().decode(Bool?.self, from: data)
         }
     }
 
     func setShareWithFriends(flightId: String, share: Bool) async -> RemoteResult<Bool?> {
-        await backend.call { client, userId in
-            let data = try await client.from("user_flights").update(SharePatch(share_with_friends: share))
-                .eq("user_id", value: userId).eq("flight_id", value: flightId)
-                .select("share_with_friends")
-                .execute().data
-            return Self.shareFlag(data)
+        await backend.call { client, _ in
+            let data = try await client.rpc("set_flight_sharing", params: SharingParams(
+                p_flight_id: flightId, p_enabled: share)).execute().data
+            return try JSONDecoder().decode(Bool?.self, from: data)
         }
-    }
-
-    /// The first row's flag (default true, as the column); nil when no row matched.
-    private static func shareFlag(_ data: Data) -> Bool? {
-        guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]], let row = rows.first else { return nil }
-        return (row["share_with_friends"] as? Bool) ?? true
     }
 }
 

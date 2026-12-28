@@ -24,7 +24,7 @@ interface CheckinRulesRepository {
 /**
  * `checkin_rules` is a handful of rows that change rarely: it is fetched once and kept in memory
  * for [CACHE_FOR]. Until the first fetch succeeds (offline start, build without backend keys) the
- * seed of the P1 contract stands in, so the card still works on the way to the airport.
+ * seed of the P1 contract stands in, so a stale notification can be checked offline.
  */
 @Singleton
 class SupabaseCheckinRulesRepository @Inject constructor(

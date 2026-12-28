@@ -186,6 +186,7 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PushBridge()
     var onData: (([String: String]) -> Void)?
     var onFlight: ((String) -> Void)?
+    var onFamilyFlights: (() -> Void)?
     var onPickup: ((FamilyPickupKey) -> Void)?
     /// A check-in reminder tap: the airline's page, and the flight when known (P1 contract section 3).
     var onCab: (@MainActor @Sendable (String) async -> Void)?
@@ -259,6 +260,8 @@ final class PushBridge: NSObject, UNUserNotificationCenterDelegate {
                 return
             }
             onDelivered?([(eventId: data[PushContract.keyEventId], receivedAt: deliveredAt)])
+            // Never sync a family alert into the personal flight cache. Reauthorize on the Family tab.
+            if isFriendAlert(data) { onFamilyFlights?(); return }
             switch notificationTap(userInfo: data) {
             case .checkin(let url, let flightId): onCheckin?(url, flightId)
             case .openFlight(let id): onFlight?(id)

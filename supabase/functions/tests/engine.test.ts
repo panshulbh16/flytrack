@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { ingest, maybeLinkInbound, runPollCycle, SearchError, searchFlight, parseFlightNumber, handleWebhook } from "../_shared/engine.ts";
+import { SEED_RULES } from "../_shared/checkin.ts";
 import { MockProvider } from "../_shared/providers/mock.ts";
 import { makeDeps, runUntil, snap } from "./helpers.ts";
 import type { FlightDataProvider } from "../_shared/providers/provider.ts";
@@ -10,6 +11,7 @@ const START = "2026-11-21T00:00:00Z"; // > 72h before every mock departure on DA
 /** Simulate one flight end-to-end: search → free+pro users track → poll every 30s until done. */
 async function simulateFlight(n: number) {
   const h = makeDeps(START);
+  for (const rule of SEED_RULES) h.repo.checkinRules.set(rule.carrier_iata, rule);
   const [row] = await searchFlight(h.deps, "searcher", { flight: `6E ${n}`, date: DATE });
   h.repo.track(row.id, { userId: "free", isPro: false, prefs: {}, devices: [{ id: "d1", token: "tok-free-xxxxxxxxxxxxxxxx" }] });
   h.repo.track(row.id, { userId: "pro", isPro: true, prefs: {}, devices: [{ id: "d2", token: "tok-pro-xxxxxxxxxxxxxxxxx" }] });
@@ -26,7 +28,7 @@ async function simulateFlight(n: number) {
   };
 }
 
-// This fixture has no airline rule, so a single availability prompt precedes the milestones.
+// The seeded 6E opening precedes the milestones exactly once.
 // P3 adds the free timeline milestones GATE_CLOSED, TAKEOFF and AT_GATE to every full journey.
 const BASE = ["GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "DEPARTED", "TAKEOFF", "LANDED", "AT_GATE", "BELT_ASSIGNED"];
 
@@ -145,7 +147,7 @@ Deno.test("muted alert types are respected per user", async () => {
   h.repo.track(row.id, { userId: "m", isPro: false, prefs: { DEPARTED: false, LANDED: false }, devices: [{ id: "d", token: "tok-m-xxxxxxxxxxxxxxxxxxxx" }] });
   await runUntil(h, "2026-11-26T06:00:00Z", 1, (d) => runPollCycle(d, 5_000));
   const got = h.pusher.sent.filter((m) => m.data?.kind === "alert").map((m) => m.data!.event_type);
-  assertEquals(got, ["CHECKIN_OPEN", "GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "TAKEOFF", "AT_GATE", "BELT_ASSIGNED"]);
+  assertEquals(got, ["GATE_ASSIGNED", "BOARDING", "GATE_CLOSED", "TAKEOFF", "AT_GATE", "BELT_ASSIGNED"]);
 });
 
 Deno.test("untracked flights are never polled (cost)", async () => {
@@ -195,7 +197,7 @@ Deno.test("provider outage → backoff, then recovers without duplicate alerts",
   down = false;
   await runUntil(h, "2026-11-26T06:00:00Z", 1, (d) => runPollCycle(d, 5_000));
   const got = h.pusher.sent.filter((m) => m.data?.kind === "alert").map((m) => m.data!.event_type);
-  assertEquals(got, ["CHECKIN_OPEN", "GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
+  assertEquals(got, ["GATE_ASSIGNED", "GATE_CHANGE", ...BASE.slice(1)]);
 });
 
 Deno.test("webhook + poll race on the same change → exactly one push", async () => {
@@ -256,6 +258,7 @@ Deno.test("review fix: event inserted but never pushed (crash) is delivered by t
 /** One flight, one tracker (free or Pro), polled every 30 s from T-4 days to the end. */
 async function simulateOne(n: number, isPro: boolean) {
   const h = makeDeps(START);
+  for (const rule of SEED_RULES) h.repo.checkinRules.set(rule.carrier_iata, rule);
   const [row] = await searchFlight(h.deps, "searcher", { flight: `6E ${n}`, date: DATE });
   const tok = isPro ? "tok-pro-xxxxxxxxxxxxxxxxx" : "tok-free-xxxxxxxxxxxxxxxx";
   h.repo.track(row.id, { userId: isPro ? "pro" : "free", isPro, prefs: {}, devices: [{ id: "d", token: tok }] });

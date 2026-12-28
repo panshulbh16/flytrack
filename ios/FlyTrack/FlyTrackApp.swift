@@ -176,6 +176,7 @@ final class AppShell: ObservableObject {
     /// The selected tab (docs/AIR_TIME_SPEC.md 1.2). Each tab has its own navigation stack.
     @Published var tab: AppTab = .flights
     @Published var flightsPath = NavigationPath()
+    @Published var sharedFlightLink: SharedFlightLink?
     @Published var friendsPath = NavigationPath()
     @Published var airTimePath = NavigationPath()
     /// The stack of the Search button's Add flight screen.
@@ -364,6 +365,7 @@ final class AppShell: ObservableObject {
                   let flight = await flights.trackedFlight(flightId: id)?.flight, AirportCab.eligible(flight) else { return }
             await self.openCab(for: flight)
         }
+        PushBridge.shared.onFamilyFlights = { [weak self] in self?.showFriends() }
         PushBridge.shared.onFlight = { [weak self] id in
             self?.openedFromLink = true
             self?.openFlight(id)
@@ -376,14 +378,14 @@ final class AppShell: ObservableObject {
             self.openedFromLink = true
             guard let flightId else { UIApplication.shared.open(url); return }
             self.openFlight(flightId)
-            // A check-in alert tapped after web check-in closed opens only the flight (its card says "closed").
+            // Tapping an old reminder after closing or a retime opens only the flight.
             let flights = self.flights, rules = self.checkinRules
             Task { @MainActor in
                 if let flight = await flights.trackedFlight(flightId: flightId)?.flight {
                     if flight.hasDeparted || flight.status == .cancelled || flight.status == .diverted { return }
                     if let departure = flight.checkinBaseDeparture, Date() >= departure { return }
                     let rule = await rules.rule(carrier: flight.carrierIata)
-                    if checkinWindow(rule: rule, flight: flight, now: Date())?.isClosed == true { return }
+                    if let window = checkinWindow(rule: rule, flight: flight, now: Date()), !window.isOpen { return }
                 }
                 await UIApplication.shared.open(url)
             }
@@ -532,7 +534,7 @@ final class AppShell: ObservableObject {
         await FlightLiveActivities.endFinished(flights: flights)
         let tracked = await flights.trackedFlights()
         guard case .signedIn(let userID, false, _) = session, UIApplication.shared.applicationState == .active else { return }
-        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, client: stack.client, push: push)
+        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, client: stack.client, push: push, rules: checkinRules)
     }
 
     // MARK: tabs
@@ -623,6 +625,10 @@ final class AppShell: ObservableObject {
 
     func open(_ url: URL) {
         openedFromLink = true
+        if let link = SharedFlightLink(url) {
+            sharedFlightLink = link
+            return
+        }
         // A TripIt answer for the Imports page that is on screen (on whichever tab) is read there: stay on it.
         if parseTripItCallback(url) != nil && p4.settingsVisible {
             p4.pendingTripItCallback = url
@@ -701,6 +707,10 @@ final class AppShell: ObservableObject {
     }
 
     func handlePush(_ data: [String: String]) async {
+        if isFriendAlert(data) {
+            await refreshFamilyPickupsIfNeeded()
+            return
+        }
         await push.handle(data: data)
         await FlightLiveActivities.endFinished(flights: flights)
         session = await auth.session()
@@ -822,6 +832,9 @@ struct RootView: View {
             Button("Not now", role: .cancel) {}
         } message: { prompt in
             Text("Leave by \(prompt.leaveTime) for \(prompt.flight.designator). Book now so the cab is at your door on time.")
+        }
+        .sheet(item: $shell.sharedFlightLink) { link in
+            SharedFlightScreen(link: link).id(link.id)
         }
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }

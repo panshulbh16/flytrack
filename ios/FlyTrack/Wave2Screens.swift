@@ -89,8 +89,8 @@ struct FriendsCanSeeRow: View {
                 .hitTarget()
                 Text(store.share.failed
                      ? String(localized: "That didn't save. Try again.")
-                     : (share ? String(localized: "Your connections can see this flight and choose to get alerts.")
-                              : String(localized: "This flight is hidden from your connections.")))
+                     : (share ? String(localized: "Shared for 24 hours with the people connected when you turned this on.")
+                              : String(localized: "Share just this flight with your current connections for 24 hours.")))
                     .font(FlyFont.sans(13, relativeTo: .footnote))
                     .foregroundStyle(store.share.failed ? FlyColor.cancelled : FlyColor.muted)
                     .fixedSize(horizontal: false, vertical: true)

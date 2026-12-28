@@ -1084,3 +1084,46 @@ final class AirTimeWordingTests: XCTestCase {
         }
     }
 }
+
+final class AnnualReviewTests: XCTestCase {
+    private let today = LocalDate(year: 2026, month: 12, day: 28)
+
+    func testReviewRequiresMatchingNonemptyCompletedYear() throws {
+        var data = try airTimeFixtureObject("air_time")
+        data["scope"] = "year"
+        data["year"] = 2025
+        let legacy = parseAirTime(data, fallbackYear: 2026)
+        XCTAssertNil(legacy.reviewYear(selection: .year(2025), today: today))
+        data["completed_only"] = true
+        var result = parseAirTime(data, fallbackYear: 2026)
+        XCTAssertEqual(result.reviewYear(selection: .year(2025), today: today), 2025)
+        XCTAssertNil(result.reviewYear(selection: .year(2026), today: today))
+        result.base.proLimited = true
+        XCTAssertNil(result.reviewYear(selection: .year(2025), today: today))
+        result.base.proLimited = false
+        result.base.scope = .all
+        XCTAssertNil(result.reviewYear(selection: .year(2025), today: today))
+        result.years = [2027, 2026, 2025]
+        result.lockedYears = [2026]
+        XCTAssertEqual(result.reviewYear(selection: .overview, today: today), 2025)
+        result.base.flights = 0
+        XCTAssertNil(result.reviewYear(selection: .overview, today: today))
+    }
+
+    func testReviewDimensionsAndAvailableHighlights() throws {
+        var result = try airTimeFixture()
+        XCTAssertEqual(ReviewFormat.story.pixelWidth, 1080)
+        XCTAssertEqual(ReviewFormat.feed.pixelWidth, 1080)
+        XCTAssertEqual(ReviewFormat.story.pixelHeight, 1920)
+        XCTAssertEqual(ReviewFormat.feed.pixelHeight, 1350)
+        XCTAssertEqual(result.reviewRoute, "BLR → DEL")
+        XCTAssertEqual(result.reviewAirline, "IndiGo")
+        XCTAssertEqual(result.reviewDelay, "29 / 49")
+        result.delayed.known = 0
+        result.base.topRoute = nil
+        result.base.airlines = []
+        XCTAssertNil(result.reviewDelay)
+        XCTAssertNil(result.reviewRoute)
+        XCTAssertNil(result.reviewAirline)
+    }
+}

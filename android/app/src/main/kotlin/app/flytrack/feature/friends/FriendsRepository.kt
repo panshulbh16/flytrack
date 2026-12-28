@@ -96,7 +96,10 @@ class SupabaseFriendsRepository @Inject constructor(
     }
 
     override suspend fun friendsFlights(): RemoteResult<List<FriendFlight>> =
-        caller.call { api, _ -> parseFriendsFlights(api.rpc(RPC_FRIENDS_FLIGHTS)) }
+        caller.call { api, _ ->
+            val start = kotlin.time.TimeSource.Monotonic.markNow()
+            parseFriendsFlights(api.rpc(RPC_FRIENDS_FLIGHTS), start)
+        }
 
     override suspend fun shareWithFriends(flightId: String): RemoteResult<Boolean?> =
         caller.call { api, userId -> api.shareWithFriends(userId, flightId) }

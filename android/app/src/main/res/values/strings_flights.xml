@@ -247,7 +247,7 @@
     <string name="flights_alert_inbound">Your plane is running late</string>
     <string name="flights_alert_checkin">Web check-in</string>
     <string name="flights_alert_inbound_description">An early warning before the airline announces a delay</string>
-    <string name="flights_alert_checkin_description">When web check-in opens, and 30 minutes before it closes</string>
+    <string name="flights_alert_checkin_description">When the airline opens web check-in</string>
 
     <!-- Found in Gmail card -->
     <string name="flights_gmail_title">Found in Gmail</string>

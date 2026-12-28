@@ -245,3 +245,42 @@ public func globeRecentre(_ airTime: AirTime?, shown: GeoPoint?) -> GeoPoint? {
     let centre = globeCentre(airTime)
     return centre == shown ? nil : centre
 }
+
+// MARK: - Air Time annual review
+
+public enum ReviewFormat: Int, CaseIterable, Sendable {
+    case story = 1920
+    case feed = 1350
+    public var pixelWidth: Int { 1080 }
+    public var pixelHeight: Int { rawValue }
+}
+
+public extension AirTime {
+    /// Do not label an overview, a partial answer or a previous chip's cached figures as a full year.
+    func reviewYear(selection: AirTimeSelection, today: LocalDate) -> Int? {
+        guard completedOnly, !isEmpty else { return nil }
+        let available = years.filter { $0 >= 1950 && $0 <= today.year && !lockedYears.contains($0) }
+        switch selection {
+        case .overview: return available.max()
+        case .year(let year):
+            guard base.scope == .year, !base.proLimited, year == base.year, available.contains(year) else { return nil }
+            return year
+        }
+    }
+
+    /// The only highlights printed besides the route map and totals. No raw flight details, dates or IDs.
+    var reviewAirline: String? {
+        guard let airline = base.airlines.first, airline.count > 0 else { return nil }
+        return airlineDisplayName(name: airline.name, carrier: airline.carrier)
+    }
+
+    var reviewRoute: String? {
+        guard let route = base.topRoute, route.count > 0, route.dep.count == 3, route.arr.count == 3 else { return nil }
+        return "\(route.dep) → \(route.arr)"
+    }
+
+    var reviewDelay: String? {
+        guard delayed.known > 0, delayed.known <= base.flights, (0...delayed.known).contains(delayed.count) else { return nil }
+        return "\(delayed.count) / \(delayed.known)"
+    }
+}

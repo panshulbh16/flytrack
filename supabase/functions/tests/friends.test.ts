@@ -146,6 +146,8 @@ Deno.test("friend names: cleaned, capped, with an English fallback", () => {
 
 Deno.test("friend FCM: role + friend_name in data; only disruptions stay loud; quiet hours respected", () => {
   const msg = buildAlertMessage("tok", "f1", "e1", FULL.LANDED, IST, { lang: "en", friend: { name: "Asha" } });
+  assertEquals(msg.android!.ttl, "0s", "no offline queue past withdrawal or expiry");
+  assertEquals((msg.apns!.headers as Record<string, string>)["apns-expiration"], "0");
   assertEquals(msg.data!.role, "friend");
   assertEquals(msg.data!.friend_name, "Asha");
   assertEquals(msg.data!.title, "Asha's flight 6E 2341 has landed in Mumbai");
@@ -271,4 +273,21 @@ Deno.test("fan-out: a dead friend token is removed like any other", async () => 
   const recips = await h.repo.getRecipients(row.id);
   assertFalse(recips.some((r) => r.fcm_token === "tok-dad"));
   assert(recips.some((r) => r.fcm_token === "tok-mom-1" && r.role === "friend"));
+});
+
+Deno.test("fan-out: expired grants, or grants withdrawn while rendering, never reach the transport", async () => {
+  for (const expire of [true, false]) {
+    const { h, row } = await setup();
+    if (expire) h.clock.advance(24 * 60);
+    else {
+      // Recipients were selected, but can no longer access the flight when the provider sends.
+      h.repo.airportTz = () => {
+        h.repo.friends.clear();
+        return Promise.resolve("Asia/Kolkata");
+      };
+    }
+    await fanOut(h.deps, row, [{ ...FULL.LANDED, id: "late" }], true);
+    assert(h.pusher.sent.some((m) => m.token === "tok-asha"));
+    assertFalse(h.pusher.sent.some((m) => m.token === "tok-dad" || m.token.startsWith("tok-mom")));
+  }
 });

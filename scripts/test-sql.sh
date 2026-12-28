@@ -28,4 +28,9 @@ for f in supabase/migrations/20261219000060_launch_limits.sql supabase/migration
   echo "== $f"
   $PSQL -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
 done
+# Verify existing installations upgrade safely before testing new clients.
+for f in supabase/migrations/20261220000063_waitlist.sql supabase/migrations/20261228*.sql supabase/tests/dec28/*.sql; do
+  echo "== $f"
+  $PSQL -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
+done
 echo "ALL SQL TESTS PASSED"

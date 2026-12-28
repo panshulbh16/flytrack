@@ -224,11 +224,13 @@ private struct ShareRouteMap: View {
     let content: RouteMapShareContent
     let land: [[GeoPoint]]
     var width: CGFloat
+    var ink = SharePalette.line
 
     var body: some View {
         let routes = content.routes
         let airports = content.airports
         let rings = land
+        let routeInk = ink
         Canvas { context, size in
             let mapWidth = Double(size.width)
             func place(_ p: GeoPoint) -> CGPoint {
@@ -253,7 +255,7 @@ private struct ShareRouteMap: View {
             }
             let stroke = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
             for route in routes {
-                let color = SharePalette.line.opacity(routeOpacity(route.n))
+                let color = routeInk.opacity(routeOpacity(route.n))
                 for line in routeArcs([route]) where line.count >= 2 {
                     context.stroke(outline(line, closed: false), with: .color(color), style: stroke)
                 }
@@ -262,7 +264,7 @@ private struct ShareRouteMap: View {
                 let centre = place(airport.point)
                 let dot = Path(ellipseIn: CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5))
                 context.fill(dot, with: .color(SharePalette.background))
-                context.stroke(dot, with: .color(SharePalette.line), lineWidth: 1)
+                context.stroke(dot, with: .color(routeInk), lineWidth: 1)
             }
         }
         .frame(width: width, height: CGFloat(ShareMap.height(width: Double(width))))
@@ -477,4 +479,129 @@ func renderDelayReportCard(_ airTime: AirTime) -> UIImage? {
     renderer.scale = 3
     renderer.proposedSize = ProposedViewSize(shareCardSize)
     return renderer.uiImage
+}
+
+// MARK: - Air Time annual review
+
+/// The on-screen preview and export share this view. No user profile, flight ID, dates or booking metadata.
+struct AirTimeReviewCard: View {
+    let airTime: AirTime
+    let format: ReviewFormat
+
+    private var story: Bool { format == .story }
+    private let mint = Color(rgb: 0x85EBD3)
+    private let note = String(localized: "Air time may include estimates. Late arrivals count known times only.")
+    var size: CGSize { CGSize(width: CGFloat(format.pixelWidth) / 3, height: CGFloat(format.pixelHeight) / 3) }
+    var title: String { String(localized: "My \(String(airTime.base.year)) in the air") }
+
+    private var metrics: [AirTimeField] {
+        let base = airTime.base
+        var result = [AirTimeField]()
+        let summary = airTimeFields(airTime, crewMode: false, includesTime: true)
+        for id in ["flights", "time", "distance", "airports", "countries"] {
+            guard var field = summary.first(where: { $0.id == id }) else { continue }
+            field.sub = nil
+            if (id == "time" && base.airborneMinutes == 0) || (id == "distance" && base.distanceKm == 0)
+                || (id == "airports" && base.airports.isEmpty) || (id == "countries" && base.countries.isEmpty) {
+                field.value = "—"
+                field.spokenValue = String(localized: "Not known")
+            }
+            result.append(field)
+        }
+        if let delay = airTime.reviewDelay {
+            result.append(AirTimeField(id: "late", label: String(localized: "Late arrivals"), value: delay))
+        }
+        return result
+    }
+
+    private var highlights: [AirTimeField] {
+        var fields = [AirTimeField]()
+        if let route = airTime.reviewRoute {
+            fields.append(AirTimeField(id: "route", label: String(localized: "Top route"), value: route))
+        }
+        if let airline = airTime.reviewAirline {
+            fields.append(AirTimeField(id: "carrier", label: String(localized: "Flew most with"), value: airline))
+        }
+        return fields
+    }
+
+    var body: some View {
+        let fields = metrics
+        let details = highlights
+        let description = ([title] + (fields + details).map(\.spoken) + [note]).joined(separator: ". ")
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: "FlightNudge")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(mint)
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: String(airTime.base.year))
+                    .font(.system(size: 62, weight: .bold, design: .rounded))
+                Spacer(minLength: 8)
+                Text(String(localized: "Year in review"))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(mint)
+            }
+            Spacer(minLength: 4)
+            if !airTime.routes.isEmpty {
+                ShareRouteMap(content: routeMapShareContent(airTime), land: shareLandRings(), width: 312, ink: mint)
+                Spacer(minLength: 12)
+            }
+            row(Array(fields.prefix(3)))
+            Spacer(minLength: 6)
+            row(Array(fields.dropFirst(3)))
+            Spacer(minLength: 8)
+            if !details.isEmpty {
+                Rectangle().fill(SharePalette.land).frame(height: 1)
+                ForEach(details) { field in
+                    HStack(spacing: 10) {
+                        Text(verbatim: field.label)
+                            .font(.system(size: 12))
+                            .foregroundStyle(SharePalette.secondary)
+                            .fixedSize()
+                        Spacer(minLength: 0)
+                        Text(verbatim: field.value)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(mint)
+                    }
+                    .frame(height: story ? 32 : 25)
+                }
+            }
+            Spacer(minLength: 5)
+            Text(verbatim: note)
+                .font(.system(size: 10))
+                .foregroundStyle(SharePalette.secondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.55)
+        .foregroundStyle(SharePalette.text)
+        .padding(.horizontal, 24)
+        .padding(.vertical, story ? 82 : 18)
+        .frame(width: size.width, height: size.height)
+        .background(Color(rgb: 0x09242A))
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: description))
+    }
+
+    private func row(_ fields: [AirTimeField]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(fields) { field in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: field.label)
+                        .font(.system(size: 12))
+                        .foregroundStyle(SharePalette.secondary)
+                    Text(verbatim: field.value)
+                        .font(.system(size: 21, weight: .semibold).monospacedDigit())
+                }
+                .frame(width: 100, alignment: .leading)
+            }
+        }
+    }
+
+    func render() -> UIImage? {
+        let renderer = ImageRenderer(content: self)
+        renderer.scale = 3
+        renderer.proposedSize = ProposedViewSize(size)
+        return renderer.uiImage
+    }
 }

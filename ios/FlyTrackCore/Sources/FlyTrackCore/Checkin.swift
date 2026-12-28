@@ -7,7 +7,7 @@ public struct CheckinRule: Hashable, Sendable {
     /// Domestic close, minutes before departure.
     public var closesMinutesBefore: Int
     public var closesMinutesBeforeIntl: Int
-    /// Nil or not https: the card shows the window but no button.
+    /// Optional HTTPS link supplied by the airline.
     public var checkinUrl: String?
     /// False: the times are the airline's usual ones, not confirmed for this carrier.
     public var verified: Bool
@@ -29,12 +29,12 @@ public struct CheckinRule: Hashable, Sendable {
 public enum CheckinWindow: Hashable, Sendable {
     /// "Web check-in opens in 6 hr".
     case notOpenYet(opensAt: Date, closesAt: Date)
-    /// "Check in now →". `closingSoon` once the close is at most 30 min away (the CHECKIN_CLOSING alert).
+    /// "Check in now →". `closingSoon` once the close is at most 30 min away.
     case open(opensAt: Date, closesAt: Date, closingSoon: Bool)
     /// Web check-in is over; only the airport counter is left.
     case closed(opensAt: Date, closesAt: Date)
 
-    /// Same lead as the server's CHECKIN_CLOSING event: `closes_at − 30 min`.
+    /// Legacy window detail, never a second notification. `closes_at − 30 min`.
     public static let closingSoonLead: TimeInterval = 30 * 60
 
     public var opensAt: Date {
@@ -99,41 +99,12 @@ public func safeCheckinURL(_ text: String?) -> URL? {
     return url
 }
 
-/// The check-in card on the detail screen. Times are at the departure airport.
-public struct CheckinCard: Hashable, Sendable {
-    public var window: CheckinWindow
-    /// Safe https link, or nil: then no button.
-    public var url: URL?
-    public var verified: Bool
-    /// "Tue, 24 Nov" and "12:55" of the opening, departure airport time.
-    public var opensDay: String
-    public var opensTime: String
-    public var closesTime: String
-    /// Relative time to the opening (not open yet) or the close (open).
-    public var countdown: RelativeTime?
-
-    /// "Check in now →" only while the window is open and a link is known.
-    public var canCheckInNow: Bool { window.isOpen && url != nil }
-}
-
-/// `checkinWindow` packed for the screen, or nil when the card is hidden.
-public func checkinCard(rule: CheckinRule?, flight: Flight, now: Date) -> CheckinCard? {
-    guard let window = checkinWindow(rule: rule, flight: flight, now: now) else { return nil }
-    let countdown: RelativeTime?
-    switch window {
-    case .notOpenYet(let opensAt, _): countdown = relativeTime(target: opensAt, now: now)
-    case .open(_, let closesAt, _): countdown = relativeTime(target: closesAt, now: now)
-    case .closed: countdown = nil
-    }
-    return CheckinCard(
-        window: window,
-        url: safeCheckinURL(rule?.checkinUrl),
-        verified: rule?.verified == true,
-        opensDay: FlightTimeFormat.weekdayDayMonth(window.opensAt, tz: flight.depTz),
-        opensTime: FlightTimeFormat.time(window.opensAt, tz: flight.depTz),
-        closesTime: FlightTimeFormat.time(window.closesAt, tz: flight.depTz),
-        countdown: countdown
-    )
+/// A Live Activity may start hours after the one opening push. Use the same published window
+/// for the initial prompt and for local refreshes. Never start a second notification timer.
+public func liveCheckinDeadline(rule: CheckinRule?, flight: Flight, now: Date) -> Date? {
+    guard flight.phase == .upcoming || flight.phase == .checkIn,
+          let window = checkinWindow(rule: rule, flight: flight, now: now), window.isOpen else { return nil }
+    return window.closesAt
 }
 
 /// Rows of `select * from checkin_rules`. Rows missing a carrier or a time are skipped.
@@ -155,7 +126,7 @@ public func checkinRules(fromJSON data: Data) -> [CheckinRule] {
     }
 }
 
-/// The check-in rules the detail screen reads. The app caches the table; tests use a fake.
+/// Cached carrier rules used for notification taps and Live Activities.
 @MainActor
 public protocol CheckinRuleSource: AnyObject {
     func rule(carrier: String) async -> CheckinRule?

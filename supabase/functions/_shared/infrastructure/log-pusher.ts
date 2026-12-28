@@ -4,13 +4,14 @@ import type { PushMessage as FcmMessage, Pusher, PushResult } from "../domain/no
 export class LogPusher implements Pusher {
   sent: FcmMessage[] = [];
   constructor(private readonly verbose = false) {}
-  send(message: FcmMessage): Promise<PushResult> {
+  async send(message: FcmMessage, canDeliver?: () => Promise<boolean>): Promise<PushResult> {
+    if (canDeliver && !await canDeliver()) return { ok: false, retryable: false, error: "access_ended" };
     this.sent.push(message);
     if (this.verbose) {
       const n = message.android?.notification as Record<string, string> | undefined;
       console.log(`[push:dry-run] ${message.data?.kind} → …${message.token.slice(-6)} ${n ? `"${n.title}" — ${n.body}` : ""}`);
     }
-    return Promise.resolve({ ok: true, dryRun: true, messageId: `dry-${this.sent.length}` });
+    return { ok: true, dryRun: true, messageId: `dry-${this.sent.length}` };
   }
 }
 

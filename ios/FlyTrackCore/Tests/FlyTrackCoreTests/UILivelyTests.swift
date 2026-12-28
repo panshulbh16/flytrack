@@ -440,8 +440,12 @@ final class HomeSectionsTests: XCTestCase {
 final class DetailAndSettingsTests: XCTestCase {
     func testL1UpcomingOrder() {
         XCTAssertEqual(
+            detailSectionOrder(phase: .checkIn, arrivalActive: false, isCancelled: false),
+            detailSectionOrder(phase: .upcoming, arrivalActive: false, isCancelled: false)
+        )
+        XCTAssertEqual(
             detailSectionOrder(phase: .upcoming, arrivalActive: false, isCancelled: false),
-            [.status, .checkin, .timeline, .legs, .prepare, .airportHealth, .map, .airportLinks, .insights, .yourTrip, .alerts]
+            [.status, .timeline, .legs, .prepare, .airportHealth, .map, .airportLinks, .insights, .yourTrip, .alerts]
         )
     }
 

@@ -99,16 +99,26 @@ export interface ShareDeps {
 export async function handleSharedFlight(req: Request, deps: ShareDeps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
   if (req.method !== "GET") return reply({ error: "method_not_allowed" }, 405, { allow: "GET, OPTIONS" });
-  const token = new URL(req.url).searchParams.get("t") ?? "";
+  const tokens = new URL(req.url).searchParams.getAll("t");
+  const token = tokens.length === 1 ? tokens[0] : "";
   // Same answer for malformed, unknown, revoked and expired: nothing to learn by probing.
   if (!TOKEN_RE.test(token)) return reply({ error: "not_found" }, 404);
   let raw: Record<string, unknown> | null;
   try {
     raw = await deps.lookup(token);
-  } catch (e) {
-    deps.log?.("shared-flight lookup failed", { error: String(e) }); // never log the token
+  } catch {
+    deps.log?.("shared-flight lookup failed"); // provider errors can contain the token
     return reply({ error: "unavailable" }, 503, { "retry-after": "30" });
   }
   if (!raw) return reply({ error: "not_found" }, 404);
-  return reply({ flight: toPublicFlight(raw, deps.now()) }, 200);
+  const expires = Date.parse(str(raw.expires_at) ?? "");
+  const server = Date.parse(str(raw.server_time) ?? "");
+  if (!Number.isFinite(expires) || !Number.isFinite(server) || expires <= server || expires - server > 86400_000) {
+    return reply({ error: "not_found" }, 404);
+  }
+  return reply({
+    flight: toPublicFlight(raw, deps.now()),
+    expires_at: new Date(expires).toISOString(),
+    server_time: new Date(server).toISOString(),
+  }, 200);
 }

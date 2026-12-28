@@ -9,8 +9,10 @@ const pgPort = env("FLYTRACK_INVITE_HTTP_PGPORT") ?? "54389";
 const httpPort = env("FLYTRACK_INVITE_HTTP_PORT") ?? "54390";
 const libraryPath = env("FLYTRACK_INVITE_HTTP_LIBRARY_PATH");
 
-for (const scenario of ["invites", "ownership"] as const) {
-Deno.test({ name: scenario === "ownership" ? "real PostgREST: mobile account ownership" :
+for (const scenario of ["invites", "ownership", "sharing"] as const) {
+if (scenario === "sharing" && env("FLYTRACK_ANDROID_REQUEST_FIXTURE")) continue; // pre-53 upgrade rehearsal
+Deno.test({ name: scenario === "sharing" ? "real PostgREST: private flight sharing across three sessions" :
+  scenario === "ownership" ? "real PostgREST: mobile account ownership" :
   "real PostgREST: failed invite responses commit quota, preserve clients, reject rollback bypass",
   ignore: !db || !pgHost || !psql || !postgrest,
   async fn() {
@@ -109,6 +111,47 @@ Deno.test({ name: scenario === "ownership" ? "real PostgREST: mobile account own
         const response=await fetch(`${base}/rpc/${name}`,{method:"POST",headers:{authorization:`Bearer ${await token(sub)}`,"content-type":"application/json",...(prefer?{prefer}:{})},body:JSON.stringify(args),signal:AbortSignal.timeout(5000)});
         const body=await response.json(); return {response,body};
       };
+      if (scenario === "sharing") {
+        const flight = crypto.randomUUID();
+        const args = { p_flight_id: flight };
+        const setSharing = (user: string, enabled: boolean) =>
+          rpc(user, "set_flight_sharing", { ...args, p_enabled: enabled });
+        const list = async (user: string) => (await rpc(user, "friends_flights")).body;
+        const detail = async (user: string) => {
+          const response = await fetch(base + "/flight_view?select=id&id=eq." + flight, {
+            headers: { authorization: "Bearer " + await token(user) }, signal: AbortSignal.timeout(5000),
+          });
+          assert(response.ok);
+          return await response.json();
+        };
+        await sql(`insert into public.flights(id,carrier_iata,flight_number,flight_date,dep_iata,arr_iata,status)
+          values ('${flight}','6E','8943',current_date+5,'DEL','BOM','scheduled');
+          insert into public.user_flights(user_id,flight_id,pnr,seat) values ('${owner}','${flight}','A19B82','7D');`);
+        try {
+          const invite = await rpc(owner, "create_friend_invite");
+          assertEquals((await rpc(member, "accept_friend_invite", {p_code: invite.body})).body.friend_id, owner);
+          assertEquals((await rpc(owner, "flight_sharing_enabled", args)).body, false);
+          assertEquals(await list(member), []);
+          assertEquals(await detail(member), []);
+          assertEquals((await setSharing(member, true)).body, null);
+          assertEquals((await setSharing(owner, true)).body, true);
+          assertEquals((await rpc(owner, "flight_sharing_enabled", args)).body, true);
+          const rows = await list(member);
+          assertEquals(rows.length, 1);
+          assertEquals(rows[0].flight_id, flight);
+          assert(!/A19B82|pnr|seat/.test(JSON.stringify(rows)));
+          const remaining = Date.parse(rows[0].expires_at) - Date.parse(rows[0].server_time);
+          assert(remaining > 0 && remaining <= 86_400_000);
+          assertEquals(await detail(member), [{id: flight}]);
+          assertEquals(await list(other), []);
+          assertEquals(await detail(other), []);
+          assertEquals((await setSharing(owner, false)).body, false);
+          assertEquals(await list(member), []);
+          assertEquals(await detail(member), []);
+          assertEquals(await detail(owner), [{id: flight}]);
+        } finally { await sql(`delete from public.flights where id='${flight}'`); }
+        return;
+      }
       // Fetch's Headers joins duplicates. Exercise actual duplicate header lines over the wire instead.
       const rawRpc=async(sub:string,code:string,preferences:string[])=> {
         assert(!ownedExited,"Owned PostgREST exited before raw request");

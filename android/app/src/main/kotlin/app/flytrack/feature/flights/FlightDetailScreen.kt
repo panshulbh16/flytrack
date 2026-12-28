@@ -65,7 +65,6 @@ import app.flytrack.core.result.TrackField
 import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.feature.billing.ui.ProFlightBadge
 import app.flytrack.feature.airporthealth.AirportHealthBlock
-import app.flytrack.feature.checkin.CheckinCard
 import app.flytrack.feature.calendar.AddToCalendarButton
 import app.flytrack.feature.forecast.ForecastBlock
 import app.flytrack.feature.intel.FlightAircraftBlock
@@ -79,7 +78,6 @@ import app.flytrack.feature.share.ShareTarget
 import app.flytrack.feature.share.ShareFlightEffect
 import app.flytrack.feature.share.ShareFlightBlock
 import app.flytrack.feature.billing.ui.ProTeaser
-import app.flytrack.feature.checkin.CheckinUiModel
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.flights.presentation.ArrivalMoment
 import app.flytrack.feature.flights.presentation.DetailSection
@@ -193,7 +191,6 @@ fun FlightDetailScreen(
                     detail = detail,
                     arrivalCountry = state.arrivalCountry,
                     arrivalEntry = state.arrivalCountry?.let { state.arrivalEntries[it] },
-                    checkin = state.checkin,
                     canShare = state.canShare,
                     isSharing = state.isSharing,
                     onShare = onShare,
@@ -254,7 +251,6 @@ private fun DetailContent(
     detail: FlightDetailUiModel,
     arrivalCountry: String?,
     arrivalEntry: ArrivalEntry?,
-    checkin: CheckinUiModel?,
     canShare: Boolean,
     isSharing: Boolean,
     onShare: (ShareTarget) -> Unit,
@@ -317,7 +313,6 @@ private fun DetailContent(
                         ArrivalRequirements(arrivalCountry, arrivalEntry)
                     }
                 }
-                DetailSection.CHECKIN -> checkin?.let { CheckinCard(it, Modifier.padding(top = 16.dp)) }
                 DetailSection.TIMELINE -> FlightTimelineBlock(card.flightId)
                 DetailSection.MAP -> Section {
                     FlightMapButton(card.flightId)

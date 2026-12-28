@@ -877,7 +877,6 @@ struct DetailScreen: View {
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         PaperScreen {
@@ -1018,7 +1017,7 @@ struct DetailScreen: View {
             if store == nil {
                 store = DetailStore(model: FlightDetailScreenModel(
                     flightId: flightId, flights: shell.flights, profiles: shell.profiles, clock: shell.clock,
-                    pro: shell.pro.service, checkinRules: shell.checkinRules, sharing: shell.sharing,
+                    pro: shell.pro.service, sharing: shell.sharing,
                     shareBaseURL: AppConfig.shareBaseURL, airportHealth: shell.airportHealth
                 ))
             }
@@ -1031,7 +1030,7 @@ struct DetailScreen: View {
                 let status = shell.providerStatus
                 Task { await status.checkIfDue() }
             }
-            // Keeps the check-in countdown, the trip-pass expiry, the plane on the map and the offline estimate
+            // Keeps the trip-pass expiry, the plane on the map and the offline estimate
             // current while the screen is open.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -1139,15 +1138,10 @@ struct DetailScreen: View {
                     }
                 }
             }
-        case .checkin:
-            if let card = store.state.checkin {
-                CheckinCardView(card: card) { url in openURL(url) }
-            }
         case .timeline:
             FlightIntelView(
                 shell: shell, flightId: flightId, part: .timeline, store: intel, proAccess: proAccess,
-                // No airline link once web check-in has closed.
-                revision: detail.card.asOf, checkinURL: store.state.checkin.flatMap { $0.window.isClosed ? nil : $0.url }
+                revision: detail.card.asOf
             )
         case .map:
             if let map = store.state.map {
@@ -1453,7 +1447,7 @@ struct DetailScreen: View {
             await FlightLiveActivities.stop(flightId)
             live = false
         } else if let flight = await shell.flights.flight(id: flightId) {
-            live = FlightLiveActivities.start(flight, client: shell.stack.client, push: shell.push)
+            live = FlightLiveActivities.start(flight, client: shell.stack.client, push: shell.push, rules: shell.checkinRules)
         }
     }
 }
@@ -1473,63 +1467,6 @@ private struct TrialBadge: View {
         .padding(.vertical, 8)
         .overlay(Capsule().stroke(FlyColor.accentLine, lineWidth: 1))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// "Web check-in opens in 6 hr" or "Check in now →" (P1 contract section 3).
-private struct CheckinCardView: View {
-    var card: CheckinCard
-    var open: (URL) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FlyCaption(text: String(localized: "Web check-in"))
-            switch card.window {
-            case .notOpenYet:
-                Text(String(localized: "Web check-in opens \(card.countdown.map(relative) ?? "")"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                Text(String(localized: "Opens \(card.opensDay), \(card.opensTime) (airport time)"))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-            case .open(_, _, let closingSoon):
-                Text(String(localized: "Web check-in is open"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                    .foregroundStyle(FlyColor.onTime)
-                if closingSoon {
-                    Text(String(localized: "Closing soon"))
-                        .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
-                        .foregroundStyle(FlyColor.delayed)
-                }
-                Text(String(localized: "Closes at \(card.closesTime) (airport time)"))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-            case .closed:
-                Text(String(localized: "Web check-in has closed. Check in at the airline counter."))
-                    .font(FlyFont.sans(15, relativeTo: .body))
-            }
-            if let url = card.url {
-                if card.canCheckInNow {
-                    Button(String(localized: "Check in now →")) { open(url) }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 6))
-                        .foregroundStyle(FlyColor.paper)
-                        .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
-                        .hitTarget()
-                        .padding(.top, 4)
-                } else if case .notOpenYet = card.window {
-                    Button(String(localized: "Airline check-in page")) { open(url) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.roundedRectangle(radius: 6))
-                        .foregroundStyle(FlyColor.primary)
-                        .hitTarget()
-                        .padding(.top, 4)
-                }
-            }
-            if !card.verified {
-                Text(String(localized: "Usual times for this airline. Confirm on the airline's site."))
-                    .font(FlyFont.sans(12, relativeTo: .caption))
-                    .foregroundStyle(FlyColor.muted)
-            }
-        }
-        .flyCard()
     }
 }
 

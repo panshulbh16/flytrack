@@ -17,7 +17,7 @@ async function setup() {
     alert_state: { depGate: "12" }, prediction: { lateMin: 30 }, aircraft_reg: "VT-SECRET", provider_ref: "ref-1",
     dep_gate: "42B", baggage_belt: "5",
   });
-  h.repo.share(TOKEN, "owner", row.id, "2026-11-27T12:00:00Z");
+  h.repo.share(TOKEN, "owner", row.id, "2026-11-25T00:00:00Z");
   const call = (url: string, init?: RequestInit) =>
     handleSharedFlight(new Request(url, init), { lookup: (t) => h.repo.getSharedFlight(t), now: h.clock.now });
   return { h, row, call };
@@ -30,7 +30,9 @@ Deno.test("shared-flight: 200 with exactly the contract's public fields", async 
   assertEquals(res.headers.get("access-control-allow-origin"), "*");
   assertEquals(res.headers.get("cache-control"), "no-store");
   const body = await res.json();
-  assertEquals(Object.keys(body), ["flight"]);
+  assertEquals(Object.keys(body), ["flight", "expires_at", "server_time"]);
+  assertEquals(body.expires_at, "2026-11-25T00:00:00.000Z");
+  assertEquals(body.server_time, "2026-11-24T00:00:00.000Z");
   const f = body.flight;
   assertEquals(Object.keys(f).sort(), [
     "act_arr", "act_dep", "aircraft", "airline", "arr", "carrier", "date", "dep", "est_arr", "est_dep", "live", "number",
@@ -60,12 +62,15 @@ Deno.test("shared-flight: 404 for malformed, unknown, revoked and expired tokens
   assertEquals((await call(`${URL_BASE}?t=${TOKEN}`)).status, 404, "revoked");
   h.repo.shares[0].revokedAt = null;
 
-  h.clock.t = Date.parse("2026-11-28T00:00:00Z"); // arrival + 2 days and expires_at both passed
+  assertEquals((await call(`${URL_BASE}?t=${TOKEN}&t=${TOKEN}`)).status, 404, "duplicate token");
+  h.clock.t = Date.parse("2026-11-24T23:59:59.999Z");
+  assertEquals((await call(`${URL_BASE}?t=${TOKEN}`)).status, 200, "last millisecond");
+  h.clock.t += 1;
   assertEquals((await call(`${URL_BASE}?t=${TOKEN}`)).status, 404, "expired");
 
-  // a flight running much later than planned keeps its link until 2 days after its real arrival
+  // a delay must never extend an expired link
   await h.repo.updateFlight(row.id, { est_arr: "2026-11-27T10:00:00Z" });
-  assertEquals((await call(`${URL_BASE}?t=${TOKEN}`)).status, 200, "late flight still shared");
+  assertEquals((await call(`${URL_BASE}?t=${TOKEN}`)).status, 404, "late flight stays private");
 });
 
 Deno.test("shared-flight: CORS preflight, methods, lookup failure", async () => {
@@ -136,4 +141,22 @@ Deno.test("share page: token from the hash, status words, airport-local times, p
   assertEquals(planePosition(air, Date.parse("2026-11-25T14:30:00Z")), { frac: 0.5, estimated: true });
   assertEquals(planePosition({ ...air, live: { lat: 22, lon: 75 } }, 0), { lat: 22, lon: 75, estimated: false });
   assertEquals(planePosition({ ...air, status: "landed", act_arr: "2026-11-25T15:20:00Z" }, 0), null);
+});
+
+Deno.test("shared-flight: missing or invalid server lifetime fails closed, lookup errors do not leak the token", async () => {
+  const req = new Request(`${URL_BASE}?t=${TOKEN}`);
+  const now = () => new Date("2026-11-24T00:00:00Z");
+  for (const expires_at of [null, "", "not a date", "2026-11-23T00:00:00Z", "2026-11-25T00:00:00.001Z"]) {
+    const res = await handleSharedFlight(req, {
+      lookup: () => Promise.resolve({ expires_at, server_time: now().toISOString() }), now,
+    });
+    assertEquals(res.status, 404);
+    assertEquals(res.headers.get("cache-control"), "no-store");
+  }
+  const logs: unknown[] = [];
+  const res = await handleSharedFlight(req, {
+    lookup: () => Promise.reject(new Error(TOKEN)), now, log: (...args) => logs.push(args),
+  });
+  assertEquals(res.status, 503);
+  assert(!JSON.stringify(logs).includes(TOKEN));
 });

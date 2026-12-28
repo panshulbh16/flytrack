@@ -15,4 +15,6 @@
     <string name="share_message_failed">Couldn\'t create the link. Please try again.</string>
     <string name="share_message_not_tracked">Track this flight first to share it.</string>
     <string name="share_message_no_app">No app on this phone can share text.</string>
+    <string name="shared_flight_title">Shared flight</string>
+    <string name="shared_flight_ended">This link is invalid, expired or no longer shared. Ask for a new link.</string>
 </resources>
