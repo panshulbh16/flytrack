@@ -1,7 +1,7 @@
 # Public share page (`web/share/`)
 
 The page a "Share flight" link opens (docs/P1_CONTRACTS.md section 2). Static files, no build step.
-Deploy the folder as-is to GitHub Pages, Cloudflare Pages or any static host.
+Serve this folder alongside `web/f/` and `web/assets/icon.svg`.
 
 ```
 {SHARE_BASE_URL}#<token>        e.g. https://flightnudge.com/f/#q0x3VQb2Tn6c1bq6l8gYw0n5vHk2c3d4e5f6g7h8i9j
@@ -11,7 +11,7 @@ Deploy the folder as-is to GitHub Pages, Cloudflare Pages or any static host.
   keeps it out of other requests.
 * The page fetches `{SUPABASE_URL}/functions/v1/shared-flight?t=<token>` on load and every 60 seconds
   (paused while the tab is hidden), and redraws the plane every 15 seconds.
-* 404 (unknown, revoked or expired link) shows "This link isn't working" and stops polling.
+* 404 (unknown, revoked or expired link) clears the flight, shows "This flight is no longer available" and stops polling.
 
 ## Files
 

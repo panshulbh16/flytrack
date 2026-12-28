@@ -159,6 +159,8 @@ targets:
         # development in Debug, production in Release (Config/Shared.xcconfig). Unsigned simulator builds
         # (CODE_SIGNING_ALLOWED=NO, the PR CI) ignore entitlements, so none of these break them.
         aps-environment: $(APS_ENVIRONMENT)
+        com.apple.developer.associated-domains:
+          - applinks:flightnudge.com
         # "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md B.2). Needs a paid team; see docs/RELEASE_RUNBOOK.md (g).
         com.apple.developer.applesignin:
           - Default
