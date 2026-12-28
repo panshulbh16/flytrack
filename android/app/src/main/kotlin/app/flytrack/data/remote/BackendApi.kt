@@ -51,7 +51,7 @@ interface BackendApi {
     suspend fun profile(userId: String): ProfileDto?
 
     /**
-     * Sets the caller's own `profiles.display_name` ([name] null clears it; the column is updatable by its
+     * Sets the caller's own `profiles.display_name` ([name] is required and the column is updatable by its
      * owner). Returns the row after the update, null when no row matched.
      */
     suspend fun updateDisplayName(userId: String, name: String?): ProfileDto?

@@ -20,6 +20,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -40,6 +42,9 @@ import app.flytrack.ui.nav.LocalBottomBarClearance
 import app.flytrack.ui.nav.LocalShellChrome
 import kotlinx.coroutines.flow.drop
 
+// Two family members may share the same flight. Never carry a detail or removal across senders.
+private val FriendFlightUiModel.shareKey get() = friendId to card.flightId
+
 /**
  * Entry point of the Friends tab (docs/AIR_TIME_SPEC.md 1.5): the flights friends share with the user,
  * earliest departure first. Inviting, codes and the friends list stay on the Manage friends screen, which
@@ -48,10 +53,12 @@ import kotlinx.coroutines.flow.drop
 @Composable
 fun FriendsTabRoute(onAddFriend: () -> Unit, onEnterCode: () -> Unit) {
     val friends = rememberFriendsFlights()
+    val context = androidx.compose.ui.platform.LocalContext.current
     // The regular detail route saves to the personal cache. Keep family details tied to the live grant.
-    var selected by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf<Pair<String, String>?>(null) }
     val state = friends.state.value
-    val current = state.flights.firstOrNull { it.card.flightId == selected }
+    val current = state.flights.firstOrNull { it.shareKey == selected }
+    LaunchedEffect(current) { if (current == null) selected = null }
     if (current != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { selected = null },
@@ -62,7 +69,10 @@ fun FriendsTabRoute(onAddFriend: () -> Unit, onEnterCode: () -> Unit) {
     }
     FriendsTabScreen(
         state = state,
-        onOpenFlight = { selected = it },
+        onOpenFlight = { selected = it.shareKey },
+        onRemove = { row -> friends.dismiss(row) {
+            android.widget.Toast.makeText(context, R.string.shared_flight_remove_failed, android.widget.Toast.LENGTH_SHORT).show()
+        } },
         onAddFriend = onAddFriend,
         onEnterCode = onEnterCode,
         onRefresh = friends::refresh,
@@ -74,12 +84,29 @@ fun FriendsTabRoute(onAddFriend: () -> Unit, onEnterCode: () -> Unit) {
 @Composable
 fun FriendsTabScreen(
     state: FriendsFlightsUiState,
-    onOpenFlight: (String) -> Unit,
+    onOpenFlight: (FriendFlightUiModel) -> Unit,
     onAddFriend: () -> Unit,
     onEnterCode: () -> Unit,
     onRefresh: () -> Unit,
     profileAction: @Composable () -> Unit = {},
+    onRemove: (FriendFlightUiModel) -> Unit = {},
 ) {
+    var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
+    val pendingRow = state.flights.firstOrNull { it.shareKey == pending }
+    LaunchedEffect(pendingRow) { if (pendingRow == null) pending = null }
+    pendingRow?.let { row ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text(stringResource(R.string.shared_flight_remove_title)) },
+            text = { Text(stringResource(R.string.shared_flight_remove_explanation)) },
+            confirmButton = { TextButton(onClick = { pending = null; onRemove(row) }) {
+                Text(stringResource(R.string.shared_flight_remove_flight))
+            } },
+            dismissButton = { TextButton(onClick = { pending = null }) {
+                Text(stringResource(android.R.string.cancel))
+            } },
+        )
+    }
     val clearance = LocalBottomBarClearance.current
     val listState = rememberLazyListState()
     // The tab was tapped again while it is shown: back to the top.
@@ -122,7 +149,7 @@ fun FriendsTabScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + clearance),
                     ) {
-                        friendsFlightsItems(state, onOpenFlight)
+                        friendsFlightsItems(state, onOpenFlight) { pending = it.shareKey }
                         item(key = "add-friend", contentType = "action") {
                             TextButton(onClick = onAddFriend) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

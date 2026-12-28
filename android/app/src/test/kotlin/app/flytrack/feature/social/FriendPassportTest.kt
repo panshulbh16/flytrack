@@ -40,13 +40,13 @@ class FriendPassportTest {
     )
 
     @Test
-    fun `parses the reduced passport`() {
+    fun `parses only aggregates and ignores legacy longest flight details`() {
         val p = parseFriendPassport(answer, 2026)
         assertEquals("f1", p.friendId)
         assertEquals("Asha", p.displayName)
         assertEquals(PassportScope.LAST_12_MONTHS, p.scope)
         assertTrue(p.proLimited)
-        assertEquals(PassportSide(7, 9120, 5, 2, listOf(CountedAirline("6E", "IndiGo", 4), CountedAirline("AI", "Air India", 2), CountedAirline("EK", null, 1)), LongestFlight(null, "EK", "511", "BOM", "DXB", 1930)), p.side)
+        assertEquals(PassportSide(7, 9120, 5, 2, listOf(CountedAirline("6E", "IndiGo", 4), CountedAirline("AI", "Air India", 2), CountedAirline("EK", null, 1)), null), p.side)
         assertEquals(listOf("IN", "AE"), p.countryCodes)
     }
 
@@ -63,14 +63,13 @@ class FriendPassportTest {
         val mine = PassportSide(10, 5000, 3, 1, emptyList(), LongestFlight(null, "6E", "1", "DEL", "BOM", 1150))
         val friend = PassportSide(7, 9120, 3, 2, emptyList(), null)
         val rows = comparePassports(mine, friend)
-        assertEquals(listOf(CompareKind.FLIGHTS, CompareKind.DISTANCE_KM, CompareKind.AIRPORTS, CompareKind.COUNTRIES, CompareKind.LONGEST_KM), rows.map { it.kind })
+        assertEquals(listOf(CompareKind.FLIGHTS, CompareKind.DISTANCE_KM, CompareKind.AIRPORTS, CompareKind.COUNTRIES), rows.map { it.kind })
         assertEquals(CompareLeader.ME, rows[0].leader)
         assertEquals(CompareLeader.FRIEND, rows[1].leader)
         assertNull("a tie has no leader", rows[2].leader)
         assertEquals(1f, rows[1].friendFraction)
         assertEquals(5000f / 9120f, rows[1].mineFraction, 0.0001f)
-        assertEquals(1150, rows[4].mine)
-        assertEquals(0, rows[4].friend)
+        assertEquals(4, rows.size)
         assertEquals(0f, CompareRow(CompareKind.FLIGHTS, 0, 0).mineFraction)
         assertEquals(listOf("IN"), sharedCountries(listOf("IN", "SG"), listOf("AE", "IN")))
     }

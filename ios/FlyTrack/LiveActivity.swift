@@ -46,7 +46,8 @@ enum FlightLiveActivities {
             flightId: flight.id, carrier: flight.carrierIata, number: flight.flightNumber,
             dep: flight.depIata, arr: flight.arrIata, depTz: flight.depAirport?.tz, arrTz: flight.arrAirport?.tz
         )
-        let content = ActivityContent(state: FlightActivityAttributes.ContentState(flight), staleDate: nil)
+        let state = FlightActivityAttributes.ContentState(flight)
+        let content = ActivityContent(state: state, staleDate: state.nextDeadline)
         let remote = try? FlightActivity.request(attributes: attributes, content: content, pushType: .token)
         guard let activity = remote ?? (try? FlightActivity.request(attributes: attributes, content: content, pushType: nil)) else {
             return false
@@ -67,10 +68,26 @@ enum FlightLiveActivities {
                       current.content.state == content.state else { return }
                 var state = current.content.state
                 state.checkinCloses = close
-                await current.update(ActivityContent(state: state, staleDate: close))
+                await current.update(ActivityContent(state: state, staleDate: state.nextDeadline))
             }
         }
         return true
+    }
+
+    static var visibleFlightIDs: Set<String> {
+        Set(FlightActivity.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+            .map { $0.attributes.flightId })
+    }
+
+    /// Reposition the marker without a network call or changing the provider timestamp.
+    static func advanceMarkers() async {
+        let now = Date()
+        for activity in FlightActivity.activities where activity.activityState == .active || activity.activityState == .stale {
+            var state = activity.content.state
+            guard state.journeyRange?.contains(now) == true else { continue }
+            state.markerMinute = Int(now.timeIntervalSince1970 / 60)
+            await activity.update(ActivityContent(state: state, staleDate: state.nextDeadline))
+        }
     }
 
     static func stop(_ flightId: String) async {
@@ -96,14 +113,15 @@ enum FlightLiveActivities {
             guard let flight = await flights.flight(id: activity.attributes.flightId) else { continue }
             var state = FlightActivityAttributes.ContentState(flight)
             let previous = activity.content.state
+            if let stamp = flight.updatedAt, stamp < previous.updatedAt { continue }
+            if flight.updatedAt == nil && !state.isDone { continue }
+            state.markerMinute = previous.markerMinute
             if (flight.phase == .upcoming || flight.phase == .checkIn),
                (state.estDep ?? state.schedDep) == (previous.estDep ?? previous.schedDep),
                let close = previous.checkinCloses, close > .now {
                 state.checkinCloses = close
             }
-            if let stamp = flight.updatedAt, stamp < activity.content.state.updatedAt { continue }
-            if flight.updatedAt == nil && !state.isDone { continue }
-            let content = ActivityContent(state: state, staleDate: state.checkinCloses)
+            let content = ActivityContent(state: state, staleDate: state.nextDeadline)
             if state.isDone {
                 await activity.end(content, dismissalPolicy: .after(.now + 3600))
             } else if state != activity.content.state {

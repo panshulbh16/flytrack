@@ -390,7 +390,7 @@ final class CheckinWindowTests: XCTestCase {
         XCTAssertEqual(liveCheckinDeadline(rule: indigo, flight: flight(status: .checkIn), now: now), closes)
         XCTAssertNil(liveCheckinDeadline(rule: indigo, flight: flight(), now: closes))
         XCTAssertNil(liveCheckinDeadline(rule: nil, flight: flight(), now: now))
-        for status: FlightStatus in [.cancelled, .diverted, .boarding, .departed, .landed] {
+        for status: FlightStatus in [.cancelled, .diverted, .boarding, .gateClosed, .departed, .landed] {
             XCTAssertNil(liveCheckinDeadline(rule: indigo, flight: flight(status: status), now: now))
         }
     }

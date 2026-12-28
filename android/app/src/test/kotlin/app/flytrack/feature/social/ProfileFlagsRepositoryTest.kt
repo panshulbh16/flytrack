@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -23,6 +24,15 @@ class ProfileFlagsRepositoryTest {
     private val auth = FakeAuthRepository()
     private val store = InMemorySocialStore()
     private val repo = SupabaseProfileFlagsRepository(api, auth, store, UnconfinedTestDispatcher(scope.testScheduler))
+
+    @Test
+    fun `Air Time sharing stays private until the profile explicitly opts in`() {
+        assertFalse(SocialSettingsUiState().sharePassport)
+        assertFalse(ProfileFlags().sharePassportWithFriends)
+        assertFalse(Json.decodeFromString(ProfileFlags.serializer(), "{}").sharePassportWithFriends)
+        val optedIn = Json.decodeFromString(ProfileFlags.serializer(), """{"share_passport_with_friends":true}""")
+        assertTrue(optedIn.sharePassportWithFriends)
+    }
 
     @Test
     fun `refresh reads both flags and caches crew mode for this user`() = scope.runTest {
@@ -48,6 +58,7 @@ class ProfileFlagsRepositoryTest {
 
     @Test
     fun `passport sharing patches only its own column`() = scope.runTest {
+        api.row = ProfileFlags(sharePassportWithFriends = true)
         val result = repo.setSharePassport(false)
         assertEquals(setOf("share_passport_with_friends"), api.patches.single().keys)
         assertFalse((result as RemoteResult.Ok).value.sharePassportWithFriends)

@@ -35,8 +35,8 @@ import javax.inject.Singleton
 data class ProfileFlags(
     /** B12: mutes check-in, boarding and when-to-leave alerts, hides upsells, shows block times. */
     @SerialName("crew_mode") val crewMode: Boolean = false,
-    /** B10: accepted friends may compare Passports with this user. */
-    @SerialName("share_passport_with_friends") val sharePassportWithFriends: Boolean = true,
+    /** B10: Air Time comparison requires a separate opt-in, independent of individual flight sharing. */
+    @SerialName("share_passport_with_friends") val sharePassportWithFriends: Boolean = false,
 )
 
 /** `profiles` reads and PATCHes of the P3 flags. Throws [BackendException] only. */

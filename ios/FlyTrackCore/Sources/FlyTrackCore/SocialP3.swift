@@ -69,11 +69,6 @@ public func parseFriendPassport(_ data: Data, fallbackYear: Int) -> FriendPasspo
 public func parseFriendPassport(_ o: [String: Any], fallbackYear: Int) -> FriendPassport? {
     func text(_ value: Any?) -> String? { JSON.string(value)?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
     guard let friendId = text(o["friend_id"]) else { return nil }
-    let longest = JSON.object(o["longest"]).flatMap { l -> LongestFlight? in
-        guard let carrier = text(l["carrier"]), let number = text(l["number"]), let dep = text(l["dep"]),
-              let arr = text(l["arr"]), let km = JSON.int(l["distance_km"]) else { return nil }
-        return LongestFlight(flightId: nil, carrier: carrier, number: number, dep: dep, arr: arr, distanceKm: km)
-    }
     let airlines = (o["airlines"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }.compactMap { a -> CountedAirline? in
         text(a["carrier"]).map { CountedAirline(carrier: $0, name: text(a["name"]), count: JSON.int(a["count"]) ?? 0) }
     }
@@ -89,7 +84,7 @@ public func parseFriendPassport(_ o: [String: Any], fallbackYear: Int) -> Friend
             airports: max(0, JSON.int(o["airports"]) ?? 0),
             countries: max(0, JSON.int(o["countries"]) ?? 0),
             airlines: Array(airlines.prefix(comparedTopAirlines)),
-            longest: longest
+            longest: nil // Ignore historical flight details from older servers.
         ),
         countryCodes: (o["country_codes"] as? [Any] ?? []).compactMap { text($0) }
     )
@@ -97,7 +92,7 @@ public func parseFriendPassport(_ o: [String: Any], fallbackYear: Int) -> Friend
 
 /// One compared number, in display order.
 public enum CompareKind: String, CaseIterable, Sendable, Equatable {
-    case flights, distanceKm, airports, countries, longestKm
+    case flights, distanceKm, airports, countries
 }
 
 /// Who has more of one number; nil on a tie.
@@ -137,7 +132,6 @@ public func comparePassports(mine: PassportSide, friend: PassportSide) -> [Compa
         CompareRow(kind: .distanceKm, mine: mine.distanceKm, friend: friend.distanceKm),
         CompareRow(kind: .airports, mine: mine.airports, friend: friend.airports),
         CompareRow(kind: .countries, mine: mine.countries, friend: friend.countries),
-        CompareRow(kind: .longestKm, mine: mine.longest?.distanceKm ?? 0, friend: friend.longest?.distanceKm ?? 0),
     ]
 }
 
@@ -289,10 +283,10 @@ public final class FriendCompareModel {
 public struct ProfileFlags: Hashable, Sendable {
     /// B12: mutes check-in, boarding and when-to-leave alerts, hides upsells, shows block times.
     public var crewMode: Bool
-    /// B10: accepted friends may compare Passports with this user.
+    /// B10: Air Time comparison requires a separate opt-in, independent of individual flight sharing.
     public var sharePassportWithFriends: Bool
 
-    public init(crewMode: Bool = false, sharePassportWithFriends: Bool = true) {
+    public init(crewMode: Bool = false, sharePassportWithFriends: Bool = false) {
         self.crewMode = crewMode
         self.sharePassportWithFriends = sharePassportWithFriends
     }
@@ -307,7 +301,7 @@ public func parseProfileFlags(_ data: Data) -> ProfileFlags? {
     guard let rows = JSON.array(from: data), let row = rows.first else { return nil }
     return ProfileFlags(
         crewMode: JSON.bool(row["crew_mode"]) ?? false,
-        sharePassportWithFriends: JSON.bool(row["share_passport_with_friends"]) ?? true
+        sharePassportWithFriends: JSON.bool(row["share_passport_with_friends"]) ?? false
     )
 }
 

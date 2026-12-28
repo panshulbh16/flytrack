@@ -52,7 +52,7 @@ private struct FriendAlertParams: Encodable { var p_friend: String; var p_enable
 private struct ForecastParams: Encodable { var p_flight_id: String }
 private struct SharingParams: Encodable { var p_flight_id: String; var p_enabled: Bool }
 
-/// Friends RPCs (contract section 1) and `user_flights.share_with_friends`.
+/// Friends RPCs and owner-controlled 24-hour flight sharing.
 @MainActor
 final class LiveFriends: FriendsRepository {
     var onSharedFlights: ((String, [FriendFlight]) -> Void)?
@@ -96,6 +96,15 @@ final class LiveFriends: FriendsRepository {
     func setFriendAlerts(_ friendId: String, enabled: Bool) async -> RemoteResult<Bool> {
         await backend.call { client, _ in
             _ = try await client.rpc("set_friend_alerts", params: FriendAlertParams(p_friend: friendId, p_enabled: enabled)).execute()
+            return true
+        }
+    }
+
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool> {
+        await backend.call { client, owner in
+            _ = try await client.rpc("dismiss_family_flight", params: ["p_friend": friendId, "p_flight": flightId]).execute()
+            guard client.auth.currentSession?.user.id.uuidString.lowercased() == owner else { return false }
+            lastAppliedFetch = nextFetch
             return true
         }
     }
@@ -312,7 +321,7 @@ enum AirportCab {
                                             latitudinalMeters: 16000, longitudinalMeters: 16000)
         guard let results = try? await MKLocalSearch(request: request).start() else { return nil }
         let points = results.mapItems.compactMap { item -> GeoPoint? in
-            let coordinate = item.location.coordinate
+            let coordinate = item.routeCoordinate
             let point = GeoPoint(lat: coordinate.latitude, lon: coordinate.longitude)
             guard matchesCabDropoff(name: item.name ?? "", point: point, airport: airport, terminal: code) else { return nil }
             return point

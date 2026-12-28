@@ -168,7 +168,7 @@ class FakeBackendApi(private val userId: String = TestData.USER_ID) : BackendApi
     override suspend fun updateDisplayName(userId: String, name: String?): ProfileDto? {
         enter("updateDisplayName", "$userId:$name")
         val row = serverProfile?.takeIf { it.id == userId } ?: return null
-        return row.copy(displayName = name).also { serverProfile = it }
+        return row.copy(displayName = name, generatedName = false).also { serverProfile = it }
     }
 
     override suspend fun registerDevice(params: RegisterDeviceParams): String {

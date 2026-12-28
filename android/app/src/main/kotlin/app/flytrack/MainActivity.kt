@@ -196,6 +196,11 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
             app.flytrack.feature.share.SharedFlightDialog(request.token) { viewModel.sharedFlight.value = null }
         }
     }
+    val nameOwner by viewModel.nameRequiredFor.collectAsStateWithLifecycle(initialValue = null)
+    val account = session as? SessionState.SignedIn
+    if (link == null && account != null && !account.isAnonymous && nameOwner == account.userId) {
+        app.flytrack.feature.profile.RequiredNameDialog(account.userId)
+    }
 
     LaunchedEffect(navigator) {
         viewModel.destinations.collect { destination ->

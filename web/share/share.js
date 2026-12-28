@@ -11,7 +11,7 @@ const MIN = 60_000;
 export function tokenFromHash(hash) {
   let t = String(hash ?? "").replace(/^#/, "");
   try {
-    t = decodeURIComponent(t).trim();
+    t = decodeURIComponent(t);
   } catch {
     return null;
   }
@@ -360,6 +360,8 @@ function boot() {
   let token = tokenFromHash(location.hash);
   let last = null;
   let timer = null;
+  let expiryTimer = null;
+  let deadline = Infinity;
   let latestRequest = 0;
   const defaultTitle = document.title;
 
@@ -367,60 +369,104 @@ function boot() {
     showError("Not set up yet", "This page needs SUPABASE_URL in config.js.", false);
     return;
   }
-  loadLand().then(() => last && drawGlobe(el("globe"), last)).catch(() => {});
+  // Wipe the data as well as hiding the card. A stale response, delayed map load or
+  // browser back/forward restoration must never repaint a no-longer-authorized flight.
+  function clearFlight() {
+    ++latestRequest;
+    clearTimeout(timer);
+    clearTimeout(expiryTimer);
+    last = null;
+    deadline = Infinity;
+    document.title = defaultTitle;
+    show("loading");
+    for (const id of ["airline", "title", "route", "status", "globe-note", "dep-code", "dep-city",
+      "dep-time", "dep-was", "dep-terminal", "dep-gate", "arr-code", "arr-city", "arr-time", "arr-was",
+      "arr-terminal", "arr-belt", "meta"]) setText(id, "");
+    el("globe").width = 0;
+    el("globe").setAttribute("aria-label", "Map of the flight route");
+  }
+
+  function expired() {
+    clearFlight();
+    showError("This flight is no longer available", "The link may have expired or been turned off. Ask for a new link.", false);
+  }
+
+  function unavailable() {
+    clearFlight();
+    showError("Can't verify this flight right now", "Check your connection or try again in a moment.", true);
+    if (document.visibilityState === "visible") timer = setTimeout(refresh, every);
+  }
+
+  function hasAccess() {
+    if (last && performance.now() >= deadline) expired();
+    return last != null;
+  }
+
+  function redraw() {
+    if (hasAccess()) drawGlobe(el("globe"), last);
+  }
+  loadLand().then(redraw).catch(() => {});
 
   async function refresh() {
     const request = ++latestRequest;
     clearTimeout(timer);
+    if (document.visibilityState === "hidden") return;
     if (!token) {
       showError("No flight in this link", "Ask for the link again: it ends with # and a long code.", false);
       return;
     }
+    const started = performance.now();
     try {
       const headers = cfg.SUPABASE_ANON_KEY ? { apikey: cfg.SUPABASE_ANON_KEY } : {};
       const res = await fetch(`${base}/functions/v1/shared-flight?t=${encodeURIComponent(token)}`, {
         headers, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer",
+        redirect: "error", signal: AbortSignal.timeout(15_000),
       });
       if (request !== latestRequest) return;
-      if (res.status === 404) {
-        last = null;
-        document.title = defaultTitle;
-        showError("This link isn't working", "It may have expired or been turned off by the person who shared it.", false);
-        return; // nothing will change for this token
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if ([401, 403, 404, 410].includes(res.status)) return expired();
+      if (!res.ok) return unavailable();
       const body = await res.json();
-      if (request !== latestRequest) return;
+      if (request !== latestRequest || tokenFromHash(location.hash) !== token) return;
+      // Old servers returned a flight even for links older than 24 hours. Do not
+      // display responses without a trustworthy lifetime, including during rollout.
+      if (typeof body.expires_at !== "string" || typeof body.server_time !== "string") return unavailable();
+      const remaining = Date.parse(body.expires_at) - Date.parse(body.server_time);
+      if (!Number.isFinite(remaining) || remaining > 24 * 60 * MIN) return unavailable();
+      // Count network latency against the grant. A refresh can only shorten it.
+      deadline = Math.min(deadline, started + remaining);
+      const left = deadline - performance.now();
+      if (left <= 0) return expired();
+      clearTimeout(expiryTimer);
+      expiryTimer = setTimeout(expired, Math.ceil(left));
       last = body.flight;
       render(last);
+      timer = setTimeout(refresh, every);
     } catch {
-      if (request !== latestRequest) return;
-      if (!last) showError("Can't reach FlightNudge right now", "Check your connection. We'll keep trying.", true);
-      else setText("meta", "Couldn't refresh. Showing the last update; trying again soon.");
+      if (request === latestRequest) unavailable();
     }
-    if (document.visibilityState !== "hidden") timer = setTimeout(refresh, every);
   }
 
   el("retry").addEventListener("click", refresh);
   addEventListener("hashchange", () => {
+    clearFlight();
     token = tokenFromHash(location.hash);
-    last = null;
-    document.title = defaultTitle;
-    show("loading");
     refresh();
   });
+  addEventListener("pagehide", clearFlight);
+  addEventListener("pageshow", (event) => { if (event.persisted) refresh(); });
+  addEventListener("offline", unavailable);
+  addEventListener("online", refresh);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") refresh();
-    else clearTimeout(timer);
+    else clearFlight();
   });
   let resizeTimer = null;
   addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => last && drawGlobe(el("globe"), last), 120);
+    resizeTimer = setTimeout(redraw, 120);
   });
-  globalThis.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => last && drawGlobe(el("globe"), last));
-  // keep the plane and "updated x min ago" moving between fetches
-  setInterval(() => last && document.visibilityState === "visible" && render(last), 15_000);
+  globalThis.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", redraw);
+  setInterval(() => { if (hasAccess() && document.visibilityState === "visible") render(last); }, 15_000);
   refresh();
 }
 

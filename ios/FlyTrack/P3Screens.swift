@@ -121,7 +121,7 @@ struct FriendCompareScreen: View {
                 Text(verbatim: name(state.displayName)).font(FlyFont.text(.title2, weight: .semibold)).foregroundStyle(FlyColor.accent)
             }
             ForEach(state.rows, id: \.kind) { row in
-                CompareRowView(row: row, label: rowLabel(row.kind), unit: row.kind == .distanceKm || row.kind == .longestKm ? "km" : nil)
+                CompareRowView(row: row, label: rowLabel(row.kind), unit: row.kind == .distanceKm ? "km" : nil)
             }
             if !state.sharedCountries.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -165,7 +165,6 @@ struct FriendCompareScreen: View {
         case .distanceKm: String(localized: "Distance")
         case .airports: String(localized: "Airports")
         case .countries: String(localized: "Countries")
-        case .longestKm: String(localized: "Longest flight")
         }
     }
 

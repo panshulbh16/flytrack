@@ -53,6 +53,7 @@ fun openCheckinPage(context: Context, url: String?): Boolean {
 fun checkinPageStillUseful(flight: Flight?, rule: CheckinRule?, now: Instant): Boolean {
     if (flight == null) return true
     if (flight.status == FlightStatus.CANCELLED || flight.status == FlightStatus.DIVERTED || flight.hasDeparted) return false
+    if (flight.status == FlightStatus.BOARDING || flight.status == FlightStatus.GATE_CLOSED) return false
     val departure = flight.checkinBaseDeparture
     if (departure != null && now >= departure) return false
     val window = checkinWindow(rule, flight, now)

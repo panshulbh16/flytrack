@@ -161,6 +161,22 @@ class OtherRepositoriesTest {
     }
 
     @Test
+    fun `only a fresh generated name asks a signed in user to complete the profile`() = scope.runTest {
+        val id = TestData.USER_ID
+        auth.setSession(SessionState.SignedIn(id, true, null))
+        api.serverProfile = ProfileDto(id, displayName = "Traveler ABC123", generatedName = true)
+        profiles.refresh()
+        assertNull(profiles.nameRequiredFor.value)
+        auth.setSession(SessionState.SignedIn(id, false, null))
+        profiles.refresh()
+        assertEquals(id, profiles.nameRequiredFor.value)
+        assertNull(profiles.observeProfile().first()?.displayName)
+        assertEquals(ActionResult.Success, profiles.updateDisplayName("Alias"))
+        assertNull(profiles.nameRequiredFor.value)
+        assertEquals("Alias", profiles.observeProfile().first()?.displayName)
+    }
+
+    @Test
     fun `profile of another user is never shown`() = scope.runTest {
         db.profileDao.upsert(ProfileEntity("someone-else", "Old user", "pro", null))
         assertNull(profiles.observeProfile().first())

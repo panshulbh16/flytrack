@@ -22,7 +22,7 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 * Each side can select their own rows.
 
 **Changes to existing tables**
-* `user_flights.share_with_friends` (bool, default true): when false, friends don't see that flight.
+* `user_flights.share_with_friends` defaults to false. A direct write never grants access. Only an explicit share creates a grant for each connection at that moment.
 * `profiles.display_name` is used for names, falling back to "Your friend" / "Aapka dost".
 
 **RPCs** (authenticated)
@@ -34,13 +34,16 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 | `remove_friend(p_friend uuid)` | |
 | `set_friend_alerts(p_friend uuid, p_enabled bool)` | Turns on or off the alerts I get for that friend |
 | `my_friends() returns jsonb` | `[{friend_id, display_name, alerts_enabled, since}]` |
-| `friends_flights() returns jsonb` | Friends' flights that are upcoming or departed within the last 24 h, with `share_with_friends = true`: `[{friend_id, display_name, flight: <same public fields as shared-flight JSON>}]` |
+| `set_flight_sharing(p_flight_id uuid, p_enabled boolean)` | Create a 24-hour grant for each current connection, or revoke all grants for that flight |
+| `flight_sharing_enabled(p_flight_id uuid)` | Read the effective sharing state |
+| `dismiss_family_flight(p_friend uuid, p_flight uuid)` | Remove this share only for the caller |
+| `friends_flights() returns jsonb` | Active grants only. Each row has `friend_id`, `display_name`, `flight_id`, public `flight`, `expires_at` and `server_time` |
 
-**`can_read_flight`** also returns true for flights tracked by an accepted friend, when that flight has `share_with_friends = true`.
+**`can_read_flight`** checks an active grant for that recipient. Expiry, dismissal, disconnection, revocation or archival ends access. Family billing membership alone grants no access.
 
 **Friend alerts**
 * Event types: DEPARTED, LANDED, CANCELLED, REINSTATED, DIVERTED, DIVERTED_DEST, and DELAY only when `delayMin ≥ 30`.
-* Sent to friends with alerts enabled who don't track the flight themselves.
+* Sent only to current grant holders with alerts enabled who do not track the flight themselves. Dispatch rechecks the grant.
 * Recipient role is `friend`, and the text names the friend:
   * en: "Asha's flight 6E 2341 has landed in Mumbai"
   * hi: "Asha की फ़्लाइट 6E 2341 मुंबई पहुँच गई"

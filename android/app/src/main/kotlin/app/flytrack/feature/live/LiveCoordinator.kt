@@ -1,6 +1,11 @@
 package app.flytrack.feature.live
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
 import app.flytrack.core.model.TrackedFlightDetails
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.di.ApplicationScope
@@ -48,6 +53,7 @@ interface LiveUpdates {
  */
 @Singleton
 class LiveCoordinator @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val flights: FlightRepository,
     private val dismissals: LiveDismissals,
     strings: LiveStrings,
@@ -71,6 +77,7 @@ class LiveCoordinator @Inject constructor(
     /** Starts following Room. Idempotent; returns immediately. */
     fun start() {
         if (!started.compareAndSet(false, true)) return
+        observeReconnect()
         scope.launch(default) {
             combine(
                 flights.observeTrackedFlights(),
@@ -78,6 +85,38 @@ class LiveCoordinator @Inject constructor(
                 minuteTicker(),
             ) { tracked, dismissed, _ -> Inputs(tracked, dismissed) }
                 .collectLatest { apply(it, forceWidget = false) }
+        }
+    }
+
+    // One callback for the application singleton. A captive portal is not a reconnect.
+    private fun observeReconnect() {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
+        try {
+            val initial = manager.activeNetwork
+            val validated = NetworkCapabilities.NET_CAPABILITY_VALIDATED
+            val online = manager.getNetworkCapabilities(initial)?.hasCapability(validated) == true
+            manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                private var current = initial
+                private var offline = !online
+
+                override fun onAvailable(network: Network) { current = network }
+
+                override fun onLost(network: Network) {
+                    if (current == network) {
+                        current = null
+                        offline = true
+                    }
+                }
+
+                override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                    if (network != current) return
+                    val restored = offline && capabilities.hasCapability(validated)
+                    offline = !capabilities.hasCapability(validated)
+                    if (restored) scope.launch(default) { tick() }
+                }
+            })
+        } catch (e: RuntimeException) {
+            Log.w(LIVE_LOG_TAG, "Network observer unavailable: ${e.javaClass.simpleName}")
         }
     }
 

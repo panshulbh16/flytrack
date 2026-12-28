@@ -63,3 +63,11 @@ flown part of the route, and adds the plane.
 
 The same files are on jsDelivr at `https://cdn.jsdelivr.net/npm/<package>@<version>/<path>` if you prefer a CDN;
 then add `https://cdn.jsdelivr.net` to `script-src` and `connect-src`.
+
+## Verified links and expiry
+
+1. Apply the private sharing migration and deploy the matching shared-flight function before publishing the page. Missing server timestamps, expiration, revocation and refresh failures clear the displayed data.
+2. Configure GitHub Pages variables `DEVELOPMENT_TEAM`, `FLYTRACK_BUNDLE_ID` (defaults to `com.flightnudge.ios`) and `ANDROID_PLAY_SHA256` (Play app signing certificate). The build omits unconfigured identities. Never use debug or upload certificates.
+3. Run `node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs scripts/test-website.mjs`. Publish the generated files under `web/.well-known` and apply the matching Cloudflare Worker if the origin sends the wrong MIME type.
+4. Verify HTTPS 200 responses with no redirect and JSON content type at `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`. Match both identities against the signed apps.
+5. Use a test flight to check cold and warm links in both installed apps, browser fallback after uninstall, and invalid, revoked, expired and offline access. Never paste a real token into CI logs.

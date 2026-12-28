@@ -51,6 +51,8 @@ class CheckinWindowTest {
         assertFalse("after the close", checkinPageStillUseful(domestic, indigo, dep - 30.minutes))
         assertFalse("after departure", checkinPageStillUseful(domestic, indigo, dep + 1.minutes))
         assertFalse(checkinPageStillUseful(TestData.flight(schedDep = dep, status = FlightStatus.CANCELLED), indigo, dep - 2.hours))
+        assertFalse(checkinPageStillUseful(TestData.flight(schedDep = dep, status = FlightStatus.BOARDING), indigo, dep - 2.hours))
+        assertFalse(checkinPageStillUseful(TestData.flight(schedDep = dep, status = FlightStatus.GATE_CLOSED), indigo, dep - 2.hours))
         assertTrue("unknown flight: as before", checkinPageStillUseful(null, null, dep))
     }
 

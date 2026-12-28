@@ -33,7 +33,7 @@ final class GoogleCalendarAuth: GmailTokenProviding {
 }
 
 extension GoogleCalendarReader {
-    /// The live reader. Nothing from a reply is logged or cached.
+    /// The live reader. The reader can reuse a snapshot in memory. No reply is logged or written to disk.
     static func live(store: CalendarPickupStoring, auth: GoogleCalendarAuth, clock: FlyClock) -> GoogleCalendarReader {
         let session = URLSession(configuration: .ephemeral)
         return GoogleCalendarReader(store: store, tokens: auth, clock: clock, isEnabled: AppConfig.isGoogleCalendarEnabled) { request in

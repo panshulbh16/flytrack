@@ -896,7 +896,7 @@ Opened from the profile menu header. A pushed screen, title "Edit profile".
 Cleaning rule, `cleanDisplayName(text)` (pure): remove characters in `U+0000–U+001F`, `U+007F`,
 `U+202A–U+202E` and `U+2066–U+2069`; collapse runs of whitespace to one space; trim. The result must be at most
 40 characters (count user-perceived characters); longer input shows "Use 40 characters or fewer" under the field
-and disables Save. An empty result is allowed and is stored as `null` (the name is cleared).
+and disables Save. An empty result disables Save. Display names are required.
 
 Saving: update the caller's own `profiles.display_name` (section 8.4), then refresh the cached profile.
 
@@ -1158,8 +1158,10 @@ Field rules:
 
 ### 8.4 Display name
 
-No new function. `profiles.display_name` (max 80 characters in the table) is already updatable by its owner
-(column grant in the init migration). Apps send `update profiles set display_name = <cleaned or null> where
+After interactive Google login or linking, call `initialize_google_display_name` with the expected account ID. Migration 65 fills only generated names from the signed-in account’s Google identity. When no usable name is available, a temporary Traveler label keeps existing shared flights identifiable. A fresh profile response prompts signed-in users to set a name. Guests can continue without that prompt.
+
+`profiles.display_name` (max 80 characters in the table) is updatable by its owner
+(column grant in the init migration). Apps send `update profiles set display_name = <cleaned name> where
 id = auth.uid()` through PostgREST and then re-read the profile. The app-side limit is 40 characters (7.1).
 
 ### 8.5 Promotion banner

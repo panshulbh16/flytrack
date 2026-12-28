@@ -89,3 +89,34 @@ Deno.test("fan-out: a rejected live activity token drops the activity, never the
   assertEquals(h.repo.liveActivities.length, 0);
   assertEquals((await h.repo.getRecipients(row.id)).map((r) => r.fcm_token), ["fcm-token"]);
 });
+
+Deno.test("offline ETA uses Unix seconds and never ends an unconfirmed flight", async () => {
+  const eta = "2026-11-25T15:30:00Z";
+  const { row } = await flight({ status: "en_route", est_arr: eta, sched_arr: "2026-11-25T15:00:00Z" });
+  const message = (r: FlightRow) => aps(buildLiveActivityMessage("f", "a", r, NOW, false));
+  assertEquals(message(row)["stale-date"], Date.parse(eta) / 1000);
+  assertEquals(message(row).event, "update");
+  const boarding = { ...row, status: "boarding" as const, est_dep: "2026-11-25T13:00:00Z" };
+  assertEquals(message(boarding)["stale-date"], Date.parse(boarding.est_dep) / 1000);
+  assertEquals(message({ ...boarding, est_dep: eta })["stale-date"], undefined);
+  assertEquals(message({ ...row, status: "diverted" })["stale-date"], undefined);
+  assertEquals(message({ ...row, status: "landed" })["stale-date"], undefined);
+  assertEquals(message({ ...row, status: "cancelled" })["stale-date"], undefined);
+  assertEquals(message({ ...row, sched_arr: null, est_arr: null })["stale-date"], undefined);
+});
+
+Deno.test("live activity expires check-in first and resumes offline departure and ETA deadlines", async () => {
+  const dep = "2026-11-25T14:00:00Z";
+  const eta = "2026-11-25T15:30:00Z";
+  const { row } = await flight({ status: "scheduled", est_dep: dep, est_arr: eta });
+  const close = "2026-11-25T13:00:00Z";
+  const open = { ...row, checkin_opens_at: NOW.toISOString(), checkin_closes_at: close };
+  const message = (r: FlightRow, time: string) => aps(buildLiveActivityMessage("f", "a", r, new Date(time), false));
+  const during = message(open, NOW.toISOString());
+  assertEquals(during["stale-date"], Date.parse(close) / 1000);
+  const expired = message(open, close);
+  assertEquals(expired["stale-date"], Date.parse(dep) / 1000);
+  assertEquals((expired["content-state"] as Record<string, unknown>).checkinCloses, undefined);
+  assertEquals(message({ ...open, status: "boarding" }, NOW.toISOString())["stale-date"], Date.parse(dep) / 1000);
+  assertEquals(message({ ...open, status: "en_route" }, dep)["stale-date"], Date.parse(eta) / 1000);
+});

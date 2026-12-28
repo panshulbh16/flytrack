@@ -69,6 +69,17 @@ begin
     raise exception 'past flight disclosed through default Air Time settings';
   exception when insufficient_privilege then assert sqlerrm = 'not_shared'; end;
   perform set_config('request.jwt.claims',json_build_object('sub', a)::text,true);
+  -- Even a separate opt-in to Air Time comparisons must never reveal the longest
+  -- historical flight's route, number, date or a link to the personal logbook.
+  update public.profiles set share_passport_with_friends = true where id = a;
+  assert public.my_passport()#>>'{longest,number}' = '6693', 'owner keeps their flight history';
+  perform set_config('request.jwt.claims',json_build_object('sub', b)::text,true);
+  j := public.friend_passport(a);
+  assert j->>'flights' = '1' and j->'longest' = 'null'::jsonb, 'comparison contains totals only';
+  assert j::text !~ '6693|DEL|BLR|flight_id|logbook_id|flight_date|top_route';
+  assert not public.can_read_flight(past) and public.friends_flights() = '[]';
+  perform set_config('request.jwt.claims',json_build_object('sub', a)::text,true);
+  update public.profiles set share_passport_with_friends = false where id = a;
   assert public.set_flight_sharing(f,true), 'explicit one-flight consent';
   assert public.flight_sharing_enabled(f), 'consent is active';
   reset role;
@@ -133,6 +144,35 @@ begin
   assert public.set_flight_sharing(f,true);
   reset role;
 
+  -- The existing recipient dismissal RPC must also close detail and in-flight alert
+  -- paths. A marker written by a pre-upgrade client has the same effect.
+  select friend_grant_id into strict grant_b from public.get_flight_recipients(f)
+   where role='friend' and device_id=device;
+  insert into public.dismissed_family_flights(recipient,tracking_id)
+    select d,id from public.user_flights where user_id=a and flight_id=f;
+  set local role authenticated;
+  perform set_config('request.jwt.claims',json_build_object('sub', d)::text,true);
+  assert not public.can_read_flight(f) and public.friends_flights()='[]', 'legacy dismissal still applies';
+  perform set_config('request.jwt.claims',json_build_object('sub', b)::text,true);
+  perform public.dismiss_family_flight(a,f);
+  perform public.dismiss_family_flight(a,f);
+  assert not public.can_read_flight(f) and public.friends_flights()='[]', 'idempotent dismissal';
+  assert not exists(select from public.flight_view where id=f);
+  reset role;
+  assert not public.can_send_friend_alert(grant_b,device,token,evt);
+  assert not exists(select from public.get_flight_recipients(f) where device_id=device);
+  assert not exists(select from public.friend_flight_grants where id=grant_b);
+  set local role authenticated;
+  perform set_config('request.jwt.claims',json_build_object('sub', a)::text,true);
+  assert public.can_read_flight(f) and public.flight_sharing_enabled(f), 'owner and other recipients unaffected';
+  assert not public.set_flight_sharing(f,false);
+  assert public.set_flight_sharing(f,true);
+  reset role;
+  assert (select array_agg(recipient_id) from public.friend_flight_grants where owner_id=a and flight_id=f) = array[c],
+         're-sharing the same tracking row does not undo dismissals';
+  perform set_config('request.jwt.claims',json_build_object('sub', c)::text,true);
+  assert public.can_read_flight(f), 'other recipient still has access';
+
   -- Simulate exact equality using database time. Even a delayed arrival cannot extend the clock.
   update public.flights set est_arr = t + interval '2 days' where id = f;
   update public.friend_flight_grants set shared_at = t - interval '24 hours', expires_at = t where owner_id=a;
@@ -140,7 +180,7 @@ begin
   assert public.get_shared_flight(link) is null, 'expired exactly at 24 hours';
   assert not exists (select from public.get_flight_recipients(f) where role = 'friend');
   set local role authenticated;
-  perform set_config('request.jwt.claims',json_build_object('sub', b)::text,true);
+  perform set_config('request.jwt.claims',json_build_object('sub', c)::text,true);
   assert public.friends_flights() = '[]' and not public.can_read_flight(f);
   assert not exists(select from public.flight_view where id=f), 'expired direct detail';
   perform set_config('request.jwt.claims',json_build_object('sub', a)::text,true);

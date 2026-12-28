@@ -35,7 +35,9 @@ create view public.active_friend_flights with (security_invoker = true) as
     from public.friend_flight_grants g
     join public.friendships fr using (user_low, user_high)
     join public.user_flights uf on uf.user_id = g.owner_id and uf.flight_id = g.flight_id
-   where uf.archived_at is null and g.shared_at <= statement_timestamp() and g.expires_at > statement_timestamp();
+   where uf.archived_at is null and g.shared_at <= statement_timestamp() and g.expires_at > statement_timestamp()
+     and not exists (select from public.dismissed_family_flights h
+                      where h.recipient = g.recipient_id and h.tracking_id = uf.id);
 revoke all on public.active_friend_flights from public, anon, authenticated;
 
 -- The old Boolean is only a compatibility hint. Even if supplied on INSERT, import,
@@ -90,11 +92,12 @@ declare
   v_owner uuid := auth.uid();
   v_start timestamptz := statement_timestamp();
   v_archived timestamptz;
+  v_tracking uuid;
   v_enabled boolean;
 begin
   if v_owner is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
   if p_enabled is null then raise exception 'invalid_value' using errcode = '22023'; end if;
-  select uf.archived_at into v_archived from public.user_flights uf
+  select uf.id, uf.archived_at into v_tracking, v_archived from public.user_flights uf
     where uf.user_id = v_owner and uf.flight_id = p_flight_id for update;
   if not found then return null; end if;
   if p_enabled then
@@ -107,7 +110,10 @@ begin
     insert into public.friend_flight_grants (owner_id, flight_id, recipient_id, shared_at, expires_at)
       select v_owner, p_flight_id, case when fr.user_low = v_owner then fr.user_high else fr.user_low end,
              v_start, v_start + interval '24 hours'
-        from public.friendships fr where fr.user_low = v_owner or fr.user_high = v_owner;
+        from public.friendships fr
+       where (fr.user_low = v_owner or fr.user_high = v_owner)
+         and not exists (select from public.dismissed_family_flights h where h.tracking_id = v_tracking
+                          and h.recipient = case when fr.user_low = v_owner then fr.user_high else fr.user_low end);
     if not found then raise exception 'no_connections' using errcode = '22023'; end if;
   end if;
   update public.user_flights set share_with_friends = p_enabled
@@ -116,6 +122,29 @@ begin
 end $$;
 revoke execute on function public.flight_sharing_enabled(uuid), public.set_flight_sharing(uuid,boolean) from public, anon;
 grant execute on function public.flight_sharing_enabled(uuid), public.set_flight_sharing(uuid,boolean) to authenticated;
+
+-- Preserve the released dismiss RPC. A recipient can dismiss only their own active
+-- grant. The marker survives re-sharing this tracking row, including old app dismissals.
+create or replace function public.dismiss_family_flight(p_friend uuid, p_flight uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  v_tracking uuid;
+begin
+  if me is null or me = p_friend or not public.are_friends(me, p_friend) then
+    raise exception 'not_shared' using errcode = '42501';
+  end if;
+  select uf.id into v_tracking from public.user_flights uf
+    where uf.user_id = p_friend and uf.flight_id = p_flight and uf.archived_at is null for update;
+  if not found then return; end if;
+  delete from public.friend_flight_grants g
+    where g.recipient_id = me and g.owner_id = p_friend and g.flight_id = p_flight
+      and g.shared_at <= statement_timestamp() and g.expires_at > statement_timestamp();
+  if found then
+    insert into public.dismissed_family_flights(recipient, tracking_id) values (me, v_tracking)
+      on conflict do nothing;
+  end if;
+end $$;
 
 create or replace function public.friends_flights() returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -232,3 +261,34 @@ language sql stable security definer set search_path = '' as $$
    where s.token = p_token and s.revoked_at is null and s.created_at <= statement_timestamp()
      and s.expires_at > statement_timestamp();
 $$;
+
+-- The separate Air Time opt-in permits aggregate comparison only. Keep the optional
+-- longest field null for older clients. Only the owner can read an individual leg.
+create or replace function public.friend_passport(p_friend uuid, p_year int default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_me uuid := auth.uid();
+  v_p  jsonb;
+begin
+  if v_me is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+  if p_friend is null or not public.are_friends(v_me, p_friend)
+     or not coalesce((select p.share_passport_with_friends from public.profiles p where p.id = p_friend), false) then
+    raise exception 'not_shared' using errcode = '42501';
+  end if;
+  v_p := public.passport_core(p_friend, p_year, public.current_user_is_pro());
+  return jsonb_build_object(
+    'friend_id', p_friend,
+    'display_name', public.friend_display_name(p_friend),
+    'scope', v_p -> 'scope',
+    'year', v_p -> 'year',
+    'pro_limited', v_p -> 'pro_limited',
+    'flights', v_p -> 'flights',
+    'distance_km', v_p -> 'distance_km',
+    'airports', jsonb_array_length(v_p -> 'airports'),
+    'countries', jsonb_array_length(v_p -> 'countries'),
+    'country_codes', v_p -> 'countries',
+    'airlines', coalesce((select jsonb_agg(a.value order by a.ord)
+                            from jsonb_array_elements(v_p -> 'airlines') with ordinality a(value, ord)
+                           where a.ord <= 3), '[]'::jsonb),
+    'longest', null);
+end $$;

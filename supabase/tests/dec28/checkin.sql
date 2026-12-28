@@ -22,5 +22,9 @@ begin
   assert not exists (select from public.due_checkin_flights()), 'closed at deadline';
   update public.flights set status = 'cancelled', sched_dep = now() + interval '8 hours' where id = known;
   assert not exists (select from public.due_checkin_flights()), 'cancelled';
+  update public.flights set status = 'boarding' where id = known;
+  assert not exists (select from public.due_checkin_flights()), 'boarding';
+  update public.flights set status = 'gate_closed' where id = known;
+  assert not exists (select from public.due_checkin_flights()), 'gate already closed';
 end $$;
 rollback;

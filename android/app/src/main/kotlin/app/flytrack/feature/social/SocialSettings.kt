@@ -50,7 +50,7 @@ enum class SocialMessage { OFFLINE, FAILED }
 
 data class SocialSettingsUiState(
     val crewMode: Boolean = false,
-    val sharePassport: Boolean = true,
+    val sharePassport: Boolean = false,
     /** False until the server answered once: the switches wait for the real values. */
     val loaded: Boolean = false,
     val busy: Boolean = false,

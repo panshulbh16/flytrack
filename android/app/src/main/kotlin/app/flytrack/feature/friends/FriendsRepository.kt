@@ -44,13 +44,15 @@ interface FriendsRepository {
     /** `set_friend_alerts(p_friend, p_enabled)`: the alerts I get for that friend's flights. */
     suspend fun setFriendAlerts(friendId: String, enabled: Boolean): RemoteResult<Unit>
 
+    suspend fun dismissSharedFlight(friendId: String, flightId: String): RemoteResult<Unit>
+
     /** `friends_flights()`. */
     suspend fun friendsFlights(): RemoteResult<List<FriendFlight>>
 
-    /** `user_flights.share_with_friends` of the user's own flight; Ok(null) when the user does not track it. */
+    /** Reads the owner's active sharing grants with `flight_sharing_enabled`; Ok(null) when the user does not track it. */
     suspend fun shareWithFriends(flightId: String): RemoteResult<Boolean?>
 
-    /** Sets `share_with_friends`; Ok(null) when the user does not track the flight. */
+    /** Grants or revokes 24-hour access with `set_flight_sharing`; Ok(null) when the user does not track the flight. */
     suspend fun setShareWithFriends(flightId: String, share: Boolean): RemoteResult<Boolean?>
 }
 
@@ -92,6 +94,14 @@ class SupabaseFriendsRepository @Inject constructor(
                 put("p_enabled", enabled)
             },
         )
+        Unit
+    }
+
+    override suspend fun dismissSharedFlight(friendId: String, flightId: String): RemoteResult<Unit> = caller.call { api, _ ->
+        api.rpc("dismiss_family_flight", buildJsonObject {
+            put("p_friend", friendId)
+            put("p_flight", flightId)
+        })
         Unit
     }
 

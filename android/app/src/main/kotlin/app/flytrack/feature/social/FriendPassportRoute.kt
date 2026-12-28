@@ -39,7 +39,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.feature.friends.friendName
 import app.flytrack.feature.passport.CountedAirline
-import app.flytrack.feature.passport.LongestFlight
 import app.flytrack.feature.passport.PassportTab
 import app.flytrack.ui.components.BackendNotConfiguredState
 import app.flytrack.ui.components.EmptyState
@@ -169,13 +168,6 @@ private fun CompareView(content: CompareContent.Loaded, name: String) {
             AirlineList(content.mine.airlines, Modifier.weight(1f))
             AirlineList(content.friend.side.airlines, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(20.dp))
-        SectionCaption(stringResource(R.string.social_compare_section_longest))
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            LongestView(content.mine.longest, numbers, Modifier.weight(1f))
-            LongestView(content.friend.side.longest, numbers, Modifier.weight(1f))
-        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -240,28 +232,11 @@ private fun AirlineList(airlines: List<CountedAirline>, modifier: Modifier) {
 }
 
 @Composable
-private fun LongestView(longest: LongestFlight?, numbers: NumberFormat, modifier: Modifier) {
-    Column(modifier) {
-        if (longest == null) {
-            Text("—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            Text(stringResource(R.string.addflight_leg_route, longest.dep, longest.arr), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.social_compare_longest_detail, "${longest.carrier} ${longest.number}", numbers.format(longest.distanceKm)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
 private fun compareLabel(kind: CompareKind): String = stringResource(
     when (kind) {
         CompareKind.FLIGHTS -> R.string.social_compare_flights
         CompareKind.DISTANCE_KM -> R.string.social_compare_km
         CompareKind.AIRPORTS -> R.string.social_compare_airports
         CompareKind.COUNTRIES -> R.string.social_compare_countries
-        CompareKind.LONGEST_KM -> R.string.social_compare_longest_km
     },
 )

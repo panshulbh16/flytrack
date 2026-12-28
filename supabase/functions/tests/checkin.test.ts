@@ -245,7 +245,7 @@ Deno.test("check-in: concurrent polls send one notification plus one silent acti
   assertEquals(aps.event, "update");
   assertEquals(aps["stale-date"], Math.floor(Date.parse(row.checkin_closes_at!) / 1000));
   assert((aps["content-state"] as Record<string, unknown>).checkinCloses);
-  for (const status of ["cancelled", "diverted", "departed", "landed"] as const) {
+  for (const status of ["cancelled", "diverted", "boarding", "gate_closed", "departed", "landed"] as const) {
     assertEquals(liveActivityState({ ...row, status }, h.clock.now()).checkinCloses, undefined);
   }
 });

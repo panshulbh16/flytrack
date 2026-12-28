@@ -691,7 +691,7 @@ final class FriendPassportParseTests: XCTestCase {
         XCTAssertEqual(p.side.flights, 12)
         XCTAssertEqual(p.side.airlines.map(\.carrier), ["6E", "AI", "EK"], "top three")
         XCTAssertNil(p.side.airlines[2].name)
-        XCTAssertEqual(p.side.longest?.distanceKm, 2700)
+        XCTAssertNil(p.side.longest, "ignore legacy flight details")
         XCTAssertEqual(p.countryCodes, ["AE", "IN", "SG"])
         XCTAssertNil(parseFriendPassport(Data("null".utf8), fallbackYear: 2026))
         XCTAssertNil(parseFriendPassport(Data(#"{"flights":1}"#.utf8), fallbackYear: 2026))
@@ -711,7 +711,7 @@ final class FriendPassportParseTests: XCTestCase {
         XCTAssertNil(rows[1].leader, "tie")
         XCTAssertEqual(rows[2].leader, .friend)
         XCTAssertEqual(rows[3].mineFraction, 0, "nobody has any")
-        XCTAssertEqual(rows[4].friend, 2700)
+        XCTAssertEqual(rows.count, 4)
         XCTAssertEqual(sharedCountries(mine: ["IN", "SG", "IN", "TH"], friend: ["SG", "IN"]), ["IN", "SG"])
         let six = CountedAirline(carrier: "6E", name: nil, count: 1)
         let ai = CountedAirline(carrier: "AI", name: nil, count: 1)
@@ -788,7 +788,11 @@ final class FakeProfileFlags: ProfileFlagsRepository {
 final class CrewModeTests: XCTestCase {
     func testParseFlagsAndBlockTimes() throws {
         XCTAssertEqual(parseProfileFlags(Data(#"[{"crew_mode":true,"share_passport_with_friends":false}]"#.utf8)), ProfileFlags(crewMode: true, sharePassportWithFriends: false))
-        XCTAssertEqual(parseProfileFlags(Data(#"[{}]"#.utf8)), ProfileFlags(crewMode: false, sharePassportWithFriends: true))
+        XCTAssertFalse(ProfileFlags().sharePassportWithFriends)
+        for payload in [#"[{}]"#, #"[{"share_passport_with_friends":null}]"#, #"[{"share_passport_with_friends":"true"}]"#] {
+            XCTAssertEqual(parseProfileFlags(Data(payload.utf8))?.sharePassportWithFriends, false)
+        }
+        XCTAssertEqual(parseProfileFlags(Data(#"[{"share_passport_with_friends":true}]"#.utf8))?.sharePassportWithFriends, true)
         XCTAssertNil(parseProfileFlags(Data("[]".utf8)))
         var flight = p3Flight()
         XCTAssertNil(blockMinutes(flight))
@@ -806,6 +810,7 @@ final class CrewModeTests: XCTestCase {
         repo.cached = true
         let model = ProfileFlagsModel(repository: repo)
         XCTAssertTrue(model.state.flags.crewMode, "cached value before the server answers")
+        XCTAssertFalse(model.state.flags.sharePassportWithFriends, "private until the profile arrives")
         repo.answer = .ok(ProfileFlags(crewMode: true, sharePassportWithFriends: true))
         await model.load()
         XCTAssertTrue(model.state.loaded)

@@ -306,6 +306,14 @@ export function buildLiveActivityMessage(
   fcmToken: string, activityToken: string, row: FlightRow, now: Date, urgent: boolean,
 ): FcmMessage {
   const end = liveActivityDone(row);
+  // ActivityKit stale-date is Unix seconds, unlike the dates in content-state.
+  const airborne = ["departed", "en_route", "approaching"].includes(row.status);
+  const eta = Date.parse(row.act_arr ?? row.est_arr ?? row.sched_arr ?? "");
+  const departure = Date.parse(row.act_dep ?? row.est_dep ?? row.sched_dep ?? "");
+  const scheduled = ["scheduled", "check_in", "boarding", "gate_closed"].includes(row.status);
+  // The opening prompt expires first. Later updates use the offline departure / arrival transition.
+  const deadline = isCheckinOpen(row, now) ? Date.parse(row.checkin_closes_at!)
+    : airborne ? eta : scheduled && departure < eta ? departure : NaN;
   const timestamp = Math.floor(now.getTime() / 1000);
   return {
     token: fcmToken,
@@ -321,8 +329,7 @@ export function buildLiveActivityMessage(
           timestamp,
           event: end ? "end" : "update",
           "content-state": liveActivityState(row, now),
-          ...(isCheckinOpen(row, now)
-            ? { "stale-date": Math.floor(Date.parse(row.checkin_closes_at!) / 1000) } : {}),
+          ...(Number.isFinite(deadline) ? { "stale-date": Math.floor(deadline / 1000) } : {}),
           ...(end ? { "dismissal-date": timestamp + LIVE_ACTIVITY_LINGER_S } : {}),
         },
       },

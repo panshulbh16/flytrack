@@ -2,7 +2,9 @@ import AuthenticationServices
 import CryptoKit
 import GoogleSignIn
 import Combine
+import EventKit
 import FlyTrackCore
+import Network
 import SwiftData
 import SwiftUI
 import UIKit
@@ -45,6 +47,29 @@ struct FlyTrackApp: App {
         WindowGroup {
             RootView(shell: shell)
                 .font(FlyFont.text(.body))
+                .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)
+                    .debounce(for: .seconds(2), scheduler: RunLoop.main)) { _ in
+                    guard shell.hasAccount else { return }
+                    shell.calendarImport.calendarChanged(active: scenePhase == .active)
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    await shell.observeFlightConnection()
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(300)) } catch { return }
+                        if shell.hasAccount { await CalendarAutoPickup.appOpened(shell: shell) }
+                    }
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(120)) } catch { return }
+                        await FlightLiveActivities.advanceMarkers()
+                    }
+                }
                 .onOpenURL { url in
                     if !GIDSignIn.sharedInstance.handle(url) { shell.open(url) }
                 }
@@ -58,8 +83,8 @@ struct FlyTrackApp: App {
             Task { await shell.receipts.sweepDelivered() }
             // A delay heard while the app was away moves the "time to leave" reminder (P2 wave 2 section 5).
             Task { await shell.resyncLeaveReminders(); await shell.refreshFlightActivities() }
-            // Calendar import v2 section 6: a quiet calendar re-scan at most every 12 hours (only with access).
-            Task { await CalendarAutoPickup.appOpened(shell: shell) }
+            // Calendar import v2 section 6: a quiet calendar re-scan when due (only with access).
+            shell.calendarImport.calendarChanged(active: true)
             Task { await shell.refreshFamilyPickupsIfNeeded() }
             Task { await shell.checkCabPrompt() }
         }
@@ -75,7 +100,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // without Firebase, and AppShell.bootstrap() does not run on a background launch.
         UNUserNotificationCenter.current().delegate = PushBridge.shared
         GmailNotifications.registerCategory()
-        if let shell { GmailBackground.register(shell: shell) }
+        if let shell { ImportRefresh.register(shell) }
         return true
     }
 
@@ -99,6 +124,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) {
         let data = stringMap(userInfo)
         Task { @MainActor in
+            if let channel = data["calendar_channel"] {
+                let scanned = await self.shell?.calendarImport.receiveCalendarChange(channel)
+                completionHandler(scanned == true ? .newData : .noData)
+                return
+            }
             await self.shell?.handlePush(data)
             completionHandler(.newData)
         }
@@ -184,7 +214,23 @@ final class AppShell: ObservableObject {
     /// Bumped when the Search tab is left after a flight was opened, so the next Search starts with a fresh Add flight.
     @Published var searchSession = 0
     /// The profile's display name, for the avatar on every tab. Nil when none is set.
-    @Published var displayName: String?
+    @Published var storedName: String?
+    @Published private(set) var suggestedName: String?
+    var displayName: String? { storedName ?? suggestedName }
+    private var appleName: (owner: UUID, name: String)?
+    @Published var needsProfileName = false
+
+    func didSaveName(_ name: String?) {
+        storedName = name
+        suggestedName = nil
+        needsProfileName = false
+    }
+
+    func rememberAppleName(_ components: PersonNameComponents, subject: String) {
+        guard let user = stack.client?.auth.currentSession?.user, !user.isAnonymous,
+              user.identities?.contains(where: { $0.provider == "apple" && $0.id == subject }) == true else { return }
+        appleName = (user.id, components.formatted())
+    }
     /// "Your account was deleted": shown once over My flights after the local reset (launch core B.5).
     @Published var accountDeletedNotice = false
 
@@ -302,7 +348,7 @@ final class AppShell: ObservableObject {
         intel = LiveFlightIntel(backend: wave2)
         p3 = P3Center(stack: stack, flights: flights, backend: wave2, familyGrant: familyGrant)
         p4 = P4Center(stack: stack, auth: auth, backend: wave2, billing: billing)
-        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock)
+        calendarImport = CalendarImportCenter(calendar: p3.calendar, airports: p3.airports, flights: flights, backend: wave2, clock: clock, client: stack.client, push: push)
         let pendingMergeStore = UserDefaultsPendingMergeStore()
         self.pendingMergeStore = pendingMergeStore
         saveAccount = SaveAccountStore(
@@ -383,6 +429,7 @@ final class AppShell: ObservableObject {
             Task { @MainActor in
                 if let flight = await flights.trackedFlight(flightId: flightId)?.flight {
                     if flight.hasDeparted || flight.status == .cancelled || flight.status == .diverted { return }
+                    if flight.phase == .boarding { return }
                     if let departure = flight.checkinBaseDeparture, Date() >= departure { return }
                     let rule = await rules.rule(carrier: flight.carrierIata)
                     if let window = checkinWindow(rule: rule, flight: flight, now: Date()), !window.isOpen { return }
@@ -414,7 +461,10 @@ final class AppShell: ObservableObject {
             self?.calendarImport.clear()
             // Air Time numbers and the avatar belong to the previous user too.
             self?.airTimeStore.reset()
-            self?.displayName = nil
+            self?.storedName = nil
+            self?.suggestedName = nil
+            self?.appleName = nil
+            self?.needsProfileName = false
         }
         // The save flow switched this phone to a saved account, or brought a guest's flights into it.
         saveAccount.model.afterSwitch = { [weak self] in await self?.refreshAfterAccountChange() }
@@ -512,9 +562,12 @@ final class AppShell: ObservableObject {
             _ = await flights.refresh()
             // The calendar check of a cold launch. After the refresh, or after a sign-in flights already tracked
             // would look new.
-            Task { await CalendarAutoPickup.appOpened(shell: self) }
-            _ = await profiles.refresh()
+            calendarImport.calendarChanged(active: true)
+            let refreshed = await profiles.refresh()
             await reloadDisplayName()
+            if refreshed == .success, let owner = currentUserId {
+                needsProfileName = profiles.generatedNameOwner == owner && storedName == nil && hasAccount
+            }
             await p3.refresh()
         }
         await pro.identifyAndReload()
@@ -526,6 +579,26 @@ final class AppShell: ObservableObject {
             self.shared.offer(shared)
             showFlights()
             path.append(Route.importTicket)
+        }
+    }
+
+    /// Resume also covers reconnections that happened while iOS had suspended the app.
+    func observeFlightConnection() async {
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        var connected = false
+        for await path in monitor {
+            guard !Task.isCancelled else { return }
+            let wasConnected = connected
+            connected = path.status == .satisfied
+            guard connected, !wasConnected, case .signedIn(let owner, false, _) = session else { continue }
+            let visible = FlightLiveActivities.visibleFlightIDs
+            guard !visible.isEmpty else { continue }
+            let tracked = await flights.trackedFlights()
+            for row in tracked where visible.contains(row.flight.id) && row.tracking.userId == owner && row.tracking.archivedAt == nil {
+                guard !Task.isCancelled, case .signedIn(owner, false, _) = session else { break }
+                _ = await flights.applyServerSync(flightId: row.flight.id, compactFlightJSON: nil)
+            }
         }
     }
 
@@ -619,8 +692,21 @@ final class AppShell: ObservableObject {
 
     /// Reads the display name from the cached profile (after a profile refresh or a save).
     func reloadDisplayName() async {
-        let name = await profiles.profile()?.displayName.map { cleanDisplayName($0) }
-        displayName = name?.isEmpty == false ? name : nil
+        let owner = stack.client?.auth.currentSession?.user.id
+        let profile = await profiles.profile()
+        guard let user = stack.client?.auth.currentSession?.user, user.id == owner else { return }
+        let name = profile.flatMap { UUID(uuidString: $0.id) == owner ? $0.displayName : nil }.map(cleanDisplayName)
+        storedName = name?.isEmpty == false ? name : nil
+        suggestedName = nil
+        guard storedName == nil, !user.isAnonymous else { return }
+        let google = user.identities?.first { $0.provider == "google" }?.identityData
+        let metadata = user.userMetadata
+        suggestedName = suggestedProfileName([
+            appleName?.owner == owner ? appleName?.name : nil,
+            metadata["full_name"]?.stringValue, metadata["name"]?.stringValue,
+            google?["full_name"]?.stringValue, google?["name"]?.stringValue,
+            metadata["given_name"]?.stringValue, google?["given_name"]?.stringValue
+        ])
     }
 
     func open(_ url: URL) {
@@ -813,6 +899,10 @@ struct RootView: View {
                 AccountLogin(shell: shell)
             }
         }
+        .sheet(isPresented: $shell.needsProfileName) {
+            NavigationStack { EditProfileScreen(shell: shell) }
+                .interactiveDismissDisabled()
+        }
         .alert("Select departure terminal", isPresented: Binding(
             get: { shell.manualCabMessage != nil }, set: { if !$0 { shell.manualCabMessage = nil } }
         )) {
@@ -1004,6 +1094,10 @@ private struct AccountLogin: View {
             providerButton("Continue with Google", mark: .google) {
                 Task { await signInWithGoogle() }
             }
+            Text("Your Google name is used for Family flights unless you already have a display name. You can edit it in Profile.")
+                .font(FlyFont.text(.footnote))
+                .foregroundStyle(FlyColor.muted)
+                .fixedSize(horizontal: false, vertical: true)
             if phoneAvailable {
                 providerButton("Continue with phone number", mark: .phone) {
                     notice = nil
@@ -1054,7 +1148,7 @@ private struct AccountLogin: View {
         let challenge = start()
         defer { busy = false }
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.email]
+        request.requestedScopes = [.email, .fullName]
         request.nonce = digest(challenge)
         do {
             let result = try await authorizationController.performRequest(request)
@@ -1065,6 +1159,10 @@ private struct AccountLogin: View {
             }
             let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
             await submit(ProviderCredential(provider: .apple, idToken: token, nonce: challenge, authorizationCode: code))
+            if let name = credential.fullName {
+                shell.rememberAppleName(name, subject: credential.user)
+                await shell.reloadDisplayName()
+            }
         } catch {
             if (error as? ASAuthorizationError)?.code != .canceled {
                 notice = "Apple sign-in is unavailable. Try again."

@@ -535,7 +535,7 @@ struct AirTimeReviewCard: View {
                 .foregroundStyle(mint)
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: String(airTime.base.year))
-                    .font(.system(size: 62, weight: .bold, design: .rounded))
+                    .font(.system(size: 62, weight: .bold))
                 Spacer(minLength: 8)
                 Text(String(localized: "Year in review"))
                     .font(.system(size: 16, weight: .semibold))

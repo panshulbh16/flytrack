@@ -45,7 +45,7 @@ export function checkinWindow(
   };
 }
 
-const GONE = new Set(["cancelled", "diverted", "departed", "en_route", "approaching", "landed", "arrived"]);
+const GONE = new Set(["cancelled", "diverted", "boarding", "gate_closed", "departed", "en_route", "approaching", "landed", "arrived"]);
 
 /** Live Activity and push use the same half-open window, including after a retime. */
 export function isCheckinOpen(r: FlightRow, now: Date): boolean {

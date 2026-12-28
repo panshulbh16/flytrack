@@ -23,6 +23,11 @@ export default {
     if (ip && env.PUBLIC_LIMIT && !(await env.PUBLIC_LIMIT.limit({ key: ip })).success) {
       return secure(new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } }));
     }
-    return secure(await fetch(request));
+    const response = secure(await fetch(request));
+    // Pages may serve the extensionless Apple association file as a binary download.
+    if (response.status === 200 && new URL(request.url).pathname === "/.well-known/apple-app-site-association") {
+      response.headers.set("Content-Type", "application/json");
+    }
+    return response;
   },
 };
