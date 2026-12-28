@@ -34,3 +34,20 @@ test("logs sensitive hits and rejections once without path, query, identifiers o
     { event: "request_rejected", endpoint: "website", status: 429 },
   ]);
 });
+
+test("launch copy links directly to the live iPhone listing", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const listing = "https://apps.apple.com/app/id6845863471";
+  for (const page of ["index", "404", "support/index", "delete-account/index", "privacy/index", "terms/index", "pro/index"]) {
+    const html = await readFile(new URL(`../web/${page}.html`, import.meta.url), "utf8");
+    assert.doesNotMatch(html, /early(?:%20| )access|coming soon|#waitlist|waitlist\.js/i, page);
+    const links = [...html.matchAll(/<a\b[^>]*href="(https:\/\/apps\.apple\.com\/[^"]+)"/g)];
+    assert.ok(links.length > 0, page);
+    for (const [, href] of links) assert.equal(href, listing, page);
+    if (page === "index") {
+      assert.match(html, /available worldwide on iPhone/i);
+      assert.doesNotMatch(html, /Android|Google Play|early 2027/i);
+      assert.ok(links.length >= 4, "navigation, hero, FAQ and closing download links");
+    }
+  }
+});
