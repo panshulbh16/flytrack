@@ -16,7 +16,6 @@ struct FlightsScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var screenWidth: CGFloat = 0
-    @State private var viewportHeight: CGFloat = 0
     /// "Not now" on the save card (seconds since 1970; 0 = never). On this phone only.
     /// docs/UI_FRIENDLY_PASS.md 7: the first-run tour, over this screen (the navigation stack is unchanged).
     @State private var showsTour = false
@@ -184,9 +183,7 @@ struct FlightsScreen: View {
                                           cards: store.state.upcoming.filter { !$0.isToday })
                             if hasBookingSuggestions { bookingSuggestions(store) }
                         }
-                        // Past flights is always the footer: at the bottom of the screen, just above the tab bar, while the
-                        // list is short (also with no current flights), and the last thing in the scroll when it is long.
-                        Spacer(minLength: 0)
+                        // Past flights follows the preceding content without stretching an empty gap.
                         flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
                                       next: nil, cards: store.state.past, isPast: true) {
                             // At the end of a long list the rows open below the screen: bring them into view.
@@ -202,16 +199,12 @@ struct FlightsScreen: View {
                     .padding(.horizontal, horizontalGutter)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
-                    .frame(minHeight: viewportHeight, alignment: .top)
                     // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
                     .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
                     // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
                     .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
                     .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
                 }
-                // The visible height between the bars, so the footer can sit at the bottom of a short list.
-                // The scroll view's own frame already leaves out the bars (its content insets would count them twice).
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
                 .pullToRefresh { await refreshFlights(store) }
             }
         }
