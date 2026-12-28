@@ -2,6 +2,7 @@
 // Fetches METARs from aviationweather.gov (batches of 30 ICAO codes) for the Indian metros and every airport
 // with a tracked flight in the next 24 h, and upserts public.airport_weather. Fog alerts are sent by the
 // poll cycle (runFogAlerts), which reads this table.
+import { serveObserved } from "../_shared/security.ts";
 import { type AirportWeatherRow, refreshAirportWeather, type WeatherStore, type WeatherTarget } from "../_shared/weather.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
 import { json, log, safeEqual } from "../_shared/http.ts";
@@ -22,7 +23,7 @@ function supabaseStore(): WeatherStore {
   };
 }
 
-Deno.serve(async (req) => {
+serveObserved("refresh-airport-weather", async (req) => {
   const secret = Deno.env.get("CRON_SECRET");
   if (!secret || !safeEqual(req.headers.get("x-cron-secret") ?? "", secret)) {
     return json({ error: "unauthorized" }, 401);
@@ -38,8 +39,8 @@ Deno.serve(async (req) => {
     });
     log("airport weather refreshed", { ...stats, ms: Date.now() - started });
     return json({ ok: true, ...stats, ms: Date.now() - started });
-  } catch (e) {
-    log("airport weather refresh failed", { error: String(e) });
-    return json({ ok: false, error: String(e) }, 500);
+  } catch {
+    log("airport weather refresh failed");
+    return json({ ok: false, error: "internal" }, 500);
   }
 });

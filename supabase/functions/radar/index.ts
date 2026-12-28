@@ -3,6 +3,7 @@
 // (75 km). Coordinates are rounded to 0.05° first; results are cached 10 s per (mode, cell) in this
 // isolate; 60 requests per user per 10 minutes (radar_quota). The feed comes from RADAR_FEED and is only
 // used with RADAR_FEED_LICENSED=true.
+import { serveObserved } from "../_shared/security.ts";
 import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, log } from "../_shared/http.ts";
 import { feedFromEnv } from "../_shared/positions.ts";
@@ -22,7 +23,7 @@ function isoDate(d: Date, deltaDays: number): string {
   return new Date(d.getTime() + deltaDays * 86_400_000).toISOString().slice(0, 10);
 }
 
-Deno.serve(async (req) => {
+serveObserved("radar", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   const url = Deno.env.get("SUPABASE_URL");
   const key = publishableKey();
@@ -76,8 +77,8 @@ Deno.serve(async (req) => {
       req.headers.get("authorization") ?? "",
     );
     return new Response(JSON.stringify(result.body), { status: result.status, headers });
-  } catch (e) {
-    log("radar failed", { error: e instanceof Error ? e.message : String(e) });
+  } catch {
+    log("radar failed");
     return new Response(JSON.stringify({ error: "internal" }), { status: 500, headers });
   }
 });

@@ -1,3 +1,4 @@
+import { serveObserved } from "../_shared/security.ts";
 import { verifyChallenge } from "../_shared/turnstile.ts";
 import { secretKey } from "../_shared/supabase-keys.ts";
 
@@ -7,7 +8,7 @@ const headers = {
   "Access-Control-Allow-Headers": "content-type",
 };
 
-Deno.serve(async (request) => {
+serveObserved("waitlist", async (request) => {
   const reply = (status: number) => new Response(null, { status, headers });
   if (request.method === "OPTIONS") return reply(204);
   if (request.method !== "POST") return reply(405);
@@ -27,6 +28,7 @@ Deno.serve(async (request) => {
   try {
     const response = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/waitlist", {
       method: "POST",
+      signal: AbortSignal.timeout(8_000),
       headers: {
         apikey: key,
         ...(key.startsWith("eyJ") ? { Authorization: "Bearer " + key } : {}),

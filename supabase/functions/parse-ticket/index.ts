@@ -2,6 +2,7 @@
 // Returns { pnr, flights }. The file is never uploaded; only text the phone already extracted.
 // Rule parsers first (no model, no daily quota); the model only when they find nothing and ANTHROPIC_API_KEY
 // is set. Without a key the answer is the empty ticket { pnr: null, flights: [] } (200), never not_configured.
+import { serveObserved } from "../_shared/security.ts";
 import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, json, log } from "../_shared/http.ts";
 import { DAILY_LIMIT, type ParseTicketDeps, parseTicketRulesFirst } from "../_shared/parse-ticket.ts";
@@ -28,7 +29,7 @@ export function depsFromEnv(): ParseTicketDeps {
   return { fetch, apiKey: Deno.env.get("ANTHROPIC_API_KEY") || undefined, usedToday, reserve, log };
 }
 
-Deno.serve(async (req) => {
+serveObserved("parse-ticket", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -49,8 +50,8 @@ Deno.serve(async (req) => {
     const result = await parseTicketRulesFirst(depsFromEnv(), user.id, body.text);
     if (!result.ok) return json({ error: result.error }, STATUS[result.error]);
     return json(result.ticket);
-  } catch (e) {
-    log("parse-ticket failed", { error: e instanceof Error ? e.name : "error" });
+  } catch {
+    log("parse-ticket failed");
     return json({ error: "provider_error" }, 502);
   }
 });

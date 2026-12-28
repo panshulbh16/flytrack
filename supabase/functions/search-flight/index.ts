@@ -5,6 +5,7 @@
 // user_flights (RLS) — no flight API call from the app.
 // The response carries everything Add-flight needs (flight_view's columns, whitelisted, read with the
 // service role): flight_view itself only shows flights the caller already tracks.
+import { serveObserved } from "../_shared/security.ts";
 import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { SearchError, searchFlight } from "../_shared/engine.ts";
 import { buildDeps } from "../_shared/deps.ts";
@@ -24,7 +25,7 @@ const STATUS: Record<SearchError["code"], number> = {
   provider_budget: 503,
 };
 
-Deno.serve(async (req) => {
+serveObserved("search-flight", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
@@ -74,7 +75,7 @@ Deno.serve(async (req) => {
       if (e.code === "provider_budget") return budgetResponse(e.message, e.retryAfterS);
       return json({ error: e.code, message: e.message }, STATUS[e.code]);
     }
-    log("search failed", { error: String(e) });
+    log("search failed");
     return json({ error: "internal" }, 500);
   } finally {
     await settle?.().catch(() => {}); // the breaker report and the cost-log row of this request

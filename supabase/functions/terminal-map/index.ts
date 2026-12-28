@@ -6,6 +6,7 @@
 // [timeout:30] with a 35 s client timeout; after a timeout the remaining attempts use the lite query).
 // Optional secret OVERPASS_URLS (comma-separated) overrides the instance list. Data © OpenStreetMap
 // contributors (ODbL); every response carries the attribution.
+import { serveObserved } from "../_shared/security.ts";
 import { authenticateAccount } from "../_shared/authenticate-account.ts";
 import { cors, log, safeEqual } from "../_shared/http.ts";
 import { publishableKey } from "../_shared/supabase-keys.ts";
@@ -128,7 +129,7 @@ function respond(r: HandlerResult): Response {
   return new Response(JSON.stringify(r.body), { status: r.status, headers });
 }
 
-Deno.serve(async (req) => {
+serveObserved("terminal-map", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: baseHeaders });
   if (!Deno.env.get("SUPABASE_URL") || !publishableKey()) {
     return respond({ status: 503, body: { error: "not_configured" } });
@@ -151,8 +152,8 @@ Deno.serve(async (req) => {
       req.headers.get("if-none-match") ?? "",
     );
     return respond(result);
-  } catch (e) {
-    log("terminal-map failed", { error: e instanceof Error ? e.message : String(e) });
+  } catch {
+    log("terminal-map failed");
     return respond({ status: 500, body: { error: "internal" } });
   }
 });
