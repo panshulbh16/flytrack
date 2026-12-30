@@ -32,10 +32,12 @@ fun FlightCardUiModel.boardingInfo(timeline: TimelineUiModel?): BoardingInfo? {
         return BoardingInfo.GateClosed
     }
     val boarding = rows.firstOrNull { it.key == TimelineKey.BOARDING }
+    // The header uses the latest departure date. A delay can move it past midnight.
+    val time = boarding?.time?.relativeTo(departureDate)
     return when {
-        boarding?.time != null && boarding.state != TimelineState.NEXT -> BoardingInfo.Reported(boarding.time)
+        time != null && boarding?.state != TimelineState.NEXT -> BoardingInfo.Reported(time)
         statusWord == FlightStatusWord.BOARDING || boarding?.state == TimelineState.CURRENT -> BoardingInfo.Now
-        boarding?.time != null -> BoardingInfo.Scheduled(boarding.time)
+        time != null -> BoardingInfo.Scheduled(time)
         else -> BoardingInfo.Unannounced
     }
 }

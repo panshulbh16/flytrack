@@ -6,6 +6,7 @@ import app.flytrack.core.model.FlightStatus
 import app.flytrack.core.model.InboundAircraft
 import app.flytrack.core.model.InboundPrediction
 import app.flytrack.core.model.TimeKind
+import app.flytrack.core.time.MilestoneTime
 import app.flytrack.core.time.milestoneTime
 import app.flytrack.feature.intel.TimelineKey
 import app.flytrack.feature.intel.TimelineRowUiModel
@@ -39,8 +40,8 @@ class FlightDetailUiModelTest {
 
     private val boardingTime = milestoneTime(schedDep - 35.minutes, "Asia/Kolkata", LocalDate.parse("2026-11-25"))
 
-    private fun boardingTimeline(state: TimelineState) = TimelineUiModel(
-        rows = listOf(TimelineRowUiModel(TimelineKey.BOARDING, state, boardingTime, implied = false, facts = emptyList())),
+    private fun boardingTimeline(state: TimelineState, time: MilestoneTime = boardingTime) = TimelineUiModel(
+        rows = listOf(TimelineRowUiModel(TimelineKey.BOARDING, state, time, implied = false, facts = emptyList())),
         blockMinutes = null,
         hasProDetail = false,
     )
@@ -53,6 +54,22 @@ class FlightDetailUiModelTest {
         assertEquals(BoardingInfo.Reported(boardingTime), card.boardingInfo(boardingTimeline(TimelineState.CURRENT)))
         assertEquals(BoardingInfo.Reported(boardingTime), card.boardingInfo(boardingTimeline(TimelineState.DONE)))
         assertEquals("17:50", boardingTime.time)
+    }
+
+    @Test fun boardingIncludesPreviousDateWhenDelayedDepartureCrossesMidnight() {
+        val flight = TestData.flight(
+            schedDep = Instant.parse("2026-11-25T18:25:00Z"), // 23:55 in Delhi
+            estDep = Instant.parse("2026-11-25T19:00:00Z"), // 00:30 the next day
+            schedArr = Instant.parse("2026-11-25T21:00:00Z"),
+        )
+        val card = flight.toCardUiModel(now)
+        val observed = milestoneTime(Instant.parse("2026-11-25T18:15:00Z"), "Asia/Kolkata", flight.flightDate)
+        assertEquals(LocalDate.parse("2026-11-26"), card.departureDate)
+        assertEquals("23:45", observed.time)
+        assertFalse(observed.showsDate)
+        val dated = observed.copy(dayOffset = -1)
+        assertEquals(BoardingInfo.Reported(dated), card.boardingInfo(boardingTimeline(TimelineState.CURRENT, observed)))
+        assertEquals(BoardingInfo.Scheduled(dated), card.boardingInfo(boardingTimeline(TimelineState.NEXT, observed)))
     }
 
     @Test fun activeBoardingAndGateClosureTakePrecedenceOverMissingOrOldTimes() {

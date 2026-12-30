@@ -211,7 +211,7 @@ struct WhenToLeaveCardView: View {
                 reason(String(localized: "Apple Maps uses your current location to estimate the drive."))
             }
             Text(card.reminderAhead
-                 ? String(localized: "We'll remind you when it's time to leave.")
+                 ? String(localized: "Leave reminders depend on your notification settings.")
                  : String(localized: "Times are at the departure airport."))
                 .font(FlyFont.sans(13, relativeTo: .footnote))
                 .foregroundStyle(FlyColor.muted)

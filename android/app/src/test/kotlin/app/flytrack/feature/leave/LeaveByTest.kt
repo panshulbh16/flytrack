@@ -104,6 +104,13 @@ class LeaveByTest {
         assertNull(estimatedDriveMinutes(origin, TestData.DXB))
     }
 
+    @Test fun nullIslandIsRejectedEvenNearAnOtherwiseValidCoordinate() {
+        val nearby = TestData.DEL.copy(lat = 0.0, lon = 0.1)
+        assertNull(estimatedDriveMinutes(GeoPoint(0.0, 0.0), nearby))
+        assertNull(estimatedDriveMinutes(GeoPoint(0.0, 0.1), nearby.copy(lon = 0.0)))
+        assertEquals(30, estimatedDriveMinutes(GeoPoint(0.0, 0.2), nearby))
+    }
+
     @Test fun planClampsTravelMinutes() {
         assertEquals(LeaveRules.MAX_TRAVEL_MIN, leavePlan(TestData.flight(), 5_000, false, TestData.NOW)!!.travelMinutes)
         assertEquals(0, leavePlan(TestData.flight(), -5, false, TestData.NOW)!!.travelMinutes)

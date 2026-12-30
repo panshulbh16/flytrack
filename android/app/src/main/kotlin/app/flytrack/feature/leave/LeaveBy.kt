@@ -53,7 +53,8 @@ fun estimatedDriveMinutes(origin: GeoPoint, airport: Airport?): Int? {
     return (ceil(minutes / 5.0).toInt() * 5).coerceAtLeast(5)
 }
 
-private fun GeoPoint.isValidCoordinate() = lat in -90.0..90.0 && lon in -180.0..180.0
+private fun GeoPoint.isValidCoordinate() =
+    lat in -90.0..90.0 && lon in -180.0..180.0 && (lat != 0.0 || lon != 0.0)
 
 /** `leaveBy = depTime − buffer − travelMinutes` (contract section 5). A negative travel time counts as 0. */
 fun leaveBy(depTime: Instant, international: Boolean, travelMinutes: Int, fogAtDep: Boolean, peak: Boolean): Instant =

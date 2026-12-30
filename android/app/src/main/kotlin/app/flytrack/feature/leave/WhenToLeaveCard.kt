@@ -17,6 +17,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -25,6 +28,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
@@ -109,8 +114,13 @@ private fun ReadyContent(state: WhenToLeaveUiState.Ready, onUseLocation: () -> U
         Text(stringResource(R.string.leave_action_location))
     }
     if (state.reminderAhead) {
+        var enabled by remember(context) { mutableStateOf(LeaveNotifier.notificationsEnabled(context)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { enabled = LeaveNotifier.notificationsEnabled(context) }
         Text(
-            stringResource(R.string.leave_reminder, FlightTimeFormat.time(plan.reminderAt, plan.depTz)),
+            stringResource(
+                if (enabled) R.string.leave_reminder else R.string.leave_reminder_disabled,
+                FlightTimeFormat.time(plan.reminderAt, plan.depTz),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -136,6 +146,7 @@ private fun WhenToLeavePreview() {
         Column(Modifier.padding(16.dp)) {
             WhenToLeaveContent(
                 WhenToLeaveUiState.Ready(
+                    userId = "preview",
                     plan = LeavePlan(
                         leaveBy = Instant.parse("2026-11-25T00:40:00Z"),
                         departure = Instant.parse("2026-11-25T03:20:00Z"),

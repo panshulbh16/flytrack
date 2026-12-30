@@ -317,7 +317,7 @@ final class AppShell: ObservableObject {
             model: SaveAccountModel(auth: auth, merges: LiveAccountMerge(stack: stack), store: pendingMergeStore, clock: clock),
             auth: auth
         )
-        leaveReminders = LocalLeaveReminders()
+        leaveReminders = LocalLeaveReminders { [weak p3] in p3?.crewMode ?? true }
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
         self.receipts = receipts
         push.receipts = receipts
@@ -336,11 +336,15 @@ final class AppShell: ObservableObject {
                 for await (_, session) in client.auth.authStateChanges {
                     self?.pickupReminders.retain(owner: self?.pickupOwner)
                     guard let user = session?.user.id else {
+                        if client.auth.currentSession == nil {
+                            self?.session = .signedOut
+                            await self?.clearLeavePlans()
+                        }
                         lastUser = nil
-                        if client.auth.currentSession == nil { self?.session = .signedOut }
                         continue
                     }
                     guard user != lastUser else { continue }
+                    if lastUser != nil { await self?.clearLeavePlans() }
                     lastUser = user
                     if let token = await push.currentToken() {
                         await DeviceRegistrar.register(token: token, client: client)
@@ -404,6 +408,7 @@ final class AppShell: ObservableObject {
                 + (calendarImport.googleEmail != nil ? [googleCalendarScope] : [])
         }
         auth.onUserDataWiped = { [weak self] in
+            await self?.clearLeavePlans()
             self?.pickupReminders.retain(owner: nil)
             await AirportCab.clear()
             await self?.clearGmail()
@@ -435,6 +440,7 @@ final class AppShell: ObservableObject {
         // The widget reads the App Group snapshot the app rewrites after every sync (P3 A4).
         flights.onCacheChanged = { [weak self] in
             guard let self else { return }
+            await resyncLeaveReminders()
             await publishWidgets()
             await refreshFlightActivities()
         }
@@ -521,6 +527,7 @@ final class AppShell: ObservableObject {
             await p3.refresh()
         }
         await pro.identifyAndReload()
+        await resyncLeaveReminders()
         await FlightLiveActivities.resume(client: stack.client, push: push, flights: flights)
         await refreshFlightActivities()
         if let shared = ShareInbox.consume() {
@@ -760,13 +767,13 @@ final class AppShell: ObservableObject {
         p4.prefetchTerminalMaps(tracked, isPro: pro.state.isPro, now: clock.now())
     }
 
-    /// Re-plans pending "time to leave" reminders from the cache (P2 wave 2 section 5).
+    private func clearLeavePlans() async {
+        leaveReminders.drives.clear()
+        await cancelAllLeaveReminders()
+    }
+
+    /// Reconcile saved drive estimates even while crew mode mutes reminders.
     func resyncLeaveReminders() async {
-        // P3 B12: crew mode mutes when-to-leave.
-        if p3.crewMode {
-            await cancelAllLeaveReminders()
-            return
-        }
         await leaveReminders.resync(flights: flights)
     }
 

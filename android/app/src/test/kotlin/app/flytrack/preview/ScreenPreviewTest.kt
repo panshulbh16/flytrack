@@ -726,6 +726,7 @@ class ScreenPreviewTest {
         }
         val leave = if (pro) {
             WhenToLeaveUiState.Ready(
+                userId = "preview",
                 plan = LeavePlan(
                     leaveBy = Instant.parse("2026-11-25T10:40:00Z"),
                     departure = Instant.parse("2026-11-25T13:20:00Z"),

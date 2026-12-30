@@ -19,7 +19,8 @@
     <string name="leave_guidance">Check traffic and allow more time if your airline advises it.</string>
     <string name="leave_action_location">Use current location</string>
     <!-- %1$s is a time such as "05:25". -->
-    <string name="leave_reminder">We\'ll remind you at %1$s.</string>
+    <string name="leave_reminder">Reminder scheduled for %1$s.</string>
+    <string name="leave_reminder_disabled">Notifications are off. Set an alarm for %1$s.</string>
     <string name="leave_action_directions">Get directions</string>
     <string name="leave_no_maps">No maps app or browser on this phone.</string>
 

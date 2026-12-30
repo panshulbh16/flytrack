@@ -29,21 +29,24 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class FakeTravelTimeStore : TravelTimeStore {
-    private val minutes = MutableStateFlow<Map<Pair<String, String>, Int?>>(emptyMap())
-    override fun travelMinutes(flightId: String, iata: String): Flow<Int?> = minutes.map { it[flightId to iata] }
-    override suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?) {
-        this.minutes.value = this.minutes.value + ((flightId to iata) to minutes)
+    private val minutes = MutableStateFlow<Map<Triple<String, String, String>, Int?>>(emptyMap())
+    override fun travelMinutes(userId: String, flightId: String, iata: String): Flow<Int?> = minutes.map { it[Triple(userId, flightId, iata)] }
+    override suspend fun setTravelMinutes(userId: String, flightId: String, iata: String, minutes: Int?) {
+        this.minutes.value = this.minutes.value + (Triple(userId, flightId, iata) to minutes)
     }
 }
 
 class FakeReminderScheduler : LeaveReminderScheduler {
     val scheduled = mutableMapOf<String, Instant>()
     val cancelled = mutableListOf<String>()
-    override fun schedule(flightId: String, at: Instant) {
+    val owners = mutableMapOf<String, String>()
+    override fun schedule(flightId: String, at: Instant, userId: String) {
+        owners[flightId] = userId
         scheduled[flightId] = at
     }
 
     override fun cancel(flightId: String) {
+        owners.remove(flightId)
         scheduled.remove(flightId)
         cancelled += flightId
     }
@@ -88,18 +91,18 @@ class WhenToLeaveTest {
     // ---- pure state ------------------------------------------------------------------------------
 
     @Test fun hiddenUntilProStateIsKnown() {
-        assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(TestData.flight(), 60, false, null, TestData.NOW))
+        assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(TestData.tracked(), 60, false, null, TestData.NOW))
         assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(null, 60, false, true, TestData.NOW))
     }
 
     @Test fun availableForFreeUsersOnUpcomingFlightsOnly() {
-        assertTrue(whenToLeaveState(TestData.flight(), 60, false, false, TestData.NOW) is WhenToLeaveUiState.Ready)
+        assertTrue(whenToLeaveState(TestData.tracked(), 60, false, false, TestData.NOW) is WhenToLeaveUiState.Ready)
         val gone = TestData.flight(status = FlightStatus.CANCELLED)
-        assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(gone, 60, false, false, TestData.NOW))
+        assertEquals(WhenToLeaveUiState.Hidden, whenToLeaveState(TestData.tracked(gone), 60, false, false, TestData.NOW))
     }
 
     @Test fun readyForPro() {
-        val state = whenToLeaveState(TestData.flight(), 45, false, true, TestData.NOW) as WhenToLeaveUiState.Ready
+        val state = whenToLeaveState(TestData.tracked(), 45, false, true, TestData.NOW) as WhenToLeaveUiState.Ready
         assertEquals("DEL", state.depIata)
         assertEquals("New Delhi", state.depCity)
         assertEquals(45, state.plan.travelMinutes)
@@ -107,8 +110,8 @@ class WhenToLeaveTest {
     }
 
     @Test fun reminderActions() {
-        val ready = whenToLeaveState(TestData.flight(), 60, false, true, TestData.NOW) as WhenToLeaveUiState.Ready
-        assertEquals(ReminderAction.Schedule(ready.plan.reminderAt), reminderAction(ready, proKnown = true))
+        val ready = whenToLeaveState(TestData.tracked(), 60, false, true, TestData.NOW) as WhenToLeaveUiState.Ready
+        assertEquals(ReminderAction.Schedule(ready.plan.reminderAt, TestData.USER_ID), reminderAction(ready, proKnown = true))
         assertEquals(ReminderAction.Keep, reminderAction(ready.copy(reminderAhead = false), proKnown = true))
         assertEquals(ReminderAction.Cancel, reminderAction(WhenToLeaveUiState.Locked, proKnown = true))
         assertEquals(ReminderAction.Cancel, reminderAction(WhenToLeaveUiState.Hidden, proKnown = true))
@@ -163,7 +166,7 @@ class WhenToLeaveTest {
         val after = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.ESTIMATED } as WhenToLeaveUiState.Ready
         assertEquals(1, location.requests)
         assertEquals(30, after.plan.travelMinutes)
-        assertEquals(30, travel.travelMinutes(TestData.FLIGHT_ID, "DEL").first())
+        assertEquals(30, travel.travelMinutes(TestData.USER_ID, TestData.FLIGHT_ID, "DEL").first())
         assertEquals(before.plan.leaveBy + 30.minutes, after.plan.leaveBy)
         assertEquals(after.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
     }
@@ -184,8 +187,23 @@ class WhenToLeaveTest {
         assertEquals(listOf(TestData.FLIGHT_ID), scheduler.cancelled)
     }
 
+    @Test fun sameFlightOnAnotherAccountUsesItsOwnEstimateAndReminder() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+        travel.setTravelMinutes(TestData.USER_ID, TestData.FLIGHT_ID, "DEL", 30)
+        vm.setProAccess(true)
+        val first = vm.uiState.first { it is WhenToLeaveUiState.Ready } as WhenToLeaveUiState.Ready
+        assertEquals(30, first.plan.travelMinutes)
+        assertEquals(TestData.USER_ID, scheduler.owners[TestData.FLIGHT_ID])
+        flights.setTracked(TestData.tracked(tracking = TestData.tracking(userId = "other-user")))
+        val second = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.userId == "other-user" } as WhenToLeaveUiState.Ready
+        assertEquals(60, second.plan.travelMinutes)
+        assertEquals(DriveStatus.DEFAULT, second.driveStatus)
+        assertEquals("other-user", scheduler.owners[TestData.FLIGHT_ID])
+        assertEquals(second.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
+        assertEquals(0, location.requests)
+    }
+
     @Test fun deniedPermissionRestoresDefaultWithoutReadingLocation() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
-        travel.setTravelMinutes(TestData.FLIGHT_ID, "DEL", 90)
+        travel.setTravelMinutes(TestData.USER_ID, TestData.FLIGHT_ID, "DEL", 90)
         vm.setProAccess(true)
         vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.ESTIMATED }
         vm.useLocation(granted = false)
@@ -219,13 +237,14 @@ class WhenToLeaveTest {
         val store = DataStoreTravelTimeStore(
             PreferenceDataStoreFactory.create(scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + dispatcher)) { file },
         )
-        assertEquals(null, store.travelMinutes("flight1", "DEL").first())
-        store.setTravelMinutes("flight1", "del", 75)
-        store.setTravelMinutes("flight1", "BOM", 9_999)
-        assertEquals(75, store.travelMinutes("flight1", "DEL").first())
-        assertEquals(LeaveRules.MAX_TRAVEL_MIN, store.travelMinutes("flight1", "BOM").first())
-        assertEquals(null, store.travelMinutes("flight2", "DEL").first())
-        store.setTravelMinutes("flight1", "DEL", null)
-        assertEquals(null, store.travelMinutes("flight1", "DEL").first())
+        assertEquals(null, store.travelMinutes(TestData.USER_ID, "flight1", "DEL").first())
+        store.setTravelMinutes(TestData.USER_ID, "flight1", "del", 75)
+        store.setTravelMinutes(TestData.USER_ID, "flight1", "BOM", 9_999)
+        assertEquals(75, store.travelMinutes(TestData.USER_ID, "flight1", "DEL").first())
+        assertEquals(LeaveRules.MAX_TRAVEL_MIN, store.travelMinutes(TestData.USER_ID, "flight1", "BOM").first())
+        assertEquals(null, store.travelMinutes(TestData.USER_ID, "flight2", "DEL").first())
+        assertEquals(null, store.travelMinutes("other-user", "flight1", "DEL").first())
+        store.setTravelMinutes(TestData.USER_ID, "flight1", "DEL", null)
+        assertEquals(null, store.travelMinutes(TestData.USER_ID, "flight1", "DEL").first())
     }
 }

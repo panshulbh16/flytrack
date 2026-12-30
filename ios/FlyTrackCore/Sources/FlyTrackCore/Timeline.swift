@@ -263,11 +263,16 @@ public func boardingSummary(card: FlightCard, timeline: [TimelineRow]) -> Boardi
         return .gateClosed
     }
     let row = timeline.first { $0.key == .boarding }
+    // The header follows the latest departure date. The timeline uses the original booking date.
+    var time = row?.time
+    if let date = time?.date {
+        time?.dayOffset = date.epochDays - card.departureDate.epochDays
+    }
     if let row, row.state != .next {
-        return row.time.map(BoardingSummary.reported) ?? .boarding
+        return time.map(BoardingSummary.reported) ?? .boarding
     }
     if card.statusWord == .boarding { return .boarding }
-    if let time = row?.time { return .expected(time) }
+    if let time { return .expected(time) }
     return .unknown
 }
 

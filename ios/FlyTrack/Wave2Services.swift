@@ -230,21 +230,19 @@ final class LiveForecast: ForecastSource {
 final class LocalLeaveReminders: LeaveReminderScheduling {
     private let center = UNUserNotificationCenter.current()
 
-    private func drive(from request: UNNotificationRequest) -> AirportDrive? {
-        guard let data = request.content.userInfo[LeaveReminderContract.keyDrive] as? Data else { return nil }
-        return try? JSONDecoder().decode(AirportDrive.self, from: data)
-    }
+    let drives = AirportDriveStore(defaults: .standard)
+    private let isMuted: @MainActor () -> Bool
 
-    func pendingDrive(flightId: String) async -> AirportDrive? {
-        let identifier = LeaveReminderContract.identifier(flightId: flightId)
-        let pending = await center.pendingNotificationRequests()
-        guard let request = pending.first(where: { $0.identifier == identifier }) else { return nil }
-        return drive(from: request)
+    init(isMuted: @escaping @MainActor () -> Bool) {
+        self.isMuted = isMuted
     }
 
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async {
         let delay = plan.reminderAt.timeIntervalSinceNow
-        guard delay > 0 else { return }
+        guard delay > 0, !isMuted() else {
+            await cancel(flightId: flightId)
+            return
+        }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Leave by \(plan.leaveByTime) for \(designator)")
         content.body = String(localized: "\(designator) departs at \(plan.departureTime). Allow \(plan.travelMinutes) min to reach \(depCity) airport.")
@@ -257,9 +255,6 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
             PushContract.keyKind: LeaveReminderContract.kindLeave,
             LeaveReminderContract.keyFog: plan.fog ? "1" : "0",
         ]
-        if let drive = plan.drive, let data = try? JSONEncoder().encode(drive) {
-            content.userInfo[LeaveReminderContract.keyDrive] = data
-        }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delay), repeats: false)
         try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
     }
@@ -268,30 +263,28 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
         center.removePendingNotificationRequests(withIdentifiers: [LeaveReminderContract.identifier(flightId: flightId)])
     }
 
-    /// Re-plans every pending reminder from the cached flight (a delay moves it, a cancellation removes it). Runs after
-    /// a push about a flight and when the app comes to the foreground: iOS cannot re-check a plan when it fires. The
-    /// fog flag comes from the pending request (Airport Health is not asked from here).
+    /// A delay can move an elapsed leave time back into the future. Include
+    /// saved drives even when no notification was authorized or is pending.
     func resync(flights: FlightRepository) async {
-        let pending = await center.pendingNotificationRequests().compactMap { request -> (flightId: String, fog: Bool, drive: AirportDrive?)? in
-            guard let id = LeaveReminderContract.flightId(fromIdentifier: request.identifier) else { return nil }
-            return (id, request.content.userInfo[LeaveReminderContract.keyFog] as? String == "1", drive(from: request))
+        var pending: [String: Bool] = [:]
+        for request in await center.pendingNotificationRequests() {
+            if let id = LeaveReminderContract.flightId(fromIdentifier: request.identifier) {
+                pending[id] = request.content.userInfo[LeaveReminderContract.keyFog] as? String == "1"
+            }
         }
-        for item in pending {
-            let tracked = await flights.trackedFlight(flightId: item.flightId)
+        for id in drives.flightIds.union(pending.keys) {
+            let tracked = await flights.trackedFlight(flightId: id)
             let flight = tracked.flatMap { $0.tracking.isArchived ? nil : $0.flight }
+            let now = Date()
+            let drive = drives.estimate(flightId: id, flight: flight, now: now)
             let state = whenToLeaveState(
                 flight: flight, travelMinutes: LeaveRules.defaultTravelMin,
-                fogAtDep: item.fog, proAccess: true, now: Date(), drive: item.drive
+                fogAtDep: pending[id] ?? false, proAccess: true, now: now, drive: drive
             )
-            switch reminderAction(state, proKnown: true) {
-            case .schedule:
-                if let flight, case .ready(let card) = state {
-                    await schedule(flightId: item.flightId, plan: card.plan, designator: flight.designator, depCity: card.depCity)
-                }
-            case .cancel:
-                await cancel(flightId: item.flightId)
-            case .keep:
-                break
+            if case .ready(let card) = state, card.reminderAhead, let flight {
+                await schedule(flightId: id, plan: card.plan, designator: flight.designator, depCity: card.depCity)
+            } else {
+                await cancel(flightId: id)
             }
         }
     }

@@ -54,6 +54,21 @@ final class BoardingSummaryTests: XCTestCase {
         XCTAssertNil(boardingSummary(card: wave2Flight(status: .cancelled).card(now: observed), timeline: []))
     }
 
+    func testBoardingShowsPreviousDateWhenDepartureIsDelayedPastMidnight() {
+        let flight = wave2Flight(schedDep: instant("2026-11-25T18:25:00Z"),
+                                 estDep: instant("2026-11-25T19:00:00Z"),
+                                 schedArr: instant("2026-11-25T21:00:00Z"))
+        let at = instant("2026-11-25T18:15:00Z")
+        let card = flight.card(now: at)
+        XCTAssertEqual(card.departureDate, LocalDate(year: 2026, month: 11, day: 26))
+        let previousEvening = milestoneTime(at, tz: flight.depTz, reference: card.departureDate)
+        XCTAssertEqual(previousEvening.label(), "Wed, 25 Nov · 23:45")
+        let reported = timelineRows([TimelineItem(key: .boarding, at: at, state: .current)], flight: flight)
+        let expected = timelineRows([TimelineItem(key: .boarding, at: at, state: .next)], flight: flight)
+        XCTAssertEqual(boardingSummary(card: card, timeline: reported), .reported(previousEvening))
+        XCTAssertEqual(boardingSummary(card: card, timeline: expected), .expected(previousEvening))
+    }
+
     func testExpectedAndReportedUseDepartureZoneAndNeverOverrideGateClosed() throws {
         let flight = wave2Flight()
         let expected = timelineRows([TimelineItem(key: .boarding, at: observed, state: .next)], flight: flight)
@@ -257,15 +272,25 @@ final class WhenToLeaveStateTests: XCTestCase {
 
 @MainActor
 final class FakeLeaveScheduler: LeaveReminderScheduling {
+    let drives: AirportDriveStore
+    var acceptsNotifications = true
     var drive: AirportDrive?
-    func pendingDrive(flightId: String) async -> AirportDrive? { drive }
+
+    init(defaults: UserDefaults? = nil) {
+        drives = AirportDriveStore(defaults: defaults)
+    }
+
     var scheduled: [(flightId: String, at: Date)] = []
     var cancelled: [String] = []
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async {
+        guard acceptsNotifications else { return }
         drive = plan.drive
         scheduled.append((flightId, plan.reminderAt))
     }
-    func cancel(flightId: String) async { cancelled.append(flightId) }
+    func cancel(flightId: String) async {
+        drive = nil
+        cancelled.append(flightId)
+    }
 }
 
 @MainActor
@@ -309,10 +334,11 @@ final class WhenToLeaveModelTests: XCTestCase {
         XCTAssertTrue(scheduler.cancelled.isEmpty)
     }
 
-    func testPendingDriveSurvivesDelayAndResetsOnTerminalChange() async {
+    func testSavedDriveSurvivesDelayAndResetsOnTerminalChange() async {
         let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
         let scheduler = FakeLeaveScheduler()
-        scheduler.drive = AirportDrive(flight: wave2Flight(depTerminal: "2"), seconds: 30 * 60)
+        let original = wave2Flight(depTerminal: "2")
+        scheduler.drives.set(AirportDrive(flight: original, seconds: 30 * 60), for: original, now: clock.now())
         let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: nil, clock: clock)
         await model.update(flight: wave2Flight(depTerminal: "2"), pro: true)
         XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:45:00Z"))
@@ -321,6 +347,80 @@ final class WhenToLeaveModelTests: XCTestCase {
         await model.update(flight: wave2Flight(depTerminal: "3"), pro: true)
         XCTAssertNil(scheduler.drive)
         XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:15:00Z"))
+    }
+
+    func testPastLeaveTimeSurvivesReopeningWithoutAPendingReminder() async throws {
+        let suite = "LeaveByTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        // At 15:00 IST for an 18:00 departure, a two-hour drive means leaving at 14:20.
+        let clock = ManualClock(instant("2026-11-25T09:30:00Z"))
+        let flight = wave2Flight(schedDep: instant("2026-11-25T12:30:00Z"))
+        let first = FakeLeaveScheduler(defaults: defaults)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: first, health: nil, clock: clock)
+        await model.update(flight: flight, pro: true)
+        await model.setDrive(AirportDrive(flight: flight, seconds: 120 * 60))
+        XCTAssertEqual(first.cancelled, [flightUUID])
+
+        let second = FakeLeaveScheduler(defaults: defaults)
+        let reopened = WhenToLeaveModel(flightId: flightUUID, scheduler: second, health: nil, clock: clock)
+        await reopened.update(flight: flight, pro: true)
+        guard case .ready(let card) = reopened.state else { return XCTFail("expected a plan") }
+        XCTAssertEqual(card.plan.leaveByTime, "14:20")
+        XCTAssertFalse(card.reminderAhead)
+        XCTAssertTrue(second.scheduled.isEmpty)
+        XCTAssertEqual(second.drives.flightIds, Set([flightUUID]))
+
+        // A one-hour delay brings the correct reminder back into the future.
+        await reopened.update(flight: wave2Flight(estDep: instant("2026-11-25T13:30:00Z")), pro: true)
+        XCTAssertEqual(second.scheduled.last?.at, instant("2026-11-25T09:50:00Z"))
+        await reopened.update(flight: nil, pro: true)
+        XCTAssertTrue(AirportDriveStore(defaults: defaults).flightIds.isEmpty)
+    }
+
+    func testDeniedNotificationsPreserveDriveUntilRefreshFails() async throws {
+        let suite = "LeaveByTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
+        let flight = wave2Flight()
+        let scheduler = FakeLeaveScheduler(defaults: defaults)
+        scheduler.acceptsNotifications = false
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: nil, clock: clock)
+        await model.update(flight: flight, pro: false)
+        await model.setDrive(AirportDrive(flight: flight, seconds: 91 * 60))
+        XCTAssertTrue(scheduler.scheduled.isEmpty)
+        let stored = AirportDriveStore(defaults: defaults)
+        XCTAssertEqual(stored.estimate(flightId: flightUUID, flight: flight, now: clock.now())?.minutes, 91)
+        await model.setDrive(nil)
+        XCTAssertTrue(AirportDriveStore(defaults: defaults).flightIds.isEmpty)
+        guard case .ready(let card) = model.state else { return XCTFail("expected a plan") }
+        XCTAssertEqual(card.plan.travelMinutes, 60)
+    }
+
+    func testDriveStorageIsPerFlightAndClearsOnDestinationChangeExpiryAndSignOut() async throws {
+        let suite = "LeaveByTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let now = instant("2026-11-25T06:00:00Z")
+        let flight = wave2Flight()
+        let estimates = AirportDriveStore(defaults: defaults)
+        let drive = try XCTUnwrap(AirportDrive(flight: flight, seconds: 90 * 60))
+        estimates.set(drive, for: flight, now: now)
+        var another = flight
+        another.id = ashaId
+        XCTAssertNil(estimates.estimate(flightId: another.id, flight: another, now: now))
+        var rerouted = flight
+        rerouted.depIata = "BOM"
+        XCTAssertNil(estimates.estimate(flightId: flight.id, flight: rerouted, now: now))
+        XCTAssertTrue(estimates.flightIds.isEmpty)
+
+        estimates.set(drive, for: flight, now: now)
+        XCTAssertNil(estimates.estimate(flightId: flight.id, flight: flight, now: instant("2026-11-25T12:55:00Z")))
+        XCTAssertTrue(AirportDriveStore(defaults: defaults).flightIds.isEmpty)
+        estimates.set(drive, for: flight, now: now)
+        estimates.clear()
+        XCTAssertTrue(AirportDriveStore(defaults: defaults).flightIds.isEmpty)
     }
 
     func testNoHealthCallFarFromDepartureAndUnknownProKeepsTheReminder() async {

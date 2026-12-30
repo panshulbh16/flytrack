@@ -12,10 +12,10 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
 
-/** Persist only a drive duration for this flight. Never store the user's coordinates. */
+/** Persist only a drive duration for this account and flight. Never store the user's coordinates. */
 interface TravelTimeStore {
-    fun travelMinutes(flightId: String, iata: String): Flow<Int?>
-    suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?)
+    fun travelMinutes(userId: String, flightId: String, iata: String): Flow<Int?>
+    suspend fun setTravelMinutes(userId: String, flightId: String, iata: String, minutes: Int?)
 }
 
 class DataStoreTravelTimeStore @Inject constructor(
@@ -26,19 +26,19 @@ class DataStoreTravelTimeStore @Inject constructor(
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    override fun travelMinutes(flightId: String, iata: String): Flow<Int?> {
-        val key = keyFor(flightId, iata)
+    override fun travelMinutes(userId: String, flightId: String, iata: String): Flow<Int?> {
+        val key = keyFor(userId, flightId, iata)
         return preferences.map { prefs -> prefs[key]?.let(::clampTravelMinutes) }.distinctUntilChanged()
     }
 
-    override suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?) {
-        val key = keyFor(flightId, iata)
+    override suspend fun setTravelMinutes(userId: String, flightId: String, iata: String, minutes: Int?) {
+        val key = keyFor(userId, flightId, iata)
         dataStore.edit { prefs ->
             if (minutes == null) prefs.remove(key) else prefs[key] = clampTravelMinutes(minutes)
         }
     }
 
     // A new key deliberately ignores the old manual, airport-wide travel setting.
-    private fun keyFor(flightId: String, iata: String) =
-        intPreferencesKey("leave_drive_minutes_$flightId:" + iata.trim().uppercase())
+    private fun keyFor(userId: String, flightId: String, iata: String) =
+        intPreferencesKey("leave_drive_minutes_$userId:$flightId:" + iata.trim().uppercase())
 }
