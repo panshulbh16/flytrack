@@ -7,11 +7,12 @@
 // Manual calls are limited to one per 60 s per user: 429 {error: "cooldown", retry_after_s} (migration 35).
 // Errors: unauthorized 401, pro_required 402, not_connected / tripit_revoked 409, tripit_error 502,
 // not_configured 503.
+import { serveObserved } from "../_shared/security.ts";
 import { cors, json, log, safeEqual } from "../_shared/http.ts";
 import { cronSyncTripIt, syncTripIt } from "../_shared/tripit.ts";
 import { buildTripItDeps, userIdFromAuth } from "../_shared/tripit-deps.ts";
 
-Deno.serve(async (req) => {
+serveObserved("tripit-sync", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
   try {
@@ -27,8 +28,8 @@ Deno.serve(async (req) => {
     if (!userId) return json({ error: "unauthorized" }, 401);
     const r = await syncTripIt(await buildTripItDeps(), userId, { manual: true });
     return json(r.body, r.status);
-  } catch (e) {
-    log("tripit-sync failed", { error: e instanceof Error ? e.message : String(e) });
+  } catch {
+    log("tripit-sync failed");
     return json({ error: "internal" }, 500);
   }
 });

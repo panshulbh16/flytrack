@@ -4,6 +4,7 @@
 // receiving worker's original-sender authority. Missing/weak/reused worker keys fail closed.
 // Rule parsers run before optional model extraction. Terminal outcomes ACK; transient failures
 // return503 with bounded/idempotent recovery. Bodies/addresses are never persisted or logged.
+import { serveObserved } from "../_shared/security.ts";
 import { buildDeps } from "../_shared/deps.ts";
 import {
   type EmailImportRow,
@@ -40,7 +41,7 @@ async function reserve(userId: string): Promise<boolean> {
   return data === true;
 }
 
-Deno.serve((req) =>
+serveObserved("inbound-email", (req) =>
   handleInboundEmail(req, {
     secret: Deno.env.get("INBOUND_EMAIL_SECRET") || undefined,
     workerSigningSecret: Deno.env.get("INBOUND_EMAIL_WORKER_SIGNING_SECRET") || undefined,
@@ -158,8 +159,8 @@ Deno.serve((req) =>
         })));
         const stale = sent.filter((s) => s.result.invalidToken).map((s) => s.token);
         if (stale.length) await client.from("devices").delete().in("fcm_token", stale);
-      } catch (e) {
-        log("inbound-email push failed", { userId: user.userId, error: e instanceof Error ? e.message : "error" });
+      } catch {
+        log("inbound-email push failed");
       }
     },
 

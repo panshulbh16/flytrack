@@ -22,7 +22,6 @@ import {
   sign,
   signedHeaders,
   toBase64,
-  tokenRef,
 } from "../src/lib.js";
 
 const DOMAIN = "in.flightnudge.com";
@@ -249,13 +248,6 @@ test("address and date helpers", () => {
   assert.equal(normaliseDate("not a date"), null);
 });
 
-test("token reference is 6 hex characters and not the token", async () => {
-  const ref = await tokenRef("abcdefghjk");
-  assert.match(ref, /^[0-9a-f]{6}$/);
-  assert.equal(ref, (await tokenRef("abcdefghjk")));
-  assert.notEqual(ref, await tokenRef("abcdefghjm"));
-});
-
 // ---- retry ---------------------------------------------------------------------------------------------
 
 test("retry decision table", () => {
@@ -366,7 +358,7 @@ test("handler: a valid email is signed and posted, nothing personal is logged", 
   for (const secretish of ["abcdefghjk", "someone@example.com", "Asha", "ABC123", "booking", SECRET]) {
     assert.ok(!logText.toLowerCase().includes(secretish.toLowerCase()), `log leaks ${secretish}`);
   }
-  assert.match(logText, /"token":"[0-9a-f]{6}"/);
+  assert.doesNotMatch(logText, /"token"/);
 });
 
 test("handler: unknown address is rejected without parsing or posting", async () => {

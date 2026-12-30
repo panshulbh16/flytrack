@@ -103,8 +103,7 @@ project.
    - In the app (a Pro test account), open the forwarding screen, copy the address and forward a booking
      email to it. It appears under "Recent imports" within a minute.
    - Send a mail to `nobody@in.flightnudge.com`: it bounces with "Unknown address".
-   - `npx wrangler tail flightnudge-email` shows one JSON line per email (`event`, `status`, sizes, a 6-character
-     token reference). Tail is live only (nothing is stored), but Cloudflare adds the event itself to what it
+   - `npx wrangler tail flightnudge-email` shows one JSON line per email (`event`, `status`, sizes). Tail is live only (nothing is stored), but Cloudflare adds the event itself to what it
      shows, including the envelope sender and recipient, so do not paste tail output into tickets or chats.
      The stored Workers Logs keep only our own line: `wrangler.toml` turns Cloudflare's invocation log off.
    - Add the address in Gmail → Settings → Forwarding and POP/IMAP → Add a forwarding address, then check

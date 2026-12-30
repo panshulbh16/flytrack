@@ -192,7 +192,7 @@ export class SupabaseRepo implements Repo {
       duration_ms: c.durationMs, flight_id: c.flightId ?? null, user_id: c.userId ?? null,
       budget_class: c.budgetClass ?? null, reserved_units: c.reservedUnits ?? null,
     });
-    if (error) console.error("logProviderCall", error.message); // never fail a poll because of metering
+    if (error) console.error("logProviderCall failed"); // never fail a poll because of metering
   }
 
   async countUserProviderCalls(userId: string, sinceIso: string) {
@@ -225,7 +225,7 @@ export class SupabaseRepo implements Repo {
   }
 
   async getSharedFlight(token: string): Promise<Record<string, unknown> | null> {
-    return must(await this.db.rpc("get_shared_flight", { p_token: token }), "sharedFlight") as Record<string, unknown> | null;
+    return must(await this.db.rpc("get_shared_flight", { p_token: token }).abortSignal(AbortSignal.timeout(8_000)), "sharedFlight") as Record<string, unknown> | null;
   }
 
   async getFogCandidates(limit: number): Promise<FogCandidate[]> {

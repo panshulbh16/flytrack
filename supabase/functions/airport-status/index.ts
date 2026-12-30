@@ -1,6 +1,7 @@
 // Public airport page data (docs/P3_CONTRACTS.md B8). verify_jwt = false, CORS *.
 // GET ?iata=DEL → { airport: { iata, name, city, tz, level, headline, updated_at, weather, today } }.
 // The public part of Airport Health plus today's departure counts; never any user data. Cached 5 min.
+import { serveObserved } from "../_shared/security.ts";
 import {
   AIRPORT_STATUS_TTL_S,
   handleAirportStatus,
@@ -12,10 +13,11 @@ import { serviceClient } from "../_shared/supabase-repo.ts";
 
 const cache = new TtlCache<PublicAirportStatus | null>(AIRPORT_STATUS_TTL_S * 1000);
 
-Deno.serve((req) =>
+serveObserved("airport-status", (req) =>
   handleAirportStatus(req, {
     async lookup(iata) {
-      const { data, error } = await serviceClient().rpc("airport_status_public", { p_iata: iata });
+      const { data, error } = await serviceClient().rpc("airport_status_public", { p_iata: iata })
+        .abortSignal(AbortSignal.timeout(8_000));
       if (error) throw new Error(error.message);
       return (data as Record<string, unknown> | null) ?? null;
     },

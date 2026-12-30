@@ -1,3 +1,4 @@
+import { serveObserved } from "../_shared/security.ts";
 import type { AccountPrincipal } from "../_shared/access-token.ts";
 // POST { "dep": "DEL", "arr"?: "BOM", "date": "2026-11-28", "airline"?: "6E", "limit"?: 200, "offset"?: 0 }
 // (Authorization: Bearer <user JWT>). docs/P3_CONTRACTS.md B5: that day's departures from `dep`, filtered by
@@ -27,7 +28,7 @@ const STATUS: Record<SearchError["code"], number> = {
   provider_budget: 503,
 };
 
-Deno.serve(async (req) => {
+serveObserved("search-route", async (req) => {
   const startedAt = Date.now();
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
@@ -113,7 +114,7 @@ Deno.serve(async (req) => {
       if (e.code === "provider_budget") return budgetResponse(e.message, e.retryAfterS);
       return json({ error: e.code, message: e.message }, STATUS[e.code]);
     }
-    log("route search failed", { error: String(e) });
+    log("route search failed");
     return json({ error: "internal" }, 500);
   } finally {
     await settle?.().catch(() => {}); // the breaker reports and the cost-log rows of this request

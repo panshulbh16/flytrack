@@ -17,7 +17,7 @@ MAX_RAW_BYTES = "5242880"
 [observability]
 enabled = true
 
-# Our own console.log lines (outcome, status, sizes, 6-character token reference) are kept. Cloudflare's
+# Our own console.log lines (outcome, status, sizes) are kept. Cloudflare's
 # per-invocation log line is turned off: for an email event it records the envelope sender and recipient
 # (rcptTo = trips+<token>@..., the user's capability) and would store them in Workers Logs.
 [observability.logs]

@@ -1,7 +1,8 @@
+import { serveObserved } from "../_shared/security.ts";
 import { json, safeEqual } from "../_shared/http.ts";
 import { serviceClient } from "../_shared/supabase-repo.ts";
 
-Deno.serve(async (req) => {
+serveObserved("travel-monitor", async (req) => {
   const key = Deno.env.get("TRAVEL_MONITOR_SECRET");
   if (req.method !== "POST" || !key || key.length < 32 ||
       !safeEqual(req.headers.get("authorization") ?? "", "Bearer " + key)) return json({}, 401);
