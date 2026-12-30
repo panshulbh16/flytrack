@@ -42,6 +42,19 @@ Deno.test("only reviewed labels and integer counters reach logs, including push 
   assert(!lines.join("").includes("private"));
 });
 
+Deno.test("a revoked family alert is neither delivered nor logged in dry-run mode", async () => {
+  const pusher = new LogPusher(true);
+  const lines = await capture(async () => {
+    const result = await pusher.send(
+      { token: "private", data: { kind: "family", flight_id: "private-flight" } },
+      () => Promise.resolve(false),
+    );
+    assertEquals(result, { ok: false, retryable: false, error: "access_ended" });
+  });
+  assertEquals(pusher.sent, []);
+  assertEquals(lines, []);
+});
+
 Deno.test("one allowlisted event per rejection, no request or response content, unchanged responses", async () => {
   const request = new Request("https://example.org/private?t=private", {
     headers: { authorization: "Bearer private" },

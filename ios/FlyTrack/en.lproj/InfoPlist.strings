@@ -3,4 +3,4 @@
 "CFBundleDisplayName" = "FlightNudge";
 "NSCameraUsageDescription" = "FlightNudge reads the barcode on your boarding pass to add the flight.";
 "NSCalendarsFullAccessUsageDescription" = "FlightNudge reads events to suggest flights. If you turn on automatic import, it checks flight numbers and dates online and adds matching flights. It never edits events.";
-"NSLocationWhenInUseUsageDescription" = "FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.";
+"NSLocationWhenInUseUsageDescription" = "FlightNudge uses your location to show nearby planes and estimate your drive to the airport for departures and family pickups.";

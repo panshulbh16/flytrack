@@ -69,7 +69,7 @@
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.</string>
+	<string>FlightNudge uses your location to show nearby planes and estimate your drive to the airport for departures and family pickups.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>ShareBaseURL</key>

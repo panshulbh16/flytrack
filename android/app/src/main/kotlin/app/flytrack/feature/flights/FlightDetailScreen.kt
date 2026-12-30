@@ -63,6 +63,7 @@ import app.flytrack.core.model.FlightStatusTone
 import app.flytrack.core.model.TrackExtras
 import app.flytrack.core.result.TrackField
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.core.time.label
 import app.flytrack.feature.billing.ui.ProFlightBadge
 import app.flytrack.feature.airporthealth.AirportHealthBlock
 import app.flytrack.feature.calendar.AddToCalendarButton
@@ -71,6 +72,7 @@ import app.flytrack.feature.intel.FlightAircraftBlock
 import app.flytrack.feature.intel.FlightConnectionsBlock
 import app.flytrack.feature.intel.FlightPredictionBlock
 import app.flytrack.feature.intel.FlightTimelineBlock
+import app.flytrack.feature.intel.rememberFlightIntelState
 import app.flytrack.feature.friends.ShareWithFriendsRow
 import app.flytrack.feature.leave.WhenToLeaveCard
 import app.flytrack.feature.share.ShareRequest
@@ -79,6 +81,8 @@ import app.flytrack.feature.share.ShareFlightEffect
 import app.flytrack.feature.share.ShareFlightBlock
 import app.flytrack.feature.billing.ui.ProTeaser
 import app.flytrack.feature.flights.presentation.AlertGroup
+import app.flytrack.feature.flights.presentation.BoardingInfo
+import app.flytrack.feature.flights.presentation.boardingInfo
 import app.flytrack.feature.flights.presentation.ArrivalMoment
 import app.flytrack.feature.flights.presentation.DetailSection
 import app.flytrack.feature.flights.presentation.byJourney
@@ -479,6 +483,11 @@ private fun DetailHeader(detail: FlightDetailUiModel) {
     }
     Spacer(Modifier.height(12.dp))
     FlightStatusBlock(card, wordStyle = FlyTrackTheme.type.statusWord, lineStyle = MaterialTheme.typography.bodyLarge)
+    val timeline = rememberFlightIntelState(card.flightId).timeline
+    card.boardingInfo(timeline)?.let { boarding ->
+        Spacer(Modifier.height(12.dp))
+        BoardingAndGate(boarding, card.depGate)
+    }
     detail.delayReason?.let { reason ->
         Spacer(Modifier.height(4.dp))
         Text(
@@ -537,6 +546,32 @@ private fun TrackingBanner(state: TrackingState, isWorking: Boolean, onTrack: ()
 }
 
 /** The brief's "little numbers": flight time and distance. */
+@Composable
+private fun BoardingAndGate(boarding: BoardingInfo, gate: String?) {
+    val label = when (boarding) {
+        is BoardingInfo.Reported -> R.string.flights_detail_boarding_reported
+        BoardingInfo.Now, BoardingInfo.GateClosed -> R.string.flights_word_boarding
+        else -> R.string.flights_detail_boarding_time
+    }
+    val value = when (boarding) {
+        is BoardingInfo.Scheduled -> boarding.time.label()
+        is BoardingInfo.Reported -> boarding.time.label()
+        BoardingInfo.Now -> stringResource(R.string.flights_detail_now)
+        BoardingInfo.GateClosed -> stringResource(R.string.flights_word_gate_closed)
+        BoardingInfo.Unannounced -> stringResource(R.string.flights_detail_not_announced)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            SectionCaption(stringResource(label))
+            Text(value, style = MaterialTheme.typography.titleLarge)
+        }
+        Column(Modifier.weight(1f)) {
+            SectionCaption(stringResource(R.string.flights_label_gate))
+            Text(gate ?: stringResource(R.string.flights_detail_not_announced), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
 @Composable
 private fun LittleNumbers(detail: FlightDetailUiModel) {
     val duration = detail.card.duration

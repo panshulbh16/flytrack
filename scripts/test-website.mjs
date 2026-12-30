@@ -67,3 +67,21 @@ test("launch copy links directly to the live iPhone listing", async () => {
     }
   }
 });
+
+test("share, privacy and support pages give the same 24-hour limit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const page of ["index", "privacy/index", "support/index", "share/index"]) {
+    const html = await readFile(new URL(`../web/${page}.html`, import.meta.url), "utf8");
+    assert.match(html, /24 hours after (?:creation|it was created)/i, page);
+    assert.doesNotMatch(html, /two days after the flight lands/i, page);
+  }
+});
+
+test("the flight guide describes departure planning and opening alerts", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const page = await readFile(new URL("../web/index.html", import.meta.url), "utf8");
+  assert.match(page, /1 hour and 40 minutes before departure/);
+  assert.match(page, /60 minutes for the drive/);
+  assert.match(page, /web check-in opens/i);
+  assert.doesNotMatch(page, /airport cab|\bUber\b|check-in closes|before it closes/i);
+});

@@ -727,10 +727,10 @@ class ScreenPreviewTest {
         val leave = if (pro) {
             WhenToLeaveUiState.Ready(
                 plan = LeavePlan(
-                    leaveBy = Instant.parse("2026-11-25T10:20:00Z"),
+                    leaveBy = Instant.parse("2026-11-25T10:40:00Z"),
                     departure = Instant.parse("2026-11-25T13:20:00Z"),
                     depTz = "Asia/Kolkata",
-                    travelMinutes = 60, bufferMinutes = 120, international = false, fog = true, peak = true,
+                    travelMinutes = 60, bufferMinutes = 100, international = false, fog = false, peak = true,
                 ),
                 depIata = "DEL", depCity = "New Delhi",
                 directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=DEL",

@@ -386,7 +386,7 @@ struct FlightsScreen: View {
     }
 
     private func passButton(_ card: FlightCard) -> some View {
-        OfflinePassButton(session: shell.session, flightId: card.flightId, allowImport: false)
+        OfflinePassButton(session: shell.session, flightId: card.flightId, allowManage: false)
     }
 
     /// 16 pt, or 20 pt on wide phones (400 pt and up).
@@ -908,13 +908,8 @@ struct DetailScreen: View {
                         }
                         header(detail, trial: store.state.proAccess == .trial)
                         if journey.count > 1 { journeyCard }
-                        if detail.trackingState == .tracked, [.upcoming, .checkIn, .boarding].contains(detail.card.phase),
-                           (detail.card.departureAt ?? .distantPast) > Date(),
-                           journey.isEmpty || journey.first?.id == flightId {
-                            AirportCabRow(shell: shell, id: flightId)
-                        }
                         if detail.trackingState == .tracked {
-                            OfflinePassButton(session: shell.session, flightId: flightId, allowImport: true)
+                            OfflinePassButton(session: shell.session, flightId: flightId, allowManage: true)
                         }
                         // docs/UI_LIVELY_SPEC.md 7.1: the order follows the phase; the belt hero leads after landing.
                         let card = detail.card
@@ -1210,6 +1205,10 @@ struct DetailScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(verbatim: "\(card.designator), \(route)"))
                 .accessibilityAddTraits(.isHeader)
+            if let boarding = boardingSummary(card: card, timeline: intel?.state.timeline ?? []) {
+                boardingHeader(boarding, gate: info(detail.departure, .depGate))
+                    .padding(.vertical, 8)
+            }
             if let pnr = detail.booking?.pnr {
                 Text(String(localized: "PNR \(pnr)"))
                     .font(FlyFont.sans(15, relativeTo: .subheadline))
@@ -1228,6 +1227,46 @@ struct DetailScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func boardingHeader(_ boarding: BoardingSummary, gate: String?) -> some View {
+        let label: String
+        let value: String
+        switch boarding {
+        case .expected(let time):
+            label = String(localized: "Expected boarding")
+            value = time.label(locale: .current)
+        case .reported(let time):
+            label = String(localized: "Boarding reported")
+            value = time.label(locale: .current)
+        case .boarding:
+            label = String(localized: "Boarding")
+            value = String(localized: "Now")
+        case .gateClosed:
+            label = String(localized: "Boarding")
+            value = String(localized: "Gate closed")
+        case .unknown:
+            label = String(localized: "Boarding time")
+            value = String(localized: "Not announced")
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                boardingField(label, value: value)
+                boardingField(String(localized: "Gate"), value: gate ?? "—")
+            }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) {
+                boardingField(label, value: value)
+                boardingField(String(localized: "Gate"), value: gate ?? "—")
+            }
+        }
+    }
+
+    private func boardingField(_ label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(FlyFont.text(.subheadline)).foregroundStyle(FlyColor.muted)
+            Text(value).font(FlyFont.text(.title2, weight: .bold)).foregroundStyle(FlyColor.ink)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func trackingNote(_ text: String) -> some View {
@@ -1966,7 +2005,7 @@ private enum PassPreview: Identifiable {
 private struct OfflinePassButton: View {
     let session: SessionState
     let flightId: String
-    let allowImport: Bool
+    let allowManage: Bool
     @State private var choosing = false
     @State private var preview: PassPreview?
     @State private var problem: String?
@@ -1977,13 +2016,13 @@ private struct OfflinePassButton: View {
 
     var body: some View {
         Group {
-            if let location, saved || allowImport {
+            if let location, saved {
                 HStack {
-                    Button(saved ? "Boarding pass" : "Save boarding pass", systemImage: "ticket") {
-                        if saved { open(location) } else { choosing = true }
+                    Button("Boarding pass", systemImage: "ticket") {
+                        open(location)
                     }
                     .frame(minHeight: 44)
-                    if saved && allowImport {
+                    if allowManage {
                         Spacer()
                         Menu {
                             Button("Replace pass") { choosing = true }

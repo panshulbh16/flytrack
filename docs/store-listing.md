@@ -32,7 +32,7 @@ Category: Travel. iPhone only. English only. Copyright: © 2026 HeySapien. Suppo
 
 ### Description
 
-3566/4000 characters.
+3656/4000 characters.
 
 ```text
 When your flight is delayed, gets a gate, changes terminal or is cancelled, you get a notification, even with the app closed.
@@ -46,18 +46,20 @@ Alerts for every tracked flight
 - Departure, takeoff, landing and arrival at the gate
 - Baggage belt assigned or changed
 - Cancellation, diversion (with the new airport) and reinstatement
-- Web check-in open and closing soon, for supported airlines
+- Web check-in opening alerts for supported airlines
 - Fog alerts when visibility drops below 1,000 m at your departure or arrival airport
 
 Choose your alert types in Settings.
 
 Share your arrival
-Send a live link that opens in any browser, no app or sign-up needed. It shows status, gate, belt and the plane on a map, never your booking reference or seat, and expires 2 days after landing or when you turn it off.
+Send a link for one flight. It opens in FlightNudge on supported devices or in a browser. It leaves out your booking reference and seat. Access expires 24 hours after you create the link. Turn it off at any time.
 
 Follow family and friends
-Add people to Family flights and hear when they depart, land, run 30+ minutes late, or are cancelled, diverted or reinstated.
-- Pickup reminder: when someone you follow flies in, know when to leave based on drive time, with a link to book a cab.
-- Get leave reminders adjusted for fog and rush hour.
+Get updates when someone shares a flight with you. Flights start private. Share one flight with your existing connections for up to 24 hours.
+- Plan an airport pickup for a shared arrival.
+
+When to leave
+Use your location to estimate travel time or allow 60 minutes for the drive. The plan allows 1 hour and 40 minutes at the airport. Follow earlier guidance from your airline.
 
 Add flights your way
 - Flight number or route search
@@ -69,11 +71,12 @@ Add flights your way
 At a glance
 - Next flight widget for the Home Screen and Lock Screen
 - Apple Watch app and complications
-- Live Activity and Dynamic Island with gate, boarding time and progress
+- Live Activity and Dynamic Island with gate, boarding status and flight progress
 - Flight map with your route and the plane's position
 - Airport health: the current delay level at your airports
 
 Air Time
+Share your Year in Review with a map of your completed flights.
 Flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. Compare it with a friend. Your full flight history is included.
 
 Plans
@@ -141,7 +144,7 @@ Questions or ideas? Write to hello@flightnudge.com.
 
 ### Full description
 
-3617/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
+3825/4000 characters. Contains no "free", "best", "#1", emoji, ALL CAPS or rating request.
 
 ```text
 FlightNudge is a flight tracker for your trips and your family's. Check flight status, get flight alerts for delays and gate changes, and know which baggage belt to head to when you land. Alerts reach you even when the app is closed.
@@ -155,16 +158,19 @@ Alerts for every tracked flight
 - Departure, takeoff, landing and arrival at the gate
 - Baggage belt assigned or changed
 - Cancellation, diversion (with the new airport) and reinstatement
-- Web check-in open and closing soon, for supported airlines
+- Web check-in opening alerts for supported airlines
 - Fog alerts when visibility drops below 1,000 m at your departure or arrival airport
 
 Choose your alert types in Settings.
 
 Share your arrival
-Send a live link that opens in any browser, no app or sign-up needed. It shows status, gate, belt and the plane on a map, never your booking reference or seat, and expires 2 days after landing or when you turn it off.
+Send a link for one flight. It opens in FlightNudge on supported devices or in a browser. It leaves out your booking reference and seat. Access expires 24 hours after you create the link. Turn it off at any time.
 
 Follow family and friends
-Add people to Family flights and hear when they depart, land, run 30+ minutes late, or are cancelled, diverted or reinstated. Compare Air Time with a friend to see who has flown more.
+Get updates when someone shares a flight with you. Flights start private. Share one flight with your existing connections for up to 24 hours. Compare Air Time with a friend to see who has flown more.
+
+When to leave
+Use your location to estimate travel time or allow 60 minutes for the drive. The plan allows 1 hour and 40 minutes at the airport. Follow earlier guidance from your airline.
 
 Add flights your way
 - Type a flight number, or search by route
@@ -180,6 +186,7 @@ At a glance
 - Airport health: the current delay level at your airports
 
 Air Time
+Share your Year in Review with a map of your completed flights.
 Your flying in numbers: flights, distance, hours in the air, airports and airlines, plus a flight log, route map, delay report and Year in Review card. Your full flight history is included.
 
 Plans
@@ -241,7 +248,7 @@ Each caption is six words or fewer.
 2. "Gate, terminal and belt, one place" (6 words). Screen: the flight detail card with status, times, gate and terminal, or the large belt view after landing. Both stores.
 3. "Add flights from your ticket" (5 words). Screen: the ticket PDF/screenshot import with the flights it found, and a boarding-pass scan in the corner. Both stores.
 4. "Send family a live arrival link" (6 words). Screen: the flightnudge.com/f/ share page in a browser, next to the Family flights tab. Both stores.
-5. "Know when to leave for pickup" (6 words). Screen: iOS only. The "Time to leave for airport pickup" notification over a friend's arriving flight. Play swap: "Know when to leave the house" (6 words), on the When to leave screen with a Pro badge.
+5. "Know when to leave for pickup" (6 words). Screen: iOS only. The "Time to leave for airport pickup" notification over a friend's arriving flight. Play swap: "Know when to leave the house" (6 words), on the When to leave screen.
 6. "Know if your plane runs late" (6 words). Screen: Where's my plane (inbound aircraft) with a Pro badge. On iOS, the Live Activity / Dynamic Island can replace it, also marked Pro.
 
 ## App Review notes

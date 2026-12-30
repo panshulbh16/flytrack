@@ -5,34 +5,26 @@
     <string name="leave_by">Leave by</string>
     <!-- %1$s time "05:40", %2$s day "Wed, 25 Nov". -->
     <string name="leave_cd_leave_by">Leave by %1$s, %2$s</string>
-    <!-- %1$s departure time "08:55", %2$s time at the airport "170 min", %3$s travel "60 min". -->
-    <string name="leave_breakdown">Departs %1$s · %2$s at the airport + %3$s to get there</string>
+    <!-- %1$s departure time, %2$s drive estimate. -->
+    <string name="leave_breakdown">Departs %1$s · Plan for a %2$s drive and 1 h 40 min at the airport.</string>
     <plurals name="leave_minutes">
         <item quantity="one">%1$d min</item>
         <item quantity="other">%1$d min</item>
     </plurals>
-    <string name="leave_reason_international">International: 3 h at the airport</string>
-    <!-- %1$d extra minutes, %2$s the city, e.g. "+30 min: fog or disruption at New Delhi". -->
-    <string name="leave_reason_fog">+%1$d min: fog or disruption at %2$s</string>
-    <!-- %1$d extra minutes. -->
-    <string name="leave_reason_peak">+%1$d min: rush hour</string>
-    <!-- %1$s city "New Delhi", %2$s "60 min". -->
-    <string name="leave_travel_time">To %1$s airport: %2$s</string>
-    <string name="leave_action_change">Change</string>
+    <string name="leave_drive_default">The drive time is a default. Use your approximate location for an estimate on this device.</string>
+    <string name="leave_drive_estimated">Estimated from your last location using straight-line distance, a detour allowance and 30 km/h. Live traffic is excluded.</string>
+    <string name="leave_drive_locating">Estimating the drive from your location…</string>
+    <string name="leave_drive_unavailable">Drive estimate unavailable. Using the default drive time.</string>
+    <string name="leave_drive_save_failed">Couldn\'t update your drive time. The previous plan still applies.</string>
+    <string name="leave_guidance">Check traffic and allow more time if your airline advises it.</string>
+    <string name="leave_action_location">Use current location</string>
     <!-- %1$s is a time such as "05:25". -->
     <string name="leave_reminder">We\'ll remind you at %1$s.</string>
     <string name="leave_action_directions">Get directions</string>
     <string name="leave_no_maps">No maps app or browser on this phone.</string>
 
-    <!-- %1$s city of the airport. -->
-    <string name="leave_dialog_title">Travel time to %1$s airport</string>
-    <string name="leave_dialog_message">How long does it usually take you to get there? We remember it for this airport.</string>
-    <string name="leave_dialog_field">Minutes</string>
-    <!-- %1$d is the maximum, 600. -->
-    <string name="leave_dialog_error">Enter 0 to %1$d minutes</string>
-
     <string name="leave_teaser_title">When should I leave?</string>
-    <string name="leave_teaser_body">Pro works out when to leave for the airport, with fog and rush hour, and reminds you before it is time.</string>
+    <string name="leave_teaser_body">Plan when to leave for the airport and get a reminder when it is time.</string>
 
     <!-- Local notification. -->
     <string name="leave_channel_name">Time to leave</string>

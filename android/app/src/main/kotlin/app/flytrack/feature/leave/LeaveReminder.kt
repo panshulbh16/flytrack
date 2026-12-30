@@ -17,8 +17,6 @@ import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.data.repo.AuthRepository
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.data.repo.SessionState
-import app.flytrack.feature.airporthealth.AirportHealthRepository
-import app.flytrack.feature.airporthealth.AirportHealthResult
 import app.flytrack.feature.social.ProfileFlagsRepository
 import app.flytrack.push.notificationIdFor
 import app.flytrack.ui.nav.openFlightIntent
@@ -54,8 +52,7 @@ sealed interface ReminderDecision {
 fun reminderDecision(plan: LeavePlan?, eligible: Boolean, now: Instant, scheduledAt: Instant? = null): ReminderDecision = when {
     !eligible || plan == null -> ReminderDecision.Skip
     plan.reminderAt - now > EARLY_SLACK -> ReminderDecision.Reschedule(plan.reminderAt)
-    // Late counts from the later of the new leave time and the time the job was set for: fog found at fire time moves
-    // leaveBy 30 min earlier, and the reminder must still come.
+    // A departure moved earlier can still be worth a reminder at the scheduled time.
     now - maxOf(plan.leaveBy, scheduledAt ?: plan.leaveBy) > LATE_LIMIT -> ReminderDecision.Skip
     else -> ReminderDecision.Notify(plan)
 }
@@ -127,7 +124,6 @@ class LeaveReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val flights: FlightRepository,
     private val travel: TravelTimeStore,
-    private val health: AirportHealthRepository,
     private val auth: AuthRepository,
     private val scheduler: LeaveReminderScheduler,
     private val clock: Clock,
@@ -144,11 +140,10 @@ class LeaveReminderWorker @AssistedInject constructor(
             if (!awaitSessionKnown(auth.session)) return Result.retry()
             // P3 B12: crew mode mutes when-to-leave reminders (crew report times are not passenger times).
             if (profileFlags.crewMode.first()) return Result.success()
-            val fog = (health.health(flight.depIata) as? AirportHealthResult.Loaded)?.health?.slowsDeparture() == true
-            val minutes = travel.travelMinutes(flight.depIata).first()
+            val minutes = travel.travelMinutes(flightId, flight.depIata).first() ?: LeaveRules.DEFAULT_TRAVEL_MIN
             val now = clock.now()
             val scheduledAt = inputData.getLong(WorkManagerLeaveReminderScheduler.KEY_AT, 0L).takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it) }
-            when (val decision = reminderDecision(leavePlan(flight, minutes, fog, now), true, now, scheduledAt)) {
+            when (val decision = reminderDecision(leavePlan(flight, minutes, fogAtDep = false, now = now), true, now, scheduledAt)) {
                 is ReminderDecision.Notify -> LeaveNotifier.show(applicationContext, flightId, flight.designator, flight.depAirport?.displayCity ?: flight.depIata, decision.plan)
                 is ReminderDecision.Reschedule -> {
                     // This job is the unique one: forget it so schedule() enqueues the replacement.

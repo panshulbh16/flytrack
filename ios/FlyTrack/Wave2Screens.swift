@@ -1,3 +1,4 @@
+import CoreLocation
 import MapKit
 import UserNotifications
 import EventKit
@@ -24,11 +25,12 @@ struct FlightExtrasView: View {
             VStack(alignment: .leading, spacing: 16) {
                 switch store.leave {
                 case .hidden, .locked where !showTeasers: EmptyView()
-                case .locked: ProTeaserCard(caption: String(localized: "When to leave"), text: String(localized: "Pro tells you when to leave for the airport, with fog and rush hour counted, and reminds you when it's time to leave.")) { shell.path.append(Route.paywall) }
+                case .locked: ProTeaserCard(caption: String(localized: "When to leave"), text: String(localized: "Plan your drive to the airport and get a reminder when it's time to leave.")) { shell.path.append(Route.paywall) }
                 case .ready(let card):
                     WhenToLeaveCardView(
                         card: card,
-                        changeTravel: { minutes in Task { await store.setTravelMinutes(minutes) } },
+                        store: store,
+                        location: shell.p4.location,
                         open: { url in openURL(url) }
                     )
                 }
@@ -167,8 +169,11 @@ private struct ProTeaserCard: View {
 /// "Leave by 05:40" (contract section 5).
 struct WhenToLeaveCardView: View {
     var card: WhenToLeaveCard
-    var changeTravel: (Int) -> Void
+    var store: FlightExtrasStore
+    var location: any CoarseLocating
     var open: (URL) -> Void
+    @State private var requestID: UUID?
+    @State private var driveMessage: String?
 
     var body: some View {
         let plan = card.plan
@@ -177,25 +182,34 @@ struct WhenToLeaveCardView: View {
             Text(String(localized: "Leave by \(plan.leaveByTime)"))
                 .font(FlyFont.text(.title, weight: .bold))
                 .foregroundStyle(FlyColor.accent)
-            Text(String(localized: "\(plan.travelMinutes) min to reach \(card.depCity) airport, then \(plan.bufferMinutes) min there before the \(plan.departureTime) departure."))
+            Text(String(localized: "Arrive at \(card.depIata) by \(plan.arriveByTime), 1 hr 40 min before departure."))
                 .font(FlyFont.sans(15, relativeTo: .body))
             if plan.fog {
-                reason(String(localized: "Includes 30 min for fog or disruption at the airport."))
+                reason(String(localized: "Fog or disruption may slow you down. Allow extra time."))
+            } else {
+                reason(String(localized: "Allow more time if your airline advises it."))
             }
-            if plan.peak {
-                reason(String(localized: "Includes 20 min for rush-hour traffic."))
+            if plan.drive != nil {
+                Text(String(localized: "Estimated drive · \(plan.travelMinutes) min"))
+                    .font(FlyFont.text(.subheadline, weight: .semibold))
+            } else {
+                reason(String(localized: "Using a \(plan.travelMinutes) min drive allowance."))
             }
-            if plan.international {
-                reason(String(localized: "International: 3 hours at the airport."))
+            if let driveMessage { reason(driveMessage) }
+            if requestID != nil {
+                ProgressView(String(localized: "Estimating your drive…"))
+                    .frame(minHeight: 44)
+            } else {
+                Button {
+                    driveMessage = nil
+                    requestID = UUID()
+                } label: {
+                    Label(plan.drive == nil ? String(localized: "Use current location") : String(localized: "Refresh drive estimate"),
+                          systemImage: "location")
+                }
+                .hitTarget()
+                reason(String(localized: "Apple Maps uses your current location to estimate the drive."))
             }
-            Stepper(
-                String(localized: "Travel time: \(plan.travelMinutes) min"),
-                value: Binding(get: { plan.travelMinutes }, set: changeTravel),
-                in: LeaveRules.minTravelMin...LeaveRules.maxTravelMin,
-                step: 5
-            )
-            .font(FlyFont.sans(15, relativeTo: .body))
-            .hitTarget()
             Text(card.reminderAhead
                  ? String(localized: "We'll remind you when it's time to leave.")
                  : String(localized: "Times are at the departure airport."))
@@ -214,6 +228,46 @@ struct WhenToLeaveCardView: View {
             .hitTarget()
         }
         .flyCard()
+        .task(id: requestID) {
+            guard let requestID else { return }
+            await estimateDrive()
+            if self.requestID == requestID { self.requestID = nil }
+        }
+        .onDisappear { requestID = nil }
+    }
+
+    private func estimateDrive() async {
+        guard let flight = store.flight, flight.depIata == card.depIata,
+              let airport = flight.depAirport, airport.iata == flight.depIata,
+              CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: airport.lat, longitude: airport.lon)),
+              airport.lat != 0 || airport.lon != 0 else {
+            driveMessage = String(localized: "Airport location unavailable.")
+            await store.setDrive(nil)
+            return
+        }
+        let result = await location.requestCoarseLocation()
+        guard !Task.isCancelled else { return }
+        guard case .located(let fix) = result else {
+            driveMessage = result == .denied
+                ? String(localized: "Allow location in Settings to estimate your drive.")
+                : String(localized: "Location unavailable. Try again later.")
+            await store.setDrive(nil)
+            return
+        }
+        let dropoff = await AirportCab.terminalDropoff(flight) ?? GeoPoint(lat: airport.lat, lon: airport.lon)
+        guard !Task.isCancelled else { return }
+        let request = MKDirections.Request()
+        request.transportType = .automobile
+        request.source = MKMapItem.routePoint(latitude: fix.lat, longitude: fix.lon)
+        request.destination = MKMapItem.routePoint(latitude: dropoff.lat, longitude: dropoff.lon)
+        if card.plan.arriveBy > Date() { request.arrivalDate = card.plan.arriveBy }
+        let eta = try? await MKDirections(request: request).calculateETA()
+        guard !Task.isCancelled, let current = store.flight, current.id == flight.id,
+              current.depIata == flight.depIata, current.depTerminal == flight.depTerminal,
+              (current.estDep ?? current.schedDep) == card.plan.departure else { return }
+        let drive = eta.flatMap { AirportDrive(flight: current, seconds: $0.expectedTravelTime) }
+        if drive == nil { driveMessage = String(localized: "Drive estimate unavailable. Try again later.") }
+        await store.setDrive(drive)
     }
 
     private func reason(_ text: String) -> some View {
@@ -350,7 +404,7 @@ final class FlightExtrasStore {
         flights = shell.flights
         forecastModel = FlightForecastModel(flightId: flightId, source: shell.forecast)
         leaveModel = WhenToLeaveModel(
-            flightId: flightId, travel: shell.travelTimes, scheduler: shell.leaveReminders,
+            flightId: flightId, scheduler: shell.leaveReminders,
             health: shell.airportHealth, clock: shell.clock
         )
         shareModel = ShareWithFriendsModel(flightId: flightId, repository: shell.friends)
@@ -373,7 +427,7 @@ final class FlightExtrasStore {
         }
     }
 
-    func setTravelMinutes(_ minutes: Int) async { await leaveModel.setTravelMinutes(minutes) }
+    func setDrive(_ estimate: AirportDrive?) async { await leaveModel.setDrive(estimate) }
     func setShare(_ value: Bool) async { await shareModel.set(value) }
 
     /// After a purchase the forecast is asked again on the next update.
@@ -805,93 +859,5 @@ struct FriendsSettingsRow: View {
     var body: some View {
         Button(String(localized: "Family flights"), systemImage: "person.2") { shell.path.append(Route.friends) }
             .hitTarget()
-    }
-}
-
-struct AirportCabRow: View {
-    @ObservedObject var shell: AppShell
-    let id: String
-    @State private var scheduled = false
-    @State private var busy = false
-    @State private var message: String?
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Airport cab").font(FlyFont.text(.headline))
-            Button(scheduled ? "Cancel cab reminder" : "Remind me to book a cab", systemImage: "bell") {
-                if scheduled {
-                    Task {
-                        await AirportCab.cancel(id)
-                        scheduled = false
-                        message = nil
-                    }
-                } else { Task { await enable() } }
-            }
-            .disabled(busy)
-            if busy { ProgressView("Estimating your drive…") }
-            if let message { Text(message).font(FlyFont.text(.footnote)) }
-            Button("Open Uber", systemImage: "arrow.up.right") {
-                Task {
-                    guard let flight = await shell.flights.trackedFlight(flightId: id)?.flight else {
-                        message = "Airport location is unavailable."
-                        return
-                    }
-                    await shell.openCab(for: flight)
-                }
-            }
-        }
-        .buttonStyle(.borderless)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .flyCard(padding: 16)
-        .task(id: id) {
-            let request = await AirportCab.pending(id)
-            scheduled = request != nil
-            message = nil
-            // The trigger keeps only an interval, so the time comes from the stored leave time.
-            if let leave = request?.content.userInfo["leave"] as? Double {
-                let time = max(Date(), Date(timeIntervalSince1970: leave).addingTimeInterval(-airportCabBookingLead))
-                message = "Reminder set for \(time.formatted(date: .abbreviated, time: .shortened))."
-            }
-        }
-    }
-
-    private func enable() async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        guard let flight = await shell.flights.trackedFlight(flightId: id)?.flight,
-              let airport = flight.depAirport, airportUberURL(airport) != nil else {
-            message = "Airport location is unavailable."
-            return
-        }
-        guard case .located(let fix) = await shell.p4.location.requestCoarseLocation() else {
-            message = "Allow location access while using FlightNudge to estimate the drive."
-            return
-        }
-        let request = MKDirections.Request()
-        request.transportType = .automobile
-        request.source = MKMapItem.routePoint(latitude: fix.lat, longitude: fix.lon)
-        let dropoff = await AirportCab.terminalDropoff(flight) ?? GeoPoint(lat: airport.lat, lon: airport.lon)
-        request.destination = MKMapItem.routePoint(latitude: dropoff.lat, longitude: dropoff.lon)
-        if let departure = flight.bestDeparture, departure.timeIntervalSinceNow > 3 * 3600 {
-            request.arrivalDate = departure.addingTimeInterval(-3 * 3600)
-        }
-        do {
-            let eta = try await MKDirections(request: request).calculateETA()
-            guard try await AirportCab.center.requestAuthorization(options: [.alert, .sound]) else {
-                message = "Enable FlightNudge notifications in Settings for the cab reminder."
-                return
-            }
-            guard shell.hasAccount, let current = await shell.flights.trackedFlight(flightId: id)?.flight else { return }
-            let time = try await AirportCab.schedule(current, drive: eta.expectedTravelTime)
-            scheduled = time.timeIntervalSinceNow > 1
-            let leave = current.bestDeparture.map { AirportCab.leaveTime(current, departure: $0, drive: eta.expectedTravelTime) }
-            message = "Estimated drive: \(Int(ceil(eta.expectedTravelTime / 60))) min. Leave by \(leave.map { FlightTimeFormat.time($0, tz: current.depTz) } ?? "–"). Reminder: \(time.formatted(date: .abbreviated, time: .shortened))."
-        } catch AirportCab.CabError.unavailable {
-            message = "It's already past the time to leave for this flight."
-        } catch {
-            message = "Couldn’t set a reminder. Check your connection and try again."
-        }
     }
 }

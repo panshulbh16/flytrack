@@ -1,5 +1,7 @@
 package app.flytrack.feature.leave
 
+import app.flytrack.core.estimate.GeoPoint
+import app.flytrack.core.estimate.GreatCircle
 import app.flytrack.core.model.Airport
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightStatus
@@ -13,21 +15,16 @@ import app.flytrack.feature.checkin.isInternationalForCheckin
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.ZonedDateTime
+import kotlin.math.ceil
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** The numbers of "When to leave" (P2 wave 2, section 5). Identical in the iOS app. */
 object LeaveRules {
-    const val BASE_DOMESTIC_MIN = 120
-    const val BASE_INTERNATIONAL_MIN = 180
+    /** Planning allowance for all flights. The airline may advise arriving earlier. */
+    const val AIRPORT_MIN = 100
 
-    /** Fog, or Airport Health `disrupted` or worse, at the departure airport. */
-    const val FOG_EXTRA_MIN = 30
-
-    /** Departure in a peak hour at the departure airport. */
-    const val PEAK_EXTRA_MIN = 20
-
-    /** Travel time to an airport the user never set. */
+    /** Fallback when no distance-based drive estimate is available. */
     const val DEFAULT_TRAVEL_MIN = 60
     const val MIN_TRAVEL_MIN = 0
     const val MAX_TRAVEL_MIN = 600
@@ -39,11 +36,24 @@ object LeaveRules {
     val PEAK_HOURS: List<IntRange> = listOf(5 until 9, 17 until 21)
 }
 
-/** Minutes kept before departure for the airport itself (check-in, security, boarding). */
-fun leaveBufferMinutes(international: Boolean, fogAtDep: Boolean, peak: Boolean): Int =
-    (if (international) LeaveRules.BASE_INTERNATIONAL_MIN else LeaveRules.BASE_DOMESTIC_MIN) +
-        (if (fogAtDep) LeaveRules.FOG_EXTRA_MIN else 0) +
-        (if (peak) LeaveRules.PEAK_EXTRA_MIN else 0)
+/** All flights use the same allowance, including peak hours and disrupted conditions. */
+@Suppress("UNUSED_PARAMETER")
+fun leaveBufferMinutes(international: Boolean, fogAtDep: Boolean, peak: Boolean): Int = LeaveRules.AIRPORT_MIN
+
+/**
+ * On-device approximation only, without a routing or traffic service. Allow 30% for indirect roads
+ * and assume 30 km/h. Round up to five minutes. Don't extrapolate beyond a local drive.
+ */
+fun estimatedDriveMinutes(origin: GeoPoint, airport: Airport?): Int? {
+    if (airport == null) return null
+    val destination = GeoPoint(airport.lat, airport.lon)
+    if (!origin.isValidCoordinate() || !destination.isValidCoordinate()) return null
+    val minutes = GreatCircle.distanceKm(origin, destination) * 1.3 / 30.0 * 60.0
+    if (!minutes.isFinite() || minutes > LeaveRules.MAX_TRAVEL_MIN) return null
+    return (ceil(minutes / 5.0).toInt() * 5).coerceAtLeast(5)
+}
+
+private fun GeoPoint.isValidCoordinate() = lat in -90.0..90.0 && lon in -180.0..180.0
 
 /** `leaveBy = depTime − buffer − travelMinutes` (contract section 5). A negative travel time counts as 0. */
 fun leaveBy(depTime: Instant, international: Boolean, travelMinutes: Int, fogAtDep: Boolean, peak: Boolean): Instant =

@@ -40,6 +40,33 @@ private func health(level: HealthLevel = .normal, headline: String = "Operating 
     return AirportHealth(iata: "DEL", level: level, headline: headline, updatedAt: nil, detail: detail)
 }
 
+final class BoardingSummaryTests: XCTestCase {
+    let now = instant("2026-11-25T06:00:00Z")
+    let observed = instant("2026-11-25T12:20:00Z")
+
+    func testUnknownIsNeverDerivedFromDeparture() {
+        let flight = wave2Flight()
+        XCTAssertEqual(boardingSummary(card: flight.card(now: now), timeline: []), .unknown)
+        let next = TimelineItem(key: .boarding, at: nil, state: .next)
+        XCTAssertEqual(boardingSummary(card: flight.card(now: now), timeline: timelineRows([next], flight: flight)), .unknown)
+        XCTAssertEqual(boardingSummary(card: wave2Flight(status: .boarding).card(now: observed), timeline: []), .boarding)
+        XCTAssertNil(boardingSummary(card: wave2Flight(status: .departed).card(now: observed), timeline: []))
+        XCTAssertNil(boardingSummary(card: wave2Flight(status: .cancelled).card(now: observed), timeline: []))
+    }
+
+    func testExpectedAndReportedUseDepartureZoneAndNeverOverrideGateClosed() throws {
+        let flight = wave2Flight()
+        let expected = timelineRows([TimelineItem(key: .boarding, at: observed, state: .next)], flight: flight)
+        let current = timelineRows([TimelineItem(key: .boarding, at: observed, state: .current)], flight: flight)
+        let time = try XCTUnwrap(expected.first?.time)
+        XCTAssertEqual(time.time, "17:50")
+        XCTAssertEqual(boardingSummary(card: flight.card(now: now), timeline: expected), .expected(time))
+        XCTAssertEqual(boardingSummary(card: flight.card(now: observed), timeline: current), .reported(time))
+        let closed = wave2Flight(status: .gateClosed).card(now: observed)
+        XCTAssertEqual(boardingSummary(card: closed, timeline: current), .gateClosed)
+    }
+}
+
 // MARK: - when to leave
 
 final class LeaveByFixtureTests: XCTestCase {
@@ -86,14 +113,16 @@ final class LeavePlanTests: XCTestCase {
     private let now = instant("2026-11-25T06:00:00Z")
 
     func testPlanUsesEstimatedDepartureAndPeakAtTheAirport() throws {
-        // est 13:30 UTC = 19:00 IST: peak. Domestic (both Asia/Kolkata): 120 + 20 + 45.
+        // est 13:30 UTC = 19:00 IST: peak. Fixed 100 minutes plus the 45-minute drive.
         let plan = try XCTUnwrap(leavePlan(flight: wave2Flight(estDep: instant("2026-11-25T13:30:00Z")), travelMinutes: 45, fogAtDep: false, now: now))
         XCTAssertEqual(plan.departure, instant("2026-11-25T13:30:00Z"))
         XCTAssertTrue(plan.peak)
         XCTAssertFalse(plan.international)
-        XCTAssertEqual(plan.bufferMinutes, 140)
-        XCTAssertEqual(plan.leaveBy, instant("2026-11-25T10:25:00Z"))
-        XCTAssertEqual(plan.leaveByTime, "15:55")
+        XCTAssertEqual(plan.bufferMinutes, 100)
+        XCTAssertEqual(plan.leaveBy, instant("2026-11-25T11:05:00Z"))
+        XCTAssertEqual(plan.leaveByTime, "16:35")
+        XCTAssertEqual(plan.arriveByTime, "17:20")
+        XCTAssertEqual(plan.arriveBy.timeIntervalSince(plan.leaveBy), 45 * 60)
         XCTAssertEqual(plan.departureTime, "19:00")
         XCTAssertEqual(plan.reminderAt, plan.leaveBy, "the reminder comes at the leave time")
     }
@@ -102,10 +131,38 @@ final class LeavePlanTests: XCTestCase {
         let plan = try XCTUnwrap(leavePlan(flight: wave2Flight(arrAirport: dxbAirport), travelMinutes: 9_999, fogAtDep: true, now: now))
         XCTAssertTrue(plan.international)
         XCTAssertEqual(plan.travelMinutes, LeaveRules.maxTravelMin)
-        XCTAssertEqual(plan.bufferMinutes, 180 + 30 + 20)
+        XCTAssertEqual(plan.bufferMinutes, 100)
         let unknownZone = try XCTUnwrap(leavePlan(flight: wave2Flight(arrAirport: nil), travelMinutes: -5, fogAtDep: false, now: now))
         XCTAssertTrue(unknownZone.international, "an unknown zone counts as international, like check-in")
         XCTAssertEqual(unknownZone.travelMinutes, 0)
+    }
+
+    func testNightFlightShowsDateForPreviousEvening() throws {
+        let flight = wave2Flight(schedDep: instant("2026-11-24T19:30:00Z"))
+        let plan = try XCTUnwrap(leavePlan(flight: flight, travelMinutes: 60, fogAtDep: false,
+                                           now: instant("2026-11-24T12:00:00Z")))
+        XCTAssertEqual(plan.departureTime, "01:00")
+        XCTAssertEqual(plan.leaveByTime, "Tue, 24 Nov · 22:20")
+        XCTAssertEqual(plan.arriveByTime, "Tue, 24 Nov · 23:20")
+    }
+
+    func testDriveRoundsUpRejectsBadDurationsAndMatchesTerminal() throws {
+        let flight = wave2Flight(depTerminal: "2")
+        let invalidDurations: [TimeInterval] = [0, -1, .infinity, .nan, 601 * 60]
+        for seconds in invalidDurations {
+            XCTAssertNil(AirportDrive(flight: flight, seconds: seconds))
+        }
+        let drive = try XCTUnwrap(AirportDrive(flight: flight, seconds: 32 * 60 + 1))
+        XCTAssertEqual(drive.minutes, 33)
+        let data = try JSONEncoder().encode(drive)
+        XCTAssertEqual(try JSONDecoder().decode(AirportDrive.self, from: data), drive)
+        let plan = try XCTUnwrap(leavePlan(flight: flight, travelMinutes: 60, fogAtDep: false, now: now, drive: drive))
+        XCTAssertEqual(plan.travelMinutes, 33)
+        XCTAssertEqual(plan.leaveBy, instant("2026-11-25T10:42:00Z"))
+        let other = try XCTUnwrap(leavePlan(flight: wave2Flight(depTerminal: "3"), travelMinutes: 60,
+                                            fogAtDep: false, now: now, drive: drive))
+        XCTAssertNil(other.drive)
+        XCTAssertEqual(other.travelMinutes, 60)
     }
 
     func testNoPlanForGoneCancelledDivertedOrPastFlights() {
@@ -162,8 +219,8 @@ final class WhenToLeaveStateTests: XCTestCase {
         guard case .ready(let card) = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: now) else {
             return XCTFail("expected a card")
         }
-        // 12:55 UTC = 18:25 IST (peak): 120 + 20 + 60 = 200 min before.
-        XCTAssertEqual(card.plan.leaveBy, instant("2026-11-25T09:35:00Z"))
+        // 12:55 UTC = 18:25 IST (peak): 100 + 60 = 160 min before.
+        XCTAssertEqual(card.plan.leaveBy, instant("2026-11-25T10:15:00Z"))
         XCTAssertEqual(card.depCity, "Delhi")
         XCTAssertTrue(card.reminderAhead)
         XCTAssertNotNil(card.googleMapsURL)
@@ -172,10 +229,10 @@ final class WhenToLeaveStateTests: XCTestCase {
 
     func testReminderActions() throws {
         let ready = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: now)
-        XCTAssertEqual(reminderAction(ready, proKnown: true), .schedule(at: instant("2026-11-25T09:35:00Z")))
-        // Between the reminder (the leave time) and departure: the reminder fired or is firing; leave it alone.
-        let late = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: instant("2026-11-25T09:40:00Z"))
-        XCTAssertEqual(reminderAction(late, proKnown: true), .keep)
+        XCTAssertEqual(reminderAction(ready, proKnown: true), .schedule(at: instant("2026-11-25T10:15:00Z")))
+        // When a revised estimate puts the leave time in the past, drop any later pending alert.
+        let late = whenToLeaveState(flight: wave2Flight(), travelMinutes: 60, fogAtDep: false, proAccess: true, now: instant("2026-11-25T10:20:00Z"))
+        XCTAssertEqual(reminderAction(late, proKnown: true), .cancel)
         XCTAssertEqual(reminderAction(.locked, proKnown: true), .cancel)
         XCTAssertEqual(reminderAction(.hidden, proKnown: true), .cancel)
         XCTAssertEqual(reminderAction(.hidden, proKnown: false), .keep)
@@ -183,7 +240,7 @@ final class WhenToLeaveStateTests: XCTestCase {
 
     func testReplanAfterADelayMovesTheReminder() {
         let delayed = wave2Flight(estDep: instant("2026-11-25T14:55:00Z")) // +2 h, 20:25 IST still peak
-        XCTAssertEqual(replanReminder(flight: delayed, travelMinutes: 60, fog: false, pro: true, now: now), .schedule(at: instant("2026-11-25T11:35:00Z")))
+        XCTAssertEqual(replanReminder(flight: delayed, travelMinutes: 60, fog: false, pro: true, now: now), .schedule(at: instant("2026-11-25T12:15:00Z")))
         XCTAssertEqual(replanReminder(flight: nil, travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
         XCTAssertEqual(replanReminder(flight: wave2Flight(status: .cancelled), travelMinutes: 60, fog: false, pro: true, now: now), .cancel)
         XCTAssertEqual(replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: false, now: now), replanReminder(flight: wave2Flight(), travelMinutes: 60, fog: false, pro: true, now: now))
@@ -199,17 +256,13 @@ final class WhenToLeaveStateTests: XCTestCase {
 }
 
 @MainActor
-final class FakeTravelTimes: TravelTimeStore {
-    var minutes: [String: Int] = [:]
-    func travelMinutes(iata: String) -> Int { minutes[iata] ?? LeaveRules.defaultTravelMin }
-    func setTravelMinutes(iata: String, minutes value: Int) { minutes[iata] = clampTravelMinutes(value) }
-}
-
-@MainActor
 final class FakeLeaveScheduler: LeaveReminderScheduling {
+    var drive: AirportDrive?
+    func pendingDrive(flightId: String) async -> AirportDrive? { drive }
     var scheduled: [(flightId: String, at: Date)] = []
     var cancelled: [String] = []
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async {
+        drive = plan.drive
         scheduled.append((flightId, plan.reminderAt))
     }
     func cancel(flightId: String) async { cancelled.append(flightId) }
@@ -230,34 +283,51 @@ final class CountingHealthSource: AirportHealthSource {
 final class WhenToLeaveModelTests: XCTestCase {
     func testSchedulesOnceAndFollowsTravelAndFog() async throws {
         let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
-        let travel = FakeTravelTimes()
         let scheduler = FakeLeaveScheduler()
         let source = CountingHealthSource(.health(health(level: .busy, headline: "Fog: visibility 300 m")))
-        let model = WhenToLeaveModel(flightId: flightUUID, travel: travel, scheduler: scheduler, health: source, clock: clock)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: source, clock: clock)
         await model.update(flight: wave2Flight(), pro: true)
         guard case .ready(let card) = model.state else { return XCTFail("expected a card") }
         XCTAssertTrue(card.plan.fog)
-        // 120 + 30 fog + 20 peak + 60 = 230 min before 12:55.
-        XCTAssertEqual(card.plan.leaveBy, instant("2026-11-25T09:05:00Z"))
-        XCTAssertEqual(scheduler.scheduled.map(\.at), [instant("2026-11-25T09:05:00Z")])
+        // Fog stays visible without changing the 100 + 60 minute plan.
+        XCTAssertEqual(card.plan.leaveBy, instant("2026-11-25T10:15:00Z"))
+        XCTAssertEqual(scheduler.scheduled.map(\.at), [instant("2026-11-25T10:15:00Z")])
         await model.update(flight: wave2Flight(), pro: true)
         XCTAssertEqual(scheduler.scheduled.count, 1, "the same plan is not scheduled twice")
         XCTAssertEqual(source.calls, 1, "Airport Health is asked once per departure hour")
 
-        await model.setTravelMinutes(30)
-        XCTAssertEqual(travel.minutes["DEL"], 30)
-        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T09:35:00Z"))
+        await model.setDrive(AirportDrive(flight: wave2Flight(), seconds: 30 * 60))
+        XCTAssertEqual(scheduler.drive?.minutes, 30)
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:45:00Z"))
+
+        await model.setDrive(nil)
+        XCTAssertNil(scheduler.drive)
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:15:00Z"))
 
         await model.update(flight: wave2Flight(), pro: false)
         guard case .ready = model.state else { return XCTFail("Free reminders remain active") }
         XCTAssertTrue(scheduler.cancelled.isEmpty)
     }
 
+    func testPendingDriveSurvivesDelayAndResetsOnTerminalChange() async {
+        let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
+        let scheduler = FakeLeaveScheduler()
+        scheduler.drive = AirportDrive(flight: wave2Flight(depTerminal: "2"), seconds: 30 * 60)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: nil, clock: clock)
+        await model.update(flight: wave2Flight(depTerminal: "2"), pro: true)
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:45:00Z"))
+        await model.update(flight: wave2Flight(estDep: instant("2026-11-25T13:55:00Z"), depTerminal: "2"), pro: true)
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T11:45:00Z"))
+        await model.update(flight: wave2Flight(depTerminal: "3"), pro: true)
+        XCTAssertNil(scheduler.drive)
+        XCTAssertEqual(scheduler.scheduled.last?.at, instant("2026-11-25T10:15:00Z"))
+    }
+
     func testNoHealthCallFarFromDepartureAndUnknownProKeepsTheReminder() async {
         let clock = ManualClock(instant("2026-11-23T06:00:00Z"))
         let scheduler = FakeLeaveScheduler()
         let source = CountingHealthSource(.offline)
-        let model = WhenToLeaveModel(flightId: flightUUID, travel: FakeTravelTimes(), scheduler: scheduler, health: source, clock: clock)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: source, clock: clock)
         await model.update(flight: wave2Flight(), pro: nil)
         XCTAssertEqual(model.state, .hidden)
         XCTAssertEqual(source.calls, 0)
@@ -274,7 +344,7 @@ final class WhenToLeaveHealthRetryTests: XCTestCase {
         let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
         let scheduler = FakeLeaveScheduler()
         let source = CountingHealthSource(.offline)
-        let model = WhenToLeaveModel(flightId: flightUUID, travel: FakeTravelTimes(), scheduler: scheduler, health: source, clock: clock)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: scheduler, health: source, clock: clock)
         await model.update(flight: wave2Flight(), pro: true)
         guard case .ready(let first) = model.state else { return XCTFail("expected a card") }
         XCTAssertFalse(first.plan.fog)
@@ -290,7 +360,7 @@ final class WhenToLeaveHealthRetryTests: XCTestCase {
     func testAnUnavailableAirportIsNotAskedAgain() async {
         let clock = ManualClock(instant("2026-11-25T06:00:00Z"))
         let source = CountingHealthSource(.unavailable)
-        let model = WhenToLeaveModel(flightId: flightUUID, travel: FakeTravelTimes(), scheduler: FakeLeaveScheduler(), health: source, clock: clock)
+        let model = WhenToLeaveModel(flightId: flightUUID, scheduler: FakeLeaveScheduler(), health: source, clock: clock)
         await model.update(flight: wave2Flight(), pro: true)
         await model.update(flight: wave2Flight(), pro: true)
         XCTAssertEqual(source.calls, 1)

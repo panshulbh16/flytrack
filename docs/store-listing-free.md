@@ -34,7 +34,7 @@ At the airport
 Check the terminal, gate and estimated departure time. Turn on notifications for changes and delays. After landing, check the baggage belt when the airport provides it.
 
 Meeting someone
-Share a live arrival link with the person picking you up. They can open it in a browser without installing the app.
+Share a live arrival link with the person picking you up. It opens in FlightNudge on supported devices or in a browser. It expires after 24 hours, and you can turn it off sooner.
 
 Keep a record of your trips
 Review past flights and lifetime statistics. Import a ticket from a PDF or screenshot to save typing.

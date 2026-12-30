@@ -12,13 +12,10 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
 
-/** How long the user takes to reach each airport, entered once per airport (device-local, DataStore). */
+/** Persist only a drive duration for this flight. Never store the user's coordinates. */
 interface TravelTimeStore {
-    /** Minutes to [iata]; [LeaveRules.DEFAULT_TRAVEL_MIN] until the user sets it. */
-    fun travelMinutes(iata: String): Flow<Int>
-
-    /** Remembers [minutes] for [iata], clamped to the allowed range. */
-    suspend fun setTravelMinutes(iata: String, minutes: Int)
+    fun travelMinutes(flightId: String, iata: String): Flow<Int?>
+    suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?)
 }
 
 class DataStoreTravelTimeStore @Inject constructor(
@@ -29,18 +26,19 @@ class DataStoreTravelTimeStore @Inject constructor(
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    override fun travelMinutes(iata: String): Flow<Int> {
-        val key = keyFor(iata)
-        return preferences.map { prefs -> prefs[key]?.let(::clampTravelMinutes) ?: LeaveRules.DEFAULT_TRAVEL_MIN }.distinctUntilChanged()
+    override fun travelMinutes(flightId: String, iata: String): Flow<Int?> {
+        val key = keyFor(flightId, iata)
+        return preferences.map { prefs -> prefs[key]?.let(::clampTravelMinutes) }.distinctUntilChanged()
     }
 
-    override suspend fun setTravelMinutes(iata: String, minutes: Int) {
-        dataStore.edit { it[keyFor(iata)] = clampTravelMinutes(minutes) }
+    override suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?) {
+        val key = keyFor(flightId, iata)
+        dataStore.edit { prefs ->
+            if (minutes == null) prefs.remove(key) else prefs[key] = clampTravelMinutes(minutes)
+        }
     }
 
-    private fun keyFor(iata: String) = intPreferencesKey("$KEY_PREFIX${iata.trim().uppercase()}")
-
-    private companion object {
-        const val KEY_PREFIX = "leave_travel_minutes_"
-    }
+    // A new key deliberately ignores the old manual, airport-wide travel setting.
+    private fun keyFor(flightId: String, iata: String) =
+        intPreferencesKey("leave_drive_minutes_$flightId:" + iata.trim().uppercase())
 }

@@ -6,6 +6,11 @@ import app.flytrack.core.model.FlightStatus
 import app.flytrack.core.model.InboundAircraft
 import app.flytrack.core.model.InboundPrediction
 import app.flytrack.core.model.TimeKind
+import app.flytrack.core.time.milestoneTime
+import app.flytrack.feature.intel.TimelineKey
+import app.flytrack.feature.intel.TimelineRowUiModel
+import app.flytrack.feature.intel.TimelineState
+import app.flytrack.feature.intel.TimelineUiModel
 import app.flytrack.testing.TestData
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
@@ -31,6 +36,33 @@ class FlightDetailUiModelTest {
             schedArr = schedDep - 50.minutes, estArr = schedDep - 5.minutes, actArr = null, live = null,
         ),
     )
+
+    private val boardingTime = milestoneTime(schedDep - 35.minutes, "Asia/Kolkata", LocalDate.parse("2026-11-25"))
+
+    private fun boardingTimeline(state: TimelineState) = TimelineUiModel(
+        rows = listOf(TimelineRowUiModel(TimelineKey.BOARDING, state, boardingTime, implied = false, facts = emptyList())),
+        blockMinutes = null,
+        hasProDetail = false,
+    )
+
+    @Test fun boardingTimeComesOnlyFromTheBoardingMilestone() {
+        val card = TestData.flight(depGate = "B12").toCardUiModel(now)
+        assertEquals("B12", card.depGate)
+        assertEquals(BoardingInfo.Unannounced, card.boardingInfo(null))
+        assertEquals(BoardingInfo.Scheduled(boardingTime), card.boardingInfo(boardingTimeline(TimelineState.NEXT)))
+        assertEquals(BoardingInfo.Reported(boardingTime), card.boardingInfo(boardingTimeline(TimelineState.CURRENT)))
+        assertEquals(BoardingInfo.Reported(boardingTime), card.boardingInfo(boardingTimeline(TimelineState.DONE)))
+        assertEquals("17:50", boardingTime.time)
+    }
+
+    @Test fun activeBoardingAndGateClosureTakePrecedenceOverMissingOrOldTimes() {
+        val boarding = TestData.flight(status = FlightStatus.BOARDING).toCardUiModel(now)
+        assertEquals(BoardingInfo.Now, boarding.boardingInfo(null))
+        val closed = TestData.flight(status = FlightStatus.GATE_CLOSED).toCardUiModel(now)
+        assertEquals(BoardingInfo.GateClosed, closed.boardingInfo(boardingTimeline(TimelineState.CURRENT)))
+        assertNull(TestData.flight(status = FlightStatus.CANCELLED).toCardUiModel(now).boardingInfo(null))
+        assertNull(TestData.flight(status = FlightStatus.DEPARTED).toCardUiModel(now).boardingInfo(null))
+    }
 
     // ---- endpoints ----------------------------------------------------------------------------
 

@@ -28,8 +28,8 @@
 
     <!--
       MapLibre declares both location permissions for its "my location" layer. FlightNudge never needs a
-      precise position, so FINE is removed. P4 radar ("Planes near me") asks for COARSE only, at runtime,
-      when the user taps "Use my location"; the position is rounded to 0.05 degrees before it is sent.
+      precise position, so FINE is removed. COARSE is requested only on tap. The radar rounds positions
+      to 0.05 degrees before sending them. Drive estimates are calculated exclusively on the device.
     -->
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"

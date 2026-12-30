@@ -4,13 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.core.model.Flight
 import app.flytrack.data.repo.FlightRepository
-import app.flytrack.feature.airporthealth.AirportHealthRepository
-import app.flytrack.feature.airporthealth.AirportHealthResult
 import app.flytrack.feature.flights.ticks
+import app.flytrack.feature.radar.CoarseLocationProvider
+import app.flytrack.feature.radar.LocationResult
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,14 +19,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+
+enum class DriveStatus { DEFAULT, LOCATING, ESTIMATED, UNAVAILABLE, SAVE_FAILED }
 
 /** The "When to leave" card. */
 sealed interface WhenToLeaveUiState {
@@ -43,6 +47,7 @@ sealed interface WhenToLeaveUiState {
         val directionsUrl: String,
         /** The notification is (or will be) scheduled: its time is still ahead. */
         val reminderAhead: Boolean,
+        val driveStatus: DriveStatus = DriveStatus.DEFAULT,
     ) : WhenToLeaveUiState
 }
 
@@ -52,7 +57,7 @@ class WhenToLeaveViewModel @AssistedInject constructor(
     @Assisted private val flightId: String,
     flights: FlightRepository,
     private val travel: TravelTimeStore,
-    private val health: AirportHealthRepository,
+    private val location: CoarseLocationProvider,
     private val scheduler: LeaveReminderScheduler,
     private val clock: Clock,
 ) : ViewModel() {
@@ -69,36 +74,46 @@ class WhenToLeaveViewModel @AssistedInject constructor(
         .map { tracked -> tracked?.takeUnless { it.tracking.isArchived }?.flight }
         .distinctUntilChanged()
 
-    private val depIata: Flow<String?> = flight.map { it?.depIata }.distinctUntilChanged()
-
-    private val travelMinutes: Flow<Int> = depIata.flatMapLatest { iata ->
-        if (iata == null) flowOf(LeaveRules.DEFAULT_TRAVEL_MIN) else travel.travelMinutes(iata)
+    private val requestStatus = MutableStateFlow<DriveStatus?>(null)
+    private val planInput: Flow<Pair<Flight?, Int?>> = flight.flatMapLatest { f ->
+        if (f == null) flowOf(null to null)
+        else travel.travelMinutes(flightId, f.depIata).map { f to it }
     }
 
-    /** Fog at the departure airport; asked only within [HEALTH_WINDOW] of departure (weather is "now"). */
-    private val fog = MutableStateFlow(false)
-    private var fogAskedFor: String? = null
-
-    val uiState: StateFlow<WhenToLeaveUiState> = combine(flight, travelMinutes, fog, proAccess, clock.ticks()) { f, minutes, fogAtDep, pro, now ->
-        whenToLeaveState(f, minutes, fogAtDep, pro, now)
+    val uiState: StateFlow<WhenToLeaveUiState> = combine(planInput, requestStatus, proAccess, clock.ticks()) { (f, estimate), status, pro, now ->
+        val minutes = estimate ?: LeaveRules.DEFAULT_TRAVEL_MIN
+        val card = whenToLeaveState(f, minutes, fogAtDep = false, proAccess = pro, now = now)
+        if (card is WhenToLeaveUiState.Ready) {
+            card.copy(driveStatus = status ?: if (estimate == null) DriveStatus.DEFAULT else DriveStatus.ESTIMATED)
+        } else {
+            card
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, WhenToLeaveUiState.Hidden)
 
     init {
         // The reminder follows the plan while the screen is open; the worker re-checks it when it fires.
         viewModelScope.launch {
+            var scheduledAt: Instant? = null
             uiState.map { state -> reminderAction(state, proKnown = proAccess.value != null) }
                 .distinctUntilChanged()
                 .collect { action ->
                     when (action) {
-                        is ReminderAction.Schedule -> scheduler.schedule(flightId, action.at)
-                        ReminderAction.Cancel -> scheduler.cancel(flightId)
-                        // The time has come: leave a firing reminder alone.
-                        ReminderAction.Keep -> Unit
+                        is ReminderAction.Schedule -> {
+                            scheduler.schedule(flightId, action.at)
+                            scheduledAt = action.at
+                        }
+                        ReminderAction.Cancel -> {
+                            scheduler.cancel(flightId)
+                            scheduledAt = null
+                        }
+                        ReminderAction.Keep -> {
+                            // A longer drive can move leave-by into the past. Cancel the obsolete
+                            // future job, but never interrupt a reminder that is already due.
+                            if (scheduledAt?.let { it > clock.now() } == true) scheduler.cancel(flightId)
+                            scheduledAt = null
+                        }
                     }
                 }
-        }
-        viewModelScope.launch {
-            flight.collect { f -> f?.let { maybeAskHealth(it) } }
         }
     }
 
@@ -106,24 +121,32 @@ class WhenToLeaveViewModel @AssistedInject constructor(
         proAccess.value = pro
     }
 
-    /** "Change" on the card: the travel time to this flight's departure airport, remembered for next time. */
-    fun setTravelMinutes(minutes: Int) {
+    /** Called only after the user taps "Use current location". No background location access. */
+    fun useLocation(granted: Boolean) {
         val state = uiState.value as? WhenToLeaveUiState.Ready ?: return
-        viewModelScope.launch { travel.setTravelMinutes(state.depIata, minutes) }
-    }
-
-    private suspend fun maybeAskHealth(flight: Flight) {
-        val departure = flight.estDep ?: flight.schedDep ?: return
-        val now = clock.now()
-        if (departure - now > HEALTH_WINDOW || departure < now) return
-        val key = "${flight.depIata}:${departure.epochSeconds / 3600}"
-        if (key == fogAskedFor) return
-        fogAskedFor = key
-        fog.value = (health.health(flight.depIata) as? AirportHealthResult.Loaded)?.health?.slowsDeparture() == true
-    }
-
-    private companion object {
-        val HEALTH_WINDOW = 24.hours
+        if (requestStatus.value == DriveStatus.LOCATING) return
+        requestStatus.value = DriveStatus.LOCATING
+        viewModelScope.launch {
+            val airport = flight.first()?.takeIf { it.depIata == state.depIata }?.depAirport
+            val estimate = if (granted && airport != null) {
+                try {
+                    (location.current() as? LocationResult.Found)?.let { estimatedDriveMinutes(it.point, airport) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: RuntimeException) {
+                    // Revoked permission or a provider failure. Keep location details out of logs.
+                    null
+                }
+            } else {
+                null
+            }
+            try {
+                travel.setTravelMinutes(flightId, state.depIata, estimate)
+                requestStatus.value = if (estimate == null) DriveStatus.UNAVAILABLE else null
+            } catch (_: IOException) {
+                requestStatus.value = DriveStatus.SAVE_FAILED
+            }
+        }
     }
 }
 

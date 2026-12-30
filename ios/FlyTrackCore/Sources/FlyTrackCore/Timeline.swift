@@ -247,6 +247,30 @@ public func timelineRows(_ items: [TimelineItem], flight: Flight) -> [TimelineRo
     }
 }
 
+/// The timeline records when boarding was observed. A future time is only
+/// shown when the source actually supplies one.
+public enum BoardingSummary: Hashable, Sendable {
+    case expected(MilestoneTime)
+    case reported(MilestoneTime)
+    case boarding
+    case gateClosed
+    case unknown
+}
+
+public func boardingSummary(card: FlightCard, timeline: [TimelineRow]) -> BoardingSummary? {
+    guard [.upcoming, .checkIn, .boarding].contains(card.phase) else { return nil }
+    if card.statusWord == .gateClosed || timeline.contains(where: { $0.key == .gateClosed && $0.state != .next }) {
+        return .gateClosed
+    }
+    let row = timeline.first { $0.key == .boarding }
+    if let row, row.state != .next {
+        return row.time.map(BoardingSummary.reported) ?? .boarding
+    }
+    if card.statusWord == .boarding { return .boarding }
+    if let time = row?.time { return .expected(time) }
+    return .unknown
+}
+
 private func timelineNotes(_ item: TimelineItem, flight: Flight, rowDate: LocalDate) -> [TimelineNote] {
     guard let d = item.detail else { return [] }
     var notes: [TimelineNote] = []

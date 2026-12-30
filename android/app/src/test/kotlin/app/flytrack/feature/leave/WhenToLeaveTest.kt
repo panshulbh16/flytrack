@@ -1,11 +1,10 @@
 package app.flytrack.feature.leave
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import app.flytrack.core.estimate.GeoPoint
 import app.flytrack.core.model.FlightStatus
-import app.flytrack.feature.airporthealth.AirportHealth
-import app.flytrack.feature.airporthealth.AirportHealthRepository
-import app.flytrack.feature.airporthealth.AirportHealthResult
-import app.flytrack.feature.airporthealth.HealthLevel
+import app.flytrack.feature.radar.CoarseLocationProvider
+import app.flytrack.feature.radar.LocationResult
 import app.flytrack.testing.FakeClock
 import app.flytrack.testing.FakeFlightRepository
 import app.flytrack.testing.MainDispatcherRule
@@ -30,10 +29,10 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 class FakeTravelTimeStore : TravelTimeStore {
-    val minutes = MutableStateFlow<Map<String, Int>>(emptyMap())
-    override fun travelMinutes(iata: String): Flow<Int> = minutes.map { it[iata] ?: LeaveRules.DEFAULT_TRAVEL_MIN }
-    override suspend fun setTravelMinutes(iata: String, minutes: Int) {
-        this.minutes.value = this.minutes.value + (iata to clampTravelMinutes(minutes))
+    private val minutes = MutableStateFlow<Map<Pair<String, String>, Int?>>(emptyMap())
+    override fun travelMinutes(flightId: String, iata: String): Flow<Int?> = minutes.map { it[flightId to iata] }
+    override suspend fun setTravelMinutes(flightId: String, iata: String, minutes: Int?) {
+        this.minutes.value = this.minutes.value + ((flightId to iata) to minutes)
     }
 }
 
@@ -50,10 +49,12 @@ class FakeReminderScheduler : LeaveReminderScheduler {
     }
 }
 
-class FakeHealthRepository(var result: AirportHealthResult = AirportHealthResult.Unavailable) : AirportHealthRepository {
-    val asked = mutableListOf<String>()
-    override suspend fun health(iata: String, force: Boolean): AirportHealthResult {
-        asked += iata
+private class DriveLocationProvider : CoarseLocationProvider {
+    var result: LocationResult = LocationResult.Found(GeoPoint(TestData.DEL.lat + 0.1, TestData.DEL.lon))
+    var requests = 0
+    override fun hasPermission() = result != LocationResult.NoPermission
+    override suspend fun current(): LocationResult {
+        requests++
         return result
     }
 }
@@ -65,7 +66,7 @@ class WhenToLeaveTest {
 
     private val flights = FakeFlightRepository()
     private val travel = FakeTravelTimeStore()
-    private val health = FakeHealthRepository()
+    private val location = DriveLocationProvider()
     private val scheduler = FakeReminderScheduler()
     private val clock = FakeClock()
 
@@ -76,7 +77,7 @@ class WhenToLeaveTest {
      */
     private fun vmTest(setUp: () -> Unit = {}, block: suspend TestScope.(WhenToLeaveViewModel) -> Unit) = runTest {
         setUp()
-        val vm = WhenToLeaveViewModel(TestData.FLIGHT_ID, flights, travel, health, scheduler, clock)
+        val vm = WhenToLeaveViewModel(TestData.FLIGHT_ID, flights, travel, location, scheduler, clock)
         try {
             block(vm)
         } finally {
@@ -127,7 +128,7 @@ class WhenToLeaveTest {
         // Woken long after "leave by": too late to be useful.
         assertEquals(ReminderDecision.Skip, reminderDecision(plan, eligible = true, now = plan.leaveBy + 31.minutes))
         assertEquals(ReminderDecision.Notify(plan), reminderDecision(plan, eligible = true, now = plan.leaveBy + 10.minutes))
-        // Fog found at fire time moved leaveBy 30 min before the time the job was set for: still sent.
+        // An earlier departure moved leaveBy 30 min before the time the job was set for: still sent.
         assertEquals(ReminderDecision.Notify(plan), reminderDecision(plan, eligible = true, now = plan.leaveBy + 31.minutes, scheduledAt = plan.leaveBy + 30.minutes))
     }
 
@@ -153,32 +154,56 @@ class WhenToLeaveTest {
         assertEquals(ready.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
     }
 
-    @Test fun travelMinutesAreRememberedPerAirportAndMoveTheReminder() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+    @Test fun driveEstimateIsOptInAndMovesTheReminder() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
         vm.setProAccess(true)
         val before = vm.uiState.first { it is WhenToLeaveUiState.Ready } as WhenToLeaveUiState.Ready
-        vm.setTravelMinutes(90)
-        val after = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.plan?.travelMinutes == 90 } as WhenToLeaveUiState.Ready
-        assertEquals(90, travel.minutes.value["DEL"])
-        assertEquals(before.plan.leaveBy - 30.minutes, after.plan.leaveBy)
+        assertEquals(60, before.plan.travelMinutes)
+        assertEquals(0, location.requests)
+        vm.useLocation(granted = true)
+        val after = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.ESTIMATED } as WhenToLeaveUiState.Ready
+        assertEquals(1, location.requests)
+        assertEquals(30, after.plan.travelMinutes)
+        assertEquals(30, travel.travelMinutes(TestData.FLIGHT_ID, "DEL").first())
+        assertEquals(before.plan.leaveBy + 30.minutes, after.plan.leaveBy)
         assertEquals(after.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
     }
 
-    @Test fun fogIsAskedNearDepartureAndAddsTime() = vmTest({
-        // 2 h before departure.
-        clock.current = Instant.parse("2026-11-25T10:55:00Z")
-        health.result = AirportHealthResult.Loaded(AirportHealth("DEL", HealthLevel.SEVERE, "", null, null))
+    @Test fun longerDriveCancelsObsoleteFutureReminderIfItIsAlreadyTimeToLeave() = vmTest({
+        clock.current = Instant.parse("2026-11-25T10:00:00Z")
+        location.result = LocationResult.Found(GeoPoint(TestData.DEL.lat + 0.3, TestData.DEL.lon))
         flights.setTracked(TestData.tracked())
     }) { vm ->
         vm.setProAccess(true)
-        val ready = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.plan?.fog == true } as WhenToLeaveUiState.Ready
-        assertEquals(listOf("DEL"), health.asked)
-        assertEquals(120 + 30 + 20, ready.plan.bufferMinutes)
+        vm.uiState.first { it is WhenToLeaveUiState.Ready }
+        assertEquals(Instant.parse("2026-11-25T10:15:00Z"), scheduler.scheduled[TestData.FLIGHT_ID])
+        vm.useLocation(granted = true)
+        val ready = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.ESTIMATED } as WhenToLeaveUiState.Ready
+        assertEquals(90, ready.plan.travelMinutes)
+        assertEquals(false, ready.reminderAhead)
+        assertTrue(scheduler.scheduled.isEmpty())
+        assertEquals(listOf(TestData.FLIGHT_ID), scheduler.cancelled)
     }
 
-    @Test fun healthIsNotAskedDaysAhead() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+    @Test fun deniedPermissionRestoresDefaultWithoutReadingLocation() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+        travel.setTravelMinutes(TestData.FLIGHT_ID, "DEL", 90)
+        vm.setProAccess(true)
+        vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.ESTIMATED }
+        vm.useLocation(granted = false)
+        val ready = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.UNAVAILABLE } as WhenToLeaveUiState.Ready
+        assertEquals(0, location.requests)
+        assertEquals(60, ready.plan.travelMinutes)
+        assertEquals(ready.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
+    }
+
+    @Test fun missingFixKeepsFallbackReminder() = vmTest({ flights.setTracked(TestData.tracked()) }) { vm ->
+        location.result = LocationResult.Unavailable
         vm.setProAccess(true)
         vm.uiState.first { it is WhenToLeaveUiState.Ready }
-        assertTrue(health.asked.isEmpty())
+        vm.useLocation(granted = true)
+        val ready = vm.uiState.first { (it as? WhenToLeaveUiState.Ready)?.driveStatus == DriveStatus.UNAVAILABLE } as WhenToLeaveUiState.Ready
+        assertEquals(1, location.requests)
+        assertEquals(60, ready.plan.travelMinutes)
+        assertEquals(ready.plan.reminderAt, scheduler.scheduled[TestData.FLIGHT_ID])
     }
 
     @Test fun archivedFlightHasNoCard() = vmTest({ flights.setTracked(TestData.tracked(tracking = TestData.tracking(archivedAt = TestData.NOW))) }) { vm ->
@@ -188,17 +213,19 @@ class WhenToLeaveTest {
 
     // ---- DataStore -------------------------------------------------------------------------------
 
-    @Test fun dataStoreRemembersMinutesPerAirport() = runTest {
+    @Test fun dataStoreKeepsOnlyFlightSpecificEstimates() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val file = File(folder.root, "leave.preferences_pb")
         val store = DataStoreTravelTimeStore(
             PreferenceDataStoreFactory.create(scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + dispatcher)) { file },
         )
-        assertEquals(LeaveRules.DEFAULT_TRAVEL_MIN, store.travelMinutes("DEL").first())
-        store.setTravelMinutes("del", 75)
-        store.setTravelMinutes("BOM", 9_999)
-        assertEquals(75, store.travelMinutes("DEL").first())
-        assertEquals(LeaveRules.MAX_TRAVEL_MIN, store.travelMinutes("BOM").first())
-        assertEquals(LeaveRules.DEFAULT_TRAVEL_MIN, store.travelMinutes("BLR").first())
+        assertEquals(null, store.travelMinutes("flight1", "DEL").first())
+        store.setTravelMinutes("flight1", "del", 75)
+        store.setTravelMinutes("flight1", "BOM", 9_999)
+        assertEquals(75, store.travelMinutes("flight1", "DEL").first())
+        assertEquals(LeaveRules.MAX_TRAVEL_MIN, store.travelMinutes("flight1", "BOM").first())
+        assertEquals(null, store.travelMinutes("flight2", "DEL").first())
+        store.setTravelMinutes("flight1", "DEL", null)
+        assertEquals(null, store.travelMinutes("flight1", "DEL").first())
     }
 }

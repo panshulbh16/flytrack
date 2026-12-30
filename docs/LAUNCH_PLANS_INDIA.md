@@ -16,7 +16,7 @@ Final product decision, 19 December 2026. Use this for launch pricing and the Fr
 - Departure, arrival, gate, delay, cancellation, diversion, baggage belt, fog and check-in alerts.
 - Live Activity and Dynamic Island on compatible iPhones, Android live notifications and widgets.
 - Booking imports from PDF, screenshots, boarding passes, calendar and Gmail. Automatic email forwarding after user setup, within the same quotas.
-- Family flight links, friend updates, smart airport cab reminders with fog and rush-hour adjustments, full personal flight stats and history.
+- Optional 24-hour sharing for one flight at a time, friend updates, leave reminders with a travel estimate, full personal flight stats and history.
 
 ## Pro
 
