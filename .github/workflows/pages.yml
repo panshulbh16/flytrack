@@ -16,6 +16,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Until shared-flight returns expiry metadata, the new page rejects every link.
+    # Enable after the rollout checks in web/share/README.md, then dispatch on main.
+    if: github.ref == 'refs/heads/main' && vars.FLIGHT_SHARE_V2_READY == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -39,6 +42,8 @@ jobs:
         run: |
           node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs
           node scripts/build-app-links.mjs
+          test -s web/.well-known/apple-app-site-association
+          test -s web/.well-known/assetlinks.json
       - name: Upload web/ as the Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:

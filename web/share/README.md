@@ -71,3 +71,22 @@ then add `https://cdn.jsdelivr.net` to `script-src` and `connect-src`.
 3. Run `node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs scripts/test-website.mjs`. Publish the generated files under `web/.well-known` and apply the matching Cloudflare Worker if the origin sends the wrong MIME type.
 4. Verify HTTPS 200 responses with no redirect and JSON content type at `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`. Match both identities against the signed apps.
 5. Use a test flight to check cold and warm links in both installed apps, browser fallback after uninstall, and invalid, revoked, expired and offline access. Never paste a real token into CI logs.
+
+## Coordinating the expiry-aware page rollout
+
+The Pages workflow skips publishing on pushes and manual runs until the repository
+variable `FLIGHT_SHARE_V2_READY` equals `true`. This holds the entire website,
+including unrelated web edits. Preview builds remain available.
+
+1. Reconcile the applied migration history first. After production approval,
+   deploy the outstanding sharing migrations and matching functions. Check that
+   the currently published page still works with the new backend.
+2. With a disposable test flight, verify a valid response has a flight plus
+   top-level `expires_at` and `server_time` timestamps. Verify the preview opens
+   the link and clears it on revocation and expiry. Keep tokens out of logs.
+3. Check the Apple team and bundle identity and configure `ANDROID_PLAY_SHA256`
+   from the Play app signing certificate. Both association files must be present.
+4. After approval, set the variable and dispatch Pages on main. Check both
+   association files over HTTPS, the web fallback, and signed mobile app links.
+   Clear the variable to stop future publishes. This does not roll back a site
+   already published.
