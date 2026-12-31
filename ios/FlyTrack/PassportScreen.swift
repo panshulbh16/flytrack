@@ -189,7 +189,7 @@ private struct MonthChart: View {
 
 // MARK: - share card
 
-/// Fixed palettes of the share card (docs/design-brief.md): HeyTurbulence's paper card and its "Night" card. The
+/// Fixed palettes of the share card (docs/design-brief.md): the shared paper card and its "Night" card. The
 /// card keeps its own colours so the image looks the same whatever the app theme. Same values as Android.
 struct CardPalette: Hashable {
     var paper: Color
@@ -220,7 +220,7 @@ struct CardPalette: Hashable {
 /// Share card proportions (portrait 4:5, fine for Instagram and WhatsApp). Drawn for a 360-point width.
 let shareCardSize = CGSize(width: 360, height: 450)
 
-/// Adapted from HeyTurbulence's share card: caption row, hairline, big bold title, the little numbers, a by-month
+/// Adapted from the flight share card: caption row, hairline, big bold title, the little numbers, a by-month
 /// strip and three highlights. Fixed sizes (not Dynamic Type) so the shared image never overflows.
 struct ShareCardView: View {
     let model: YearInReviewCardModel

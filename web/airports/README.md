@@ -1,7 +1,7 @@
 # Public airport pages (`web/airports/`) and yearly report (`web/report/`)
 
 Static pages, no build step (docs/P3_CONTRACTS.md B8 and B11). They reuse `web/share/`: its `config.js`
-(`SUPABASE_URL`), `share.css` (HeyTurbulence palette, fonts, dark mode) and the vendored d3-geo / topojson /
+(`SUPABASE_URL`), `share.css` (FlightNudge palette, fonts, dark mode) and the vendored d3-geo / topojson /
 world-atlas files. **Deploy the whole `web/` folder as one site** so the `../share/` paths resolve, e.g.
 
 ```

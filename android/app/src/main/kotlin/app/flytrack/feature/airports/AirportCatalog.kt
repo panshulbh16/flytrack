@@ -19,8 +19,8 @@ import javax.inject.Singleton
 
 /**
  * One airport of the bundled catalog (`assets/airports.json`): the 4,000 airports with scheduled service
- * from OurAirports (public domain), with HeyTurbulence's curated display cities and time zones. It is the
- * same list the HeyTurbulence calendar parser resolves names against, so the calendar import (A3) and the
+ * from OurAirports (public domain), with curated display cities and time zones. It is the
+ * same list the calendar parser resolves names against, so the calendar import (A3) and the
  * route pickers (B5) work offline and agree with each other.
  */
 data class CatalogAirport(

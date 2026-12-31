@@ -813,10 +813,10 @@ Contracts other features can rely on (docs/P3_CONTRACTS.md A1, A3, B5, B6, B10, 
   same `SearchResult` as `search`. `TrackExtras(archived = true)` inserts a past flight with
   `archived_at = now()` and never touches an existing row.
 * **Bundled airports.** `assets/airports.json` (4,000 scheduled airports, compact rows
-  `[iata, name, city, country, lat, lon, tz]`, HeyTurbulence's catalog). Inject
+  `[iata, name, city, country, lat, lon, tz]`). Inject
   `feature.airports.AirportCatalog`; `AirportList.search(query)` ranks code, city, name.
 * **Calendar import (A3).** `feature.calendarimport.CalendarFlightParser` is the Kotlin port of
-  HeyTurbulence `calendar-parser.js`; its fixtures `src/test/resources/fixtures/calendar_events.json` are
+  the JavaScript calendar parser; its fixtures `src/test/resources/fixtures/calendar_events.json` are
   shared with iOS. READ_CALENDAR is requested only from the import screen's "Scan my calendar".
 * **Crew mode (B12).** `feature.social.ProfileFlagsRepository.crewMode: Flow<Boolean>` (device-cached
   `profiles.crew_mode`). In Compose: `LocalCrewMode` (crew wording: block times, block hours) and

@@ -39,7 +39,7 @@ import java.text.NumberFormat
 import java.time.YearMonth
 
 /**
- * Fixed palettes of the share card (docs/design-brief.md): HeyTurbulence's paper card and its "Night"
+ * Fixed palettes of the share card (docs/design-brief.md): the shared paper card and its "Night"
  * card. The card keeps its own colours so the shared image looks the same whatever the app theme.
  */
 data class CardPalette(
@@ -74,7 +74,7 @@ data class CardPalette(
 const val YEAR_CARD_ASPECT = 4f / 5f
 
 /**
- * The Year in Review card, adapted from HeyTurbulence's share card: caption row, hairline, a big bold
+ * The Year in Review card, adapted from the flight share card: caption row, hairline, a big bold
  * title, the little numbers, a by-month strip and three highlights. Everything scales with the card's
  * width, so the captured bitmap has the same layout on every phone.
  */

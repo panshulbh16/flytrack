@@ -1,14 +1,13 @@
-# UI design brief — match HeyTurbulence
+# FlightNudge UI design brief
 
-Source: built CSS/JS of github.com/panshulbh16/heyturbulence-site (heyturbulence.com). Read from code, not screenshots.
-FlightNudge and HeyTurbulence should look like one family: same paper, forest-green ink, terracotta accent and fonts.
+Use the same paper background, forest-green ink, terracotta accents and fonts across FlightNudge.
 FlightNudge tried "Aubergine and platinum" and then "Midnight navy and platinum" and came back to this palette at the user's request.
 Code: iOS `ios/FlyTrack/Theme.swift` (`FlyColor`, each token adapts to light/dark), Android `ui/theme/Color.kt`.
 Screenshots in `docs/screenshots/` still show the earlier aubergine palette; retake them.
 
 ## Look & feel
 - Editorial "atlas" style: warm paper background, deep forest-green ink, terracotta accent, 1px hairlines instead of heavy cards.
-- Light theme is primary; dark is HeyTurbulence's "Night" share-card palette (deep forest surfaces, warm off-white text, sage actions).
+- Light theme is primary; dark is the shared "Night" share-card palette (deep forest surfaces, warm off-white text, sage actions).
 - **Appearance setting**: Settings → Appearance offers System (default), Light and Dark on both apps.
   iOS stores it in `@AppStorage("appearance")` and applies `.preferredColorScheme` at the root; Android stores it in
   DataStore (`SettingsStore.appearance`) and passes it to `FlyTrackTheme(darkTheme)`, with system-bar icons following it.
@@ -49,7 +48,7 @@ The status word always names the state, so colour is never the only cue.
 
 Contrast (WCAG AA, checked): ink on paper 9.5:1 light / 13.1:1 dark · muted 5.2 (≥4.5 on every surface, dialogs included) / 8.7 · accent text 5.2 light / 5.7 dark (4.8 on dark cards) ·
 onPrimary on primary 10.4 / 5.6 (iOS paper on primary 9.5 / 6.8) · status words ≥4.6 light, ≥4.8 dark · every status pill text ≥6.3 ·
-outline ≥3.0 on every surface in both themes, dialogs included (HeyTurbulence's own #BEC9B9 is 1.6:1, so it was darkened).
+outline ≥3.0 on every surface in both themes, dialogs included (the original #BEC9B9 is 1.6:1, so it was darkened).
 The brand terracotta #C86842 (3.5:1) and the outlineVariant hairlines (#D6DCCF) are decorative only.
 
 ## Type scale

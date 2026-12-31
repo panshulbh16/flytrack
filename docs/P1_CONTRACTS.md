@@ -92,7 +92,7 @@ The free tracking limit stays **10 active flights** (Pro: 50).
 
 **Public web page**
 * Lives in `web/share/`: static files, no build step, deployable to GitHub Pages / Cloudflare Pages.
-* It reuses HeyTurbulence's globe and great-circle drawing and its palette.
+* It uses the shared globe, great-circle routes and map palette.
 * URL form: **`{SHARE_BASE_URL}#<token>`**, with `SHARE_BASE_URL` defaulting to `https://heygate.app/f/`.
 * The page reads the token from `location.hash` and fetches `{SUPABASE_URL}/functions/v1/shared-flight?t=<token>`.
 

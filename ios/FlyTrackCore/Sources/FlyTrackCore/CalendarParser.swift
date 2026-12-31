@@ -1,6 +1,6 @@
 import Foundation
 
-// Swift port of HeyTurbulence src/calendar-parser.js (parseFlightEvent, splitLegs) for the P3 calendar import
+// Swift port of the JavaScript calendar parser (parseFlightEvent, splitLegs) for the P3 calendar import
 // (docs/P3_CONTRACTS.md A3). It follows the Kotlin port line by line
 // (android/app/src/main/kotlin/app/flytrack/feature/calendarimport/CalendarFlightParser.kt) and runs the same
 // fixtures: Tests/FlyTrackCoreTests/Fixtures/calendar_events.json (a copy of
@@ -533,7 +533,7 @@ func calendarInstantText(_ instant: Date) -> String {
     return millis > 0 && millis < 1000 ? base + String(format: ".%03dZ", millis) : base + "Z"
 }
 
-/// HeyTurbulence `instantToLocal`: "2026-11-26T06:00" in `tz`; "" for an unknown zone.
+/// `instantToLocal`: "2026-11-26T06:00" in `tz`; "" for an unknown zone.
 func calendarLocalText(_ instant: Date, tz: String) -> String {
     guard let zone = TimeZone(identifier: tz) else { return "" }
     var calendar = Calendar(identifier: .gregorian)
@@ -570,7 +570,7 @@ private func parseOffsetDateTime(_ text: String) -> Date? {
     return utcWall.addingTimeInterval(nanos - Double(offset))
 }
 
-/// HeyTurbulence `localToUTC`: nil for a malformed value, an unknown zone, or a wall time that does not exist (DST gap).
+/// `localToUTC`: nil for a malformed value, an unknown zone, or a wall time that does not exist (DST gap).
 private func localToInstant(_ local: String, tz: String) -> Date? {
     guard CP.localMinutes.matchesWhole(local), let zone = TimeZone(identifier: tz) else { return nil }
     let ns = local as NSString
