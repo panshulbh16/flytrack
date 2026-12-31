@@ -16,7 +16,7 @@ import kotlinx.serialization.json.putJsonObject
 
 /**
  * Map colours from docs/design-brief.md ("Map"), as `#RRGGBB` strings for the MapLibre style.
- * Dark values are HeyTurbulence's night globe (`globe.js`), which the brief's dark theme comes from.
+ * Dark values are based on the night globe palette in the design brief.
  */
 data class MapPalette(
     val ocean: String,

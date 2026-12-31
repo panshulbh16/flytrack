@@ -47,7 +47,7 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 
 * Read-only access to the device calendar: Android `READ_CALENDAR` runtime permission, iOS EventKit full access (asked for only when the user taps Import).
 * It scans the next 365 days for flight-like events.
-* The parser is a port of HeyTurbulence `src/calendar-parser.js` and `src/calendar.js`: flight-number regexes, airline names and IATA routes in titles, locations and notes. It is ported to Kotlin and Swift with the **same fixtures** in both test suites.
+* The parser is a port of `src/calendar-parser.js` and `src/calendar.js`: flight-number regexes, airline names and IATA routes in titles, locations and notes. It is ported to Kotlin and Swift with the **same fixtures** in both test suites.
 * Results are shown as suggestions. "Add" uses the normal search-and-track path with `source = 'calendar'` (added to the `user_flights.source` check in migration 21).
 
 ### A4. iOS widgets
@@ -206,7 +206,7 @@ Migrations are numbered **21–30**, and the old ones are never edited. Every ne
 * `GET ?year=2026`, public, cached for 1 h.
 
 **Static page `web/report/`**
-* A shareable year report in the HeyTurbulence style.
+* A shareable year report using the FlightNudge palette.
 
 ### B12. Crew mode (free)
 * `profiles.crew_mode` (bool).

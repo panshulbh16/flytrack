@@ -20,7 +20,7 @@ import java.io.File
 
 /**
  * The Kotlin port against the shared fixtures (fixtures/calendar_events.json), whose expected values were
- * produced by HeyTurbulence's JavaScript parser. The iOS port runs the same file.
+ * produced by the shared JavaScript parser. The iOS port runs the same file.
  */
 class CalendarFlightParserTest {
 

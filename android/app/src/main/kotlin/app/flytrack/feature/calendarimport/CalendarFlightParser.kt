@@ -9,7 +9,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.time.Instant
 
-// Kotlin port of HeyTurbulence src/calendar-parser.js (parseFlightEvent, splitLegs) for the P3 calendar
+// Kotlin port of the JavaScript calendar parser (parseFlightEvent, splitLegs) for the P3 calendar
 // import (docs/P3_CONTRACTS.md A3). The iOS port runs the same fixtures:
 // android/app/src/test/resources/fixtures/calendar_events.json, whose expected values come from the
 // JavaScript parser itself. Pure Kotlin, no android.* types.
@@ -604,7 +604,7 @@ class CalendarFlightParser(private val catalog: AirportList, private val sourceP
             }
         }
 
-        /** HeyTurbulence `localToUTC`: null for a malformed value or a wall time that does not exist (DST gap). */
+        /** `localToUTC`: null for a malformed value or a wall time that does not exist (DST gap). */
         private fun localToInstant(local: String, tz: String): Instant? {
             if (!Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$").matches(local)) return null
             val wall = LocalDateTime.parse(local)
@@ -613,7 +613,7 @@ class CalendarFlightParser(private val catalog: AirportList, private val sourceP
             return Instant.fromEpochMilliseconds(zoned.toInstant().toEpochMilli())
         }
 
-        /** HeyTurbulence `instantToLocal`: "2026-11-26T06:00" in [tz]. */
+        /** `instantToLocal`: "2026-11-26T06:00" in [tz]. */
         internal fun localText(instant: Instant, tz: String): String = try {
             java.time.Instant.ofEpochMilli(instant.toEpochMilliseconds()).atZone(ZoneId.of(tz)).format(LOCAL_MINUTES)
         } catch (e: java.time.DateTimeException) {
