@@ -42,7 +42,7 @@ jobs:
               except urllib.error.HTTPError as err:
                   print('Apple HTTP', err.code, [e['code'] for e in json.load(err)['errors']])
                   raise SystemExit(1)
-          app, = api('bundleIds?filter%5Bidentifier%5D=com.flightnudge.ios')
+          app, = [x for x in api('bundleIds?filter%5Bidentifier%5D=com.flightnudge.ios') if x['attributes']['identifier']=='com.flightnudge.ios']
           assert app['attributes']['identifier']=='com.flightnudge.ios' and app['attributes']['seedId']==os.environ['TEAM']=='P88G9WA3XB'
           def enabled():
               return any(c['attributes']['capabilityType']=='ASSOCIATED_DOMAINS' for c in api('bundleIds/'+app['id']+'/bundleIdCapabilities'))
