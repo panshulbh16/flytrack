@@ -734,7 +734,7 @@ class ScreenPreviewTest {
                     travelMinutes = 60, bufferMinutes = 100, international = false, fog = false, peak = true,
                 ),
                 depIata = "DEL", depCity = "New Delhi",
-                directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=DEL",
+                directionsUrl = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=DEL",
                 reminderAhead = false,
             )
         } else {

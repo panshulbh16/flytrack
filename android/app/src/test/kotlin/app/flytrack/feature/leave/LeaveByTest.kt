@@ -150,8 +150,16 @@ class LeaveByTest {
 
     @Test fun directionsNameTheTerminalAndCity() {
         val url = directionsUrl(TestData.DEL, "DEL", "1")
-        assertTrue(url.startsWith("https://www.google.com/maps/dir/?api=1&destination="))
+        assertTrue(url.startsWith("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="))
         assertTrue(url.endsWith("Indira+Gandhi+International+Airport+Terminal+1%2C+New+Delhi"))
+    }
+
+    @Test fun drivingLinkDoesNotSupplyAnOriginOrAllowExtraParameters() {
+        val uri = java.net.URI(directionsUrl(TestData.DEL, "DEL", "1&origin=private#fragment"))
+        assertEquals("www.google.com", uri.host)
+        assertEquals(listOf("api", "travelmode", "destination"), uri.rawQuery.split("&").map { it.substringBefore("=") })
+        assertTrue(uri.rawQuery.contains("&travelmode=driving&"))
+        assertTrue(uri.fragment == null)
     }
 
     @Test fun directionsWithoutAirportUseTheCode() {

@@ -16,13 +16,13 @@
     <string name="leave_drive_locating">Estimating the drive from your location…</string>
     <string name="leave_drive_unavailable">Drive estimate unavailable. Using the default drive time.</string>
     <string name="leave_drive_save_failed">Couldn\'t update your drive time. The previous plan still applies.</string>
-    <string name="leave_guidance">Check traffic and allow more time if your airline advises it.</string>
+    <string name="leave_guidance">Google Maps can show current driving times. Tapping below sends only the airport destination. Your reminder still uses the estimate above.</string>
     <string name="leave_action_location">Use current location</string>
     <!-- %1$s is a time such as "05:25". -->
     <string name="leave_reminder">Reminder scheduled for %1$s.</string>
     <string name="leave_reminder_disabled">Notifications are off. Set an alarm for %1$s.</string>
-    <string name="leave_action_directions">Get directions</string>
-    <string name="leave_no_maps">No maps app or browser on this phone.</string>
+    <string name="leave_action_directions">Check traffic in Google Maps</string>
+    <string name="leave_no_maps">Maps is unavailable. Your existing leave time still applies.</string>
 
     <string name="leave_teaser_title">When should I leave?</string>
     <string name="leave_teaser_body">Plan when to leave for the airport and get a reminder when it is time.</string>
