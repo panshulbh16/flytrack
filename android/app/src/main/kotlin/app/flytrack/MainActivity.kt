@@ -189,6 +189,11 @@ private fun FlyTrackShell(viewModel: MainViewModel) {
     val navController = rememberNavController()
     val navigator = remember(navController) { NavControllerNavigator(navController) }
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val nameOwner by viewModel.nameRequiredFor.collectAsStateWithLifecycle(initialValue = null)
+    val account = session as? SessionState.SignedIn
+    if (account != null && !account.isAnonymous && nameOwner == account.userId) {
+        app.flytrack.feature.profile.RequiredNameDialog(account.userId)
+    }
 
     LaunchedEffect(navigator) {
         viewModel.destinations.collect { destination ->

@@ -139,6 +139,7 @@ data class AirportDto(
 data class ProfileDto(
     val id: String,
     @SerialName("display_name") val displayName: String? = null,
+    @SerialName("display_name_generated") val generatedName: Boolean = false,
     val plan: String = "free",
     @SerialName("pro_until") val proUntil: String? = null,
     @SerialName("trial_flight_id") val trialFlightId: String? = null,

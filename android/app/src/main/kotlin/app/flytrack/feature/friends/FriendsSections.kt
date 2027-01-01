@@ -48,6 +48,7 @@ class FriendsFlightsHandle internal constructor(
     val hasFlights: Boolean get() = state.value.flights.isNotEmpty()
 
     fun refresh() = viewModel.refresh(pull = true)
+    fun dismiss(item: FriendFlightUiModel, onFailure: () -> Unit) = viewModel.dismiss(item, onFailure)
 }
 
 @Composable
@@ -59,16 +60,21 @@ fun rememberFriendsFlights(): FriendsFlightsHandle {
 }
 
 /** One card per friend's flight, each under "Asha's flight"; nothing when there are none. */
-fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight: (String) -> Unit) {
+fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight: (String) -> Unit, onRemove: (FriendFlightUiModel) -> Unit) {
     if (state.flights.isEmpty()) return
     items(state.flights, key = { "friend:${it.friendId}:${it.card.flightId}" }, contentType = { "friend-flight" }) { item ->
         Column(Modifier.padding(bottom = 16.dp)) {
-            Text(
-                stringResource(R.string.friends_flight_of, friendName(item.friendName)),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.friends_flight_of, friendName(item.friendName)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.TextButton(onClick = { onRemove(item) }) {
+                    Text(stringResource(R.string.shared_flight_remove_flight))
+                }
+            }
             FlightCard(model = item.card, onClick = { onOpenFlight(item.card.flightId) })
         }
     }

@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /** The status word the live notification and the widget show. */
-enum class LiveStatusWord { ON_TIME, DELAYED, CHECK_IN, BOARDING, GATE_CLOSED, DEPARTED, IN_AIR, LANDED, CANCELLED, DIVERTED }
+enum class LiveStatusWord { ON_TIME, DELAYED, CHECK_IN, BOARDING, GATE_CLOSED, DEPARTED, IN_AIR, ARRIVAL_UNCONFIRMED, LANDED, CANCELLED, DIVERTED }
 
 /**
  * Localised text, so the formatting below stays pure and testable. The app implements it with
@@ -85,7 +85,17 @@ data class LiveNotificationContent(
     val statusWord: LiveStatusWord,
     val tone: FlightStatusTone,
     val progress: LiveProgress,
-)
+) {
+    /** Older Android releases have a bar but no native tracker icon. */
+    fun expandedText(): String {
+        if (progress.stage != LiveStage.AIRBORNE || statusWord == LiveStatusWord.DIVERTED) return text
+        val leg = LiveSegment.AIRBORNE
+        val slots = 12
+        val step = ((progress.position - leg.start) * slots / leg.weight).coerceIn(0, slots)
+        val track = "━".repeat(step) + "✈︎" + "┄".repeat(slots - step)
+        return "$text\n$track"
+    }
+}
 
 /** Builds the live notification's content. Times are airport-local (`FlightTimeFormat`). */
 class LiveContentFormatter(private val strings: LiveStrings) {
@@ -104,7 +114,7 @@ class LiveContentFormatter(private val strings: LiveStrings) {
                 arrivalTime(flight)?.let(strings::arrives),
                 flight.baggageBelt?.let(strings::belt),
             )
-            LiveStage.LANDED -> listOfNotNull(
+            LiveStage.LANDED -> if (progress.estimated) emptyList() else listOfNotNull(
                 flight.baggageBelt?.let(strings::belt),
                 flight.arrTerminal?.let(strings::terminal),
             )
@@ -114,7 +124,7 @@ class LiveContentFormatter(private val strings: LiveStrings) {
         val chip = when (progress.stage) {
             LiveStage.CHECK_IN, LiveStage.BOARDING -> departureTime(flight)
             LiveStage.AIRBORNE -> arrivalTime(flight)
-            LiveStage.LANDED -> flight.baggageBelt?.let(strings::belt)
+            LiveStage.LANDED -> if (progress.estimated) null else flight.baggageBelt?.let(strings::belt)
         }
         return LiveNotificationContent(
             flightId = flight.id,
@@ -177,7 +187,7 @@ class LiveContentFormatter(private val strings: LiveStrings) {
             }
             val estimated = progress?.estimated == true
             return when (stage) {
-                LiveStage.LANDED -> LiveStatusWord.LANDED
+                LiveStage.LANDED -> if (estimated) LiveStatusWord.ARRIVAL_UNCONFIRMED else LiveStatusWord.LANDED
                 LiveStage.AIRBORNE ->
                     if (flight.status == FlightStatus.DEPARTED && !estimated) LiveStatusWord.DEPARTED else LiveStatusWord.IN_AIR
                 LiveStage.BOARDING -> when {
