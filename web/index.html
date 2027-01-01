@@ -6,8 +6,8 @@
   <title>FlightNudge | Live Flight Tracker &amp; Delay Alerts for iPhone</title>
   <meta name="description" content="Track flights on iPhone and get alerts for delays, gate changes, cancellations and baggage claim. Download FlightNudge worldwide on the App Store.">
   <meta name="theme-color" content="#F7F4EE" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0E1117" media="(prefers-color-scheme: dark)">
-  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F7F4EE" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src https://ovilmvrxgqdaapafqqix.supabase.co">
@@ -21,8 +21,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="stylesheet" href="assets/landing.css">
+
+  <link rel="stylesheet" href="assets/journey.css">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:type" content="image/png">
@@ -35,344 +35,77 @@
   <meta name="twitter:image:alt" content="FlightNudge">
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-
-  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <symbol id="i-plane" viewBox="0 0 24 24"><path fill="currentColor" d="M21 15.2v-1.6l-7.6-4.7V3.7a1.4 1.4 0 0 0-2.8 0v5.2L3 13.6v1.6l7.6-2.4v5.1l-2 1.5V21l3.4-1 3.4 1v-1.2l-2-1.5v-5.1z"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></symbol>
-      <symbol id="i-dash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M8 12h8"/></symbol>
-      <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></g></symbol>
-      <symbol id="i-scan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></g></symbol>
-      <symbol id="i-share" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></g></symbol>
-      <symbol id="i-cal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></g></symbol>
-      <symbol id="i-mail" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></g></symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></g></symbol>
-      <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path stroke-linecap="round" d="M10.5 5.5h3"/></g></symbol>
-      <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4.5h6V7M9 11v5M15 11v5"/></g></symbol>
-    </defs>
-  </svg>
-
-  <header class="site-header">
-    <div class="wrap">
-      <a class="brand" href="./" aria-label="FlightNudge home">
-        <img src="assets/icon.svg" alt="" width="28" height="28">
-        <span>FlightNudge</span>
-      </a>
-      <nav class="nav" aria-label="Main">
-        <a class="hide-sm" href="#flight-guide">Flight guide</a>
-        <a class="hide-sm" href="#pricing">Pricing</a>
-        <a class="hide-sm" href="#faq">FAQ</a>
-        <a class="btn btn-primary btn-sm" href="https://apps.apple.com/app/id6845863471">App Store</a>
-      </nav>
-    </div>
-  </header>
-
-  <main id="main">
-    <section class="route-hero" aria-labelledby="hero-title">
-      <div class="wrap route-layout">
-        <div class="route-copy">
-          <h1 id="hero-title">From your door<br>to <em>touchdown.</em></h1>
-          <p>Know when to leave, what to expect in the air, and when to tell family you’ve landed.</p>
-          <a class="btn btn-primary" href="https://apps.apple.com/app/id6845863471">Download on the App Store</a>
-          <a class="route-text" href="#flight-guide">Explore the flight guide ↓</a>
-        </div>
-        <figure class="route-board">
-          <figcaption><span>FlightNudge / Flight guide</span><small>Worldwide flights</small></figcaption>
-          <img src="assets/jfk-lhr.svg" width="580" height="330" alt="Flight path across the Atlantic from New York to London">
-          <div class="route-pair"><div><small>Departure</small><strong>New York</strong></div><span aria-hidden="true">→</span><div><small>Arrival</small><strong>London</strong></div></div>
-        </figure>
-      </div>
-    </section>
-    <section class="flight-guide wrap" id="flight-guide" aria-labelledby="guide-heading">
-      <h2 id="guide-heading">Along the route</h2>
-      <div class="guide-grid">
-        <details open><summary>Airport cab</summary><p>Set a reminder using your drive time. Check the departure terminal before choosing your Uber.</p></details>
-        <details open><summary>Family flights</summary><p>Share a flight with someone meeting you at arrivals so they can follow its progress.</p><a href="#friends">Explore family tracking ↓</a></details>
-      </div>
-    </section>
-
-    <!-- Belt 7 -->
-    <section class="section" id="belt" aria-labelledby="belt-title">
-      <div class="wrap split reverse">
-        <div>
-          <p class="eyebrow">The landing moment</p>
-          <h2 class="h2 mt-m" id="belt-title">Wheels down. Belt 7. Before the seatbelt sign is off.</h2>
-          <p class="lede mt-l">The moment you land, FlightNudge puts your baggage belt on screen, big enough to read while you walk to it. No hunting for the arrivals board.</p>
-          <div class="belt-points">
-            <div><span class="n">01</span><p><strong>Belt first.</strong> <span class="muted">The belt number is the biggest thing on screen after landing, with terminal and arrival time underneath.</span></p></div>
-            <div><span class="n">02</span><p><strong>Family told.</strong> <span class="muted">People you share with get “Mom has landed” style updates without you typing a word.</span></p></div>
-            <div><span class="n">03</span><p><strong>On your lock screen.</strong> <span class="muted">See flight updates in Live Activities and the Dynamic Island on iPhone.</span></p></div>
-          </div>
-        </div>
-        <div class="stage">
-          <div class="phone" role="img" aria-label="FlightNudge after landing: flight QF 431 landed in Melbourne, baggage on belt 7, terminal 1, arrived 08:14, six minutes early.">
-            <div class="screen landed" aria-hidden="true">
-              <div class="island"></div>
-              <div class="statusbar"><span>08:15</span><span class="sig"><i></i><i></i><i></i><i></i><span class="batt"></span></span></div>
-              <div class="notif">
-                <span class="ic"><svg><use href="#i-bag"/></svg></span>
-                <div><b>FlightNudge <span>now</span></b><p>Landed in Melbourne. Bags on belt 7.</p></div>
-              </div>
-              <div class="belt-hero">
-                <p class="kicker">QF 431 · SYD → MEL</p>
-                <p class="mt-s"><span class="pill tone-sage">Landed · 6 min early</span></p>
-                <p class="belt-label">Baggage belt</p>
-                <p class="belt-num">7</p>
-                <p class="belt-meta">Terminal 1 · Arrived 08:14</p>
-              </div>
-              <div class="card mini">
-                <div><p class="rt">Shared with Mom</p><p class="sub">She was told you landed at 08:14</p></div>
-                <span class="pill tone-sage">Sent</span>
-              </div>
-              <div class="card">
-                <p class="kicker">Flight summary</p>
-                <div class="sum">
-                  <div><p class="sub">Took off</p><p class="sv">06:12</p></div>
-                  <div><p class="sub">Landed</p><p class="sv">08:14</p></div>
-                  <div><p class="sub">In the air</p><p class="sv">2h 02m</p></div>
-                </div>
-              </div>
-              <div class="home-ind"></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Alerts -->
-    <section class="section" id="alerts" aria-labelledby="alerts-title">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow">Instant alerts</p>
-          <h2 class="h2" id="alerts-title">The changes that matter, as they happen.</h2>
-          <p class="lede">FlightNudge watches your flight on our servers and pushes to your phone, even when the app is closed and the screen is off.</p>
-        </div>
-        <div class="alerts">
-          <article class="alert-card">
-            <h3>Delays</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>QF 431 delayed <span>05:02</span></b><p>Now departs 06:45 (was 06:10). Boarding around 06:15.</p></div></div>
-            <p class="muted">New times the moment the airline moves them, with the old time alongside.</p>
-          </article>
-          <article class="alert-card">
-            <h3>Gate changes</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>Gate change <span>05:21</span></b><p>EK 202 now boards from gate 34, not 29.</p></div></div>
-            <p class="muted">Know before the announcement you can't quite hear.</p>
-          </article>
-          <article class="alert-card">
-            <h3>Cancellations</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>QP 1104 cancelled <span>21:40</span></b><p>Your flight to Goa won't operate. Check the airline app for rebooking.</p></div></div>
-            <p class="muted">Straight away, so you can rebook before the queue forms.</p>
-          </article>
-          <article class="alert-card">
-            <h3>Diversions</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-plane"/></svg></span><div><b>BA 117 diverted <span>07:55</span></b><p>Heading to Boston instead of New York.</p></div></div>
-            <p class="muted">For you on board, and for whoever is waiting at arrivals.</p>
-          </article>
-          <article class="alert-card">
-            <h3>Baggage belt</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-bag"/></svg></span><div><b>Belt 7 <span>08:15</span></b><p>Landed in Melbourne, T1. Bags on belt 7.</p></div></div>
-            <p class="muted">The one number you need when you land.</p>
-          </article>
-          <article class="alert-card">
-            <h3>Check-in reminders</h3>
-            <div class="notif"><span class="ic"><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>Check-in closes soon <span>16:10</span></b><p>Emirates EK 215 web check-in closes in 1 hour.</p></div></div>
-            <p class="muted">When check-in opens and before it closes, for major airlines.</p>
-          </article>
-        </div>
-        <div class="live-strip">
-          <div class="island-demo" role="img" aria-label="Live Activity in the Dynamic Island: QF 431, gate 42B, boards 05:40.">
-            <div aria-hidden="true"><p class="l">QF 431 · SYD → MEL</p><p class="v">Gate 42B</p></div>
-            <div aria-hidden="true" class="r"><p class="l">Boards</p><p class="v">05:40</p><div class="bar"></div></div>
-          </div>
-          <p class="muted"><strong class="ink">Live on your lock screen.</strong> Gate, boarding time and progress in the Dynamic Island and Live Activity on iPhone. Pro gets the fastest alerts.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Imports -->
-    <section class="section" id="imports" aria-labelledby="imports-title">
-      <div class="wrap split">
-        <div>
-          <div class="section-head tight">
-            <p class="eyebrow">Find my flights</p>
-            <h2 class="h2" id="imports-title">Your flights, already added.</h2>
-            <p class="lede">No typing flight numbers. Bring them in from wherever your booking already lives.</p>
-          </div>
-          <ul class="ways">
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><div><h3>Ticket PDF or screenshot</h3><p>Pick the e-ticket or a screenshot of it. FlightNudge reads the flights out.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-scan"/></svg></span><div><h3>Boarding pass scan</h3><p>Point the camera at the barcode on a paper or phone boarding pass.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-share"/></svg></span><div><h3>Share sheet</h3><p>Share a booking from your mail or airline app straight to FlightNudge.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-cal"/></svg></span><div><h3>Calendar import</h3><p>“Find my flights” spots flights in your calendar. The event text stays on your phone.</p></div></li>
-            <li><span class="ic"><svg aria-hidden="true"><use href="#i-mail"/></svg></span><div><h3>Booking emails</h3><p>Forward confirmations to your private FlightNudge address and they appear on their own.</p></div></li>
-          </ul>
-        </div>
-        <div class="finder" role="img" aria-label="Find my flights: three flights found in the calendar, one already added, two ready to add.">
-          <div aria-hidden="true">
-            <header><p class="ft">Find my flights</p><p class="sub">From your calendar</p></header>
-            <ul>
-              <li><p class="rt">SYD → MEL · QF 431</p><p class="sub">Tue, 15 Dec · 06:10</p><span class="add done">Added</span></li>
-              <li><p class="rt">SIN → LHR · SQ 322</p><p class="sub">Sat, 19 Dec · 10:20</p><span class="add">Add</span></li>
-              <li><p class="rt">LHR → SIN · SQ 321</p><p class="sub">Sun, 3 Jan · 18:45</p><span class="add">Add</span></li>
-            </ul>
-            <p class="note"><svg><use href="#i-lock"/></svg><span>Read on this phone. Only the flight number and date are sent to look up status.</span></p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Real trips -->
-    <section class="section" id="trips" aria-labelledby="trips-title">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow">Made for real trips</p>
-          <h2 class="h2" id="trips-title">The small things that save a trip.</h2>
-          <p class="lede">Winter fog, check-in windows and someone waiting at arrivals. FlightNudge keeps an eye on all of it.</p>
-        </div>
-        <div class="trio">
-          <article class="feature">
-            <p class="big">Fog alerts</p>
-            <p>For airports that get winter fog. When it is likely to hit your departure or arrival, you hear about it early, so you can plan the drive and the call home.</p>
-            <div class="sample cities" aria-label="Fog alert details">
-              <span class="chip">Visibility</span><span class="chip">Departure</span><span class="chip">Arrival</span>
-            </div>
-          </article>
-          <article class="feature">
-            <p class="big">Plain words</p>
-            <p>Every alert is one short, clear line that anyone in the family can read at a glance. No airline codes to decode.</p>
-            <div class="sample alert-sample">
-              <p><span>Alert</span>Landed in Melbourne, T1. Bags on belt 7.</p>
-            </div>
-          </article>
-          <article class="feature">
-            <p class="big">Check-in, on time</p>
-            <p>Reminders when web check-in opens and before it closes, using each airline's own check-in window, for major airlines.</p>
-            <div class="sample"><span class="pill tone-amber">Check-in closes in 1 hour</span></div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- Friends & sharing -->
-    <section class="section" id="friends" aria-labelledby="friends-title">
-      <div class="wrap split reverse">
-        <div>
-          <p class="eyebrow">Friends &amp; sharing</p>
-          <h2 class="h2 mt-m" id="friends-title">“Mom has landed.”</h2>
-          <p class="lede mt-l">Send a live link on WhatsApp. It opens in any browser, no app or sign-up needed, and shows the status, gate, belt and where the plane is.</p>
-          <ul class="list-check">
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>One link, always current.</strong> Delays and gate changes show up on the shared page by themselves.</span></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Follow friends.</strong> Add family on FlightNudge and get told when they take off and land.</span></li>
-            <li><svg aria-hidden="true"><use href="#i-check"/></svg><span><strong>Nothing private.</strong> Shared pages never show your PNR or seat, and you can turn a link off any time.</span></li>
-          </ul>
-        </div>
-        <div class="share-demo" role="img" aria-label="A chat where a flight link is shared and a reply says the flight has landed.">
-          <div class="bubble me" aria-hidden="true">
-            <p>Track my flight live ✈︎</p>
-            <div class="link-card"><b>QF 431 · Sydney → Melbourne</b><span>flightnudge.com/f/#…</span></div>
-          </div>
-          <div class="bubble" aria-hidden="true">
-            <span class="who">Mom</span>
-            <p>Got it. Come to belt 7, the car is outside.</p>
-          </div>
-          <div class="notif narrow" aria-hidden="true">
-            <span class="ic"><svg><use href="#i-plane"/></svg></span>
-            <div><b>FlightNudge <span>now</span></b><p>Riya has landed in Melbourne. Belt 7.</p></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Air Time -->
-    <section class="section" id="passport" aria-labelledby="passport-title">
-      <div class="wrap split">
-        <div>
-          <p class="eyebrow">Air Time</p>
-          <h2 class="h2 mt-m" id="passport-title">Every flight you've taken, adding up.</h2>
-          <p class="lede mt-l">See your full flight history, distance, hours in the air, airports and airlines for free.</p>
-        </div>
-        <div class="passport" role="img" aria-label="Example Air Time card: 42 flights, 51,380 kilometres, 96 hours in the air, 18 airports.">
-          <div aria-hidden="true">
-            <p class="kicker">Air Time · Example</p>
-            <p class="pt">Since 2019</p>
-            <dl class="stats">
-              <div><dt>Flights</dt><dd>42</dd></div>
-              <div><dt>Distance</dt><dd>51,380 <small>km</small></dd></div>
-              <div><dt>In the air</dt><dd>96 <small>h</small></dd></div>
-              <div><dt>Airports</dt><dd>18</dd></div>
-            </dl>
-            <p class="foot">Most flown · SYD → MEL · 11 times</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Pricing -->
-    <section class="section" id="pricing" aria-labelledby="pricing-title">
-      <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow">Pricing</p>
-          <h2 class="h2" id="pricing-title">Track five flights a month for free.</h2>
-          <p class="lede">Your first tracked flight includes a preview of extra features. No payment details required.</p>
-        </div>
-        <p><a class="btn btn-primary" href="/pro/">View planned pricing</a></p>
-        <div class="plans">
-          <article class="plan">
-            <p class="name">Free</p>
-            <p class="price">₹0</p>
-            <p class="alt">Forever</p>
-            <p class="desc">Delay, gate, cancellation, diversion and belt alerts for 5 live flights per month, plus 5 fresh searches per day. Cached searches are free.</p>
-          </article>
-          <article class="plan featured">
-            <p class="name">Pro <span class="tag">Planned</span></p>
-            <p class="price tabular">₹399<small> /month</small></p>
-            <p class="alt">or ₹2,999 / year · Save 37%</p>
-            <p class="desc">Priority updates, inbound aircraft tracking and predictions. Monthly, yearly and lifetime owners can share Pro with five more family members at no extra cost.</p>
-          </article>
-          <article class="plan">
-            <p class="name">Single Flight Pass</p>
-            <p class="price">₹99</p>
-            <p class="alt">Planned · One flight</p>
-            <p class="desc">Pro alerts and predictions for one tracked flight. Each connecting flight needs its own pass. No renewal or family Pro sharing.</p>
-          </article>
-        </div>
-
-        <div class="table-wrap">
-          <table class="compare">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+ <div class="wrap mast">
+  <a class="brand" href="./"><img src="assets/icon.svg" width="36" height="36" alt="">FlightNudge</a>
+  <nav id="navigation" aria-label="Main"><a href="#flight-guide">Flight guide</a><a href="#friends">Family flights</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+  <a class="download compact" href="https://apps.apple.com/app/id6845863471"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.05 12.54c-.02-2.61 2.14-3.89 2.24-3.95-1.23-1.79-3.13-2.03-3.8-2.05-1.6-.17-3.14.95-3.95.95-.84 0-2.1-.93-3.46-.9-1.76.02-3.4 1.03-4.31 2.6-1.86 3.2-.47 7.92 1.3 10.52.89 1.27 1.93 2.69 3.28 2.64 1.32-.05 1.82-.84 3.42-.84 1.59 0 2.05.84 3.44.81 1.43-.02 2.33-1.27 3.19-2.55a10.45 10.45 0 0 0 1.47-3.01c-.04-.02-2.79-1.07-2.82-4.22zM14.47 4.83c.72-.89 1.22-2.09 1.08-3.3-1.03.05-2.33.72-3.08 1.58-.66.76-1.26 2.01-1.1 3.17 1.17.09 2.36-.58 3.1-1.45z"/></svg> App Store</a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20M2 16h20"/></svg></button>
+ </div>
+</header>
+<main id="main">
+ <section class="hero" aria-labelledby="hero-title">
+  <div class="scenery"><img src="assets/sky.webp" fetchpriority="high" alt="" width="1859" height="846"></div>
+  <div class="wrap intro">
+   <h1 id="hero-title">Your flight.<br>Every change.</h1>
+   <p>Get flight alerts on your iPhone, from gate changes to baggage claim.</p>
+   <div class="actions"><a class="download" href="https://apps.apple.com/app/id6845863471"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.05 12.54c-.02-2.61 2.14-3.89 2.24-3.95-1.23-1.79-3.13-2.03-3.8-2.05-1.6-.17-3.14.95-3.95.95-.84 0-2.1-.93-3.46-.9-1.76.02-3.4 1.03-4.31 2.6-1.86 3.2-.47 7.92 1.3 10.52.89 1.27 1.93 2.69 3.28 2.64 1.32-.05 1.82-.84 3.42-.84 1.59 0 2.05.84 3.44.81 1.43-.02 2.33-1.27 3.19-2.55a10.45 10.45 0 0 0 1.47-3.01c-.04-.02-2.79-1.07-2.82-4.22zM14.47 4.83c.72-.89 1.22-2.09 1.08-3.3-1.03.05-2.33.72-3.08 1.58-.66.76-1.26 2.01-1.1 3.17 1.17.09 2.36-.58 3.1-1.45z"/></svg> Download on the App Store</a><a class="guide" href="#flight-guide">See how it works<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></a></div>
+  </div>
+ </section>
+ <div class="wrap ticket" role="group" aria-label="Sample flight alerts">
+   <div class="route">
+    <div><strong>JFK</strong><span>New York</span></div>
+    <div class="path"><span>BA 178</span><div class="dashes"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 10l3 1 4 3h5L9 1h3l10 13h5c4 0 5 4 0 4h-5L12 31H9l5-13H9l-4 3-3 1 2-6z"/></svg></div><small>Sample flight</small></div>
+    <div><strong>LHR</strong><span>London</span></div>
+   </div>
+   <div class="alert"><img width="48" height="48" src="assets/icon.svg" alt=""><div aria-live="polite" aria-atomic="true"><h2 id="notice">Gate changed to 42B</h2><p id="message">Board at gate 42B instead of 29.</p></div></div>
+   <div class="controls"><button aria-label="Previous alert" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button aria-label="Next alert" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>
+ </div>
+ <section class="wrap two guide-section" id="flight-guide">
+  <div><h2 id="guide-heading">From booking<br>to baggage claim.</h2>
+  <p>Follow your flight on the Lock Screen or in the Dynamic Island. Here’s what to expect along the way.</p>
+  <div id="dish"></div></div>
+  <div class="stops">
+   <article id="imports"><h3 id="imports-title">Add your flight</h3><p>Enter a flight number and date, scan a boarding pass, or import a ticket PDF or screenshot. Calendar and email imports are optional where available.</p></article>
+   <article id="trips"><h3 id="trips-title">Before you leave</h3><p>Get a reminder when check-in opens for supported airlines. Set a departure reminder using your drive time and check your terminal before calling a cab.</p></article>
+   <article id="alerts"><h3 id="alerts-title">At the airport</h3><p>See the old and new times together when a flight is delayed. Get alerts for gate changes, cancellations and diversions.</p><a href="airports/">Check airport delays</a></article>
+   <article id="belt"><h3 id="belt-title">At arrivals</h3><p>When the airport publishes a baggage belt number, look for it on your flight card.</p></article>
+  </div>
+ </section>
+ <section id="friends"><div class="wrap two family">
+  <div><h2 id="friends-title">“Have you landed?”</h2><p>Let family know when you take off and land. Choose the flight you want to share with your connections for 24 hours. Your other flights stay private.</p>
+   <details><summary>What if they don’t have the app?</summary><p>Send a separate tracking link in a message. It opens in a browser and leaves out your seat and booking reference. You can turn the link off anytime.</p></details></div>
+  <figure><img src="assets/jfk-lhr.svg" loading="lazy" width="580" height="330" alt="Sample route from New York to London"><figcaption>New York <span>London</span></figcaption></figure>
+ </div></section>
+ <section class="wrap two plans" id="pricing">
+  <div><h2 id="pricing-title">Five flights a month, free.</h2><p>Track five live flights each month and make five fresh searches a day. Your first flight includes a preview of extra features. No payment details required.</p><a class="download" href="https://apps.apple.com/app/id6845863471"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.05 12.54c-.02-2.61 2.14-3.89 2.24-3.95-1.23-1.79-3.13-2.03-3.8-2.05-1.6-.17-3.14.95-3.95.95-.84 0-2.1-.93-3.46-.9-1.76.02-3.4 1.03-4.31 2.6-1.86 3.2-.47 7.92 1.3 10.52.89 1.27 1.93 2.69 3.28 2.64 1.32-.05 1.82-.84 3.42-.84 1.59 0 2.05.84 3.44.81 1.43-.02 2.33-1.27 3.19-2.55a10.45 10.45 0 0 0 1.47-3.01c-.04-.02-2.79-1.07-2.82-4.22zM14.47 4.83c.72-.89 1.22-2.09 1.08-3.3-1.03.05-2.33.72-3.08 1.58-.66.76-1.26 2.01-1.1 3.17 1.17.09 2.36-.58 3.1-1.45z"/></svg> Download on the App Store</a></div>
+  <div><div id="passport"><h3 id="passport-title">What’s included</h3><p>Flight alerts, Family sharing, airport reminders and Live Activities. Revisit past journeys in Air Time.</p></div>
+   <details><summary>Planned pricing for India</summary><p>Pro is planned at ₹399 a month or ₹2,999 a year. A Single Flight Pass is planned at ₹99. Pro adds faster updates, inbound tracking and predictions. Purchases are unavailable.</p><a href="/pro/">View planned pricing</a></details>
+   <details><summary>Compare Free and Pro</summary><table class="compare">
             <caption>Free vs Pro</caption>
             <thead>
               <tr><th scope="col">Feature</th><th scope="col">Free</th><th scope="col">Pro</th></tr>
             </thead>
             <tbody>
-              <tr><th scope="row">Delay, gate, cancellation, diversion and belt alerts</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Faster</span></td></tr>
+              <tr><th scope="row">Delay, gate, cancellation, diversion and belt alerts</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Faster</span></td></tr>
               <tr><th scope="row">Live tracking per month</th><td>5 flights</td><td>Unlimited, up to 300 active at once</td></tr>
               <tr><th scope="row">Daily searches</th><td>5 fresh searches</td><td>30 units</td></tr>
-              <tr><th scope="row">Flight card, timeline and belt on landing</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Import from PDF, screenshot, boarding pass, calendar</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Fog alerts and check-in reminders</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Flight sharing with family and friends</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Flight card, timeline and belt on landing</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Import from PDF, screenshot, boarding pass, calendar</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Fog alerts and check-in reminders</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Flight sharing with family and friends</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
               <tr><th scope="row">Air Time (your flight stats)</th><td class="yes">Full history</td><td class="yes">Full history</td></tr>
-              <tr><th scope="row">Live Activity and Dynamic Island</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Where's my plane (inbound aircraft)</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Delay predictions and arrival forecast</th><td><span class="ck"><svg aria-hidden="true"><use href="#i-dash"/></svg><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Airport cab and departure reminders</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
-              <tr><th scope="row">Booking emails imported automatically</th><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td><td class="yes"><span class="ck"><svg aria-hidden="true"><use href="#i-check"/></svg>Included</span></td></tr>
+              <tr><th scope="row">Live Activity and Dynamic Island</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Where’s my plane (inbound aircraft)</th><td><span class="ck"><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Delay predictions and arrival forecast</th><td><span class="ck"><span class="visually-hidden">Not included</span></span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Airport cab and departure reminders</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
+              <tr><th scope="row">Booking emails imported automatically</th><td class="yes"><span class="ck">Included</span></td><td class="yes"><span class="ck">Included</span></td></tr>
             </tbody>
-          </table>
-        </div>
-        <p class="fine">The launch version is free. The India prices above are for planned paid options. Purchases are unavailable.</p>
-      </div>
-    </section>
-
-    <!-- FAQ -->
-    <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="wrap split top">
-        <div class="section-head">
-          <p class="eyebrow">FAQ</p>
-          <h2 class="h2" id="faq-title">Questions, answered.</h2>
-          <p class="lede">Anything else? Write to <!--email_off--><a href="mailto:hello@flightnudge.com">hello@flightnudge.com</a><!--/email_off-->. A real person reads every email.</p>
-        </div>
-        <div class="faq">
+          </table></details>
+  </div>
+ </section>
+ <section id="faq" class="wrap two faq"><div><h2 id="faq-title">Questions?</h2><p>Write to <a href="mailto:hello@flightnudge.com">hello@flightnudge.com</a></p></div><div>
           <details>
             <summary>How do I check for a flight delay before leaving for the airport?</summary>
             <div class="a"><p>Search by flight number and departure date in <a href="https://apps.apple.com/app/id6845863471">FlightNudge for iPhone</a>. Check the route, add the flight to My flights and compare the estimated departure with the scheduled time. Turn on alerts for changes.</p><p>Flying during fog? Check your airline’s updates for your specific flight. A delay estimate can change, so confirm check-in and boarding deadlines with the airline before changing your plans.</p></div>
@@ -383,7 +116,7 @@
           </details>
           <details>
             <summary>Do I need to make an account?</summary>
-            <div class="a"><p>On iPhone, yes: sign in with Apple or Google in one tap. There's no password to create, and Sign in with Apple lets you hide your email. The <a href="privacy/">privacy policy</a> says what we receive.</p></div>
+            <div class="a"><p>On iPhone, yes: sign in with Apple or Google in one tap. There’s no password to create, and Sign in with Apple lets you hide your email. The <a href="privacy/">privacy policy</a> says what we receive.</p></div>
           </details>
           <details>
             <summary>Will alerts arrive when my phone is locked?</summary>
@@ -407,25 +140,11 @@
           </details>
           <details>
             <summary>How do I delete my data?</summary>
-            <div class="a"><p>In the app, go to Settings → Account &amp; plan → Delete account. Your account and data are deleted straight away. Can't open the app? See <a href="delete-account/">how to delete your account</a>. The <a href="privacy/">privacy policy</a> has the details.</p></div>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <!-- Closing -->
-    <section class="section closing" aria-labelledby="closing-title">
-      <div class="wrap stack">
-        <h2 class="h2" id="closing-title">Your next flight, without the refresh.</h2>
-        <p class="lede">FlightNudge is available worldwide for iPhone.</p>
-        <div class="hero-ctas">
-          <a class="btn btn-primary" href="https://apps.apple.com/app/id6845863471">Download on the App Store</a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
+            <div class="a"><p>In the app, go to Settings → Account &amp; plan → Delete account. Your account and data are deleted straight away. Can’t open the app? See <a href="delete-account/">how to delete your account</a>. The <a href="privacy/">privacy policy</a> has the details.</p></div>
+          </details></div></section>
+ <section class="closing"><div class="wrap"><h2 id="closing-title">Ready for takeoff?</h2><a class="download" href="https://apps.apple.com/app/id6845863471"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.05 12.54c-.02-2.61 2.14-3.89 2.24-3.95-1.23-1.79-3.13-2.03-3.8-2.05-1.6-.17-3.14.95-3.95.95-.84 0-2.1-.93-3.46-.9-1.76.02-3.4 1.03-4.31 2.6-1.86 3.2-.47 7.92 1.3 10.52.89 1.27 1.93 2.69 3.28 2.64 1.32-.05 1.82-.84 3.42-.84 1.59 0 2.05.84 3.44.81 1.43-.02 2.33-1.27 3.19-2.55a10.45 10.45 0 0 0 1.47-3.01c-.04-.02-2.79-1.07-2.82-4.22zM14.47 4.83c.72-.89 1.22-2.09 1.08-3.3-1.03.05-2.33.72-3.08 1.58-.66.76-1.26 2.01-1.1 3.17 1.17.09 2.36-.58 3.1-1.45z"/></svg> Download on the App Store</a></div></section>
+</main>
+<footer class="site-footer">
     <div class="wrap">
       <div class="row">
         <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="28" height="28"><span>FlightNudge</span></a>
@@ -444,5 +163,7 @@
       </div>
     </div>
   </footer>
+<script src="assets/journey.js"></script>
+<script src="assets/dish.js"></script>
 </body>
 </html>
