@@ -26,6 +26,10 @@ struct AppDestinations: ViewModifier {
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
+        case .firstManual(let token):
+            AddFlightScreen(shell: shell, prefill: AddFlightPrefill(), firstManual: token)
+        case .savedDetail(let item):
+            DetailScreen(shell: shell, flightId: item.flight, firstSave: item)
         case .add(let prefill):
             AddFlightScreen(shell: shell, prefill: prefill)
         case .detail(let id):

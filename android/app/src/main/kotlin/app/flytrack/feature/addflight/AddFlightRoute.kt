@@ -65,6 +65,7 @@ fun AddFlightRoute(
     prefillFrom: String? = null,
     prefillTo: String? = null,
     prefillPast: Boolean = false,
+    onSaved: (String, String?) -> Unit = { id, _ -> onDone(id) },
 ) {
     val prefill = AddFlightPrefill(
         flight = prefillFlight,
@@ -83,14 +84,14 @@ fun AddFlightRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalAppNavigator.current
 
-    val currentOnDone by rememberUpdatedState(onDone)
+    val currentOnSaved by rememberUpdatedState(onSaved)
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(viewModel, lifecycleOwner) {
         // Navigation must not run while the screen is stopped, so events wait for STARTED.
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { event ->
                 when (event) {
-                    is AddFlightEvent.Finished -> currentOnDone(event.flightId)
+                    is AddFlightEvent.Finished -> currentOnSaved(event.flightId, viewModel.takeInsert(event))
                 }
             }
         }
@@ -240,11 +241,16 @@ fun AddFlightScreen(
         val route = state.route?.takeIf { state.mode == AddFlightMode.ROUTE }
         DepartureDatePickerDialog(
             selected = route?.date ?: state.date,
+            retryDate = state::canRetryDate,
             first = route?.firstSelectableDate ?: state.firstSelectableDate,
             last = route?.lastSelectableDate ?: state.lastSelectableDate,
             onConfirm = { date ->
                 showDatePicker = false
-                if (route != null) onRouteDateChange(date) else onDateChange(date)
+                if (route != null) onRouteDateChange(date) else {
+                    val retry = state.canRetryDate(date)
+                    onDateChange(date)
+                    if (retry) submit()
+                }
             },
             onDismiss = { showDatePicker = false },
         )

@@ -1,5 +1,7 @@
 package app.flytrack.feature.flights
 
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.Lifecycle
 import app.flytrack.BuildConfig
 import app.flytrack.feature.status.ProviderStatusNotice
 import androidx.compose.runtime.Composable
@@ -13,11 +15,18 @@ import app.flytrack.feature.intel.rememberFlightIntelRefresh
 @Composable
 fun FlightDetailRoute(
     flightId: String,
+    currentEntry: () -> Boolean,
+    openAlerts: () -> Unit,
     onBack: () -> Unit,
 ) {
     val viewModel = hiltViewModel<FlightDetailViewModel, FlightDetailViewModel.Factory>(key = flightId) { factory ->
         factory.create(flightId)
     }
+    val navigation = hiltViewModel<DetailAlertsNavigation>()
+    val session by navigation.auth.session.collectAsStateWithLifecycle()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val phase by lifecycle.currentStateAsState()
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // P3: the timeline, prediction, aircraft and connection blocks are asked again on pull-to-refresh.
     val refreshIntel = rememberFlightIntelRefresh(flightId)
@@ -26,7 +35,14 @@ fun FlightDetailRoute(
         if (state.isClosed) onBack()
     }
 
+    val row = if (session === navigation.auth.session.value) navigation.row(state, flightId) else null
+    fun current() = currentEntry() && lifecycle.currentState == Lifecycle.State.RESUMED && window.isWindowFocused &&
+        navigation.row(viewModel.uiState.value, flightId) == row
     FlightDetailScreen(
+        management = if (row == null) null else { switches ->
+            ManageNotifications(switches, phase == Lifecycle.State.RESUMED && window.isWindowFocused,
+                { current() && navigation.takeFocus(row) }, { navigation.tap(row, ::current, openAlerts) })
+        },
         state = state,
         onBack = onBack,
         onRefresh = {

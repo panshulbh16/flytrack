@@ -68,7 +68,12 @@ enum class BadInputReason {
 
 /** Result of `FlightRepository.track`. */
 sealed interface TrackResult {
-    data class Tracked(val tracking: TrackedFlight) : TrackResult
+    enum class Write { UNKNOWN, INSERTED, RESTORED }
+    data class Tracked(
+        val tracking: TrackedFlight,
+        val write: Write = Write.UNKNOWN,
+        val emptyBeforeInsert: Boolean = false,
+    ) : TrackResult
 
     /** The user already tracks this flight; nothing was changed. */
     data class AlreadyTracked(val tracking: TrackedFlight) : TrackResult

@@ -6,6 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FirstRunTourTest {
+    @Test fun singleUseCurrentEntryOnly() {
+        val a = String(charArrayOf('A'))
+        val again = String(charArrayOf('A'))
+        val exit = TourExitGate(a)
+        assertFalse(exit.take(null,true))
+        assertFalse(exit.take("B",true))
+        assertFalse(exit.take(again,true))
+        assertFalse(exit.take(a,false))
+        assertTrue(exit.take(a,true))
+        assertFalse(exit.take(a,true))
+    }
+
 
     @Test
     fun `seen tour is never shown again`() {
@@ -39,7 +51,7 @@ class FirstRunTourTest {
     @Test
     fun `three cards, the last one opens Find my flights`() {
         assertEquals(3, TOUR_PAGES)
-        assertEquals(TourPrimaryAction.NEXT, tourPrimaryAction(0))
+        assertEquals(TourPrimaryAction.ADD_BY_NUMBER, tourPrimaryAction(0))
         assertEquals(TourPrimaryAction.NEXT, tourPrimaryAction(1))
         assertEquals(TourPrimaryAction.FIND_MY_FLIGHTS, tourPrimaryAction(2))
     }

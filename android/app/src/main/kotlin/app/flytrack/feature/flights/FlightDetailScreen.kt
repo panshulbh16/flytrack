@@ -149,6 +149,7 @@ fun FlightDetailScreen(
     onShare: (ShareTarget) -> Unit = {},
     onShareHandled: (ShareRequest) -> Unit = {},
     /** A one-line notice under the top bar ("Live updates are paused for now"); the Route passes it in. */
+    management: (@Composable (Boolean) -> Unit)? = null,
     notice: @Composable () -> Unit = {},
 ) {
     val snackbars = remember { SnackbarHostState() }
@@ -178,6 +179,13 @@ fun FlightDetailScreen(
         val detail = state.detail
         Column(Modifier.fillMaxSize().padding(padding)) {
         notice()
+        app.flytrack.push.FirstAlertChoice(
+            row = state.upcomingRow, owner = state.upcomingOwner,
+            flight = detail?.card?.flightId.orEmpty(),
+            ready = !state.isLoading && !state.isRefreshing && !state.isWorking && !state.isClosed &&
+                detail?.trackingState == TrackingState.TRACKED && state.message == null,
+            blocked = confirmUntrack || state.editor != null || state.isSharing || state.share != null,
+        )
         when {
             state.isLoading -> LoadingState(modifier = Modifier.fillMaxSize())
             detail == null -> ErrorState(
@@ -199,6 +207,7 @@ fun FlightDetailScreen(
                     isSharing = state.isSharing,
                     onShare = onShare,
                     isWorking = state.isWorking,
+                    management = if (confirmUntrack) null else management,
                     onAlertChange = onAlertChange,
                     onTrack = onTrack,
                     onArchiveChange = onArchiveChange,
@@ -252,6 +261,7 @@ private fun DetailSnackbar(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailContent(
+    management: (@Composable (Boolean) -> Unit)?,
     detail: FlightDetailUiModel,
     arrivalCountry: String?,
     arrivalEntry: ArrivalEntry?,
@@ -366,8 +376,11 @@ private fun DetailContent(
                     }
                 }
                 DetailSection.YOUR_TRIP -> YourTripCard(detail, canShare, isSharing, onShare, onEditBooking)
-                DetailSection.ALERTS -> if (detail.trackingState == TrackingState.TRACKED && detail.alerts.isNotEmpty()) {
-                    Section { AlertsBlock(detail.alerts, onAlertChange) }
+                DetailSection.ALERTS -> if (detail.trackingState == TrackingState.TRACKED && (detail.alerts.isNotEmpty() || management != null)) {
+                    Section {
+                        if (detail.alerts.isNotEmpty()) AlertsBlock(detail.alerts, onAlertChange)
+                        management?.invoke(detail.alerts.isNotEmpty())
+                    }
                 }
             }
         }

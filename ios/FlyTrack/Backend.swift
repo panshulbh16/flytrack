@@ -267,6 +267,15 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
     var calendarUser: String? { stack.client?.auth.currentSession?.user.id.uuidString.lowercased() }
     var onCacheChanged: (@MainActor () async -> Void)?
 
+    @TaskLocal static var firstManualToken: UUID?
+    let firstAlerts = FirstSaveAlerts()
+    var reconciliation = FlightReconciliation()
+    var onProofChange: (() -> Void)?
+    func invalidateProof() {
+        reconciliation.reset()
+        onProofChange?()
+    }
+
     func trackedFlights() async -> [TrackedFlightDetails] {
         LocalCache.trackingRows(in: stack.context).compactMap { tracking in
             guard !tracking.isArchived, let flight = LocalCache.flight(id: tracking.flightId, in: stack.context) else { return nil }
@@ -323,6 +332,11 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                     .value
                 guard let row = rows.first, let tracking = row.tracking() else { return .failed("empty insert") }
                 guard calendarUser == userId else { return .notConfigured }
+                // Only a successful INSERT representation reaches this point. A unique conflict
+                // can return .tracked after restoration and must never produce this receipt.
+                firstAlerts.inserted(token: Self.firstManualToken, proof: reconciliation.proof,
+                    row: tracking, flight: LocalCache.flight(id: flightId, in: stack.context), now: Date())
+                invalidateProof()
                 LocalCache.save(tracking: tracking, in: stack.context)
                 await onCacheChanged?()
                 return .tracked(tracking)
@@ -362,6 +376,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                 state.pending.removeAll { $0.key == key }
                 store.save(state)
             }
+            self.invalidateProof()
             LocalCache.deleteTracking(id: tracking.id, in: self.stack.context)
         }
         await onCacheChanged?()
@@ -377,6 +392,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                 .eq("id", value: tracking.id)
                 .execute()
                 .value
+            self.invalidateProof()
             if let updated = rows.first?.tracking() { LocalCache.save(tracking: updated, in: self.stack.context) }
         }
         await onCacheChanged?()
@@ -415,29 +431,108 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
     }
 
     func refresh() async -> ActionResult {
-        guard let client = stack.client else { return .notConfigured }
+        guard let client = stack.client, let owner = calendarUser else {
+            invalidateProof()
+            return .notConfigured
+        }
+        let ticket = reconciliation.begin(owner: owner)
+        onProofChange?()
         do {
-            let rows: [WireTracking] = try await client.from("user_flights").select().execute().value
-            let ids = rows.map(\.flight_id)
-            var byId: [String: Flight] = [:]
-            if !ids.isEmpty {
-                let flights: [WireFlight] = try await client.from("flight_view").select().in("id", values: ids.map { $0 as any PostgrestFilterValue }).execute().value
-                for wire in flights {
-                    if let flight = wire.flight() {
-                        byId[flight.id] = flight
-                        LocalCache.save(flight: flight, in: stack.context)
+            // PostgREST may cap a page below the requested size. Advance by verified rows only.
+            func current() -> Bool {
+                !Task.isCancelled && calendarUser == owner && reconciliation.isCurrent(ticket)
+            }
+            // Reserve a bounded number of page reads per attempt, including verification.
+            // Never treat the prefix as a complete response when a server caps pages aggressively.
+            let trackingPageSize = 400
+            let detailBatchSize = 50
+            let pageLimit = 256
+            var remaining = pageLimit
+            func reservePage() -> Bool {
+                guard current(), remaining > 0 else { return false }
+                remaining -= 1
+                return true
+            }
+            func possible(_ total: Int) -> Bool {
+                guard total >= 0, total <= pageLimit * detailBatchSize else { return false }
+                if total <= detailBatchSize { return true }
+                let trackingPages = (total + trackingPageSize - 1) / trackingPageSize
+                let detailPages = (total + detailBatchSize - 1) / detailBatchSize
+                return 2 * trackingPages + detailPages <= pageLimit
+            }
+            func validRange(_ header: String?, offset: Int, size: Int, total: Int) -> Bool {
+                if total == 0 { return offset == 0 && size == 0 && header == "*/0" }
+                guard size > 0, offset <= total, size <= total - offset else { return false }
+                return header == "\(offset)-\(offset + size - 1)/\(total)"
+            }
+            func loadTracking() async throws -> ([TrackedFlight], Bool)? {
+                var total: Int?
+                var list: [TrackedFlight] = []
+                var pages = 0
+                repeat {
+                    guard reservePage() else { return nil }
+                    let offset = list.count
+                    let response: PostgrestResponse<[WireTracking]> = try await client.from("user_flights")
+                        .select(count: .exact).order("id").range(from: offset, to: offset + trackingPageSize - 1).execute()
+                    pages += 1
+                    guard current(), let count = response.count, possible(count), total == nil || total == count,
+                          response.value.count <= trackingPageSize,
+                          validRange(response.response.value(forHTTPHeaderField: "Content-Range"),
+                                     offset: offset, size: response.value.count, total: count) else { return nil }
+                    total = count
+                    for wire in response.value {
+                        guard let row = wire.tracking(), row.userId.lowercased() == owner,
+                              !row.id.isEmpty, !row.flightId.isEmpty,
+                              list.last.map({ $0.id < row.id }) ?? true else { return nil }
+                        list.append(row)
                     }
+                } while list.count != total
+                guard Set(list.map(\.flightId)).count == list.count else { return nil }
+                return (list, pages > 1)
+            }
+            guard let (rows, paged) = try await loadTracking() else { return .failed("Incomplete tracking data") }
+            let ordered = rows.map(\.flightId).sorted()
+            let ids = Set(ordered)
+            var details: [Flight] = []
+            var split = paged
+            // Bound the IN filter independently of the server page limit.
+            for start in stride(from: 0, to: ordered.count, by: detailBatchSize) {
+                let batch = Array(ordered[start..<min(start + detailBatchSize, ordered.count)])
+                var offset = 0
+                repeat {
+                    guard reservePage() else { return .failed("Refresh interrupted or too many pages") }
+                    let response: PostgrestResponse<[WireFlight]> = try await client.from("flight_view")
+                        .select(count: .exact).in("id", values: batch.map { $0 as any PostgrestFilterValue })
+                        .order("id").range(from: offset, to: batch.count - 1).execute()
+                    guard current(), response.count == batch.count,
+                          validRange(response.response.value(forHTTPHeaderField: "Content-Range"),
+                                     offset: offset, size: response.value.count, total: batch.count) else {
+                        return .failed("Incomplete flight details")
+                    }
+                    for wire in response.value {
+                        guard let flight = wire.flight(), flight.id == batch[offset] else {
+                            return .failed("Mismatched flight details")
+                        }
+                        details.append(flight)
+                        offset += 1
+                    }
+                    if offset < batch.count || start > 0 { split = true }
+                } while offset < batch.count
+            }
+            // Equal counts can still conceal a delete plus an insert between pages.
+            if split {
+                guard let (verified, _) = try await loadTracking(), verified == rows else {
+                    return .failed("Tracking changed during refresh")
                 }
             }
-            for row in rows {
-                if let tracking = row.tracking() { LocalCache.save(tracking: tracking, in: stack.context) }
-            }
-            // The server list is the truth: drop local rows it no longer has (deleted on another device,
-            // or removed server-side), otherwise they stay on this phone forever.
-            let serverIds = Set(rows.map(\.id))
-            for stale in LocalCache.trackingRows(in: stack.context) where !serverIds.contains(stale.id) {
-                LocalCache.deleteTracking(id: stale.id, in: stack.context)
-            }
+            // Publish only after durable commit. No suspension between identity check and save.
+            var candidate = reconciliation
+            guard current(), details.allSatisfy({ ids.contains($0.id) }),
+                  candidate.accept(ticket, owner: calendarUser, rows: rows, total: rows.count,
+                                   details: Set(details.map(\.id))) else { return .failed("Incomplete or obsolete refresh") }
+            try LocalCache.replaceSnapshot(owner: owner, rows: rows, details: details, in: stack.context)
+            reconciliation = candidate
+            onProofChange?()
             await onCacheChanged?()
             return .success
         } catch is URLError {
@@ -474,6 +569,18 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
         }
     }
 
+    func confirmedOnlyRow(_ item: FirstSaveAlerts.Receipt) async -> Bool {
+        guard let client = stack.client, calendarUser == item.owner else { return false }
+        do {
+            let response: PostgrestResponse<[WireTracking]> = try await client.from("user_flights")
+                .select(count: .exact).limit(1).execute()
+            guard calendarUser == item.owner, response.count == 1,
+                  let row = response.value.first?.tracking() else { return false }
+            return row.id == item.tracking && row.userId.lowercased() == item.owner &&
+                row.flightId == item.flight && !row.isArchived
+        } catch { return false }
+    }
+
     private func alreadyTracked(flightId: String, pnr: String?, seat: String?, restore: Bool) async -> TrackResult {
         guard let client = stack.client else { return .notConfigured }
         do {
@@ -485,6 +592,8 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                     .eq("id", value: tracking.id)
                     .execute()
                     .value
+                firstAlerts.invalidate()
+                invalidateProof()
                 tracking = revived.first?.tracking() ?? tracking
                 LocalCache.save(tracking: tracking, in: stack.context)
                 return .tracked(tracking)

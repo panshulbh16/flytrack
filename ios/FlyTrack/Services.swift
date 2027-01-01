@@ -22,6 +22,15 @@ final class DeviceSettings: SettingsStore, DefaultAlertPreferences {
 
     func cloudTicketParsingConsent() async -> Bool { defaults.bool(forKey: "cloud_ticket_consent") }
     func setCloudTicketParsingConsent(_ granted: Bool) async { defaults.set(granted, forKey: "cloud_ticket_consent") }
+    var priorAlertChoice: Bool {
+        alertRequestAttempted || defaults.bool(forKey: "first_alert_deferred")
+    }
+    // A deferral suppresses onboarding. Only a prior OS request suppresses manual Enable.
+    var alertRequestAttempted: Bool {
+        defaults.bool(forKey: "notification_permission_asked")
+    }
+    func deferFirstAlerts() { defaults.set(true, forKey: "first_alert_deferred") }
+    func consumeAlertRequest() { defaults.set(true, forKey: "notification_permission_asked") }
     func notificationPermissionAsked() async -> Bool { defaults.bool(forKey: "notification_permission_asked") }
     func setNotificationPermissionAsked(_ asked: Bool) async { defaults.set(asked, forKey: "notification_permission_asked") }
     func firstRunTourSeen() async -> Bool { defaults.bool(forKey: "first_run_tour_seen") }

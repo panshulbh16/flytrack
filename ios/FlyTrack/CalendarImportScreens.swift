@@ -93,12 +93,12 @@ struct CalendarImportScreen: View {
                          ? String(localized: "Calendar access is restricted on this iPhone.")
                          : String(localized: "FlightNudge needs full access to your calendar to find flights. You can allow it in Settings."))
                         .font(FlyFont.sans(16, relativeTo: .body))
+                    ManualFlightButton { shell.path.append(Route.add(AddFlightPrefill())) }
                     if !restricted {
                         Button(String(localized: "Open Settings")) {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .foregroundStyle(FlyColor.paper)
+                        .buttonStyle(.bordered)
                         .hitTarget()
                     }
                     GoogleCalendarConnect(center: shell.calendarImport, connected: scan(store))
@@ -364,18 +364,8 @@ private struct CalendarResultsView: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Button {
-                shell.path.append(Route.add(AddFlightPrefill()))
-            } label: {
-                Text(String(localized: "Add a flight by number"))
-                    .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .tint(FlyColor.primary)
-            .foregroundStyle(FlyColor.paper)
-            .padding(.top, 6)
+            ManualFlightButton { shell.path.append(Route.add(AddFlightPrefill())) }
+                .padding(.top, 6)
             ImportTicketButton(shell: shell, expands: true)
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
@@ -1177,5 +1167,22 @@ struct LogbookSection: View {
         .contextMenu {
             Button(String(localized: "Remove from Air Time"), systemImage: "trash", role: .destructive) { pendingRemoval = leg }
         }
+    }
+}
+
+private struct ManualFlightButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(String(localized: "Add a flight by number"))
+                .font(FlyFont.sans(17, weight: .semibold, relativeTo: .headline))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(FlyColor.primary)
+        .foregroundStyle(FlyColor.paper)
     }
 }

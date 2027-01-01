@@ -37,7 +37,6 @@ import app.flytrack.feature.flights.ui.alertJourneyTitle
 import app.flytrack.feature.flights.presentation.byJourney
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.data.repo.Appearance
-import app.flytrack.push.PermissionHealth
 import app.flytrack.ui.components.FlyCard
 import app.flytrack.ui.components.HairlineDivider
 import app.flytrack.ui.components.SectionCaption
@@ -121,12 +120,14 @@ private fun pageSummary(
         stringResource(if (accountSummary(summary.isPro) == PlanBadge.PRO) R.string.settings_sum_pro else R.string.settings_sum_free_plan),
     ) to false
     SettingsPageKind.ALERTS -> {
-        val off = state.health?.permission.let { it == PermissionHealth.DENIED || it == PermissionHealth.NOT_REQUIRED_BUT_BLOCKED }
-        when (val s = alertsSummary(state.alerts.count { it.enabled && !it.locked }, state.alerts.size, summary.quietFrom, summary.quietUntil, off)) {
-            AlertsSummary.Off -> stringResource(R.string.settings_sum_notifications_off) to true
-            is AlertsSummary.On -> {
-                val on = stringResource(R.string.settings_sum_alerts_on, s.enabled, s.total)
-                (s.quiet?.let { (from, until) -> stringResource(R.string.settings_sum_joined, on, stringResource(R.string.settings_sum_quiet, from, until)) } ?: on) to false
+        if (state.health == null) stringResource(R.string.manage_unknown) to true else {
+            val off = state.health.notificationsBlocked
+            when (val s = alertsSummary(state.alerts.count { it.enabled && !it.locked }, state.alerts.size, summary.quietFrom, summary.quietUntil, off)) {
+                AlertsSummary.Off -> stringResource(R.string.settings_sum_notifications_off) to true
+                is AlertsSummary.On -> {
+                    val on = stringResource(R.string.settings_sum_alerts_on, s.enabled, s.total)
+                    (s.quiet?.let { (from, until) -> stringResource(R.string.settings_sum_joined, on, stringResource(R.string.settings_sum_quiet, from, until)) } ?: on) to false
+                }
             }
         }
     }

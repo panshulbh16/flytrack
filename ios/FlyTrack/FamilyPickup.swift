@@ -119,6 +119,7 @@ struct FamilyPickupScreen: View {
     @Environment(\.openURL) private var openURL
     @State private var shared: FriendFlight?
     @State private var unavailable: String?
+    @State private var needsPickupConsent = false
     @State private var pickupAction: Task<Void, Never>?
     @State private var findingRoute = false
     @State private var busy = false
@@ -186,9 +187,11 @@ struct FamilyPickupScreen: View {
                 }
             } else if FamilyPickupPlan(flight: flight, drive: 1, now: Date()) != nil {
                 Button {
-                    pickupAction = Task { await enable(flight) }
+                    let explicit = needsPickupConsent
+                    pickupAction = Task { await enable(flight, explicit: explicit) }
                 } label: {
-                    Label("I’ll pick them up", systemImage: "car.fill")
+                    if needsPickupConsent { Label("Enable alerts", systemImage: "bell") }
+                    else { Label("I’ll pick them up", systemImage: "car.fill") }
                 }
                 .disabled(busy || findingRoute || unavailable != nil)
                 if busy { ProgressView("Estimating your drive…") }
@@ -261,7 +264,7 @@ struct FamilyPickupScreen: View {
         openURL(fallback)
     }
 
-    private func enable(_ flight: Flight) async {
+    private func enable(_ flight: Flight, explicit: Bool) async {
         guard !busy, let airport = flight.arrAirport, airport.iata == flight.arrIata,
               CLLocationCoordinate2DIsValid(CLLocationCoordinate2D(latitude: airport.lat, longitude: airport.lon)),
               airport.lat != 0 || airport.lon != 0 else { message = "Airport coordinates are unavailable."; return }
@@ -284,7 +287,25 @@ struct FamilyPickupScreen: View {
         do {
             let drive = try await MKDirections(request: request).calculateETA().expectedTravelTime
             guard !Task.isCancelled, shell.pickupOwner == key.owner else { return }
-            guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
+            let center = UNUserNotificationCenter.current()
+            let allowed = try await shell.flights.firstAlerts.pickup {
+                let status = await center.notificationSettings().authorizationStatus
+                guard !Task.isCancelled, scenePhase == .active, shell.pickupOwner == key.owner,
+                      shared?.flight.id == flight.id, (shared?.access.remaining ?? 0) > 0 else { return false }
+                if status == .notDetermined {
+                    guard explicit else { needsPickupConsent = true; return false }
+                    needsPickupConsent = false
+                    shell.settings.consumeAlertRequest()
+                    return try await center.requestAuthorization(options: [.alert, .sound])
+                }
+                return status == .authorized || status == .provisional || status == .ephemeral
+            }
+            if needsPickupConsent && !allowed {
+                message = "Enable alerts to get a pickup reminder."
+                return
+            }
+            needsPickupConsent = false
+            guard allowed else {
                 message = "Enable FlightNudge notifications in Settings to get a pickup reminder."
                 return
             }

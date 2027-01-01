@@ -1,5 +1,6 @@
 package app.flytrack.feature.addflight
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -217,6 +218,8 @@ internal fun NoticeSurface(
     }
 }
 
+internal val LocalNumberEntry = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 @Composable
 private fun FlightNumberField(
     state: AddFlightUiState,
@@ -224,6 +227,11 @@ private fun FlightNumberField(
     onChange: (String) -> Unit,
     onSearch: () -> Unit,
 ) {
+    val requester = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val fromTour = LocalNumberEntry.current
+    androidx.compose.runtime.LaunchedEffect(fromTour) {
+        if (fromTour && enabled && state.flightInput.isEmpty()) requester.requestFocus()
+    }
     val errorText = when (state.flightError) {
         FlightInputError.REQUIRED -> stringResource(R.string.addflight_flight_error_required)
         FlightInputError.NOT_A_FLIGHT_NUMBER -> stringResource(R.string.addflight_flight_error_invalid)
@@ -232,7 +240,7 @@ private fun FlightNumberField(
     OutlinedTextField(
         value = state.flightInput,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().semantics { if (errorText != null) error(errorText) },
+        modifier = Modifier.fillMaxWidth().focusRequester(requester).semantics { if (errorText != null) error(errorText) },
         enabled = enabled,
         textStyle = FlyTrackTheme.type.numeralSmall,
         label = { Text(stringResource(R.string.addflight_flight_label)) },
@@ -444,6 +452,7 @@ private fun SeatField(state: AddFlightUiState, onChange: (String) -> Unit, modif
 @Composable
 internal fun DepartureDatePickerDialog(
     selected: LocalDate,
+    retryDate: (LocalDate) -> Boolean,
     first: LocalDate,
     last: LocalDate,
     onConfirm: (LocalDate) -> Unit,
@@ -466,7 +475,8 @@ internal fun DepartureDatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = { picked?.let { onConfirm(utcMillisToLocalDate(it)) } }, enabled = picked != null) {
-                Text(stringResource(R.string.action_ok))
+                val retry = picked?.let { retryDate(utcMillisToLocalDate(it)) } == true
+                Text(stringResource(if (retry) R.string.addflight_search_this_date else R.string.action_ok))
             }
         },
         dismissButton = {

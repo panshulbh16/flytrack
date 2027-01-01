@@ -27,6 +27,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -186,9 +188,17 @@ private fun Results(
         val key = stringResource(R.string.addflight_results_headline_legs_key)
         pluralStringResource(R.plurals.addflight_results_headline_legs, legs.size, legs.size, key)
     }
+    val feedback = pluralStringResource(
+        R.plurals.addflight_results_announcement, legs.size, legs.size,
+        searchLabel(results.query), formDateText(results.query.date, state.today),
+    )
     Text(
         text = headline,
-        modifier = Modifier.semantics { heading() },
+        modifier = Modifier.semantics {
+            heading()
+            contentDescription = feedback
+            liveRegion = LiveRegionMode.Polite
+        },
         style = MaterialTheme.typography.headlineSmall,
         color = MaterialTheme.colorScheme.onBackground,
     )

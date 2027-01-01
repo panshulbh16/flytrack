@@ -1,0 +1,13 @@
+<resources>
+    <string name="manage_app_notifications">Manage app notifications</string>
+    <string name="manage_flight_hint">These switches control this flight. Your phone also controls which notifications can appear.</string>
+    <string name="manage_phone_hint">Your phone controls which app notifications can appear.</string>
+    <string name="manage_off">App notifications are off</string>
+    <string name="manage_on">App notifications are allowed</string>
+    <string name="manage_open">Open notification settings</string>
+    <string name="manage_unknown">Notification status unavailable</string>
+    <string name="manage_retry">Retry</string>
+    <string name="manage_manual">Open Android Settings, then Apps → FlightNudge → Notifications.</string>
+    <string name="manage_scope">These settings apply to the app. Muted flights can stay silent.</string>
+    <string name="manage_route_failed">Could not open notification settings. Try again.</string>
+</resources>

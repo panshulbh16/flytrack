@@ -3,6 +3,7 @@ package app.flytrack.feature.flights
 import app.flytrack.feature.airports.ArrivalEntry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.flytrack.feature.addflight.upcomingForAlerts
 import app.flytrack.core.model.Cabin
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.TrackExtras
@@ -59,6 +60,9 @@ data class BookingEditorState(
 )
 
 data class FlightDetailUiState(
+    val managementRow: String? = null,
+    val upcomingRow: String? = null,
+    val upcomingOwner: String? = null,
     /** True until the flight is known, or it is certain that it is not. */
     val isLoading: Boolean = true,
     /** null with [isLoading] false: the flight is neither tracked nor cached. */
@@ -104,6 +108,7 @@ class FlightDetailViewModel @AssistedInject constructor(
         val passOwner: String? = null,
         /** The fetch that runs when the screen opens; until it ends "not found" is not certain. */
         val isFirstSyncRunning: Boolean = true,
+        val confirmedDetail: Boolean = false,
         val isRefreshing: Boolean = false,
         val isWorking: Boolean = false,
         /** Switch positions the user chose that the backend has not confirmed yet. */
@@ -146,6 +151,11 @@ class FlightDetailViewModel @AssistedInject constructor(
             )
         }
         FlightDetailUiState(
+            managementRow = tracked?.takeIf { local.confirmedDetail && !local.isFirstSyncRunning && local.pendingAlerts.isEmpty() &&
+                !it.tracking.isArchived && it.flight.id == flightId && it.tracking.flightId == flightId }?.tracking?.id,
+            upcomingOwner = tracked?.tracking?.userId,
+            upcomingRow = tracked?.takeIf { local.confirmedDetail && !it.tracking.isArchived && it.flight.upcomingForAlerts(now) &&
+                it.tracking.flightId == flightId }?.tracking?.id,
             isLoading = detail == null && local.isFirstSyncRunning,
             detail = detail,
             isRefreshing = local.isRefreshing,
@@ -165,6 +175,8 @@ class FlightDetailViewModel @AssistedInject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
 
+    private var syncVersion = 0
+
     init {
         viewModelScope.launch {
             arrivalDirectory?.entries()?.collect { entries -> local.update { it.copy(entries = entries) } }
@@ -175,8 +187,8 @@ class FlightDetailViewModel @AssistedInject constructor(
         }
         // Quiet: the cached flight is already on screen, and a failure only means it stays as it was.
         viewModelScope.launch {
-            flights.applyServerSync(flightId)
-            local.update { it.copy(isFirstSyncRunning = false) }
+            val confirmed = flights.applyServerSync(flightId) == ActionResult.Success
+            local.update { it.copy(isFirstSyncRunning = false, confirmedDetail = if (syncVersion == 0) confirmed else it.confirmedDetail) }
         }
     }
 
@@ -219,12 +231,14 @@ class FlightDetailViewModel @AssistedInject constructor(
 
     fun refresh() {
         if (local.value.isRefreshing) return
+        syncVersion++
         local.update { it.copy(isRefreshing = true) }
         viewModelScope.launch {
             val result = flights.applyServerSync(flightId)
             local.update {
                 it.copy(
                     isRefreshing = false,
+                    confirmedDetail = result == ActionResult.Success,
                     message = when (result) {
                         ActionResult.Success, ActionResult.NotConfigured -> it.message
                         ActionResult.Offline -> FlightDetailMessage.OFFLINE

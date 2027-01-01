@@ -1,17 +1,7 @@
 import FlyTrackCore
 import SwiftUI
 
-// docs/UI_FRIENDLY_PASS.md 7: three swipeable cards, shown once, skippable, ending on "Find my flights". The decision
-// of when to show it is `tourDecision` in FlyTrackCore; this file only draws the cards.
-
-/// How the tour was closed.
-enum TourExit: Equatable {
-    /// "Find my flights" on the last card.
-    case findMyFlights
-    /// "Skip", "Not now", or swiped away.
-    case dismissed
-}
-
+// The presenting Flights screen handles navigation after the cover closes.
 struct FirstRunTourView: View {
     var finish: (TourExit) -> Void
     @State private var page = 0
@@ -20,60 +10,82 @@ struct FirstRunTourView: View {
     var body: some View {
         ZStack {
             FlyColor.paper.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    if tourShowsSkip(page: page) {
-                        Button { finish(.dismissed) } label: {
-                            Text(String(localized: "Skip"))
-                                .font(FlyFont.text(.body, weight: .semibold))
-                                .hitTarget()
-                        }
-                        .buttonStyle(.borderless)
-                        .tint(FlyColor.primary)
-                        .accessibilityLabel(String(localized: "Skip the introduction"))
-                    }
+            GeometryReader { bounds in
+                ScrollView {
+                    pages(height: bounds.size.height)
                 }
-                .frame(minHeight: 44)
-                .padding(.horizontal, 16)
-
-                TabView(selection: $page) {
-                    ForEach(TourCard.all.indices, id: \.self) { index in
-                        TourCardView(card: TourCard.all[index], index: index)
-                            .tag(index)
-                    }
-                }
-                // The page dots are drawn below; the system ones would be read out too.
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(reduceMotion ? nil : .default, value: page)
-
-                PageDots(count: tourPages, current: page)
-                    .padding(.vertical, 16)
-                    .accessibilityHidden(true)
-
-                VStack(spacing: 8) {
-                    switch tourPrimaryAction(page: page) {
-                    case .next:
-                        primary(String(localized: "Next")) {
-                            if reduceMotion { page += 1 } else { withAnimation { page += 1 } }
-                        }
-                    case .findMyFlights:
-                        primary(String(localized: "Find my flights"), systemImage: "calendar") { finish(.findMyFlights) }
-                        Button { finish(.dismissed) } label: {
-                            Text(String(localized: "Not now"))
-                                .font(FlyFont.text(.body, weight: .semibold))
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .tint(FlyColor.primary)
-                    }
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 16)
+                .scrollBounceBehavior(.basedOnSize)
             }
         }
         .foregroundStyle(FlyColor.ink)
+    }
+
+    private func pages(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                if tourShowsSkip(page: page) {
+                    Button { finish(.dismissed) } label: {
+                        Text(String(localized: "Skip"))
+                            .font(FlyFont.text(.body, weight: .semibold))
+                            .hitTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(FlyColor.primary)
+                    .accessibilityLabel(String(localized: "Skip the introduction"))
+                }
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 16)
+
+            TabView(selection: $page) {
+                ForEach(TourCard.all.indices, id: \.self) { index in
+                    TourCardView(card: TourCard.all[index], index: index)
+                        .tag(index)
+                }
+            }
+            // The page dots are drawn below; the system ones would be read out too.
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(minHeight: 255)
+            .animation(reduceMotion ? nil : .default, value: page)
+
+            PageDots(count: tourPages, current: page)
+                .padding(.vertical, 16)
+                .accessibilityHidden(true)
+
+            VStack(spacing: 8) {
+                switch tourPrimaryAction(page: page) {
+                case .next:
+                    primary(String(localized: "Next")) {
+                        if reduceMotion { page += 1 } else { withAnimation { page += 1 } }
+                    }
+                case .addByNumber:
+                    primary(String(localized: "Add a flight by number"), systemImage: "airplane") { finish(.addByNumber) }
+                    Button { finish(.findMyFlights) } label: {
+                        Label(String(localized: "Find flights in Calendar"), systemImage: "calendar")
+                            .font(FlyFont.text(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .tint(FlyColor.primary)
+                    Button { finish(.dismissed) } label: {
+                        Text(String(localized: "Not now"))
+                            .font(FlyFont.text(.body, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(FlyColor.primary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
+        }
+        .frame(minHeight: height)
+        .multilineTextAlignment(.center)
+        .lineLimit(nil)
     }
 
     private func primary(_ title: String, systemImage: String? = nil, action: @escaping () -> Void) -> some View {
@@ -115,9 +127,9 @@ struct TourCard {
                 body: String(localized: "We tell you when your gate changes, when your flight is late, and which belt your bags come on.")
             ),
             TourCard(
-                systemImage: "calendar",
-                title: String(localized: "Find my flights from your calendar"),
-                body: String(localized: "Already booked? We can find your flights in your calendar. Your calendar stays on your phone.")
+                systemImage: "airplane.departure",
+                title: String(localized: "Track a flight"),
+                body: String(localized: "Enter the flight number and departure date from your ticket. You can also look for flights in Calendar.")
             ),
         ]
     }

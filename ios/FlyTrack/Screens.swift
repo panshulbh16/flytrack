@@ -19,7 +19,9 @@ struct FlightsScreen: View {
     /// "Not now" on the save card (seconds since 1970; 0 = never). On this phone only.
     /// docs/UI_FRIENDLY_PASS.md 7: the first-run tour, over this screen (the navigation stack is unchanged).
     @State private var showsTour = false
-    @State private var tourExit: TourExit?
+    @State private var historyOffer: HistoryShortcut?
+    @State private var suggestionsLoaded = false
+    @State private var presentation = TourPresentation()
     /// Set when the tour is shown this session. The cover hides this screen, so its `.task` runs again when the tour
     /// closes, before the "seen" flag is saved: this keeps it from showing a second time.
     @State private var tourShownThisSession = false
@@ -98,12 +100,11 @@ struct FlightsScreen: View {
                 await gmail?.refresh()
             }
             await shell.calendarImport.refreshBanner()
+            if !Task.isCancelled { suggestionsLoaded = true }
             // This screen was covered (a link or a share pushed a screen) while it loaded: decide on its next appearance,
             // so the tour never opens over another screen.
             if Task.isCancelled { return }
-            // The notification ask waits until the tour is closed: its second card is the primer.
             var tour = await decideTour()
-            if tour == .none || tour == .markSeenSilently { await askForNotifications() }
             // The progress line and its offline estimate move with the clock: re-render from the cache each minute.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -112,13 +113,30 @@ struct FlightsScreen: View {
                 // The cache wasn't loaded yet: decide again now that it may be.
                 if tour == .wait {
                     tour = await decideTour()
-                    if tour == .none || tour == .markSeenSilently { await askForNotifications() }
                 }
+            }
+        }
+        .onChange(of: store?.state, initial: true) { _, _ in
+            historyOffer = currentHistoryOffer()
+        }
+        .onChange(of: shell.historyRevision) { _, _ in
+            historyOffer = nil
+            Task { await store?.reload(session: shell.session); historyOffer = currentHistoryOffer() }
+        }
+        .onChange(of: tourOwner) { _, _ in
+            if showsTour { showsTour = false }
+        }
+        .onChange(of: atFlightsRoot) { _, active in
+            if !active && showsTour { showsTour = false }
+        }
+        .onChange(of: shell.needsProfileName) { _, required in
+            if !required && !tourShownThisSession {
+                Task { _ = await decideTour() }
             }
         }
         .fullScreenCover(isPresented: $showsTour, onDismiss: tourClosed) {
             FirstRunTourView { exit in
-                tourExit = exit
+                guard showsTour, presentation.finish(exit) else { return }
                 showsTour = false
             }
         }
@@ -184,6 +202,21 @@ struct FlightsScreen: View {
                                           cards: store.state.upcoming.filter { !$0.isToday })
                             if hasBookingSuggestions { bookingSuggestions(store) }
                         }
+                        if let offer = historyOffer, canOffer(offer) {
+                            Button {
+                                guard canOffer(offer), currentHistoryOffer() == offer else { return }
+                                shell.openHistorySearch(offer)
+                            } label: {
+                                Label(String(localized: "Add your next flight"), systemImage: "plus")
+                                    .font(FlyFont.text(.body, weight: .semibold))
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(FlyColor.primary)
+                            .foregroundStyle(FlyColor.paper)
+                        }
                         // Past flights follows the preceding content without stretching an empty gap.
                         flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
                                       next: nil, cards: store.state.past, isPast: true) {
@@ -209,6 +242,21 @@ struct FlightsScreen: View {
                 .pullToRefresh { await refreshFlights(store) }
             }
         }
+    }
+
+    private func currentHistoryOffer() -> HistoryShortcut? {
+        guard let store else { return nil }
+        return LocalCache.historyShortcut(in: shell.stack.context, proof: shell.flights.reconciliation.proof, session: shell.session,
+                                          owner: shell.pickupOwner, state: store.state, now: shell.clock.now())
+    }
+
+    private func canOffer(_ offer: HistoryShortcut) -> Bool {
+        guard scenePhase == .active, shell.historyOnline, shell.flights.reconciliation.proof == offer.proof,
+              suggestionsLoaded, !refetching, !showsTour, shell.searchPath.isEmpty, shell.pickupOwner == offer.owner,
+              let state = store?.state, !state.isLoading, !state.isRefreshing,
+              state.next == nil, state.upcoming.isEmpty else { return false }
+        return offer.available(owner: tourOwner, suggestions: hasBookingSuggestions, atRoot: atFlightsRoot,
+                               hasDraft: shell.searchHasDraft)
     }
 
     private var hasBookingSuggestions: Bool {
@@ -430,12 +478,15 @@ struct FlightsScreen: View {
     /// docs/UI_FRIENDLY_PASS.md 7.3: once per install, only with no tracked flights and not on a launch from a link.
     private func decideTour() async -> TourDecision {
         if tourShownThisSession { return .none }
+        guard let owner = tourOwner, !shell.needsProfileName else { return .wait }
         let seen = await shell.settings.firstRunTourSeen()
         var count: Int?
         if store?.state.isLoading == false { count = await shell.flights.trackedFlights().count }
         let decision = tourDecision(seen: seen, trackedFlightCount: count, openedFromLink: shell.openedFromLink)
         switch decision {
         case .show:
+            guard !Task.isCancelled, !tourShownThisSession, owner == tourOwner, atFlightsRoot else { return .wait }
+            presentation.begin(owner: owner)
             tourShownThisSession = true
             showsTour = true
         case .markSeenSilently: await shell.settings.setFirstRunTourSeen(true)
@@ -444,31 +495,58 @@ struct FlightsScreen: View {
         return decision
     }
 
-    /// Any way out marks the tour seen. "Find my flights" also retires the calendar promo, like its own button, and
-    /// opens the finder; the calendar permission is asked there. The notification ask comes after the tour.
-    private func tourClosed() {
-        let exit = tourExit ?? .dismissed
-        tourExit = nil
-        if exit == .findMyFlights {
-            shell.calendarImport.setPromoDone()
-            shell.path.append(Route.calendarImport)
-        }
-        Task {
-            await shell.settings.setFirstRunTourSeen(true)
-            await askForNotifications()
-        }
+    private var tourOwner: String? {
+        guard case let .signedIn(id, false, _) = shell.session else { return nil }
+        return id
     }
 
-    private func askForNotifications() async {
-        if await shell.settings.notificationPermissionAsked() { return }
-        await shell.settings.setNotificationPermissionAsked(true)
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
+    private var atFlightsRoot: Bool {
+        shell.tab == .flights && shell.flightsPath.isEmpty && !shell.openedFromLink &&
+            shell.sharedFlightLink == nil && !shell.needsProfileName
+    }
+
+    private func tourClosed() {
+        guard let exit = presentation.consume(currentOwner: tourOwner, atFlightsRoot: atFlightsRoot) else {
+            tourShownThisSession = false
+            return
+        }
+        let user = shell.stack.client?.auth.currentSession?.user
+        let newAccount = user.map { !$0.isAnonymous && $0.createdAt >= shell.startedAt && $0.createdAt <= Date() } ?? false
+        let token = shell.flights.firstAlerts.begin(exit: exit, owner: shell.pickupOwner,
+            newAccount: newAccount && shell.pickupOwner == tourOwner?.lowercased(),
+            priorChoice: shell.settings.priorAlertChoice)
+        switch exit {
+        case .addByNumber:
+            if let token { shell.flightsPath.append(Route.firstManual(token)) }
+            else { shell.flightsPath.append(Route.add(AddFlightPrefill())) }
+        case .findMyFlights:
+            shell.calendarImport.setPromoDone()
+            shell.flightsPath.append(Route.calendarImport)
+        case .dismissed:
+            shell.settings.deferFirstAlerts()
+        }
+        Task { await shell.settings.setFirstRunTourSeen(true) }
     }
 }
 
 struct AddFlightScreen: View {
     @ObservedObject var shell: AppShell
     let prefill: AddFlightPrefill
+    var historySearch: HistorySearchContext? = nil
+    var rootGeneration: Int? = nil
+    var firstManual: UUID? = nil
+
+    private var hasSearchDraft: Bool {
+        guard let number = store?.state, let routeState = route?.state else { return false }
+        return HistoryShortcut.hasDraft(number: number, route: routeState) || tab == .route
+    }
+
+    private var currentSearch: Bool {
+        guard let historySearch else { return true }
+        return shell.tab == .search && historySearch.matches(
+            session: shell.session, verifiedOwner: shell.pickupOwner, generation: shell.searchSession
+        )
+    }
     @State private var store: AddStore?
     // P3 B5: "By route" tab; B6: past flights for Passport.
     @State private var tab: AddFlightTab = .number
@@ -548,8 +626,12 @@ struct AddFlightScreen: View {
                 await routeModel.start()
             }
         }
+        .onChange(of: hasSearchDraft, initial: true) { _, draft in
+            guard rootGeneration == shell.searchSession else { return }
+            shell.searchHasDraft = draft
+        }
         .onChange(of: store?.state.finishedFlightId) { _, id in
-            guard let id else { return }
+            guard currentSearch, let id else { return }
             // A past flight counts in Air Time at once: the numbers kept from earlier are out of date.
             if store?.state.pastMode == true { shell.airTimeStore.invalidate() }
             guard trackTapped == id else {
@@ -560,7 +642,8 @@ struct AddFlightScreen: View {
             justTracked = id
             Task {
                 try? await Task.sleep(for: .milliseconds(450))
-                shell.openFlight(id)
+                guard currentSearch else { return }
+                shell.openFlight(id, firstManual: firstManual)
                 // Back on this screen the row reads "Open" again instead of keeping the tick under "Track".
                 trackTapped = nil
                 justTracked = nil
@@ -568,7 +651,7 @@ struct AddFlightScreen: View {
         }
         .sensoryFeedback(.success, trigger: justTracked) { _, new in new != nil }
         .onChange(of: route?.state.finishedFlightId) { _, id in
-            if let id { shell.openFlight(id) }
+            if currentSearch, let id { shell.openFlight(id) }
         }
     }
 
@@ -755,7 +838,14 @@ struct AddFlightScreen: View {
                     ) {
                         trackTapped = tracked ? nil : leg.id
                         Task {
-                            if tracked { await store.open(leg.id) } else { await store.track(leg.id) }
+                            guard currentSearch else { return }
+                            if tracked { await store.open(leg.id) }
+                            else {
+                                let token = store.state.pastMode ? nil : firstManual
+                                await LiveFlightRepository.$firstManualToken.withValue(token) {
+                                    await store.track(leg.id)
+                                }
+                            }
                         }
                     }
                     // Results spring up 40 pt one after another (instant with Reduce Motion).
@@ -864,6 +954,15 @@ private func flightErrorText(_ error: FlightInputError) -> String {
 struct DetailScreen: View {
     @ObservedObject var shell: AppShell
     let flightId: String
+    var firstSave: FirstSaveAlerts.Receipt? = nil
+    @Environment(\.scenePhase) private var alertPhase
+    @State private var alertVisible = false
+    @State private var offerAlerts = false
+    @State private var managementScreen = UUID()
+    @State private var managementVisible = false
+    @State private var managementBusy = false
+    @State private var managementHealth: NotificationHealth?
+    @State private var managementTarget: SavedAlertTarget?
     @State private var arrivalOverrides = ArrivalForm.cached
     @State private var arrivalAirports: AirportList = .empty
     @State private var journey: [Flight] = []
@@ -879,11 +978,75 @@ struct DetailScreen: View {
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
 
+    private func stable(_ item: FirstSaveAlerts.Receipt) -> Bool {
+        guard alertVisible, alertPhase == .active, UIApplication.shared.applicationState == .active,
+              shell.tab == .flights, shell.flightsPath.count == 2, !shell.openedFromLink,
+              shell.sharedFlightLink == nil, !shell.needsProfileName,
+              case let .signedIn(owner, false, _) = shell.session, owner.lowercased() == item.owner,
+              shell.pickupOwner == item.owner, shell.flights.firstAlerts.receipt == item,
+              flightId == item.flight, let state = store?.state, !state.isClosed, !state.isRefreshing,
+              !state.isLoading, !state.isWorking, !state.isSharing, state.message == nil,
+              state.detail?.card.flightId == item.flight, state.detail?.trackingState == .tracked,
+              state.editor == nil, activity == nil, !confirmStop, !shell.settings.priorAlertChoice,
+              let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
+              let root = window.rootViewController, root.presentedViewController == nil,
+              let flight = LocalCache.flight(id: flightId, in: shell.stack.context),
+              FirstSaveAlerts.upcoming(flight, now: Date()) else { return false }
+        let rows = LocalCache.trackingRows(in: shell.stack.context)
+        return rows.count == 1 && rows.first?.id == item.tracking &&
+            rows.first?.userId.lowercased() == item.owner && rows.first?.flightId == item.flight &&
+            rows.first?.isArchived == false
+    }
+
+    @ViewBuilder private func firstAlertChoice(_ item: FirstSaveAlerts.Receipt) -> some View {
+        let gate = shell.flights.firstAlerts
+        let center = UNUserNotificationCenter.current()
+        VStack(alignment: .leading, spacing: 8) {
+            if offerAlerts && stable(item) {
+                Text(String(localized: "Get alerts for delays and gate changes."))
+                Button(String(localized: "Enable alerts")) {
+                    Task {
+                        await gate.enable(item, valid: { stable(item) }, undecided: {
+                            guard await shell.flights.confirmedOnlyRow(item) else { return false }
+                            return await center.notificationSettings().authorizationStatus == .notDetermined
+                        }, persist: {
+                            shell.settings.consumeAlertRequest()
+                            offerAlerts = false
+                        }, request: {
+                            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge, .timeSensitive])
+                            _ = await center.notificationSettings()
+                        })
+                        offerAlerts = false
+                    }
+                }.buttonStyle(.borderedProminent).hitTarget()
+                Button(String(localized: "Not now")) {
+                    gate.deferOffer(item) { shell.settings.deferFirstAlerts() }
+                    offerAlerts = false
+                }.hitTarget()
+            }
+        }
+        .onAppear { alertVisible = true }
+        .onDisappear { alertVisible = false; offerAlerts = false; gate.invalidate() }
+        .task(id: stable(item)) {
+            guard stable(item), !offerAlerts else { return }
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            guard stable(item), await shell.flights.confirmedOnlyRow(item) else { return }
+            let status = await center.notificationSettings().authorizationStatus
+            guard !Task.isCancelled else { return }
+            offerAlerts = gate.show(item, stable: stable(item), undecided: status == .notDetermined,
+                                    priorChoice: shell.settings.priorAlertChoice)
+        }
+    }
+
     var body: some View {
         PaperScreen {
             if let store, let detail = store.state.detail {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
+                        if let item = firstSave, detail.trackingState == .tracked, detail.card.flightId == item.flight {
+                            firstAlertChoice(item)
+                        }
                         // Launch core A.9: times may be out of date while live updates are slower or paused.
                         if shell.providerStatus.state != .ok {
                             ProviderStatusNotice(state: shell.providerStatus.state)
@@ -1430,13 +1593,95 @@ struct DetailScreen: View {
         }
     }
 
+    private func savedTarget() -> SavedAlertTarget? {
+        guard managementVisible, alertPhase == .active, shell.tab == .flights,
+              UIApplication.shared.applicationState == .active,
+              let state = store?.state, !state.isClosed, !state.isLoading, !state.isWorking,
+              state.detail?.trackingState == .tracked, state.detail?.card.flightId == flightId,
+              state.editor == nil, !state.isSharing, activity == nil, !confirmStop, !offerAlerts,
+              let root = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                  .flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?.rootViewController,
+              root.presentedViewController == nil else { return nil }
+        return SavedAlertTarget(session: shell.session, verifiedOwner: shell.pickupOwner, flight: flightId,
+            rows: LocalCache.trackingRows(in: shell.stack.context), epoch: shell.flights.firstAlerts.managementEpoch,
+            screen: managementScreen)
+    }
+
+    private func endManagement() {
+        managementScreen = UUID()
+        managementTarget = nil
+        managementHealth = nil
+        managementBusy = false
+    }
+
+    /// Opening the controls only reads OS settings. Flight mutes remain on the existing switches.
+    @ViewBuilder private var savedAlertControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let target = managementTarget, let health = managementHealth, target == savedTarget() {
+                Text(healthText(health)).font(.footnote)
+                if health.authorization == .notDetermined && !shell.settings.alertRequestAttempted {
+                    Text(String(localized: "Enable alerts opens the iOS permission request. Your flight alert choices stay the same."))
+                        .font(.footnote)
+                    Button(String(localized: "Enable alerts")) {
+                        guard !managementBusy, target == savedTarget() else { return }
+                        managementBusy = true
+                        Task {
+                            await shell.flights.firstAlerts.enableManaged(target,
+                                current: { savedTarget() },
+                                priorChoice: { shell.settings.alertRequestAttempted },
+                                read: { await LiveHealth().read().authorization },
+                                persist: { shell.settings.consumeAlertRequest() },
+                                request: {
+                                    _ = try? await UNUserNotificationCenter.current().requestAuthorization(
+                                        options: [.alert, .sound, .badge, .timeSensitive])
+                                })
+                            if managementTarget == target { endManagement() }
+                        }
+                    }.hitTarget()
+                    Button(String(localized: "Not now")) {
+                        guard !managementBusy, target == savedTarget() else { return }
+                        shell.settings.deferFirstAlerts()
+                        endManagement()
+                    }.hitTarget()
+                } else {
+                    Button(String(localized: "Open notification settings")) {
+                        guard !managementBusy, savedTarget() == target,
+                              let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+                        endManagement()
+                        UIApplication.shared.open(url)
+                    }.hitTarget()
+                }
+            } else {
+                Button(String(localized: "Manage flight alerts")) {
+                    guard !managementBusy, let target = savedTarget() else { return }
+                    managementBusy = true
+                    managementTarget = target
+                    Task {
+                        let health = await LiveHealth().read()
+                        guard managementTarget == target else { return }
+                        managementBusy = false
+                        if target == savedTarget() { managementHealth = health } else { endManagement() }
+                    }
+                }.hitTarget().disabled(savedTarget() == nil)
+            }
+        }
+        .disabled(managementBusy)
+        .onAppear { managementVisible = true }
+        .onDisappear { managementVisible = false; endManagement() }
+        .onChange(of: alertPhase) { _, phase in if phase != .active { endManagement() } }
+        .onChange(of: shell.session) { _, _ in endManagement() }
+    }
+
     /// The alert switches, grouped by where they happen on the journey, with the Lock Screen (Live Activity) control.
     @ViewBuilder
     private func alertsCard(_ detail: FlightDetailModel, store: DetailStore) -> some View {
         let showsLive = detail.trackingState == .tracked && live != nil
-        if !detail.alerts.isEmpty || showsLive {
+        let canManage = detail.trackingState == .tracked && shell.tab == .flights && !offerAlerts &&
+            shell.hasAccount && shell.pickupOwner != nil
+        if !detail.alerts.isEmpty || showsLive || canManage {
             DisclosureGroup {
                 VStack(alignment: .leading, spacing: 8) {
+                    if canManage { savedAlertControls }
                     ForEach(alertJourneySections(detail.alerts)) { section in
                         Text(journeyTitle(section.journey))
                             .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))

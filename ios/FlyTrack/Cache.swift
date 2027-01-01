@@ -82,6 +82,68 @@ final class GmailSeenMessageRecord {
 }
 
 enum LocalCache {
+    enum SnapshotError: Error { case busy, invalid, wrongOwner }
+
+    /// One synchronous main-actor transaction. Never save or roll back another caller's pending edits.
+    @MainActor
+    static func replaceSnapshot(owner: String, rows: [TrackedFlight], details: [Flight], in context: ModelContext) throws {
+        guard !context.hasChanges else { throw SnapshotError.busy }
+        let ids = Set(rows.map(\.id))
+        let flights = Set(details.map(\.id))
+        guard !owner.isEmpty, ids.count == rows.count, flights.count == details.count,
+              flights.count == rows.count, rows.allSatisfy({
+                  !$0.id.isEmpty && !$0.flightId.isEmpty && $0.userId.lowercased() == owner && flights.contains($0.flightId)
+              }) else { throw SnapshotError.invalid }
+
+        let existing = try context.fetch(FetchDescriptor<CachedTrackingRecord>())
+        var byRow = [String: CachedTrackingRecord]()
+        for record in existing {
+            guard let raw = try JSONSerialization.jsonObject(with: Data(record.payload.utf8)) as? [String:Any],
+                  let row = trackedFlight(from: raw), row.id == record.id, row.flightId == record.flightId,
+                  byRow.updateValue(record, forKey: record.id) == nil else { throw SnapshotError.invalid }
+            guard row.userId.lowercased() == owner else { throw SnapshotError.wrongOwner }
+        }
+        var byFlight = [String: CachedFlightRecord]()
+        for record in try context.fetch(FetchDescriptor<CachedFlightRecord>()) where flights.contains(record.id) {
+            guard byFlight.updateValue(record, forKey: record.id) == nil else { throw SnapshotError.invalid }
+        }
+
+        // No await between the clean-context check and save. A throwing save leaves the prior snapshot intact.
+        do {
+            for item in details {
+                let payload = flightViewJSON(item)
+                guard !payload.isEmpty, payload != "{}" else { throw SnapshotError.invalid }
+                if let record = byFlight[item.id] {
+                    if record.payload != payload { record.payload = payload }
+                } else {
+                    context.insert(CachedFlightRecord(id: item.id, payload: payload))
+                }
+                // Staged flight
+            }
+            for item in rows {
+                let payload = trackingJSON(item)
+                guard !payload.isEmpty, payload != "{}" else { throw SnapshotError.invalid }
+                if let record = byRow[item.id] {
+                    guard record.flightId == item.flightId else { throw SnapshotError.invalid }
+                    if record.payload != payload { record.payload = payload }
+                } else {
+                    context.insert(CachedTrackingRecord(id: item.id, flightId: item.flightId, payload: payload))
+                }
+                // Staged tracking
+            }
+            for stale in existing where !ids.contains(stale.id) {
+                context.delete(stale)
+                // Staged deletion
+            }
+            try Task.checkCancellation()
+            // Commit snapshot
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     @MainActor
     static func save(flight: Flight, in context: ModelContext) {
         let payload = flightViewJSON(flight)
@@ -120,6 +182,33 @@ enum LocalCache {
                   let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
             return trackedFlight(from: object)
         } ?? []
+    }
+
+    /// Unlike the display list, the shortcut must reject partial or undecodable snapshots.
+    @MainActor
+    static func historyShortcut(in context: ModelContext, proof: FlightReconciliation.Proof? = nil, session: SessionState, owner: String?,
+                                state: FlightsState, now: Date) -> HistoryShortcut? {
+        guard !state.past.isEmpty, state.next == nil, state.upcoming.isEmpty,
+              let count = try? context.fetchCount(FetchDescriptor<CachedTrackingRecord>()) else { return nil }
+        let rows = trackingRows(in: context)
+        guard rows.count == count, proof?.total == count else { return nil }
+        let active = rows.filter { !$0.isArchived }
+        guard active.count == state.past.count else { return nil }
+        let ids = Set(active.map(\.flightId))
+        guard let records = try? context.fetch(FetchDescriptor<CachedFlightRecord>()) else { return nil }
+        var flights: [String: Flight] = [:]
+        for record in records where ids.contains(record.id) {
+            guard let data = record.payload.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let flight = FlyTrackCore.flight(from: object), flight.id == record.id else { return nil }
+            flights[record.id] = flight
+        }
+        var details = [TrackedFlightDetails]()
+        for tracking in active {
+            guard let flight = flights[tracking.flightId] else { return nil }
+            details.append(TrackedFlightDetails(tracking: tracking, flight: flight))
+        }
+        return HistoryShortcut(proof: proof, session: session, verifiedOwner: owner, state: state, rows: details, now: now)
     }
 
     @MainActor

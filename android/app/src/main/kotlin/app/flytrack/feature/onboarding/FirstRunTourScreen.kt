@@ -53,19 +53,37 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
 import javax.inject.Inject
 
 /** Holds the "tour seen" flag. Local only (DataStore), never synced. */
 @HiltViewModel
 class FirstRunTourViewModel @Inject constructor(
     private val settings: SettingsStore,
+    private val auth: app.flytrack.data.repo.AuthRepository,
+    @app.flytrack.di.ApplicationScope private val scope: kotlinx.coroutines.CoroutineScope,
 ) : ViewModel() {
     /** null until DataStore has answered once. */
     val seen: StateFlow<Boolean?> = settings.firstRunTourSeen
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun markSeen() {
-        viewModelScope.launch { settings.setFirstRunTourSeen(true) }
+    val session = auth.session
+    val closed = kotlinx.coroutines.flow.MutableStateFlow(FirstRunLaunch.closed)
+
+    fun current(): Any? = (session.value as? app.flytrack.data.repo.SessionState.SignedIn)
+        ?.takeIf { it.userId.isNotBlank() && it.userId == auth.currentUserId }
+
+    fun markSeen(): kotlinx.coroutines.Deferred<Boolean> {
+        FirstRunLaunch.closed = true
+        closed.value = true
+        return scope.async {
+            try {
+                settings.setFirstRunTourSeen(true)
+                true
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) { false }
+        }
     }
 }
 
@@ -80,13 +98,14 @@ private val TourCards = listOf(
 
 /**
  * The first-run tour (docs/UI_FRIENDLY_PASS.md section 7): three swipeable cards over the Flights
- * screen. Cards 1-2 have "Next" and "Skip"; card 3 has "Find my flights" and "Not now". System back
+ * screen. Card 1 also opens a blank number form. Cards 1-2 have "Next" and "Skip"; card 3 has "Find my flights" and "Not now". System back
  * closes it like "Skip". Every control is at least 48dp.
  */
 @Composable
 fun FirstRunTourScreen(
     onSkip: () -> Unit,
     onFindMyFlights: () -> Unit,
+    onAddByNumber: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     check(TourCards.size == TOUR_PAGES)
@@ -119,10 +138,24 @@ fun FirstRunTourScreen(
             }
             PageDots(current = page, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp))
             Column(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (tourPrimaryAction(page)) {
+                    TourPrimaryAction.ADD_BY_NUMBER -> {
+                        PrimaryButton(
+                            text = stringResource(R.string.tour_number_action),
+                            onClick = onAddByNumber,
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                        )
+                        SecondaryButton(
+                            text = stringResource(R.string.tour_next),
+                            onClick = { scope.launch {
+                                if (reduced) pager.scrollToPage(1) else pager.animateScrollToPage(1)
+                            } },
+                            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                        )
+                    }
                     TourPrimaryAction.NEXT -> PrimaryButton(
                         text = stringResource(R.string.tour_next),
                         onClick = {

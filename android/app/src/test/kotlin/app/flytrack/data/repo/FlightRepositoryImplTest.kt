@@ -145,6 +145,24 @@ class FlightRepositoryImplTest {
         assertEquals("first launch without a connection: no session yet", SearchResult.Offline, repo.search("6E 2341", date))
     }
 
+    @Test fun firstDirectInsertRequiresAnEmptyRemoteRefresh() = scope.runTest {
+        api.addFlights(main, inbound)
+        assertEquals(ActionResult.Success, repo.refresh())
+        val first = repo.track(main.id) as TrackResult.Tracked
+        assertEquals(TrackResult.Write.INSERTED, first.write)
+        assertTrue(first.emptyBeforeInsert)
+        repo.archive(main.id)
+        repo.refresh()
+        val next = repo.track(inbound.id) as TrackResult.Tracked
+        assertFalse(next.emptyBeforeInsert)
+    }
+
+    @Test fun noRemoteEvidenceIsNotAFreshAccount() = scope.runTest {
+        api.addFlights(main)
+        val result = repo.track(main.id) as TrackResult.Tracked
+        assertFalse(result.emptyBeforeInsert)
+    }
+
     // ---- track ------------------------------------------------------------------------------------
 
     @Test
@@ -217,6 +235,8 @@ class FlightRepositoryImplTest {
 
         val tracking = (result as TrackResult.Tracked).tracking
         assertFalse(tracking.isArchived)
+        assertEquals(TrackResult.Write.RESTORED, result.write)
+        assertFalse(result.emptyBeforeInsert)
         assertEquals("2A", tracking.seat)
         assertEquals(listOf(main.id), repo.observeTrackedFlights().first().map { it.flight.id })
         assertEquals(1, api.serverUserFlights.size)
