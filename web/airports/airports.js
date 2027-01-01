@@ -247,13 +247,18 @@ function renderAirport(s, coords) {
   }
   el("meta").textContent = [updatedAgo(s.updated_at), "Times and dates are local to the airport."]
     .filter(Boolean).join(". ");
+  const offer = document.querySelector(".iphone-flight");
+  if (offer) offer.hidden = !Number.isFinite(s.today?.departures);
   showState("airport");
   if (coords) drawAirportGlobe(el("globe"), coords.lon, coords.lat);
 }
 
 function bootAirport() {
   let current = null;
+  let revision = 0;
   async function load() {
+    const request = ++revision;
+    current = null;
     const iata = iataFromHash(location.hash);
     if (!iata) {
       el("error-title").textContent = "Which airport?";
@@ -264,7 +269,8 @@ function bootAirport() {
     showState("loading");
     try {
       const s = await fetchStatus(iata);
-      if (!s) {
+      if (request !== revision) return;
+      if (!s || s.iata !== iata) {
         el("error-title").textContent = `We don't know ${iata}`;
         el("error-body").textContent = "Check the code, or pick an airport from the list.";
         showState("error");
@@ -273,6 +279,7 @@ function bootAirport() {
       current = { s, coords: Number.isFinite(s.lat) && Number.isFinite(s.lon) ? { lon: s.lon, lat: s.lat } : null };
       renderAirport(current.s, current.coords);
     } catch (e) {
+      if (request !== revision) return;
       el("error-title").textContent = String(e?.message) === "not_configured"
         ? "Not set up yet"
         : "Can't reach FlightNudge right now";

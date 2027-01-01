@@ -79,3 +79,21 @@ a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; border-
 .two + .two { margin-top: 12px; }
 .panel .globe-wrap { margin: 0 0 14px; }
 #routes-globe { display: block; width: 100%; height: min(70vw, 380px); min-height: 220px; }
+
+.iphone-flight { margin-top: 20px; border-top: 1px solid var(--line); padding-top: 18px; }
+.iphone-flight p { margin: 0; max-width: 58ch; line-height: 1.45; }
+.iphone-flight a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 12px 18px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 16px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+.iphone-flight a:hover { text-decoration: underline; }
+.iphone-flight a:focus-visible { outline-color: var(--ink); }
