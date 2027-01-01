@@ -3,6 +3,20 @@ import MapKit
 import SwiftUI
 import UserNotifications
 
+extension MKMapItem {
+    var routeCoordinate: CLLocationCoordinate2D {
+        if #available(iOS 26, *) { return location.coordinate }
+        return placemark.coordinate
+    }
+
+    static func routePoint(latitude: Double, longitude: Double) -> MKMapItem {
+        if #available(iOS 26, *) {
+            return MKMapItem(location: CLLocation(latitude: latitude, longitude: longitude), address: nil)
+        }
+        return MKMapItem(placemark: MKPlacemark(coordinate: .init(latitude: latitude, longitude: longitude)))
+    }
+}
+
 @MainActor
 final class FamilyPickupReminders: ObservableObject {
     static let category = "FAMILY_AIRPORT_PICKUP"
@@ -205,7 +219,7 @@ struct FamilyPickupScreen: View {
                                             latitudinalMeters: 16_000, longitudinalMeters: 16_000)
         guard let results = try? await MKLocalSearch(request: request).start() else { return nil }
         let points = Set(results.mapItems.compactMap { item -> GeoPoint? in
-            let coordinate = item.location.coordinate
+            let coordinate = item.routeCoordinate
             let point = GeoPoint(lat: coordinate.latitude, lon: coordinate.longitude)
             return matchesFamilyPickup(name: item.name ?? "", point: point, airport: airport, terminal: code) ? point : nil
         })
@@ -221,7 +235,7 @@ struct FamilyPickupScreen: View {
         guard !Task.isCancelled, shell.pickupOwner == key.owner, let current = shared?.flight,
               familyPickupMapsURL(flight: current) == fallback else { return }
         if let point {
-            let destination = MKMapItem(location: CLLocation(latitude: point.latitude, longitude: point.longitude), address: nil)
+            let destination = MKMapItem.routePoint(latitude: point.latitude, longitude: point.longitude)
             destination.name = "\(flight.arrIata) Terminal \(cabTerminalCode(flight.arrTerminal) ?? "") Arrivals"
             if destination.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving]) { return }
         }
@@ -242,9 +256,9 @@ struct FamilyPickupScreen: View {
         guard !Task.isCancelled, shell.pickupOwner == key.owner else { return }
         let request = MKDirections.Request()
         request.transportType = .automobile
-        request.source = MKMapItem(location: CLLocation(latitude: fix.lat, longitude: fix.lon), address: nil)
+        request.source = MKMapItem.routePoint(latitude: fix.lat, longitude: fix.lon)
         let point = await pickupPoint(flight) ?? CLLocationCoordinate2D(latitude: airport.lat, longitude: airport.lon)
-        request.destination = MKMapItem(location: CLLocation(latitude: point.latitude, longitude: point.longitude), address: nil)
+        request.destination = MKMapItem.routePoint(latitude: point.latitude, longitude: point.longitude)
         if let pickup = flight.bestArrival?.addingTimeInterval(FamilyPickupPlan.baggageTime), pickup > Date() {
             request.arrivalDate = pickup
         }

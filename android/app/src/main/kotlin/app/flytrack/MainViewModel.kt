@@ -44,6 +44,7 @@ class MainViewModel @Inject constructor(
 ) : ViewModel() {
 
     val session: StateFlow<SessionState> = auth.session
+    val nameRequiredFor = profile.nameRequiredFor
 
     // A channel, not a StateFlow: each intent must navigate exactly once, also across rotation.
     private val _destinations = Channel<ShellDestination>(Channel.BUFFERED)

@@ -21,6 +21,7 @@ class AndroidLiveStrings @Inject constructor(
             LiveStatusWord.GATE_CLOSED -> R.string.live_status_gate_closed
             LiveStatusWord.DEPARTED -> R.string.live_status_departed
             LiveStatusWord.IN_AIR -> R.string.live_status_in_air
+            LiveStatusWord.ARRIVAL_UNCONFIRMED -> R.string.live_arrival_unconfirmed
             LiveStatusWord.LANDED -> R.string.live_status_landed
             LiveStatusWord.CANCELLED -> R.string.live_status_cancelled
             LiveStatusWord.DIVERTED -> R.string.live_status_diverted

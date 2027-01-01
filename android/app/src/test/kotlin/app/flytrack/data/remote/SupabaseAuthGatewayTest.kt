@@ -64,6 +64,7 @@ class SupabaseAuthGatewayTest {
                         respond(sessionJson("anon-user", anonymous = false), HttpStatusCode.OK, json)
                     else -> respond(sessionJson("google-user", anonymous = false), HttpStatusCode.OK, json)
                 }
+                path.endsWith("/initialize_google_display_name") -> respond("true", HttpStatusCode.OK, json)
                 path.endsWith("/logout") -> respond("", HttpStatusCode.NoContent)
                 else -> respond("""{"code":"unexpected","message":"unexpected $path"}""", HttpStatusCode.NotFound, json)
             }
@@ -179,7 +180,10 @@ class SupabaseAuthGatewayTest {
 
         gateway.linkGoogleIdToken("google-id-token", nonce = "n-1")
 
-        val request = requests.last()
+        val (request, initialize) = requests.takeLast(2)
+        assertEquals("/rest/v1/rpc/initialize_google_display_name", initialize.path)
+        assertEquals("Bearer access-anon-user", initialize.authorization)
+        assertTrue(initialize.body.contains(""""p_expected_user":"anon-user""""))
         assertEquals("/auth/v1/token", request.path)
         assertTrue(request.query.contains("grant_type=id_token"))
         assertTrue(request.body, request.body.contains(""""id_token":"google-id-token""""))

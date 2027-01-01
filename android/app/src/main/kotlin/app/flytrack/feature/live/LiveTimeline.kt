@@ -164,7 +164,8 @@ internal fun timePosition(times: LiveTimes, now: Instant): Int {
         if (now < to) {
             val span = (to - from).inWholeSeconds
             val fraction = if (span <= 0) 1.0 else (now - from).inWholeSeconds.toDouble() / span
-            return segment.start + (fraction.coerceIn(0.0, 1.0) * segment.weight).roundToInt()
+            // Rounding must never cross a milestone before its exact timestamp.
+            return segment.start + (fraction.coerceIn(0.0, 1.0) * segment.weight).roundToInt().coerceAtMost(segment.weight - 1)
         }
     }
     return LiveRules.PROGRESS_MAX

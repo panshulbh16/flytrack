@@ -253,7 +253,7 @@ fun TrackedFlightWithFlight.toDomain(): TrackedFlightDetails =
 fun ProfileDto.toEntity(): ProfileEntity =
     ProfileEntity(
         id = id,
-        displayName = displayName,
+        displayName = displayName.takeUnless { generatedName },
         plan = plan,
         proUntil = parseInstantOrNull(proUntil),
         trialFlightId = trialFlightId,

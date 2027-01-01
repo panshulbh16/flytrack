@@ -123,7 +123,7 @@ class LiveFlightNotifier @Inject constructor(
             applyLiveUpdate(builder, content)
         } else {
             builder.setProgress(LiveRules.PROGRESS_MAX, content.progress.position, false)
-            builder.setStyle(Notification.BigTextStyle().bigText(content.text))
+            builder.setStyle(Notification.BigTextStyle().bigText(content.expandedText()))
         }
         return builder.build()
     }
