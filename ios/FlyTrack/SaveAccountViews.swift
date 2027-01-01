@@ -88,6 +88,10 @@ struct SaveAccountButtons: View {
                 .buttonStyle(.bordered)
                 .tint(FlyColor.ink)
                 .disabled(store.state.isBusy)
+                Text(String(localized: "Your Google name is used for Family flights unless you already have a display name. You can edit it in Profile."))
+                    .font(FlyFont.text(.footnote))
+                    .foregroundStyle(FlyColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -138,10 +142,6 @@ struct SaveAccountSheet: View {
                 .foregroundStyle(FlyColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        Text(String(localized: "We only use this to keep your account. We never post anything or read your mail."))
-            .font(FlyFont.text(.footnote))
-            .foregroundStyle(FlyColor.muted)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

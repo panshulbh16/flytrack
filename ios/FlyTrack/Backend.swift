@@ -227,10 +227,18 @@ final class LiveAuthRepository: AuthRepository {
                                                              accessToken: credential.accessToken, nonce: credential.nonce)
         }
         do {
+            let owner: UUID?
             if link {
+                owner = client.auth.currentSession?.user.id
                 _ = try await client.auth.linkIdentityWithIdToken(credentials: credentials)
             } else {
-                _ = try await client.auth.signInWithIdToken(credentials: credentials)
+                owner = try await client.auth.signInWithIdToken(credentials: credentials).user.id
+            }
+            // Only interactive Google grants initialize a public name. A failed
+            // profile request must never undo a successful authentication.
+            if credential.provider == .google, let owner, client.auth.currentSession?.user.id == owner {
+                _ = try? await client.rpc("initialize_google_display_name",
+                    params: ["p_expected_user": owner.uuidString]).execute()
             }
             return .success
         } catch let error as AuthError {
@@ -256,6 +264,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
 
     /// Runs after the cached flights changed (refresh, sync push, track, untrack, archive). P3: the widget snapshot
     /// in the App Group is rewritten here (docs/P3_CONTRACTS.md A4).
+    var calendarUser: String? { stack.client?.auth.currentSession?.user.id.uuidString.lowercased() }
     var onCacheChanged: (@MainActor () async -> Void)?
 
     func trackedFlights() async -> [TrackedFlightDetails] {
@@ -313,11 +322,12 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
                     .execute()
                     .value
                 guard let row = rows.first, let tracking = row.tracking() else { return .failed("empty insert") }
+                guard calendarUser == userId else { return .notConfigured }
                 LocalCache.save(tracking: tracking, in: stack.context)
                 await onCacheChanged?()
                 return .tracked(tracking)
             } catch let error as PostgrestError {
-                if error.code == "23505" { return await alreadyTracked(flightId: flightId, pnr: pnr, seat: seat) }
+                if error.code == "23505" { return await alreadyTracked(flightId: flightId, pnr: pnr, seat: seat, restore: extras.restoreArchived) }
                 if error.code == "23503" { return .flightNotFound }
                 if error.message.contains("tracking_limit") { return .trackingLimitReached(error.hint) }
                 return .failed(error.message)
@@ -337,9 +347,21 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
     }
 
     func untrack(flightId: String) async -> ActionResult {
-        guard let tracking = await trackedFlight(flightId: flightId)?.tracking else { return .notFound }
+        guard let details = await trackedFlight(flightId: flightId) else { return .notFound }
+        let tracking = details.tracking
+        let owner = calendarUser
         let result = await command {
             try await self.stack.client?.from("user_flights").delete().eq("id", value: tracking.id).execute()
+            if owner != nil, owner == self.calendarUser {
+                let flight = details.flight
+                let key = calendarNKey(carrier: flight.carrierIata, number: flight.flightNumber, date: flight.flightDate)
+                let store = UserDefaultsCalendarPickupStore()
+                var state = store.load()
+                if state.resolvedCalendarKeys == nil { state.resolvedCalendarKeys = [:] }
+                state.resolvedCalendarKeys?[key] = flight.flightDate.iso
+                state.pending.removeAll { $0.key == key }
+                store.save(state)
+            }
             LocalCache.deleteTracking(id: tracking.id, in: self.stack.context)
         }
         await onCacheChanged?()
@@ -452,12 +474,12 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
         }
     }
 
-    private func alreadyTracked(flightId: String, pnr: String?, seat: String?) async -> TrackResult {
+    private func alreadyTracked(flightId: String, pnr: String?, seat: String?, restore: Bool) async -> TrackResult {
         guard let client = stack.client else { return .notConfigured }
         do {
             let rows: [WireTracking] = try await client.from("user_flights").select().eq("flight_id", value: flightId).execute().value
             guard var tracking = rows.first?.tracking() else { return .failed("missing row") }
-            if tracking.isArchived {
+            if tracking.isArchived && restore {
                 let revived: [WireTracking] = try await client.from("user_flights")
                     .update(ArchivePatch(archived_at: nil))
                     .eq("id", value: tracking.id)
@@ -501,6 +523,7 @@ final class LiveFlightRepository: FlightRepository, TrackedKeysProviding {
 
 @MainActor
 final class LiveProfileRepository: ProfileRepository {
+    private(set) var generatedNameOwner: String?
     private let stack: SupabaseStack
     init(stack: SupabaseStack) { self.stack = stack }
 
@@ -513,7 +536,9 @@ final class LiveProfileRepository: ProfileRepository {
         do {
             let rows: [WireProfile] = try await client.from("profiles").select().eq("id", value: id).execute().value
             guard client.auth.currentSession?.user.id.uuidString.lowercased() == id else { return .failed("account changed") }
-            if let profile = rows.first?.profile(), profile.id == id { LocalCache.save(profile: profile, in: stack.context) }
+            guard let row = rows.first, row.id == id else { return .notFound }
+            generatedNameOwner = row.display_name_generated == true ? id : nil
+            LocalCache.save(profile: row.profile(), in: stack.context)
             return .success
         } catch is URLError {
             return .offline
@@ -757,12 +782,13 @@ private struct DetailsPatch: Encodable {
 private struct WireProfile: Decodable {
     var id: String
     var display_name: String?
+    var display_name_generated: Bool?
     var plan: String?
     var pro_until: String?
     var trial_flight_id: String?
     func profile() -> UserProfile {
         UserProfile(
-            id: id, displayName: display_name, plan: Plan.fromWire(plan), proUntil: parseInstant(pro_until),
+            id: id, displayName: display_name_generated == true ? nil : display_name, plan: Plan.fromWire(plan), proUntil: parseInstant(pro_until),
             trialFlightId: trial_flight_id
         )
     }

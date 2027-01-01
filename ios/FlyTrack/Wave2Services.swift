@@ -100,6 +100,15 @@ final class LiveFriends: FriendsRepository {
         }
     }
 
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool> {
+        await backend.call { client, owner in
+            _ = try await client.rpc("dismiss_family_flight", params: ["p_friend": friendId, "p_flight": flightId]).execute()
+            guard client.auth.currentSession?.user.id.uuidString.lowercased() == owner else { return false }
+            lastAppliedFetch = nextFetch
+            return true
+        }
+    }
+
     func friendsFlights() async -> RemoteResult<[FriendFlight]> {
         nextFetch += 1
         let fetch = nextFetch
@@ -319,7 +328,7 @@ enum AirportCab {
                                             latitudinalMeters: 16000, longitudinalMeters: 16000)
         guard let results = try? await MKLocalSearch(request: request).start() else { return nil }
         let points = results.mapItems.compactMap { item -> GeoPoint? in
-            let coordinate = item.location.coordinate
+            let coordinate = item.routeCoordinate
             let point = GeoPoint(lat: coordinate.latitude, lon: coordinate.longitude)
             guard matchesCabDropoff(name: item.name ?? "", point: point, airport: airport, terminal: code) else { return nil }
             return point

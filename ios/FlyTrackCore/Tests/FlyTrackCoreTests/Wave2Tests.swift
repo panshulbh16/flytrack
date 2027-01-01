@@ -330,7 +330,9 @@ final class InviteCodeFixtureTests: XCTestCase {
         XCTAssertEqual(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://friend/ABCDEFGH"))), "ABCDEFGH")
         XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "flightnudge://import"))))
         XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "https://friend/ABCDEFGH"))))
-        XCTAssertEqual(inviteLink(code: "ABCDEFGH"), "flightnudge://friend?code=ABCDEFGH")
+        XCTAssertEqual(inviteLink(code: "ABCDEFGH"), "https://flightnudge.com/invite/#ABCD-EFGH")
+        XCTAssertEqual(inviteInput(inviteLink(code: "ABCDEFGH")), "ABCDEFGH")
+        XCTAssertNil(inviteCode(fromURL: try XCTUnwrap(URL(string: "https://example.org/invite/#ABCD-EFGH"))))
     }
 }
 
@@ -416,6 +418,7 @@ final class FakeFriends: FriendsRepository {
         alertCalls.append((friendId, enabled))
         return commandResult
     }
+    func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool> { commandResult }
     func friendsFlights() async -> RemoteResult<[FriendFlight]> {
         let response = flightsResult
         await beforeFlightResponse?()
@@ -446,6 +449,23 @@ final class FriendsModelTests: XCTestCase {
         XCTAssertEqual(model.state.message, .failed)
         model.messageShown(.failed)
         XCTAssertNil(model.state.message)
+    }
+
+    func testCancelledRefreshDoesNotReportOfflineAndRetryClearsBanner() async {
+        let repo = FakeFriends()
+        let model = FriendsModel(repository: repo)
+        await model.load()
+        repo.friendsResult = .offline
+        let refresh = Task { @MainActor in await model.load() }
+        refresh.cancel()
+        await refresh.value
+        XCTAssertNil(model.state.message)
+        await model.load()
+        XCTAssertEqual(model.state.message, .offline)
+        repo.friendsResult = .ok([asha])
+        await model.load()
+        XCTAssertNil(model.state.message)
+        XCTAssertEqual(model.state.friends, [asha])
     }
 
     func testInviteChecksForAnOpenCodeBeforeEveryShare() async throws {
@@ -595,6 +615,25 @@ final class FriendsFlightsAndShareTests: XCTestCase {
         await model.load()
         XCTAssertEqual(model.state.load, .loaded, "an earlier list stays")
         XCTAssertEqual(model.state.rows.count, 2)
+    }
+
+    func testDismissOnlyOneSharedFlightAndKeepOnFailure() async throws {
+        let repo = FakeFriends()
+        let item = try XCTUnwrap(parseFriendsFlights(try fixture("friends_flights"))?.first)
+        let other = FriendFlight(friendId: "other", friendName: nil, flight: item.flight)
+        repo.flightsResult = .ok([item, other])
+        let model = FriendsFlightsModel(repository: repo, clock: ManualClock(instant("2026-11-25T10:00:00Z")))
+        await model.load()
+        let row = try XCTUnwrap(model.state.rows.first)
+        repo.commandResult = .offline
+        let failed = await model.dismiss(row)
+        XCTAssertFalse(failed)
+        XCTAssertEqual(model.state.rows.count, 2)
+        repo.commandResult = .ok(true)
+        let removed = await model.dismiss(row)
+        XCTAssertTrue(removed)
+        model.tick()
+        XCTAssertEqual(model.state.rows.map(\.friendId), ["other"])
     }
 
     func testEarlierRefreshCannotRestoreAFlightAfterSharingStops() async throws {
