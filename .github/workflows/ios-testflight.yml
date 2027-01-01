@@ -1,97 +1,54 @@
-name: iOS TestFlight
+name: FlightNudge Apple app-link preflight (no upload)
 on:
   workflow_dispatch:
     inputs:
       google_calendar_test:
-        description: 'Owner test build with Google Calendar on. Never submit it to the App Store.'
+        description: 'Unsupported in preflight'
         type: boolean
         default: false
-  push:
-    tags: ['ios-v*']
 permissions:
   contents: read
-concurrency:
-  group: ios-testflight
-  cancel-in-progress: false
 jobs:
-  check:
+  capability:
+    if: github.ref == 'refs/heads/preflight/apple-associated-domains' && !inputs.google_calendar_test
     runs-on: ubuntu-latest
-    outputs:
-      ready: ${{ steps.check.outputs.ready }}
     steps:
-      - name: Check TestFlight secrets
-        id: check
+      - name: Verify the official FlightNudge identifier and enable Associated Domains for signing
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+          TEAM: ${{ vars.DEVELOPMENT_TEAM }}
         run: |
-          missing=""
-          for k in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 SUPABASE_ANON_KEY DEVELOPMENT_TEAM SUPABASE_URL; do
-            if [ -z "${!k}" ]; then missing="$missing $k"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::notice::TestFlight upload skipped, not configured:$missing"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  test:
-    needs: check
-    if: needs.check.outputs.ready == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Test Swift core
-        working-directory: ios/FlyTrackCore
-        run: swift test
-
-  testflight:
-    needs: test
-    runs-on: xcode-27
-    timeout-minutes: 60
-    env:
-      # fastlane and xcpretty break on non-UTF-8 locales, which launchd-started runners can have.
-      LC_ALL: en_US.UTF-8
-      # showBuildSettings takes over a minute on a cold runner; fastlane's default gives up after about 45 s.
-      FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '180'
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-      DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
-      FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID || 'com.flightnudge.ios' }}
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
-      GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
-      SHARE_BASE_URL: ${{ vars.SHARE_BASE_URL }}
-      GOOGLE_CALENDAR_TEST: ${{ inputs.google_calendar_test }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Write Config/Secrets.xcconfig
-        working-directory: ios
-        run: |
-          # Blank values are left out so Shared.xcconfig defaults apply. "//" starts an xcconfig comment, so URLs get /$()/.
-          s="/\$()/"
-          for k in DEVELOPMENT_TEAM FLYTRACK_BUNDLE_ID SUPABASE_URL SUPABASE_ANON_KEY GOOGLE_IOS_CLIENT_ID GOOGLE_WEB_CLIENT_ID SHARE_BASE_URL; do
-            v="${!k}"
-            if [ -n "$v" ]; then printf '%s = %s\n' "$k" "${v//\/\//$s}"; fi
-          done > Config/Secrets.xcconfig
-          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
-            echo "REVERSED_GOOGLE_CLIENT_ID = com.googleusercontent.apps.${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}" >> Config/Secrets.xcconfig
-          fi
-          if [ "$GOOGLE_CALENDAR_TEST" = "true" ]; then
-            echo "GOOGLE_CALENDAR_IMPORT_ENABLED = TEST" >> Config/Secrets.xcconfig
-          fi
-      - name: Build and upload to TestFlight
-        working-directory: ios
-        run: |
-          command -v xcodegen || brew install xcodegen
-          command -v fastlane || brew install fastlane
-          xcodegen generate
-          fastlane beta
+          /usr/bin/python3 - <<'PY'
+          import os, json, base64, time, urllib.request, urllib.error
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import ec, utils
+          def encode(b):
+              return base64.urlsafe_b64encode(b).rstrip(b'=')
+          def part(x):
+              return encode(json.dumps(x).encode())
+          key = os.environ['KEY'].encode()
+          if b'BEGIN PRIVATE KEY' not in key: key = base64.b64decode(key)
+          signer = serialization.load_pem_private_key(key, password=None)
+          now = int(time.time())
+          token = part(dict(alg='ES256',kid=os.environ['KEY_ID'],typ='JWT')) + b'.' + part(dict(iss=os.environ['ISSUER'],iat=now,exp=now+300,aud='appstoreconnect-v1'))
+          r,s = utils.decode_dss_signature(signer.sign(token,ec.ECDSA(hashes.SHA256())))
+          auth = 'Bearer ' + (token + b'.' + encode(r.to_bytes(32,'big') + s.to_bytes(32,'big'))).decode()
+          def api(route, data=None):
+              req = urllib.request.Request('https://api.appstoreconnect.apple.com/v1/'+route, json.dumps(data).encode() if data else None, headers={'Authorization':auth, 'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as res: return json.load(res)['data']
+              except urllib.error.HTTPError as err:
+                  print('Apple HTTP', err.code, [e['code'] for e in json.load(err)['errors']])
+                  raise SystemExit(1)
+          app, = api('bundleIds?filter%5Bidentifier%5D=com.flightnudge.ios')
+          assert app['attributes']['identifier']=='com.flightnudge.ios' and app['attributes']['seedId']==os.environ['TEAM']=='P88G9WA3XB'
+          def enabled():
+              return any(c['attributes']['capabilityType']=='ASSOCIATED_DOMAINS' for c in api('bundleIds/'+app['id']+'/bundleIdCapabilities'))
+          if not enabled():
+              print('Enabling Associated Domains on the verified iOS App ID')
+              api('bundleIdCapabilities',dict(data=dict(type='bundleIdCapabilities',attributes=dict(capabilityType='ASSOCIATED_DOMAINS'),relationships=dict(bundleId=dict(data=dict(type='bundleIds',id=app['id']))))))
+          assert enabled()
+          print('Confirmed Associated Domains on com.flightnudge.ios')
+          PY
