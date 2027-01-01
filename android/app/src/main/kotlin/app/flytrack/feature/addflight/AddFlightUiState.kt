@@ -231,3 +231,10 @@ sealed interface AddFlightEvent {
     /** The flight is tracked (or was already): leave the flow and show its detail screen. */
     data class Finished(val flightId: String) : AddFlightEvent
 }
+
+/** Only offer a retry for the failed flight-number lookup, never for a normal date edit. */
+internal fun AddFlightUiState.canRetryDate(day: LocalDate): Boolean {
+    val failed = (search as? SearchUiState.NotFound)?.query ?: return false
+    return mode == AddFlightMode.FLIGHT_NUMBER && failed.route == null && !failed.past &&
+        failed.date == date && day != date && isSelectable(day) && !isTracking
+}

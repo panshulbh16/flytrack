@@ -27,6 +27,10 @@ interface SettingsStore {
     val notificationPermissionAsked: Flow<Boolean>
     suspend fun setNotificationPermissionAsked(asked: Boolean)
 
+    /** Atomic one-use reservation. Unavailable storage is never consent. */
+    suspend fun reserveFirstOffer(): Boolean = false
+    suspend fun consumeFirstOffer(): Boolean = false
+
     /** The FCM token and user id last accepted by `register_device`; null before the first registration. */
     val lastDeviceRegistration: Flow<DeviceRegistration?>
     suspend fun setLastDeviceRegistration(registration: DeviceRegistration?)
@@ -110,6 +114,29 @@ class DataStoreSettingsStore @Inject constructor(
 
     override suspend fun setNotificationPermissionAsked(asked: Boolean) {
         dataStore.edit { it[NOTIFICATION_PERMISSION_ASKED] = asked }
+    }
+
+    override suspend fun reserveFirstOffer(): Boolean {
+        var reserved = false
+        dataStore.edit {
+            if (it[FIRST_RUN_TOUR_SEEN] == true && it[NOTIFICATION_PERMISSION_ASKED] != true &&
+                it[FIRST_OFFER_SEEN] != true) {
+                it[FIRST_OFFER_SEEN] = true
+                reserved = true
+            }
+        }
+        return reserved
+    }
+
+    override suspend fun consumeFirstOffer(): Boolean {
+        var consumed = false
+        dataStore.edit {
+            if (it[FIRST_OFFER_SEEN] == true && it[NOTIFICATION_PERMISSION_ASKED] != true) {
+                it[NOTIFICATION_PERMISSION_ASKED] = true
+                consumed = true
+            }
+        }
+        return consumed
     }
 
     override val lastDeviceRegistration: Flow<DeviceRegistration?> = preferences.map { prefs ->
@@ -205,6 +232,7 @@ class DataStoreSettingsStore @Inject constructor(
         val GMAIL_NEEDS_RECONNECT = booleanPreferencesKey("gmail_needs_reconnect")
         val GMAIL_LAST_APP_OPEN_CHECK = longPreferencesKey("gmail_last_app_open_check_epoch_seconds")
         val CLOUD_TICKET_CONSENT = booleanPreferencesKey("cloud_ticket_parsing_consent")
+        val FIRST_OFFER_SEEN = booleanPreferencesKey("first_alert_offer_seen")
         val NOTIFICATION_PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
         val FCM_TOKEN = stringPreferencesKey("last_registered_fcm_token")
         val FCM_USER_ID = stringPreferencesKey("last_registered_fcm_user_id")
@@ -218,6 +246,6 @@ class DataStoreSettingsStore @Inject constructor(
          * this; keeping it here means a guest session that registered first is never made to forget its own.
          */
         val DEVICE_KEYS: List<Preferences.Key<*>> =
-            listOf(APPEARANCE, FIRST_RUN_TOUR_SEEN, NOTIFICATION_PERMISSION_ASKED, FCM_TOKEN, FCM_USER_ID)
+            listOf(APPEARANCE, FIRST_RUN_TOUR_SEEN, FIRST_OFFER_SEEN, NOTIFICATION_PERMISSION_ASKED, FCM_TOKEN, FCM_USER_ID)
     }
 }

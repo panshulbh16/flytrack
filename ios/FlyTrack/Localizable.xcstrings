@@ -372,6 +372,12 @@
     "Disconnect Google Calendar?" : {
 
     },
+    "Enter the flight number and departure date from your ticket. You can also look for flights in Calendar." : {
+
+    },
+    "Find flights in Calendar" : {
+
+    },
     "FlightNudge can no longer read this Google Calendar." : {
 
     },
@@ -433,6 +439,9 @@
           }
         }
       }
+    },
+    "Track a flight" : {
+
     },
     "Unselect all" : {
       "extractionState" : "manual",
@@ -1024,6 +1033,9 @@
     "Add a flight" : {
 
     },
+    "Add your next flight" : {
+
+    },
     "Add a flight by number" : {
 
     },
@@ -1314,9 +1326,6 @@
           }
         }
       }
-    },
-    "Already booked? We can find your flights in your calendar. Your calendar stays on your phone." : {
-
     },
     "Already in your flights" : {
       "extractionState" : "manual",
@@ -3079,9 +3088,6 @@
         }
       }
     },
-    "Find my flights from your calendar" : {
-
-    },
     "Find your belt on the map" : {
 
     },
@@ -4617,6 +4623,21 @@
       }
     },
     "Not known" : {
+
+    },
+    "Enable alerts to get a pickup reminder." : {
+
+    },
+    "Enable alerts opens the iOS permission request. Your flight alert choices stay the same." : {
+
+    },
+    "Manage flight alerts" : {
+
+    },
+    "Enable alerts" : {
+
+    },
+    "Get alerts for delays and gate changes." : {
 
     },
     "Not now" : {

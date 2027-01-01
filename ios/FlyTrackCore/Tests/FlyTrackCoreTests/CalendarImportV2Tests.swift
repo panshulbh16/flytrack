@@ -1206,6 +1206,19 @@ final class CalendarImportV2ModelTests: XCTestCase {
         XCTAssertEqual(try results(m).primaryAction, .trackAll(1))
     }
 
+    func testManualFallbackNeedsNoCalendarRetry() async {
+        for restricted in [false, true] {
+            let device = FakeDeviceCalendar()
+            device.auth = restricted ? .restricted : .denied
+            let finder = model(device, flights: ScriptedFlights(), logbook: FakeLogbook())
+            await finder.start()
+            await finder.recheckAccess()
+            XCTAssertEqual(finder.state, .permissionDenied(restricted: restricted))
+            XCTAssertEqual(device.requests, 0)
+            XCTAssertTrue(device.ranges.isEmpty)
+        }
+    }
+
     func testBackFromSettingsWithAccessScansWithoutAsking() async throws {
         let device = FakeDeviceCalendar()
         device.auth = .denied

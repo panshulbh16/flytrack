@@ -118,7 +118,7 @@ class SettingsViewModel @Inject constructor(
     private val pendingMerges: PendingMergeStore = InMemoryPendingMergeStore(),
 ) : ViewModel() {
 
-    private val health = MutableStateFlow(healthSource.read())
+    private val health = MutableStateFlow(readHealth())
     private val linking = MutableStateFlow(false)
     private val message = MutableStateFlow<SettingsMessage?>(null)
 
@@ -131,7 +131,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     private data class Transient(
-        val health: NotificationHealth,
+        val health: NotificationHealth?,
         val push: PushAvailability,
         val linking: Boolean,
         val message: SettingsMessage?,
@@ -180,8 +180,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { profiles.refresh() }
     }
 
+    private fun readHealth(): NotificationHealth? = try {
+        healthSource.read()
+    } catch (_: RuntimeException) { null }
+
     fun refreshHealth() {
-        health.value = healthSource.read()
+        health.value = readHealth()
     }
 
     /** Only saved accounts may sign out (accounts spec A.8): a guest would lose everything. */

@@ -31,11 +31,53 @@ final class FirstRunTourTests: XCTestCase {
         XCTAssertEqual(tourDecision(seen: false, trackedFlightCount: 0, openedFromLink: false), .show)
     }
 
+    func testFirstTapWinsAndCanOnlyBeConsumedOnce() {
+        for exit in [TourExit.addByNumber, .findMyFlights, .dismissed] {
+            var tour = TourPresentation()
+            tour.begin(owner: "a")
+            XCTAssertTrue(tour.finish(exit))
+            XCTAssertFalse(tour.finish(.addByNumber))
+            XCTAssertFalse(tour.finish(.findMyFlights))
+            XCTAssertEqual(tour.consume(currentOwner: "a", atFlightsRoot: true), exit)
+            XCTAssertNil(tour.consume(currentOwner: "a", atFlightsRoot: true))
+            XCTAssertFalse(tour.finish(.addByNumber))
+        }
+    }
+
+    func testSystemDismissalAndSupersededDestinations() {
+        var tour = TourPresentation()
+        tour.begin(owner: "a")
+        XCTAssertEqual(tour.consume(currentOwner: "a", atFlightsRoot: true), .dismissed)
+        for (current, root) in [(nil as String?, true), ("b", true), ("a", false)] {
+            tour.begin(owner: "a")
+            XCTAssertTrue(tour.finish(.addByNumber))
+            XCTAssertNil(tour.consume(currentOwner: current, atFlightsRoot: root))
+            XCTAssertNil(tour.consume(currentOwner: "a", atFlightsRoot: true))
+        }
+    }
+
+    @MainActor
+    func testDismissedTourDoesNotRepeatOrChangePermissionChoice() async {
+        let settings = MemorySettings()
+        await settings.setNotificationPermissionAsked(true)
+        var tour = TourPresentation()
+        tour.begin(owner: "a")
+        XCTAssertTrue(tour.finish(.dismissed))
+        XCTAssertEqual(tour.consume(currentOwner: "a", atFlightsRoot: true), .dismissed)
+        await settings.setFirstRunTourSeen(true)
+        for count in [0, 0, 1] {
+            let seen = await settings.firstRunTourSeen()
+            XCTAssertEqual(tourDecision(seen: seen, trackedFlightCount: count, openedFromLink: false), .none)
+        }
+        let asked = await settings.notificationPermissionAsked()
+        XCTAssertTrue(asked)
+    }
+
     func testPages() {
         XCTAssertEqual(tourPages, 3)
         XCTAssertEqual(tourPrimaryAction(page: 0), .next)
         XCTAssertEqual(tourPrimaryAction(page: 1), .next)
-        XCTAssertEqual(tourPrimaryAction(page: 2), .findMyFlights)
+        XCTAssertEqual(tourPrimaryAction(page: 2), .addByNumber)
         XCTAssertTrue(tourShowsSkip(page: 0))
         XCTAssertTrue(tourShowsSkip(page: 1))
         XCTAssertFalse(tourShowsSkip(page: 2))
@@ -191,7 +233,9 @@ final class FriendlyCopyTests: XCTestCase {
             "Read tickets online", "Guest on this phone", "Appearance", "Try again", "Which flight do you want to track?",
             "Add a flight", "Skip", "Next", "Plane", "Planes",
             "Type your flight number and date. FlightNudge keeps an eye on it for you.",
-            "Get alerts — gate, delay, belt", "Find my flights from your calendar", "Card %lld of %lld",
+            "Get alerts — gate, delay, belt", "Track a flight", "Card %lld of %lld",
+            "Add a flight by number", "Find flights in Calendar",
+            "Enter the flight number and departure date from your ticket. You can also look for flights in Calendar.",
             "Stop tracking this flight?", "Sign out?", "Disconnect Gmail?", "Back to my flights",
             "You're offline. Connect to the internet and try again.",
             "Something went wrong on our side. Try again in a minute.",

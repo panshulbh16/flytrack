@@ -74,6 +74,9 @@ class FlightRepositoryImpl @Inject constructor(
 
     // Two overlapping refreshes would interleave "clear + insert" of user_flights.
     private val refreshMutex = Mutex()
+    // An unfiltered user_flights response includes archived rows. Never use Room's active list.
+    private val emptySnapshot = java.util.concurrent.atomic.AtomicReference<SessionState.SignedIn?>()
+    private val observedHistory = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override fun observeTrackedFlights(): Flow<List<TrackedFlightDetails>> =
         trackedDao.observeActive().map { rows -> rows.map { it.toDomain() } }.distinctUntilChanged().flowOn(io)
@@ -172,6 +175,8 @@ class FlightRepositoryImpl @Inject constructor(
         }
         try {
             requireSession()
+            val generation = auth.session.value as? SessionState.SignedIn
+            val proof = emptySnapshot.get()
             val row = try {
                 api.insertUserFlight(
                     UserFlightInsertDto(
@@ -186,10 +191,15 @@ class FlightRepositoryImpl @Inject constructor(
                 )
             } catch (e: BackendException.Http) {
                 if (!e.isUniqueViolation) throw e
+                observedHistory.set(true)
+                emptySnapshot.set(null)
                 return@withContext trackExisting(flightId, valid, extras)
             }
+            val first = !observedHistory.getAndSet(true) && generation != null && proof === generation &&
+                emptySnapshot.getAndSet(null) === generation && generation === auth.session.value &&
+                generation.userId == auth.currentUserId && row.userId == generation.userId && row.flightId == flightId
             storeTracking(row)
-            TrackResult.Tracked(row.toEntity().toDomain())
+            TrackResult.Tracked(row.toEntity().toDomain(), TrackResult.Write.INSERTED, first)
         } catch (e: BackendException) {
             e.toTrackResult()
         }
@@ -214,7 +224,7 @@ class FlightRepositoryImpl @Inject constructor(
         }
         val revived = api.updateUserFlight(existing.id, patch) ?: return TrackResult.Failed("user_flights row vanished")
         storeTracking(revived)
-        return TrackResult.Tracked(revived.toEntity().toDomain())
+        return TrackResult.Tracked(revived.toEntity().toDomain(), TrackResult.Write.RESTORED)
     }
 
     private fun BackendException.toTrackResult(): TrackResult = when (this) {
@@ -285,20 +295,27 @@ class FlightRepositoryImpl @Inject constructor(
 
     // ---- sync -----------------------------------------------------------------------------------
 
-    override suspend fun refresh(): ActionResult = command {
-        refreshMutex.withLock {
-            val rows = api.userFlights()
-            val flightIds = rows.map { it.flightId }.distinct()
-            val views = if (flightIds.isEmpty()) emptyList() else api.flightViews(flightIds)
-            val all = views + inboundFlights(views)
-            transactions.inTransaction {
-                airportDao.upsert(all.flatMap { it.airportEntities() }.distinctBy { it.iata })
-                flightDao.upsert(all.map { it.toEntity() })
-                trackedDao.clear()
-                trackedDao.upsert(rows.map { it.toEntity() })
-                flightDao.pruneUnreferenced(olderThan = clock.now() - CACHE_RETENTION)
+    override suspend fun refresh(): ActionResult {
+        emptySnapshot.set(null)
+        return command {
+            refreshMutex.withLock {
+                val generation = auth.session.value as? SessionState.SignedIn
+                val rows = api.userFlights()
+                if (rows.isNotEmpty()) observedHistory.set(true)
+                val flightIds = rows.map { it.flightId }.distinct()
+                val views = if (flightIds.isEmpty()) emptyList() else api.flightViews(flightIds)
+                val all = views + inboundFlights(views)
+                transactions.inTransaction {
+                    airportDao.upsert(all.flatMap { it.airportEntities() }.distinctBy { it.iata })
+                    flightDao.upsert(all.map { it.toEntity() })
+                    trackedDao.clear()
+                    trackedDao.upsert(rows.map { it.toEntity() })
+                    flightDao.pruneUnreferenced(olderThan = clock.now() - CACHE_RETENTION)
+                }
+                if (generation != null && generation === auth.session.value && generation.userId == auth.currentUserId &&
+                    rows.isEmpty() && !observedHistory.get()) emptySnapshot.set(generation)
+                ActionResult.Success
             }
-            ActionResult.Success
         }
     }
 

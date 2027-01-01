@@ -75,6 +75,7 @@ struct FlyTrackApp: App {
                 }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .background { shell.historySuspended() }
             guard phase == .active else { return }
             shell.widgets.refreshBrandingIfNeeded()
             guard shell.hasAccount else { return }
@@ -147,6 +148,7 @@ private func stringMap(_ userInfo: [AnyHashable: Any]) -> [String: String] {
 final class AppShell: ObservableObject {
     let stack: SupabaseStack
     let auth: LiveAuthRepository
+    let startedAt = Date()
     let flights: LiveFlightRepository
     let profiles: LiveProfileRepository
     let settings: DeviceSettings
@@ -201,7 +203,16 @@ final class AppShell: ObservableObject {
     private var p4Changes: AnyCancellable?
     private var crewModeChanges: AnyCancellable?
 
-    @Published var session: SessionState = .loading
+    @Published var session: SessionState = .loading {
+        didSet {
+            if session != oldValue {
+                flights.firstAlerts.invalidate()
+                flights.invalidateProof()
+                discardSupersededHistorySearch()
+            }
+        }
+    }
+    @Published private(set) var historyOnline = false
     /// The selected tab (docs/AIR_TIME_SPEC.md 1.2). Each tab has its own navigation stack.
     @Published var tab: AppTab = .flights
     @Published var flightsPath = NavigationPath()
@@ -212,6 +223,29 @@ final class AppShell: ObservableObject {
     @Published var searchPath = NavigationPath()
     /// Bumped when the Search tab is left after a flight was opened, so the next Search starts with a fresh Add flight.
     @Published var searchSession = 0
+    @Published private(set) var historyRevision = 0
+    @Published var searchHasDraft = false
+    private(set) var historySearch: HistorySearchContext?
+
+    func openHistorySearch(_ offer: HistoryShortcut) {
+        guard historyOnline, flights.reconciliation.proof == offer.proof,
+              tab == .flights, flightsPath.isEmpty, searchPath.isEmpty,
+              !searchHasDraft, offer.owner == pickupOwner, hasAccount else { return }
+        searchHasDraft = false
+        searchSession += 1
+        historySearch = HistorySearchContext(offer: offer, generation: searchSession)
+        selectTab(.search)
+    }
+
+    func discardSupersededHistorySearch(force: Bool = false) {
+        guard let historySearch, force || !historySearch.matches(session: session, verifiedOwner: pickupOwner,
+                                                        generation: searchSession) else { return }
+        self.historySearch = nil
+        searchHasDraft = false
+        searchSession += 1
+        if !searchPath.isEmpty { searchPath = NavigationPath() }
+        if tab == .search { tab = .flights }
+    }
     /// The profile's display name, for the avatar on every tab. Nil when none is set.
     @Published var storedName: String?
     @Published private(set) var suggestedName: String?
@@ -317,7 +351,17 @@ final class AppShell: ObservableObject {
             model: SaveAccountModel(auth: auth, merges: LiveAccountMerge(stack: stack), store: pendingMergeStore, clock: clock),
             auth: auth
         )
-        leaveReminders = LocalLeaveReminders { [weak p3] in p3?.crewMode ?? true }
+        leaveReminders = LocalLeaveReminders(
+            isMuted: { [weak p3] in p3?.crewMode ?? true },
+            activeTracking: { [weak stack] id in
+                guard let stack, let session = stack.client?.auth.currentSession,
+                      !session.user.isAnonymous else { return nil }
+                return LeaveReminderContract.activeTracking(
+                    id: id, owner: session.user.id.uuidString,
+                    rows: LocalCache.trackingRows(in: stack.context)
+                )
+            }
+        )
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
         self.receipts = receipts
         push.receipts = receipts
@@ -328,6 +372,20 @@ final class AppShell: ObservableObject {
         if let client = stack.client {
             // Signing out or into another account changes the user. Register this phone for the new one,
             // as Android does when its session's user id changes. bootstrap() handles the launch.
+            // Observe identity transitions without waiting behind receipt or profile work.
+            let initialOwner = client.auth.currentSession?.user.id
+            Task { [weak self] in
+                var previous = initialOwner
+                for await (_, current) in client.auth.authStateChanges {
+                    guard let self else { break }
+                    if current?.user.id != previous {
+                        previous = current?.user.id
+                        self.flights.firstAlerts.invalidate()
+                        self.flights.invalidateProof()
+                        self.discardSupersededHistorySearch(force: true)
+                    }
+                }
+            }
             let push = push
             let pro = pro
             let p3 = p3
@@ -438,8 +496,10 @@ final class AppShell: ObservableObject {
             Task { @MainActor in await self?.resyncLeaveReminders() }
         }
         // The widget reads the App Group snapshot the app rewrites after every sync (P3 A4).
+        flights.onProofChange = { [weak self] in self?.historyRevision += 1 }
         flights.onCacheChanged = { [weak self] in
             guard let self else { return }
+            historyRevision += 1
             await resyncLeaveReminders()
             await publishWidgets()
             await refreshFlightActivities()
@@ -540,6 +600,12 @@ final class AppShell: ObservableObject {
     }
 
     /// Resume also covers reconnections that happened while iOS had suspended the app.
+    func historySuspended() {
+        flights.firstAlerts.invalidate()
+        historyOnline = false
+        flights.invalidateProof()
+    }
+
     func observeFlightConnection() async {
         let monitor = NWPathMonitor()
         defer { monitor.cancel() }
@@ -548,6 +614,8 @@ final class AppShell: ObservableObject {
             guard !Task.isCancelled else { return }
             let wasConnected = connected
             connected = path.status == .satisfied
+            historyOnline = connected
+            if !connected { flights.invalidateProof() }
             guard connected, !wasConnected, case .signedIn(let owner, false, _) = session else { continue }
             let visible = FlightLiveActivities.visibleFlightIDs
             guard !visible.isEmpty else { continue }
@@ -610,6 +678,8 @@ final class AppShell: ObservableObject {
     private func leaveSearchTab() {
         guard tab == .search else { return }
         searchPath = NavigationPath()
+        historySearch = nil
+        searchHasDraft = false
         searchSession += 1
         tab = .flights
     }
@@ -625,6 +695,8 @@ final class AppShell: ObservableObject {
     /// The save flow signed this phone in to a saved account (its local data was wiped): read the new user's flights
     /// and profile. Device registration, billing and Air Time follow from the auth listener above.
     func refreshAfterAccountChange() async {
+        flights.firstAlerts.invalidate()
+        flights.invalidateProof()
         session = await auth.session()
         _ = await flights.refresh()
         _ = await profiles.refresh()
@@ -717,11 +789,16 @@ final class AppShell: ObservableObject {
     }
 
     /// Opens a flight's detail. `zoomFrom` names the card it zooms out of (`flightZoomSource`); nil is a plain push.
-    func openFlight(_ id: String, zoomFrom sourceID: String? = nil) {
+    func openFlight(_ id: String, zoomFrom sourceID: String? = nil, firstManual: UUID? = nil) {
         // From the Search tab (a flight was just tracked or opened from Add flight) the detail opens on My flights.
         // From any other tab it pushes where it was opened: a friend's flight stays on Friends, a log row on Air Time.
         leaveSearchTab()
-        path.append(sourceID.map { Route.detailFromCard(id, sourceID: $0) } ?? Route.detail(id))
+        if let firstManual, let item = flights.firstAlerts.receipt, item.token == firstManual,
+           item.flight == id, item.owner == pickupOwner, tab == .flights {
+            path.append(Route.savedDetail(item))
+        } else {
+            path.append(sourceID.map { Route.detailFromCard(id, sourceID: $0) } ?? Route.detail(id))
+        }
         Task { _ = await flights.applyServerSync(flightId: id, compactFlightJSON: nil) }
     }
 
@@ -784,6 +861,8 @@ final class AppShell: ObservableObject {
 }
 
 enum Route: Hashable {
+    case firstManual(UUID)
+    case savedDetail(FirstSaveAlerts.Receipt)
     case add(AddFlightPrefill)
     case detail(String)
     /// The detail opened from a card in the flight list: it zooms out of that card (`sourceID`).
@@ -852,6 +931,7 @@ struct RootView: View {
                 AccountLogin(shell: shell)
             }
         }
+        .onChange(of: shell.session) { _, _ in shell.discardSupersededHistorySearch() }
         .sheet(isPresented: $shell.needsProfileName) {
             NavigationStack { EditProfileScreen(shell: shell) }
                 .interactiveDismissDisabled()
@@ -869,6 +949,7 @@ struct RootView: View {
             Tab(String(localized: "My flights"), systemImage: "airplane.departure", value: AppTab.flights) {
                 NavigationStack(path: $shell.flightsPath) {
                     FlightsScreen(shell: shell)
+                        .id(shell.pickupOwner)
                         .appDestinations(shell: shell, flightZoom: flightZoom)
                 }
             }
@@ -886,9 +967,14 @@ struct RootView: View {
             }
             Tab(value: AppTab.search, role: .search) {
                 NavigationStack(path: $shell.searchPath) {
-                    AddFlightScreen(shell: shell, prefill: AddFlightPrefill())
-                        .id(shell.searchSession)
-                        .appDestinations(shell: shell, flightZoom: flightZoom)
+                    if let context = shell.historySearch,
+                       !context.matches(session: shell.session, verifiedOwner: shell.pickupOwner, generation: shell.searchSession) {
+                        ProgressView()
+                    } else {
+                        AddFlightScreen(shell: shell, prefill: AddFlightPrefill(), historySearch: shell.historySearch, rootGeneration: shell.searchSession)
+                            .id(shell.searchSession)
+                            .appDestinations(shell: shell, flightZoom: flightZoom)
+                    }
                 }
             }
         }

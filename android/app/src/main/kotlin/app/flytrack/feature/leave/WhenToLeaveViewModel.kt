@@ -96,22 +96,29 @@ class WhenToLeaveViewModel @AssistedInject constructor(
         // The reminder follows the plan while the screen is open; the worker re-checks it when it fires.
         viewModelScope.launch {
             var scheduledAt: Instant? = null
+            var scheduledOwner: String? = null
+            fun cancelOwned() {
+                scheduledOwner?.let { scheduler.cancel(flightId, it) }
+                scheduledOwner = null
+                scheduledAt = null
+            }
             uiState.map { state -> reminderAction(state, proKnown = proAccess.value != null) }
                 .distinctUntilChanged()
                 .collect { action ->
                     when (action) {
                         is ReminderAction.Schedule -> {
+                            if (scheduledOwner != action.userId) cancelOwned()
+                            scheduledOwner = action.userId
                             scheduler.schedule(flightId, action.at, action.userId)
                             scheduledAt = action.at
                         }
                         ReminderAction.Cancel -> {
-                            scheduler.cancel(flightId)
-                            scheduledAt = null
+                            cancelOwned()
                         }
                         ReminderAction.Keep -> {
                             // A longer drive can move leave-by into the past. Cancel the obsolete
                             // future job, but never interrupt a reminder that is already due.
-                            if (scheduledAt?.let { it > clock.now() } == true) scheduler.cancel(flightId)
+                            if (scheduledAt?.let { it > clock.now() } == true) cancelOwned()
                             scheduledAt = null
                         }
                     }

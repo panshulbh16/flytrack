@@ -53,7 +53,14 @@ public final class FlightsModel {
     }
 
     public func reload(session: SessionState) async {
-        let tracked = await flights.trackedFlights()
+        let snapshot = await flights.trackedFlights()
+        let tracked: [TrackedFlightDetails]
+        if case let .signedIn(owner, false, _) = session {
+            // A replacement account can appear before the old cache finishes clearing.
+            tracked = snapshot.filter { $0.tracking.userId.lowercased() == owner.lowercased() }
+        } else {
+            tracked = snapshot
+        }
         let now = clock.now()
         let sections = flightSections(tracked, now: now) { changes.record($0, now: now) }
         state.isLoading = false
@@ -72,7 +79,9 @@ public final class FlightsModel {
         lastRefresh = clock.now()
         state.isRefreshing = false
         switch result {
-        case .success, .notConfigured:
+        case .success:
+            if state.message == .offline || state.message == .refreshFailed { state.message = nil }
+        case .notConfigured:
             break
         case .offline:
             state.message = .offline
@@ -794,4 +803,114 @@ public final class ImportTicketModel {
     }
 
     private func publish() { onChange?(state) }
+}
+
+/// A new attempt invalidates the old proof even if this attempt fails.
+public struct FlightReconciliation {
+    public struct Ticket: Equatable, Sendable {
+        let owner: String
+        let generation = UUID()
+    }
+
+    public struct Proof: Equatable, Sendable {
+        public let ticket: Ticket
+        public let active: [String:String]
+        public let total: Int
+        public var owner: String { ticket.owner }
+    }
+
+    private var pending: Ticket?
+    public private(set) var proof: Proof?
+    public init() {}
+
+    public mutating func reset() { pending = nil; proof = nil }
+
+    public mutating func begin(owner: String) -> Ticket {
+        reset()
+        let ticket = Ticket(owner: owner.lowercased())
+        pending = ticket
+        return ticket
+    }
+
+    public func isCurrent(_ ticket: Ticket) -> Bool { pending == ticket }
+
+    public mutating func accept(_ ticket: Ticket, owner: String?, rows: [TrackedFlight],
+                                total: Int?, details: Set<String>) -> Bool {
+        guard pending == ticket, owner?.lowercased() == ticket.owner else { return false }
+        pending = nil
+        guard !ticket.owner.isEmpty, total == rows.count,
+              Set(rows.map(\.id)).count == rows.count,
+              rows.allSatisfy({ !$0.id.isEmpty && !$0.flightId.isEmpty && $0.userId.lowercased() == ticket.owner }) else { return false }
+        let active = rows.filter { !$0.isArchived }
+        guard active.allSatisfy({ details.contains($0.flightId) }) else { return false }
+        proof = Proof(ticket: ticket, active: Dictionary(uniqueKeysWithValues: active.map { ($0.id,$0.flightId) }),
+                      total: rows.count)
+        return true
+    }
+}
+
+/// Local evidence for the optional My flights action. No itinerary is used as search input.
+public struct HistoryShortcut: Equatable, Sendable {
+    public let owner: String
+    public let proof: FlightReconciliation.Proof
+    private let trackingIDs: Set<String>
+
+    public init?(proof: FlightReconciliation.Proof? = nil, session: SessionState, verifiedOwner: String?, state: FlightsState,
+                 rows: [TrackedFlightDetails], now: Date) {
+        guard let proof, proof.owner == verifiedOwner?.lowercased(), proof.active.count == rows.count,
+              state.message != .offline, state.message != .refreshFailed,
+              case let .signedIn(id, false, _) = session, !id.isEmpty,
+              id.lowercased() == verifiedOwner?.lowercased(),
+              !state.isLoading, !state.isRefreshing, state.next == nil, state.upcoming.isEmpty,
+              !state.past.isEmpty, !state.past.contains(where: { $0.arrivalMoment.isActive }),
+              rows.count == state.past.count else { return nil }
+        let visible = Set(state.past.map(\.flightId))
+        guard visible.count == rows.count, visible == Set(rows.map { $0.flight.id }) else { return nil }
+        var ids = Set<String>()
+        var completed = false
+        for row in rows {
+            let tracking = row.tracking
+            let flight = row.flight
+            guard !tracking.isArchived, tracking.userId.lowercased() == id.lowercased(),
+                  !tracking.id.isEmpty, ids.insert(tracking.id).inserted,
+                  proof.active[tracking.id] == flight.id, tracking.flightId == flight.id, flight.isPast(now: now),
+                  !arrivalMoment(flight.arrivalInputs(newFields: []), now: now).isActive else { return nil }
+            if flight.status == .cancelled { continue }
+            // Scheduled and estimated times alone cannot establish that a trip ended.
+            guard flight.status == .landed || flight.status == .arrived,
+                  let actual = flight.actArr, now.timeIntervalSince(actual) >= justLandedWindow else { return nil }
+            completed = true
+        }
+        guard completed else { return nil }
+        owner = id.lowercased()
+        self.proof = proof
+        trackingIDs = ids
+    }
+
+    public static func hasDraft(number: AddFlightState, route: RouteSearchState) -> Bool {
+        !number.flightInput.isEmpty || !number.pnrInput.isEmpty || !number.seatInput.isEmpty ||
+        number.date != number.today || number.pastMode || number.search != .idle ||
+        route.from != nil || route.to != nil || !route.fromText.isEmpty || !route.toText.isEmpty ||
+        !route.airlineInput.isEmpty || route.date != route.today || route.search != .idle
+    }
+
+    public func available(owner: String?, suggestions: Bool, atRoot: Bool, hasDraft: Bool = false) -> Bool {
+        owner?.lowercased() == self.owner && !suggestions && atRoot && !hasDraft
+    }
+}
+
+/// Identity of one blank Search form created by the shortcut.
+public struct HistorySearchContext: Equatable, Sendable {
+    public let owner: String
+    public let generation: Int
+
+    public init(offer: HistoryShortcut, generation: Int) {
+        owner = offer.owner
+        self.generation = generation
+    }
+
+    public func matches(session: SessionState, verifiedOwner: String?, generation: Int) -> Bool {
+        guard case let .signedIn(id, false, _) = session else { return false }
+        return owner == id.lowercased() && owner == verifiedOwner?.lowercased() && self.generation == generation
+    }
 }

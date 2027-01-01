@@ -29,6 +29,26 @@ class DataStoreSettingsStoreTest {
     private operator fun kotlinx.coroutines.CoroutineScope.plus(context: kotlin.coroutines.CoroutineContext) =
         kotlinx.coroutines.CoroutineScope(coroutineContext + context)
 
+    @Test fun reservationSurvivesPreferenceClearAndDoesNotMeanGranted() = scope.runTest {
+        val settings = store()
+        assertFalse(settings.reserveFirstOffer())
+        settings.setFirstRunTourSeen(true)
+        assertTrue(settings.reserveFirstOffer())
+        assertFalse(settings.notificationPermissionAsked.first())
+        settings.clearUserPreferences()
+        assertFalse(settings.reserveFirstOffer())
+        assertTrue(settings.consumeFirstOffer())
+        assertFalse(settings.consumeFirstOffer())
+        assertTrue(settings.notificationPermissionAsked.first())
+    }
+
+    @Test fun priorAskedBlocksOffer() = scope.runTest {
+        val settings = store()
+        settings.setFirstRunTourSeen(true)
+        settings.setNotificationPermissionAsked(true)
+        assertFalse(settings.reserveFirstOffer())
+    }
+
     @Test
     fun `defaults are privacy-preserving`() = scope.runTest {
         val store = store()

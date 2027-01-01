@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -73,8 +75,6 @@ import app.flytrack.feature.social.SocialSettingsSection
 import app.flytrack.feature.flights.presentation.AlertGroup
 import app.flytrack.feature.flights.presentation.AlertToggleUiModel
 import app.flytrack.push.ChannelHealth
-import app.flytrack.push.NotificationHealth
-import app.flytrack.push.PermissionHealth
 import app.flytrack.push.PushAvailability
 import app.flytrack.ui.components.FlyTrackTopBar
 import app.flytrack.ui.components.HairlineDivider
@@ -122,7 +122,17 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
         crewMode = LocalCrewMode.current,
     )
 
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
+    val launches = remember { SettingsLaunch() }
+    var failed by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { launches.pause() }
+    fun launch(action: () -> Unit) {
+        failed = !launches.open(lifecycle.currentState == Lifecycle.State.RESUMED && window.isWindowFocused, action)
+    }
     SettingsScreen(
+        settingsFailed = failed,
+        retryHealth = viewModel::refreshHealth,
         state = state,
         onBack = onBack,
         onContinueWithGoogle = continueWithGoogle,
@@ -135,10 +145,10 @@ fun SettingsRoute(onBack: () -> Unit, page: SettingsPageKind? = null, viewModel:
         onDeleteAccount = navigator::openDeleteAccount,
         onAlertGroup = viewModel::setAlertGroup,
         onCloudConsent = viewModel::setCloudConsent,
-        onOpenNotifications = viewModel::openNotificationSettings,
-        onOpenCriticalChannel = { viewModel.openChannelSettings(PushContract.CHANNEL_CRITICAL) },
-        onOpenUpdatesChannel = { viewModel.openChannelSettings(PushContract.CHANNEL_UPDATES) },
-        onOpenBattery = viewModel::openBatterySettings,
+        onOpenNotifications = { launch(viewModel::openNotificationSettings) },
+        onOpenCriticalChannel = { launch { viewModel.openChannelSettings(PushContract.CHANNEL_CRITICAL) } },
+        onOpenUpdatesChannel = { launch { viewModel.openChannelSettings(PushContract.CHANNEL_UPDATES) } },
+        onOpenBattery = { launch(viewModel::openBatterySettings) },
         onMessageShown = viewModel::messageShown,
         appearance = appearance,
         onAppearance = viewModel::setAppearance,
@@ -185,6 +195,8 @@ interface SettingsEntryPoint {
 
 @Composable
 fun SettingsScreen(
+    settingsFailed: Boolean = false,
+    retryHealth: () -> Unit = {},
     state: SettingsUiState,
     onBack: () -> Unit,
     onSignOut: () -> Unit,
@@ -272,7 +284,7 @@ fun SettingsScreen(
                 }
                 SettingsPageKind.ALERTS -> {
                     SettingsGroup(stringResource(R.string.settings_section_notifications)) {
-                        NotificationSection(state, onOpenNotifications, onOpenCriticalChannel, onOpenUpdatesChannel, onOpenBattery)
+                        NotificationSection(state, settingsFailed, retryHealth, onOpenNotifications, onOpenCriticalChannel, onOpenUpdatesChannel, onOpenBattery)
                     }
                     SettingsGroup(stringResource(R.string.settings_section_alerts)) {
                         Text(
@@ -559,8 +571,10 @@ private fun GmailSection(
 }
 
 @Composable
-private fun NotificationSection(
+internal fun NotificationSection(
     state: SettingsUiState,
+    failed: Boolean,
+    retryHealth: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenCriticalChannel: () -> Unit,
     onOpenUpdatesChannel: () -> Unit,
@@ -575,25 +589,32 @@ private fun NotificationSection(
             modifier = Modifier.padding(vertical = 8.dp),
         )
     }
-    val health = state.health ?: return
-    HealthRow(
-        title = stringResource(R.string.settings_health_permission),
-        value = permissionText(health),
-        message = stringResource(R.string.settings_health_permission_message),
-        onClick = onOpenNotifications,
-    )
-    HealthRow(
-        title = stringResource(R.string.settings_health_channel_critical),
-        value = channelText(health.criticalChannel),
-        message = stringResource(R.string.settings_health_channel_critical_message),
-        onClick = onOpenCriticalChannel,
-    )
-    HealthRow(
-        title = stringResource(R.string.settings_health_channel_updates),
-        value = channelText(health.updatesChannel),
-        message = stringResource(R.string.settings_health_channel_updates_message),
-        onClick = onOpenUpdatesChannel,
-    )
+    val health = state.health
+    Text(stringResource(R.string.manage_scope))
+    if (failed) Text(stringResource(R.string.manage_manual), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    val status = when {
+        health == null -> R.string.manage_unknown
+        health.notificationsBlocked -> R.string.manage_off
+        else -> R.string.manage_on
+    }
+    Text(stringResource(status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    SecondaryButton(stringResource(R.string.manage_open), onOpenNotifications)
+    if (health == null) {
+        SecondaryButton(stringResource(R.string.manage_retry), retryHealth)
+        return
+    }
+    if (!health.notificationsBlocked && android.os.Build.VERSION.SDK_INT >= 26) {
+        @Composable fun channel(title: Int, value: ChannelHealth, hint: Int, open: () -> Unit) {
+            if (value == ChannelHealth.MISSING) {
+                Text(stringResource(title))
+                Text(channelText(value))
+            } else HealthRow(stringResource(title), channelText(value), stringResource(hint), open)
+        }
+        channel(R.string.settings_health_channel_critical, health.criticalChannel,
+            R.string.settings_health_channel_critical_message, onOpenCriticalChannel)
+        channel(R.string.settings_health_channel_updates, health.updatesChannel,
+            R.string.settings_health_channel_updates_message, onOpenUpdatesChannel)
+    }
     HealthRow(
         title = stringResource(R.string.settings_health_battery),
         value = stringResource(
@@ -654,14 +675,6 @@ private fun alertTitle(group: AlertGroup): String = stringResource(
 )
 
 @Composable
-private fun permissionText(health: NotificationHealth): String = stringResource(
-    when (health.permission) {
-        PermissionHealth.GRANTED, PermissionHealth.NOT_REQUIRED -> R.string.settings_health_on
-        PermissionHealth.DENIED, PermissionHealth.NOT_REQUIRED_BUT_BLOCKED -> R.string.settings_health_off
-    },
-)
-
-@Composable
 private fun channelText(health: ChannelHealth): String = stringResource(
     when (health) {
         ChannelHealth.OK -> R.string.settings_health_on
@@ -675,4 +688,22 @@ private fun settingsMessage(message: SettingsMessage): String? = when (message) 
     SettingsMessage.Offline -> stringResource(R.string.settings_offline)
     SettingsMessage.Failed -> stringResource(R.string.settings_failed)
     SettingsMessage.SignedOut -> stringResource(R.string.settings_signed_out)
+}
+
+
+// A failed settings intent (including the app-details fallback) never implies consent.
+internal class SettingsLaunch {
+    private var pending = false
+    fun pause() { pending = false }
+    fun open(active: Boolean, action: () -> Unit): Boolean {
+        if (!active || pending) return true
+        pending = true
+        return try {
+            action()
+            true
+        } catch (_: RuntimeException) {
+            pending = false
+            false
+        }
+    }
 }

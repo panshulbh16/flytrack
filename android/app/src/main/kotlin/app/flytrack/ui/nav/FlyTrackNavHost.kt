@@ -294,8 +294,26 @@ fun FlyTrackNavHost(
             navigator.openSettingsPage(SettingsPageKind.IMPORTS.route)
         }
     }
+    var origin by remember { mutableStateOf<Pair<Any, kotlinx.coroutines.Deferred<Boolean>>?>(null) }
+    var saved by remember { mutableStateOf<Pair<NavBackStackEntry, app.flytrack.push.FirstOffer>?>(null) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+        origin = null
+        saved?.second?.close()
+        saved = null
+    }
+    var manualEntry by remember { mutableStateOf<NavBackStackEntry?>(null) }
     val chrome = remember { ShellChrome() }
     val backStackEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(backStackEntry) {
+        if (manualEntry !== navController.currentBackStackEntry) {
+            origin = null
+            manualEntry = null
+        }
+        if (saved?.first !== navController.currentBackStackEntry) {
+            saved?.second?.close()
+            saved = null
+        }
+    }
     val currentTab = backStackEntry?.destination?.tabOrNull()
     // The bar slides out while a pushed screen comes in: it keeps showing the tab it was left on.
     var lastTab by remember { mutableStateOf(AppTab.FLIGHTS) }
@@ -331,8 +349,16 @@ fun FlyTrackNavHost(
             ) { _ ->
             // The bar floats over the content: tab roots leave LocalBottomBarClearance free below their last row.
             NavHost(navController = navController, startDestination = Flights) {
-                composable<Flights> {
+                composable<Flights> { root ->
                     FlightsRoute(
+                        onManual = { session, write ->
+                            origin = session to write
+                            navigator.openAddFlight()
+                            manualEntry = navController.currentBackStackEntry
+                        },
+                        atRoot = { navController.currentBackStackEntry === root &&
+                            root.lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED &&
+                            !navController.previousBackStackEntry.let { it?.destination?.hasRoute<AddFlight>() == true } },
                         onAddFlight = { navigator.openAddFlight() },
                         onOpenCalendarFind = navigator::openCalendarFind,
                         onOpenFlight = { flightId -> navigator.openFlight(flightId) },
@@ -376,6 +402,7 @@ fun FlyTrackNavHost(
                 }
                 composable<AddFlight> { entry ->
                     val route = entry.toRoute<AddFlight>()
+                    CompositionLocalProvider(app.flytrack.feature.addflight.LocalNumberEntry provides (entry === manualEntry)) {
                     AddFlightRoute(
                         prefillFlight = route.prefillFlight,
                         prefillDate = route.prefillDate,
@@ -387,13 +414,30 @@ fun FlyTrackNavHost(
                         prefillTo = route.prefillTo,
                         prefillPast = route.prefillPast,
                         onDone = { flightId -> if (flightId != null) navigator.openFlightFromAdd(flightId) else navigator.back() },
+                        onSaved = { flight, row ->
+                            if (navController.currentBackStackEntry === entry) {
+                                val source = origin.takeIf { entry === manualEntry }
+                                origin = null
+                                navigator.openFlightFromAdd(flight)
+                                val detail = navController.currentBackStackEntry
+                                if (detail != null && detail.destination.hasRoute<FlightDetail>() && source != null && row != null) {
+                                    saved = detail to app.flytrack.push.FirstOffer(source.first, source.second, row, flight)
+                                }
+                            }
+                        },
                         onBack = { navigator.back() },
                     )
+                    }
                 }
                 composable<FlightDetail> { entry ->
                     val flightId = entry.toRoute<FlightDetail>().flightId
-                    CompositionLocalProvider(LocalProFlightId provides flightId) {
+                    CompositionLocalProvider(
+                        LocalProFlightId provides flightId,
+                        app.flytrack.push.LocalFirstOffer provides saved?.takeIf { it.first === entry }?.second,
+                    ) {
                         FlightDetailRoute(
+                            currentEntry = { navController.currentBackStackEntry === entry },
+                            openAlerts = { navigator.openSettingsPage(SettingsPageKind.ALERTS.route) },
                             flightId = flightId,
                             onBack = { navigator.back() },
                         )

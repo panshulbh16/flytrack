@@ -19,6 +19,7 @@
     <string name="addflight_date_other">Other date</string>
     <!-- Accessibility label of the calendar chip. %1$s is the chosen date or "Other date". -->
     <string name="addflight_date_pick_description">%1$s, choose from calendar</string>
+    <string name="addflight_search_this_date">Search this date</string>
     <string name="addflight_date_picker_title">Departure date</string>
     <!-- %1$s and %2$s are the first and last date that can be searched -->
     <string name="addflight_date_error">We can\'t search that date. Pick one from %1$s to %2$s.</string>
@@ -49,6 +50,10 @@
 
     <!-- Results -->
     <!-- Caption above results and states: flight number · date -->
+    <plurals name="addflight_results_announcement">
+        <item quantity="one">%1$d flight found for %2$s on %3$s</item>
+        <item quantity="other">%1$d flights found for %2$s on %3$s</item>
+    </plurals>
     <string name="addflight_results_caption">%1$s · %2$s</string>
     <!-- %1$s is addflight_results_headline_single_key -->
     <string name="addflight_results_headline_single">Is this %1$s?</string>

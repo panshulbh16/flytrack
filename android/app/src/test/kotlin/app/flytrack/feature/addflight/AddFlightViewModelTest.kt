@@ -83,6 +83,57 @@ class AddFlightViewModelTest {
 
     private val AddFlightViewModel.state get() = uiState.value
 
+    @Test fun confirmedRetryHasOneUseEvidence() = runTest {
+        val vm = viewModelWithResults()
+        val row = TestData.tracking(flightId = delBom.id)
+        fake.trackResult = TrackResult.Offline
+        vm.events.test {
+            vm.onTrack(delBom.id)
+            expectNoEvents()
+            fake.trackResult = TrackResult.Tracked(row, TrackResult.Write.INSERTED, true)
+            vm.onTrack(delBom.id)
+            val event = awaitItem() as AddFlightEvent.Finished
+            assertNull(vm.takeInsert(event.copy()))
+            assertEquals(row.id, vm.takeInsert(event))
+            assertNull(vm.takeInsert(event))
+        }
+    }
+
+    @Test fun restoreDuplicateUnknownAndPastNeverQualify() = runTest {
+        val row = TestData.tracking(flightId = delBom.id)
+        for (outcome in listOf(TrackResult.AlreadyTracked(row), TrackResult.Tracked(row),
+            TrackResult.Tracked(row, TrackResult.Write.RESTORED, true),
+            TrackResult.Tracked(row, TrackResult.Write.INSERTED, false),
+            TrackResult.Tracked(row.copy(source = TrackSource.CALENDAR), TrackResult.Write.INSERTED, true),
+            TrackResult.Tracked(row.copy(archivedAt = clock.now()), TrackResult.Write.INSERTED, true))) {
+            val vm = viewModelWithResults()
+            fake.trackResult = outcome
+            vm.events.test {
+                vm.onTrack(delBom.id)
+                val event = awaitItem() as AddFlightEvent.Finished
+                assertEquals(delBom.id,event.flightId)
+                assertNull(vm.takeInsert(event))
+            }
+        }
+        assertFalse(delBom.copy(actDep = clock.now()).upcomingForAlerts(clock.now()))
+        assertFalse(delBom.copy(status = app.flytrack.core.model.FlightStatus.CANCELLED).upcomingForAlerts(clock.now()))
+    }
+
+    @Test fun switchingAwayAndBackDuringSaveDropsEvidence() = runTest {
+        val vm = viewModelWithResults()
+        val row = TestData.tracking(flightId = delBom.id)
+        fake.trackResult = TrackResult.Tracked(row, TrackResult.Write.INSERTED, true)
+        val gate = CompletableDeferred<Unit>()
+        flights.trackGate = gate
+        vm.events.test {
+            vm.onTrack(delBom.id)
+            auth.setSession(SessionState.SignedOut)
+            auth.setSession(SessionState.SignedIn(row.userId,true,null))
+            gate.complete(Unit)
+            assertNull(vm.takeInsert(awaitItem() as AddFlightEvent.Finished))
+        }
+    }
+
     // ---- initial state ----------------------------------------------------------------------------
 
     @Test
@@ -260,6 +311,28 @@ class AddFlightViewModelTest {
     }
 
     @Test
+    fun `retry a changed departure date only after no results and never auto track`() {
+        val vm = viewModel()
+        val next = LocalDate.parse("2026-11-25")
+        vm.onFlightInputChange("6E 2341")
+        assertFalse(vm.state.canRetryDate(next))
+        fake.searchResult = SearchResult.NotFound
+        vm.onSearch()
+        assertFalse(vm.state.canRetryDate(today))
+        assertFalse(vm.state.canRetryDate(LocalDate.parse("2024-01-01")))
+        assertFalse(vm.state.copy(mode = AddFlightMode.ROUTE).canRetryDate(next))
+        val retry = vm.state.canRetryDate(next)
+        assertTrue(retry)
+        fake.searchResult = SearchResult.Found(listOf(delBom))
+        vm.onDateChange(next)
+        if (retry) vm.onSearch()
+        assertEquals(listOf("6E 2341" to today, "6E 2341" to next), fake.searches)
+        assertTrue(vm.state.search is SearchUiState.Results)
+        assertFalse(vm.state.canRetryDate(today))
+        assertTrue(fake.trackCalls.isEmpty())
+    }
+
+    @Test
     fun `search outcomes map to their states`() {
         val expected = mapOf(
             SearchResult.NotFound to SearchUiState.NotFound(query),
@@ -364,6 +437,27 @@ class AddFlightViewModelTest {
         vm.onSeatInputChange("12A")
 
         assertTrue(vm.state.search is SearchUiState.Results)
+    }
+
+    @Test
+    fun `late noncooperative response cannot replace a successful date retry`() {
+        val vm = viewModel()
+        vm.onFlightInputChange("6E 2341")
+        flights.stallNext = true
+        vm.onSearch()
+        vm.onDateChange(LocalDate.parse("2026-11-24"))
+        fake.searchResult = SearchResult.NotFound
+        vm.onSearch()
+        val date = LocalDate.parse("2026-11-25")
+        assertTrue(vm.state.canRetryDate(date))
+        vm.onDateChange(date)
+        fake.searchResult = SearchResult.Found(listOf(delBom))
+        vm.onSearch()
+        val result = vm.state.search
+        assertTrue(result is SearchUiState.Results)
+        flights.stalled!!.resumeWith(Result.success(SearchResult.Offline))
+        assertEquals(result, vm.state.search)
+        assertTrue(fake.trackCalls.isEmpty())
     }
 
     @Test
@@ -964,10 +1058,16 @@ class AddFlightViewModelTest {
 
 /** [FakeFlightRepository] whose search and track can be held open, to observe the in-flight states. */
 private class GatedFlightRepository(private val delegate: FakeFlightRepository) : FlightRepository by delegate {
+    var stalled: kotlin.coroutines.Continuation<SearchResult>? = null
+    var stallNext = false
     var searchGate: CompletableDeferred<Unit>? = null
     var trackGate: CompletableDeferred<Unit>? = null
 
     override suspend fun search(flightText: String, date: LocalDate): SearchResult {
+        if (stallNext) {
+            stallNext = false
+            return kotlin.coroutines.suspendCoroutine { stalled = it }
+        }
         searchGate?.await()
         return delegate.search(flightText, date)
     }

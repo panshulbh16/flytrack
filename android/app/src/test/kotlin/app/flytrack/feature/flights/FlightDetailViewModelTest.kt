@@ -27,6 +27,8 @@ import app.flytrack.testing.FakeFlightRepository
 import app.flytrack.testing.FakeProfileRepository
 import app.flytrack.testing.MainDispatcherRule
 import app.flytrack.testing.TestData
+import app.flytrack.testing.FakeAuthRepository
+import app.flytrack.data.repo.SessionState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -74,6 +76,59 @@ class FlightDetailViewModelTest {
     }
 
     private fun alert(state: FlightDetailUiState, group: AlertGroup) = state.detail!!.alerts.single { it.group == group }
+
+    @Test fun restoredOwnerNeedsFreshTapAndReturnsFocusOnce() = runTest {
+        val auth = FakeAuthRepository()
+        flights.setTracked(TestData.tracked())
+        val state = observe(viewModel())
+        val nav = DetailAlertsNavigation(auth)
+        val snapshot = state()
+        val row = requireNotNull(nav.row(snapshot, TestData.FLIGHT_ID))
+        var opens = 0
+        assertFalse(nav.takeFocus(row))
+        nav.tap(row, { false }) { opens++ }
+        assertEquals(0, opens)
+        repeat(3) { nav.tap(row, { true }) { opens++ } }
+        assertEquals(1, opens)
+        val recreated = DetailAlertsNavigation(auth)
+        assertFalse(recreated.takeFocus(row))
+        assertTrue(nav.takeFocus(row))
+        assertFalse(nav.takeFocus(row))
+        assertEquals(snapshot.detail!!.alerts, state().detail!!.alerts)
+        assertEquals(1, opens)
+    }
+
+    @Test fun staleEntryAndAccountRoundTripCannotNavigate() = runTest {
+        val auth = FakeAuthRepository()
+        val nav = DetailAlertsNavigation(auth)
+        flights.setTracked(TestData.tracked())
+        val snapshot = observe(viewModel())()
+        val id = TestData.FLIGHT_ID
+        val row = requireNotNull(nav.row(snapshot, id))
+        for (invalid in listOf(snapshot.copy(isWorking = true), snapshot.copy(isLoading = true),
+            snapshot.copy(isClosed = true), snapshot.copy(isRefreshing = true), snapshot.copy(upcomingOwner = "other"),
+            snapshot.copy(managementRow = null))) assertNull(nav.row(invalid, id))
+        assertNull(nav.row(snapshot, "other"))
+        auth.setSession(SessionState.SignedIn("other", true, null))
+        assertNull(nav.row(snapshot, id))
+        auth.setSession(SessionState.SignedIn(TestData.USER_ID, true, null))
+        nav.tap(row, { nav.row(snapshot, id) == row }) { error("stale navigation") }
+    }
+
+    @Test fun failedRefreshAndRemovedRowHideManagement() = runTest {
+        flights.setTracked(TestData.tracked())
+        val vm = viewModel()
+        val state = observe(vm)
+        assertNotNull(state().managementRow)
+        flights.syncResult = ActionResult.Offline
+        vm.refresh()
+        assertNull(state().managementRow)
+        flights.syncResult = ActionResult.Success
+        vm.refresh()
+        assertNotNull(state().managementRow)
+        flights.setTracked()
+        assertNull(state().managementRow)
+    }
 
     // ---- loading the flight -------------------------------------------------------------------
 
@@ -341,9 +396,11 @@ class FlightDetailViewModelTest {
 
         vm.setArchived(true)
         assertEquals(TrackingState.ARCHIVED, state().detail?.trackingState)
+        assertNull(state().managementRow)
         assertFalse(state().isClosed)
 
         vm.setArchived(false)
+        assertNotNull(state().managementRow)
         assertEquals(TrackingState.TRACKED, state().detail?.trackingState)
         assertFalse(state().isWorking)
     }

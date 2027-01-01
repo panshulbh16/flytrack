@@ -435,6 +435,7 @@ final class FakeFlights: FlightRepository {
     var actionResult: ActionResult = .success
     var searches: [(String, LocalDate)] = []
     var trackCalls: [String] = []
+    var beforeTrackResponse: (() async -> Void)?
 
     func trackedFlights() async -> [TrackedFlightDetails] { tracked.filter { !$0.tracking.isArchived } }
     func trackedFlight(flightId: String) async -> TrackedFlightDetails? { tracked.first { $0.flight.id == flightId } }
@@ -445,6 +446,7 @@ final class FakeFlights: FlightRepository {
     }
     func track(flightId: String, extras: TrackExtras) async -> TrackResult {
         trackCalls.append(flightId)
+        await beforeTrackResponse?()
         return trackResult
     }
     func untrack(flightId: String) async -> ActionResult { actionResult }
@@ -587,4 +589,295 @@ private func sampleFlight(
 
 private func sampleTracking(id: String = "t1", flightId: String) -> TrackedFlight {
     TrackedFlight(id: id, userId: "user-1", flightId: flightId, source: .manual)
+}
+
+@MainActor
+final class ManualTourTests: XCTestCase {
+    private func manual(_ repo: FakeFlights) -> AddFlightModel {
+        AddFlightModel(flights: repo, clock: ManualClock(parseInstant("2026-11-22T10:00:00Z")!),
+                       homeTimeZone: "Asia/Kolkata", backendConfigured: true, googleConfigured: false,
+                       isAnonymous: false, defaultAlerts: MemoryAlerts())
+    }
+
+    func testManualStartAndOfflineSearchRequireExplicitRetry() async {
+        let repo = FakeFlights()
+        let model = manual(repo)
+        await model.start()
+        let prefill = AddFlightPrefill()
+        XCTAssertTrue(prefill.isEmpty)
+        XCTAssertNil(prefill.seat)
+        XCTAssertNil(prefill.source)
+        XCTAssertFalse(prefill.isRoute)
+        XCTAssertEqual(model.state.date, LocalDate.parse("2026-11-22"))
+        XCTAssertFalse(prefill.past)
+        XCTAssertTrue(model.state.flightInput.isEmpty)
+        XCTAssertTrue(repo.searches.isEmpty && repo.trackCalls.isEmpty)
+        model.setFlightInput("6E 2341")
+        repo.searchResult = .offline
+        await model.search()
+        XCTAssertEqual(model.state.flightInput, "6E 2341")
+        XCTAssertEqual(repo.searches.count, 1)
+        repo.searchResult = .found([sampleFlight()])
+        await model.search()
+        XCTAssertEqual(repo.searches.count, 2)
+        XCTAssertTrue(repo.trackCalls.isEmpty)
+    }
+
+    func testDelayedDoubleTrackSavesOnlyChosenLeg() async {
+        let repo = FakeFlights()
+        let model = manual(repo)
+        repo.searchResult = .found([sampleFlight(id: "one"), sampleFlight(id: "two")])
+        model.setFlightInput("6E 2341")
+        await model.search()
+        repo.trackResult = .tracked(sampleTracking(flightId: "two"))
+        var waiter: CheckedContinuation<Void, Never>?
+        repo.beforeTrackResponse = {
+            if repo.trackCalls.count == 1 { await withCheckedContinuation { waiter = $0 } }
+        }
+        var finished = [String]()
+        model.onChange = { if let id = $0.finishedFlightId { finished.append(id) } }
+        let first = Task { await model.track(flightId: "two") }
+        for _ in 0..<1000 where waiter == nil { await Task.yield() }
+        guard let waiter else { return XCTFail("First write never started") }
+        XCTAssertTrue(model.state.isTracking)
+        await model.track(flightId: "two")
+        waiter.resume()
+        await first.value
+        repo.beforeTrackResponse = nil
+        XCTAssertEqual(repo.trackCalls, ["two"])
+        XCTAssertEqual(finished, ["two"])
+        XCTAssertTrue(repo.detailWrites.isEmpty)
+    }
+
+    func testOfflineTrackThenExistingRow() async {
+        let repo = FakeFlights()
+        let model = manual(repo)
+        repo.searchResult = .found([sampleFlight()])
+        model.setFlightInput("6E 2341")
+        await model.search()
+        var rows = Set<String>()
+        var finished = [String]()
+        model.onChange = { if let id = $0.finishedFlightId { finished.append(id) } }
+        repo.beforeTrackResponse = {
+            let inserted = rows.insert("f1").inserted
+            repo.trackResult = inserted ? .offline : .alreadyTracked(sampleTracking(flightId: "f1"))
+        }
+        await model.track(flightId: "f1")
+        XCTAssertNil(model.state.finishedFlightId)
+        XCTAssertEqual(repo.trackCalls.count, 1)
+        await model.track(flightId: "f1")
+        XCTAssertEqual(repo.trackCalls, ["f1", "f1"])
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(finished, ["f1"])
+        XCTAssertTrue(repo.detailWrites.isEmpty)
+        repo.beforeTrackResponse = nil
+    }
+}
+
+@MainActor
+final class HistoryShortcutTests: XCTestCase {
+    let now = parseInstant("2027-01-05T12:00:00Z")!
+    let account = SessionState.signedIn(userId: "user-1", isAnonymous: false, email: nil)
+
+    private func row(_ id: String = "f", _ status: FlightStatus = .arrived, _ age: Double? = 7200) -> TrackedFlightDetails {
+        var f = sampleFlight(id: id, status: status)
+        f.actArr = age.map { now.addingTimeInterval(-$0) }
+        return TrackedFlightDetails(tracking: sampleTracking(id: "t-" + id, flightId:id), flight:f)
+    }
+
+    private func state(_ rows: [TrackedFlightDetails]) -> FlightsState {
+        let sections = flightSections(rows, now:now)
+        return FlightsState(isLoading:false, next:sections.next, upcoming:sections.upcoming, past:sections.past)
+    }
+
+    private func offer(_ rows:[TrackedFlightDetails], _ screen: FlightsState? = nil) -> HistoryShortcut? {
+        var ledger = FlightReconciliation()
+        let ticket = ledger.begin(owner: "user-1")
+        _ = ledger.accept(ticket, owner: "user-1", rows: rows.map(\.tracking), total: rows.count, details: Set(rows.map { $0.flight.id }))
+        return HistoryShortcut(proof:ledger.proof, session:account, verifiedOwner:"user-1", state:screen ?? state(rows), rows:rows, now:now)
+    }
+
+    func testActualArrivalThresholdAndStatus() {
+        for age in [-1.0,0,7199,7199.99,7200,7201,86400] {
+            for status in [FlightStatus.landed,.arrived] {
+                XCTAssertEqual(offer([row("f",status,age)]) != nil,age >= 7200)
+            }
+        }
+        for status in [FlightStatus.cancelled,.diverted,.unknown,.scheduled,.enRoute] {
+            XCTAssertNil(offer([row("f",status)]))
+        }
+        var estimate = row("f",.arrived,nil)
+        estimate.flight.estArr = now.addingTimeInterval(-86400)
+        XCTAssertNil(offer([estimate]))
+        XCTAssertNotNil(offer([row(),row("c",.cancelled,nil)]))
+        XCTAssertNil(offer([]))
+    }
+
+    func testLoadingArrivalAndUpcomingSuppress() {
+        let rows = [row()]
+        var screen = state(rows)
+        screen.isLoading = true
+        XCTAssertNil(offer(rows,screen))
+        screen.isLoading = false
+        screen.isRefreshing = true
+        XCTAssertNil(offer(rows,screen))
+        screen.isRefreshing = false
+        screen.message = .offline
+        XCTAssertNil(offer(rows,screen))
+        screen.message = .refreshFailed
+        XCTAssertNil(offer(rows,screen))
+        var active = row()
+        active.flight.arrOnblockAt = now.addingTimeInterval(-60)
+        XCTAssertNil(offer([active]))
+        var next = row("next",.scheduled,nil)
+        next.flight.schedDep = now.addingTimeInterval(86400)
+        XCTAssertNil(offer([row(),next]))
+        XCTAssertNil(offer([row(),row("fresh",.landed,100)]))
+    }
+
+    func testStaleOwnerAndIncompleteRows() {
+        let rows = [row()]
+        let screen = state(rows)
+        let proof = offer(rows)?.proof
+        XCTAssertNotNil(proof)
+        for session in [SessionState.signedOut,.loading,.signedIn(userId:"user-1",isAnonymous:true,email:nil),
+                        .signedIn(userId:"new",isAnonymous:false,email:nil)] {
+            XCTAssertNil(HistoryShortcut(proof:proof,session:session,verifiedOwner:"user-1",state:screen,rows:rows,now:now))
+        }
+        for owner in [nil,"new"] as [String?] {
+            XCTAssertNil(HistoryShortcut(proof:proof,session:account,verifiedOwner:owner,state:screen,rows:rows,now:now))
+        }
+        var wrong = row()
+        wrong.tracking.userId = "new"
+        XCTAssertNil(offer([wrong]))
+        var archived = row()
+        archived.tracking.archivedAt = now
+        XCTAssertNil(offer([archived],screen))
+        XCTAssertNil(offer([row("different")],screen))
+        XCTAssertNil(offer([row(),row()]))
+    }
+
+    func testSwitchHidesOldRowsAndInvalidatesFormCallbacks() async throws {
+        let offer = try XCTUnwrap(offer([row()]))
+        let search = HistorySearchContext(offer: offer, generation: 1)
+        let switched = SessionState.signedIn(userId:"new",isAnonymous:false,email:nil)
+        XCTAssertTrue(search.matches(session:account,verifiedOwner:"user-1",generation:1))
+        XCTAssertFalse(search.matches(session:switched,verifiedOwner:"new",generation:1))
+        XCTAssertFalse(search.matches(session:account,verifiedOwner:"new",generation:1))
+        XCTAssertFalse(search.matches(session:account,verifiedOwner:"user-1",generation:2))
+        XCTAssertFalse(search.matches(session:.signedOut,verifiedOwner:nil,generation:1))
+        let repo = FakeFlights()
+        repo.tracked = [row()]
+        let home = FlightsModel(flights:repo,clock:ManualClock(now))
+        await home.reload(session:account)
+        XCTAssertEqual(home.state.past.count,1)
+        await home.reload(session:switched)
+        XCTAssertTrue(home.state.isEmpty)
+        XCTAssertEqual(repo.tracked.count,1)
+        XCTAssertTrue(repo.trackCalls.isEmpty)
+    }
+
+    func testDraftBlocksBlankSearch() throws {
+        let action = try XCTUnwrap(offer([row()]))
+        XCTAssertFalse(action.available(owner: "user-1", suggestions: false, atRoot: true, hasDraft: true))
+    }
+
+    func testDoubleTapAndAccountSwitch() async throws {
+        let action = try XCTUnwrap(offer([row()]))
+        XCTAssertFalse(action.available(owner:"user-1",suggestions:true,atRoot:true))
+        XCTAssertFalse(action.available(owner:"new",suggestions:false,atRoot:true))
+        XCTAssertFalse(action.available(owner:nil,suggestions:false,atRoot:true))
+        var atRoot = true
+        var openings = 0
+        for _ in 1...2 where action.available(owner:"user-1",suggestions:false,atRoot:atRoot) {
+            openings += 1
+            atRoot = false
+        }
+        XCTAssertEqual(openings,1)
+        let repo = FakeFlights()
+        repo.tracked = [row()]
+        let model = AddFlightModel(prefill:AddFlightPrefill(),flights:repo,clock:ManualClock(now),
+            homeTimeZone:"Asia/Kolkata",backendConfigured:true,googleConfigured:false,isAnonymous:false,
+            defaultAlerts:MemoryAlerts())
+        await model.start()
+        XCTAssertTrue(model.state.flightInput.isEmpty)
+        XCTAssertTrue(repo.searches.isEmpty && repo.trackCalls.isEmpty)
+        XCTAssertEqual(repo.tracked.count,1)
+    }
+}
+
+extension HistoryShortcutTests {
+    func testOlderRequestCannotReinstatePastOnlyProof() throws {
+        var ledger = FlightReconciliation()
+        let old = ledger.begin(owner:"user-1")
+        let current = ledger.begin(owner:"user-1")
+        let next = row("upcoming",.scheduled,nil)
+        XCTAssertTrue(ledger.accept(current, owner:"user-1",rows:[next.tracking],total:1,details:["upcoming"]))
+        XCTAssertFalse(ledger.accept(old,owner:"user-1",rows:[row().tracking],total:1,details:["f"]))
+        XCTAssertNil(HistoryShortcut(proof:ledger.proof,session:account,verifiedOwner:"user-1",state:state([row()]),rows:[row()],now:now))
+        XCTAssertNotEqual(offer([row()]),offer([row()]))
+        ledger.reset()
+        XCTAssertNil(ledger.proof)
+    }
+}
+
+@MainActor final class AlertConsentTests: XCTestCase {
+    let now = parseInstant("2026-11-25T12:00:00Z")!
+    func fixture(_ gate: FirstSaveAlerts, _ token: UUID?, total: Int = 0, past: Bool = false, wrong: Bool = false) {
+        var ledger = FlightReconciliation()
+        let attempt = ledger.begin(owner:"user-1")
+        let row = sampleTracking(flightId:"f")
+        _ = ledger.accept(attempt,owner:"user-1",rows:total == 0 ? [] : [row],total:total,details:["f"])
+        let flight = sampleFlight(id:"f",schedDep:past ? "2026-11-24T13:00:00Z" : "2026-11-25T13:00:00Z",status:.scheduled)
+        gate.inserted(token: wrong ? UUID() : token,proof:ledger.proof,row:row,flight:flight,now:now)
+    }
+
+    func testNoAutomaticOfferOrCall() async {
+        for exit in [TourExit.dismissed,.findMyFlights,.addByNumber] {
+            for fresh in [false,true] {
+                for prior in [false,true] {
+                    let gate = FirstSaveAlerts()
+                    let token = gate.begin(exit:exit,owner:"user-1",newAccount:fresh,priorChoice:prior)
+                    XCTAssertEqual(token != nil,exit == .addByNumber && fresh && !prior)
+                    XCTAssertNil(gate.receipt) // Search, failures, duplicate and restore never emit an insert.
+                    XCTAssertNil(gate.begin(exit:.addByNumber,owner:"user-1",newAccount:true,priorChoice:false))
+                }
+            }
+        }
+        for mode in 0...3 {
+            let gate = FirstSaveAlerts()
+            let token = gate.begin(exit:.addByNumber,owner:"user-1",newAccount:true,priorChoice:false)
+            if mode == 3 { gate.invalidate() }
+            fixture(gate,token,total:mode == 0 ? 1:0,past:mode == 1,wrong:mode == 2)
+            XCTAssertNil(gate.receipt)
+        }
+    }
+
+    func testEnableIsExplicitOnceAndRevalidated() async throws {
+        for mode in ["enable","later","wrong detail","prior","denied","background","switch","pickup","competing sheet","relaunch"] {
+            let gate = FirstSaveAlerts()
+            let token = gate.begin(exit:.addByNumber,owner:"user-1",newAccount:true,priorChoice:false)
+            XCTAssertNil(gate.receipt) // offline, then a successful retry
+            fixture(gate,token)
+            let item = try XCTUnwrap(gate.receipt)
+            var events:[String] = []
+            let shown = gate.show(item,stable:mode != "wrong detail",undecided:mode != "denied",priorChoice:mode == "prior")
+            XCTAssertEqual(shown,!["wrong detail","denied","prior"].contains(mode))
+            XCTAssertFalse(gate.show(item,stable:true,undecided:false,priorChoice:false))
+            if mode == "later" { gate.deferOffer(item) { events.append("later") } }
+            if mode == "pickup" { _ = await gate.pickup { true } }
+            if mode == "relaunch" { gate.invalidate() }
+            for _ in 0...1 {
+                await gate.enable(item,valid:{ mode != "competing sheet" },undecided:{
+                    if ["background","switch"].contains(mode) { gate.invalidate() }
+                    return true
+                },persist:{ events.append("attempt") },request:{
+                    events.append("call")
+                    let nested = await gate.pickup { XCTFail("overlap"); return true }
+                    XCTAssertFalse(nested)
+                })
+            }
+            XCTAssertEqual(events,mode == "enable" ? ["attempt","call"] : mode == "later" ? ["later"] : [])
+        }
+    }
 }

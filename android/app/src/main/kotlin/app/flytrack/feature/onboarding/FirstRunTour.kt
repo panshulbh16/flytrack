@@ -19,7 +19,7 @@ enum class TourDecision {
 }
 
 /** What the big button on a card does. */
-enum class TourPrimaryAction { NEXT, FIND_MY_FLIGHTS }
+enum class TourPrimaryAction { ADD_BY_NUMBER, NEXT, FIND_MY_FLIGHTS }
 
 /** The number of cards. */
 const val TOUR_PAGES = 3
@@ -38,7 +38,11 @@ fun tourDecision(seen: Boolean, trackedFlightCount: Int?, openedFromLink: Boolea
 
 /** The last card's button opens Find my flights; the others go to the next card. */
 fun tourPrimaryAction(page: Int): TourPrimaryAction =
-    if (page >= TOUR_PAGES - 1) TourPrimaryAction.FIND_MY_FLIGHTS else TourPrimaryAction.NEXT
+    when {
+        page == 0 -> TourPrimaryAction.ADD_BY_NUMBER
+        page >= TOUR_PAGES - 1 -> TourPrimaryAction.FIND_MY_FLIGHTS
+        else -> TourPrimaryAction.NEXT
+    }
 
 /** "Skip" is on every card but the last, which has "Not now" instead. */
 fun tourShowsSkip(page: Int): Boolean = page < TOUR_PAGES - 1
@@ -57,7 +61,17 @@ private const val ACTION_MAIN = "android.intent.action.MAIN"
  * How the current launch started, set by MainActivity for each new intent. Process-wide on purpose:
  * the tour only needs to know about this launch, and a new process starts with a plain launch.
  */
+internal class TourExitGate(private val generation: Any) {
+    private var consumed = false
+    fun take(current: Any?, atRoot: Boolean): Boolean {
+        if (consumed || current !== generation || !atRoot) return false
+        consumed = true
+        return true
+    }
+}
+
 object FirstRunLaunch {
+    @Volatile internal var closed = false
     @Volatile
     var openedFromLink: Boolean = false
         private set

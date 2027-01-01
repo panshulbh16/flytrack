@@ -250,6 +250,16 @@ public enum LeaveReminderContract {
     public static func identifier(flightId: String) -> String { "\(flightId):leave" }
     public static let identifierSuffix = ":leave"
     public static let keyFog = "leave_fog"
+    public static let keyTracking = "leave_tracking_id"
+
+    /// Never infer ownership from a flight number shared by multiple accounts.
+    public static func activeTracking(id: String, owner: String?, rows: [TrackedFlight]) -> String? {
+        guard let owner, !owner.isEmpty else { return nil }
+        let matches = rows.filter { $0.flightId == id && !$0.isArchived }
+        guard matches.count == 1, let row = matches.first, !row.id.isEmpty,
+              row.userId.lowercased() == owner.lowercased() else { return nil }
+        return row.id
+    }
     public static let kindLeave = "leave"
 
     /// The flight id of a reminder identifier, or nil for any other notification.
@@ -323,8 +333,13 @@ public final class AirportDriveStore {
 @MainActor
 public protocol LeaveReminderScheduling: AnyObject {
     var drives: AirportDriveStore { get }
+    func hasActiveTracking(_ id: String) -> Bool
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async
     func cancel(flightId: String) async
+}
+
+public extension LeaveReminderScheduling {
+    func hasActiveTracking(_ id: String) -> Bool { false }
 }
 
 /// The card on the detail screen. The screen passes the flight and the Pro access in; the model asks Airport Health
@@ -385,6 +400,13 @@ public final class WhenToLeaveModel {
 
     private func render() async {
         let now = clock.now()
+        if flight == nil && scheduler.hasActiveTracking(flightId) {
+            // A partial cache read is not an untrack. Hide stale UI until data returns.
+            lastAction = nil
+            lastDrive = nil
+            if state != .hidden { state = .hidden; onChange?(state) }
+            return
+        }
         let drive = scheduler.drives.estimate(flightId: flightId, flight: flight, now: now)
         let next = whenToLeaveState(flight: flight, travelMinutes: LeaveRules.defaultTravelMin, fogAtDep: fog, proAccess: pro, now: now, drive: drive)
         if next != state {
@@ -405,5 +427,28 @@ public final class WhenToLeaveModel {
         case .keep:
             break
         }
+    }
+}
+
+/// A main-actor method can be reentered while Notification Center is suspended.
+/// Keep the pending snapshot, its decisions and the resulting writes in one ordered operation.
+@MainActor
+public final class LeaveWriteQueue {
+    private var tail: Task<Void, Never>?
+    private var generation = 0
+
+    public init() {}
+
+    public func run(_ operation: @escaping @MainActor () async -> Void) async {
+        let previous = tail
+        generation += 1
+        let ticket = generation
+        let next = Task { @MainActor in
+            await previous?.value
+            await operation()
+        }
+        tail = next
+        await next.value
+        if ticket == generation { tail = nil }
     }
 }

@@ -52,6 +52,35 @@ class SettingsViewModelTest {
     private val gmailWork = FakeWorkScheduler()
     private val gmailConnection = GmailConnection(gmailAuth, FakeGmailApi(), gmailStore, settings, gmailNotifier, gmailWork)
 
+    @Test fun unreadableThenDeniedThenAllowedDoesNotChangeSwitches() = runTest {
+        health.unreadable = true
+        val vm = viewModel()
+        assertNull(vm.uiState.value.health)
+        val initial = vm.uiState.value.alerts
+        health.unreadable = false
+        health.current = PermissionHealth.DENIED
+        vm.refreshHealth()
+        assertTrue(vm.uiState.value.health!!.notificationsBlocked)
+        health.current = PermissionHealth.GRANTED
+        vm.refreshHealth()
+        assertFalse(vm.uiState.value.health!!.notificationsBlocked)
+        assertEquals(initial, vm.uiState.value.alerts)
+    }
+
+    @Test fun intentFailurePauseAndRestartNeverReplay() {
+        val guard = SettingsLaunch()
+        var calls = 0
+        assertFalse(guard.open(true) { throw SecurityException() })
+        guard.open(false) { calls++ }
+        assertEquals(0, calls)
+        repeat(3) { guard.open(true) { calls++ } }
+        guard.pause()
+        val restarted = SettingsLaunch()
+        assertEquals(1, calls)
+        restarted.open(true) { calls++ }
+        assertEquals(2, calls)
+    }
+
     private fun viewModel(google: Boolean = true) = SettingsViewModel(
         auth = auth,
         profiles = FakeProfileRepository(),
@@ -285,8 +314,10 @@ private class MemoryAlerts : DefaultAlertPreferences {
 }
 
 private class FakeHealth : NotificationHealthSource {
-    override fun read() = NotificationHealth(
-        permission = PermissionHealth.GRANTED,
+    var unreadable = false
+    var current = PermissionHealth.GRANTED
+    override fun read() = if (unreadable) throw SecurityException() else NotificationHealth(
+        permission = current,
         criticalChannel = ChannelHealth.OK,
         updatesChannel = ChannelHealth.OK,
         batteryUnrestricted = true,

@@ -233,14 +233,43 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
     let drives = AirportDriveStore(defaults: .standard)
     private let isMuted: @MainActor () -> Bool
 
-    init(isMuted: @escaping @MainActor () -> Bool) {
+    private let activeTracking: @MainActor (String) -> String?
+
+    init(isMuted: @escaping @MainActor () -> Bool, activeTracking: @escaping @MainActor (String) -> String?) {
+        self.activeTracking = activeTracking
         self.isMuted = isMuted
     }
 
+    func hasActiveTracking(_ id: String) -> Bool { activeTracking(id) != nil }
+
+    private let writesQueue = LeaveWriteQueue()
+    private var retryRows: [String: String] = [:]
+
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async {
+        let expected = activeTracking(flightId)
+        await writesQueue.run { [self] in
+            guard expected == activeTracking(flightId) else { return }
+            await apply(flightId: flightId, plan: plan, designator: designator, depCity: depCity)
+        }
+    }
+
+    func cancel(flightId: String) async {
+        await writesQueue.run { [self] in remove(flightId: flightId) }
+    }
+
+    private func remove(flightId: String) {
+        retryRows[flightId] = nil
+        center.removePendingNotificationRequests(withIdentifiers: [LeaveReminderContract.identifier(flightId: flightId)])
+    }
+
+    func resync(flights: FlightRepository) async {
+        await writesQueue.run { [self] in await reconcile(flights: flights) }
+    }
+
+    private func apply(flightId: String, plan: LeavePlan, designator: String, depCity: String) async {
         let delay = plan.reminderAt.timeIntervalSinceNow
-        guard delay > 0, !isMuted() else {
-            await cancel(flightId: flightId)
+        guard delay > 0, !isMuted(), let tracking = activeTracking(flightId) else {
+            remove(flightId: flightId)
             return
         }
         let content = UNMutableNotificationContent()
@@ -254,27 +283,48 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
             PushContract.keyFlightId: flightId,
             PushContract.keyKind: LeaveReminderContract.kindLeave,
             LeaveReminderContract.keyFog: plan.fog ? "1" : "0",
+            LeaveReminderContract.keyTracking: tracking,
         ]
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, delay), repeats: false)
-        try? await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
-    }
-
-    func cancel(flightId: String) async {
-        center.removePendingNotificationRequests(withIdentifiers: [LeaveReminderContract.identifier(flightId: flightId)])
+        do {
+            try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: trigger))
+            retryRows[flightId] = nil
+            if activeTracking(flightId) != tracking || isMuted() { remove(flightId: flightId) }
+        } catch {
+            // The old request may still be armed for the wrong time. Retry on the
+            // next reconciliation only for this row, never from a stale plan.
+            remove(flightId: flightId)
+            if activeTracking(flightId) == tracking && !isMuted() { retryRows[flightId] = tracking }
+        }
     }
 
     /// A delay can move an elapsed leave time back into the future. Include
     /// saved drives even when no notification was authorized or is pending.
-    func resync(flights: FlightRepository) async {
+    private func reconcile(flights: FlightRepository) async {
         var pending: [String: Bool] = [:]
+        var trackingIDs: [String: String] = [:]
         for request in await center.pendingNotificationRequests() {
             if let id = LeaveReminderContract.flightId(fromIdentifier: request.identifier) {
+                trackingIDs[id] = request.content.userInfo[LeaveReminderContract.keyTracking] as? String
                 pending[id] = request.content.userInfo[LeaveReminderContract.keyFog] as? String == "1"
             }
         }
-        for id in drives.flightIds.union(pending.keys) {
+        for id in drives.flightIds.union(pending.keys).union(retryRows.keys) {
             let tracked = await flights.trackedFlight(flightId: id)
-            let flight = tracked.flatMap { $0.tracking.isArchived ? nil : $0.flight }
+            let active = activeTracking(id)
+            if let previous = trackingIDs[id] ?? retryRows[id], previous != active {
+                // A replacement tracking row must not inherit the old request or drive.
+                _ = drives.estimate(flightId: id, flight: nil, now: Date())
+                remove(flightId: id)
+                continue
+            }
+            if tracked == nil, let active {
+                // The unarchived tracking row survived, but flight details are not readable.
+                // Keep only an existing request tied to this exact row. Never recreate it here.
+                if isMuted() || trackingIDs[id] != active { remove(flightId: id) }
+                continue
+            }
+            let flight = tracked.flatMap { !$0.tracking.isArchived && $0.tracking.id == active ? $0.flight : nil }
             let now = Date()
             let drive = drives.estimate(flightId: id, flight: flight, now: now)
             let state = whenToLeaveState(
@@ -282,9 +332,9 @@ final class LocalLeaveReminders: LeaveReminderScheduling {
                 fogAtDep: pending[id] ?? false, proAccess: true, now: now, drive: drive
             )
             if case .ready(let card) = state, card.reminderAhead, let flight {
-                await schedule(flightId: id, plan: card.plan, designator: flight.designator, depCity: card.depCity)
+                await apply(flightId: id, plan: card.plan, designator: flight.designator, depCity: card.depCity)
             } else {
-                await cancel(flightId: id)
+                remove(flightId: id)
             }
         }
     }

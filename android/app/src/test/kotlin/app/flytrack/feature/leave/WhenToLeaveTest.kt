@@ -45,7 +45,8 @@ class FakeReminderScheduler : LeaveReminderScheduler {
         scheduled[flightId] = at
     }
 
-    override fun cancel(flightId: String) {
+    override fun cancel(flightId: String, userId: String) {
+        if (owners[flightId] != userId) return
         owners.remove(flightId)
         scheduled.remove(flightId)
         cancelled += flightId

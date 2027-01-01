@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.flytrack.core.flightnumber.parseFlightNumber
 import app.flytrack.core.model.RouteSearchQuery
+import app.flytrack.core.model.bestDeparture
 import app.flytrack.core.model.TrackExtras
 import app.flytrack.core.model.TrackSource
 import app.flytrack.core.model.TrackedFlight
@@ -34,6 +35,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +58,7 @@ import kotlin.time.Clock
 class AddFlightViewModel @AssistedInject constructor(
     @Assisted prefill: AddFlightPrefill,
     private val flights: FlightRepository,
-    auth: AuthRepository,
+    private val auth: AuthRepository,
     profiles: ProfileRepository,
     private val clock: Clock,
     homeTimeZone: HomeTimeZone,
@@ -306,7 +308,8 @@ class AddFlightViewModel @AssistedInject constructor(
         _uiState.update { it.copy(search = SearchUiState.Searching(query), trackNotice = null, dateRejected = false) }
         searchJob = viewModelScope.launch {
             val result = if (query.past) flights.searchPast(query.flight, query.date) else flights.search(query.flight, query.date)
-            _uiState.update { it.withSearchResult(query, result) }
+            ensureActive()
+            _uiState.update { if (it.search == SearchUiState.Searching(query)) it.withSearchResult(query, result) else it }
         }
     }
 
@@ -319,6 +322,7 @@ class AddFlightViewModel @AssistedInject constructor(
             // Assigned after that, the finished outer job would replace it and the search could not be cancelled.
             val resolve = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 val list = airports.load()
+                ensureActive()
                 _uiState.update { it.copy(route = it.route?.withTypedAirports(list), prefillNotice = null) }
                 if (_uiState.value.route?.hasUnpickedText == false) onSearch()
             }
@@ -346,7 +350,8 @@ class AddFlightViewModel @AssistedInject constructor(
         _uiState.update { it.copy(search = SearchUiState.Searching(query), trackNotice = null) }
         searchJob = viewModelScope.launch {
             val result = flights.searchRoute(routeQuery)
-            _uiState.update { it.withSearchResult(query, result) }
+            ensureActive()
+            _uiState.update { if (it.search == SearchUiState.Searching(query)) it.withSearchResult(query, result) else it }
         }
     }
 
@@ -375,12 +380,21 @@ class AddFlightViewModel @AssistedInject constructor(
     fun onTrack(flightId: String) {
         if (_uiState.value.isTracking) return
         val extras = validatedExtras(flightId) ?: return
+        val generation = auth.session.value as? SessionState.SignedIn
+        val results = _uiState.value.search as? SearchUiState.Results
         _uiState.update { it.copy(trackingFlightId = flightId, trackNotice = null) }
         viewModelScope.launch {
             when (val result = flights.track(flightId, extras)) {
                 is TrackResult.Tracked -> {
                     applyDefaultMutes(flightId)
-                    finish(flightId)
+                    val row = result.tracking
+                    val flight = results?.legs?.singleOrNull { it.id == flightId }
+                    val eligible = result.write == TrackResult.Write.INSERTED && result.emptyBeforeInsert &&
+                        generation != null && generation === auth.session.value && generation.userId == auth.currentUserId &&
+                        row.userId == generation.userId && row.flightId == flightId && !row.isArchived &&
+                        row.source == TrackSource.MANUAL && extras.source == TrackSource.MANUAL && !extras.archived &&
+                        results?.query?.route == null && flight != null && flight.upcomingForAlerts(clock.now())
+                    finish(flightId, row.id.takeIf { eligible && it.isNotBlank() })
                 }
                 // The local list was stale. The flight is tracked, but the details typed here are not on it yet.
                 is TrackResult.AlreadyTracked -> saveDetailsAndFinish(result.tracking, extras)
@@ -443,7 +457,17 @@ class AddFlightViewModel @AssistedInject constructor(
         flights.updateNotifyPrefs(flightId, muted.associateWith { false })
     }
 
-    private suspend fun finish(flightId: String) {
+    // Keep evidence out of serialized navigation arguments. Only this exact completion can claim it.
+    private var receipt: Pair<AddFlightEvent.Finished, String>? = null
+
+    internal fun takeInsert(event: AddFlightEvent.Finished): String? {
+        val pending = receipt ?: return null
+        if (pending.first !== event) return null
+        receipt = null
+        return pending.second
+    }
+
+    private suspend fun finish(flightId: String, insertedRow: String? = null) {
         // The flight is tracked now, so the Gmail suggestion it came from is done, but only when the user tracked
         // that suggestion's flight and date: after an edit it stays pending (scan cleanup marks it added if that
         // flight gets tracked later). Editing the form resets the search, so this query is the tracked leg's.
@@ -463,7 +487,9 @@ class AddFlightViewModel @AssistedInject constructor(
             gmailNotifier.cancel(listOf(id))
         }
         // trackingFlightId stays set: the screen is about to close, and a late tap must not start a second request.
-        _events.send(AddFlightEvent.Finished(flightId))
+        val event = AddFlightEvent.Finished(flightId)
+        receipt = insertedRow?.let { event to it }
+        _events.send(event)
     }
 
     private fun trackFailed(flightId: String, problem: TrackProblem) {
@@ -515,3 +541,8 @@ private fun AddFlightUiState.withoutDetailsNotice(): AddFlightUiState =
     } else {
         this
     }
+
+internal fun app.flytrack.core.model.Flight.upcomingForAlerts(now: kotlin.time.Instant): Boolean =
+    status in setOf(app.flytrack.core.model.FlightStatus.SCHEDULED, app.flytrack.core.model.FlightStatus.CHECK_IN,
+        app.flytrack.core.model.FlightStatus.BOARDING) && actDep == null && actArr == null &&
+        (bestDeparture?.let { it > now } == true)

@@ -112,7 +112,6 @@ import app.flytrack.feature.gmailimport.GmailSuggestion
 import app.flytrack.feature.gmailimport.ImportChooserSheet
 import app.flytrack.feature.gmailimport.isGmailImportAvailable
 import app.flytrack.feature.importticket.ScanBoardingPassButton
-import app.flytrack.push.NotificationPermissionPrompt
 import app.flytrack.ui.components.BackendNotConfiguredState
 import app.flytrack.ui.components.DestructiveConfirmDialog
 import app.flytrack.ui.components.FlyTrackTopBar
@@ -128,6 +127,8 @@ import app.flytrack.ui.theme.FlyTrackTheme
 /** Entry point of the start destination: the list of tracked flights. */
 @Composable
 fun FlightsRoute(
+    atRoot: () -> Boolean,
+    onManual: (Any, kotlinx.coroutines.Deferred<Boolean>) -> Unit,
     onAddFlight: () -> Unit,
     onOpenFlight: (flightId: String) -> Unit,
     onOpenCalendarFind: (FindAction) -> Unit = {},
@@ -150,7 +151,9 @@ fun FlightsRoute(
     val calendarCards: CalendarCardsViewModel = hiltViewModel()
     val tourSeen by tourViewModel.seen.collectAsStateWithLifecycle()
     val trackedCount = if (state.isLoading) null else listOfNotNull(state.next).size + state.today.size + state.upcoming.size + state.past.size
-    val tour = when (val seen = tourSeen) {
+    val closed by tourViewModel.closed.collectAsStateWithLifecycle()
+    val owner by tourViewModel.session.collectAsStateWithLifecycle()
+    val tour = if (closed || FirstRunLaunch.closed) TourDecision.NONE else if (owner !is app.flytrack.data.repo.SessionState.SignedIn) TourDecision.WAIT else when (val seen = tourSeen) {
         null -> TourDecision.WAIT
         else -> tourDecision(seen, trackedCount, FirstRunLaunch.openedFromLink)
     }
@@ -208,11 +211,9 @@ fun FlightsRoute(
                 onMessageShown = viewModel::messageShown,
                 onAddGmailSuggestion = navigator::openAddFlightFromGmail,
                 onDismissGmailSuggestion = viewModel::dismissGmailSuggestion,
-                // The notification ask waits until the tour is closed (or known not to show).
                 topContent = {
                     // "Live updates are slower / paused": nothing while the server says ok.
                     ProviderStatusBanner(providerState)
-                    NotificationPermissionPrompt(suppressed = tour != TourDecision.NONE)
                 },
                 // Calendar import v2: "New flight found" banner and the one-time "Find my flights" card.
                 calendarCards = { listEmpty -> CalendarFlightsCards(listEmpty = listEmpty, onOpen = onOpenCalendarFind) },
@@ -231,14 +232,24 @@ fun FlightsRoute(
                 },
             )
         }
-        if (tour == TourDecision.SHOW) {
+        if (tour == TourDecision.SHOW && owner is app.flytrack.data.repo.SessionState.SignedIn) {
+            val exit = remember(owner) { app.flytrack.feature.onboarding.TourExitGate(owner) }
+            fun consume(): Boolean = exit.take(tourViewModel.current(),
+                atRoot() && !FirstRunLaunch.openedFromLink && !FirstRunLaunch.closed &&
+                    !choosingImport && !saveSheetOpen && tourViewModel.seen.value == false)
             FirstRunTourScreen(
-                onSkip = tourViewModel::markSeen,
+                onSkip = { if (consume()) tourViewModel.markSeen() },
+                onAddByNumber = {
+                    if (consume()) {
+                        onManual(owner, tourViewModel.markSeen())
+                    }
+                },
                 onFindMyFlights = {
-                    // Same as the promo card's button: the promo is done, then Find my flights opens.
-                    tourViewModel.markSeen()
-                    calendarCards.promoSeen()
-                    navigator.openCalendarImport()
+                    if (consume()) {
+                        tourViewModel.markSeen()
+                        calendarCards.promoSeen()
+                        navigator.openCalendarImport()
+                    }
                 },
             )
         }
