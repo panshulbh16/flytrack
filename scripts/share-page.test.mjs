@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const page = (name) => readFileSync(new URL(`../web/share/${name}`, import.meta.url), "utf8");
+const page = (name) => readFileSync(new URL(`../staging/share-v2/share/${name}`, import.meta.url), "utf8");
 const serverTime = Date.parse("2026-12-28T11:28:00.000Z");
 const iso = (ms) => new Date(serverTime + ms).toISOString();
 

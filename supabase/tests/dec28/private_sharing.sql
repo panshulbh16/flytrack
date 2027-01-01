@@ -18,10 +18,8 @@ declare
   t timestamptz := statement_timestamp();
   j jsonb;
 begin
-  assert not exists (select from public.user_flights where share_with_friends), 'upgrade resets old flags';
-  assert not exists (select from public.friend_flight_grants), 'no consent inferred from pre-upgrade data';
-  assert not exists (select from public.flight_shares where expires_at > created_at + interval '24 hours'),
-         'legacy bearer links were capped';
+  assert not exists (select from public.friend_flight_grants where not legacy);
+  assert not exists (select from public.flight_shares where not legacy and expires_at > created_at + interval '24 hours');
   assert not has_function_privilege('anon','public.set_flight_sharing(uuid,boolean)','execute');
   assert not has_function_privilege('authenticated','public.can_send_friend_alert(uuid,uuid,text,bigint)','execute');
   assert not has_table_privilege('authenticated','public.friend_flight_grants','INSERT');

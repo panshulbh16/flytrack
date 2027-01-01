@@ -42,7 +42,9 @@ async function run() {
           }, headers });
         }
         if (url.hostname !== "flightnudge.com") return route.abort();
-        const file = path.join(root, url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname);
+        const resource = url.pathname.endsWith("/") ? url.pathname + "index.html" : url.pathname;
+        const preview = path.join("staging/share-v2", resource);
+        const file = fs.existsSync(preview) ? preview : path.join(root, resource);
         return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: "" });
       });
       const entry = name === "share-desktop" ? "/share/" : "/f/";

@@ -1,9 +1,6 @@
--- A connection and a family subscription confer no flight access. Old per-flight and
--- Air Time flags defaulted to true, so neither is evidence of explicit consent.
+-- New tracking and profiles start private. Leave existing preferences intact.
 alter table public.user_flights alter column share_with_friends set default false;
-update public.user_flights set share_with_friends = false where share_with_friends;
 alter table public.profiles alter column share_passport_with_friends set default false;
-update public.profiles set share_passport_with_friends = false where share_passport_with_friends;
 
 -- Snapshot the current audience at the owner's explicit action. A foreign key to the
 -- *pair* removes access when either party disconnects, even if they reconnect later.
@@ -16,7 +13,9 @@ create table public.friend_flight_grants (
   user_high uuid generated always as (greatest(owner_id, recipient_id)) stored,
   shared_at timestamptz not null,
   expires_at timestamptz not null,
-  check (owner_id <> recipient_id and expires_at = shared_at + interval '24 hours'),
+  legacy boolean not null default false,
+  check (owner_id <> recipient_id and expires_at > shared_at
+         and (legacy or expires_at = shared_at + interval '24 hours')),
   unique (owner_id, flight_id, recipient_id),
   foreign key (owner_id, flight_id) references public.user_flights(user_id, flight_id) on delete cascade,
   foreign key (user_low, user_high) references public.friendships(user_low, user_high) on delete cascade
@@ -26,6 +25,21 @@ create index friend_grants_flight on public.friend_flight_grants(flight_id, expi
 create index friend_grants_pair on public.friend_flight_grants(user_low, user_high);
 alter table public.friend_flight_grants enable row level security;
 revoke all on public.friend_flight_grants from public, anon, authenticated;
+
+-- Snapshot exactly the audience visible through the 1.1.1 friends_flights RPC.
+-- A grandfathered grant ends at the old departure + 24h cutoff, not 24h
+-- after migration. Later connections cannot inherit it. Never rewrite owner flags.
+insert into public.friend_flight_grants(owner_id, flight_id, recipient_id, shared_at, expires_at, legacy)
+select uf.user_id, uf.flight_id, audience.recipient, statement_timestamp(),
+       coalesce(f.act_dep, f.est_dep, f.sched_dep) + interval '24 hours', true
+  from public.user_flights uf
+  join public.flights f on f.id = uf.flight_id
+  join public.friendships fr on uf.user_id in (fr.user_low, fr.user_high)
+  cross join lateral (select case when uf.user_id = fr.user_low then fr.user_high else fr.user_low end as recipient) audience
+ where uf.share_with_friends and uf.archived_at is null
+   and coalesce(f.act_dep, f.est_dep, f.sched_dep) + interval '24 hours' > statement_timestamp()
+   and not exists (select from public.dismissed_family_flights h
+                    where h.tracking_id = uf.id and h.recipient = audience.recipient);
 
 -- Used only inside the definer functions below. All readers, including push delivery,
 -- apply the same half-open interval. No renewal at midnight, landing, refresh or delay.
@@ -151,7 +165,8 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
            'friend_id', g.owner_id, 'display_name', public.friend_display_name(g.owner_id),
            'flight_id', g.flight_id, 'flight', public.flight_public_json(g.flight_id),
-           'expires_at', g.expires_at, 'server_time', statement_timestamp())
+           -- Bound the client cache lease without shortening the underlying share.
+           'expires_at', least(g.expires_at, statement_timestamp() + interval '24 hours'), 'server_time', statement_timestamp())
            order by coalesce(f.act_dep, f.est_dep, f.sched_dep), g.owner_id, g.flight_id), '[]'::jsonb)
     from public.active_friend_flights g join public.flights f on f.id = g.flight_id
    where g.recipient_id = auth.uid();
@@ -217,19 +232,17 @@ revoke execute on function public.get_flight_recipients(uuid), public.can_send_f
 grant execute on function public.get_flight_recipients(uuid), public.can_send_friend_alert(uuid,uuid,text,bigint)
   to service_role;
 
--- Bearer links are separate from Family Flights. Shorten old links in place, never
--- extend them, and never create any implicit grant for connected people.
-update public.flight_shares set expires_at = created_at + interval '24 hours'
-  where expires_at > created_at + interval '24 hours';
--- Old clients could also create links for an already completed or archived flight.
-update public.flight_shares s set revoked_at = statement_timestamp()
- where s.revoked_at is null and not exists (
-   select from public.user_flights uf join public.flights f on f.id = uf.flight_id
-    where uf.user_id = s.user_id and uf.flight_id = s.flight_id and uf.archived_at is null
-      and coalesce(f.act_arr, f.est_arr, f.sched_arr, (f.flight_date + 1)::timestamptz) > s.created_at
- );
+-- Freeze the effective old deadline (including delays) for existing links.
+-- Never recycle a longer-lived legacy token for a new 24-hour share.
+alter table public.flight_shares add column legacy boolean not null default true;
+alter table public.flight_shares alter column legacy set default false;
+update public.flight_shares s
+   set expires_at = coalesce(f.act_arr, f.est_arr, f.sched_arr) + interval '2 days'
+  from public.flights f
+ where f.id = s.flight_id and s.revoked_at is null
+   and coalesce(f.act_arr, f.est_arr, f.sched_arr) + interval '2 days' > greatest(s.expires_at, statement_timestamp());
 alter table public.flight_shares add constraint flight_share_lifetime
-  check (expires_at <= created_at + interval '24 hours');
+  check (legacy or expires_at <= created_at + interval '24 hours');
 
 create or replace function public.create_flight_share(p_flight_id uuid) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -243,7 +256,7 @@ begin
     and uf.archived_at is null for update;
   if not found then raise exception 'not_tracking' using errcode = '42501'; end if;
   select s.token into v_token from public.flight_shares s
-   where s.user_id = v_owner and s.flight_id = p_flight_id and s.revoked_at is null and s.expires_at > v_start
+   where s.user_id = v_owner and s.flight_id = p_flight_id and s.revoked_at is null and not s.legacy and s.expires_at > v_start
    order by s.created_at desc limit 1;
   if found then return v_token; end if;
   if not public.can_start_flight_share(p_flight_id) then raise exception 'inactive_flight' using errcode = '22023'; end if;
@@ -255,7 +268,7 @@ end $$;
 create or replace function public.get_shared_flight(p_token text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select public.flight_public_json(s.flight_id) ||
-         jsonb_build_object('expires_at', s.expires_at, 'server_time', statement_timestamp())
+         jsonb_build_object('expires_at', least(s.expires_at, statement_timestamp() + interval '24 hours'), 'server_time', statement_timestamp())
     from public.flight_shares s join public.user_flights uf
       on uf.user_id = s.user_id and uf.flight_id = s.flight_id and uf.archived_at is null
    where s.token = p_token and s.revoked_at is null and s.created_at <= statement_timestamp()

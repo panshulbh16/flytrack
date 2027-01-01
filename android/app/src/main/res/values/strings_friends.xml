@@ -59,7 +59,7 @@
     <string name="friends_flight_of">%1$s\'s flight</string>
 
     <string name="friends_share_title">Share with family</string>
-    <string name="friends_share_on">Shared for 24 hours with the people connected when you turned this on</string>
+    <string name="friends_share_on">Shared with existing connections. Turn off to stop sharing</string>
     <string name="friends_share_off">Share just this flight with your current connections for 24 hours</string>
     <string name="shared_flight_remove_flight">Remove</string>
     <string name="shared_flight_remove_title">Remove from Shared flights?</string>

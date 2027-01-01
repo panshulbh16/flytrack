@@ -3,9 +3,13 @@ on:
   pull_request:
     paths:
       - 'web/share/**'
+      - 'staging/share-v2/**'
+      - 'scripts/check-share-backend.mjs'
+      - '.github/workflows/pages.yml'
       - 'scripts/render-share-previews.cjs'
       - 'scripts/build-app-links*.mjs'
       - 'scripts/share-page.test.mjs'
+      - 'scripts/share-legacy.test.mjs'
       - 'scripts/test-website.mjs'
       - 'cloudflare/website.mjs'
       - 'web/f/**'
@@ -28,7 +32,7 @@ jobs:
           FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID }}
           ANDROID_PLAY_SHA256: ${{ vars.ANDROID_PLAY_SHA256 }}
         run: |
-          node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs scripts/test-website.mjs
+          node --test scripts/share-legacy.test.mjs scripts/build-app-links.test.mjs scripts/share-page.test.mjs scripts/test-website.mjs
           node scripts/build-app-links.mjs
       - name: Install screenshot dependencies
         run: |
