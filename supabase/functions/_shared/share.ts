@@ -77,6 +77,9 @@ export function toPublicFlight(raw: Record<string, unknown>, now: Date): PublicF
 }
 
 const HEADERS = {
+  // The release check uses a token-free preflight. This identifies the handler,
+  // not the database migration, which is checked separately before publication.
+  "x-flight-share-contract": "expiry-v2",
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
   "access-control-allow-methods": "GET, OPTIONS",

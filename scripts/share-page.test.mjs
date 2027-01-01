@@ -1,3 +1,4 @@
+import { checkShareBackend } from "./check-share-backend.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -140,4 +141,16 @@ test("offline, hidden and failed refreshes discard private details until a new v
   await respond(3, 503);
   assertHidden();
   assert.equal(elements.get("retry").hidden, false);
+});
+
+
+test("publish requires the expiry-aware handler and never sends a flight token", async () => {
+  const config = 'SUPABASE_URL: "https://example.supabase.co"';
+  await assert.rejects(checkShareBackend(config, async () => new Response(null, { status: 204 })), /held/);
+  await checkShareBackend(config, async (url, options) => {
+    assert.equal(url, "https://example.supabase.co/functions/v1/shared-flight");
+    assert.equal(options.method, "OPTIONS");
+    assert.equal(options.redirect, "error");
+    return new Response(null, { status: 204, headers: { "x-flight-share-contract": "expiry-v2" } });
+  });
 });

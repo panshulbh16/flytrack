@@ -77,6 +77,7 @@ Deno.test("shared-flight: CORS preflight, methods, lookup failure", async () => 
   const { h, call } = await setup();
   const pre = await call(`${URL_BASE}?t=${TOKEN}`, { method: "OPTIONS" });
   assertEquals(pre.status, 204);
+  assertEquals(pre.headers.get("x-flight-share-contract"), "expiry-v2");
   assert(pre.headers.get("access-control-allow-methods")!.includes("GET"));
   assertEquals((await call(`${URL_BASE}?t=${TOKEN}`, { method: "POST", body: "{}" })).status, 405);
   const broken = await handleSharedFlight(new Request(`${URL_BASE}?t=${TOKEN}`), {

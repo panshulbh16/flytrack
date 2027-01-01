@@ -87,6 +87,7 @@ begin
   update public.flights set status = 'scheduled', sched_arr = t - interval '1 hour' where id = past;
   assert not public.can_start_flight_share(past), 'stale schedule during tracking grace period';
   j := public.get_shared_flight(link);
+  assert (j->>'server_time')::timestamptz = t, 'share response includes authoritative server time';
   assert j->>'number' = '6691' and (j->>'expires_at')::timestamptz = t + interval '24 hours';
   assert j::text !~ 'PNR123|11A|user_id|owner_id|flight_id|token';
   assert (select count(*) from public.friend_flight_grants where owner_id = a) = 2;
