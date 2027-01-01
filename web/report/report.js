@@ -1,5 +1,4 @@
-// FlightNudge yearly report (docs/P3_CONTRACTS.md B11): a public, shareable "year in flights" page in the
-// HeyTurbulence style. Static, no build step.
+// FlightNudge yearly report (docs/P3_CONTRACTS.md B11): a public, shareable "year in flights" page. Static, no build step.
 //   index.html?year=2026  (or #2026; default: the current year in India)
 // Data: GET {SUPABASE_URL}/functions/v1/global-report?year=2026 (public, anonymous aggregates, cached 1 h).
 // Reuses web/share: config.js, share.css and the vendored d3-geo / topojson / world-atlas for the routes globe.

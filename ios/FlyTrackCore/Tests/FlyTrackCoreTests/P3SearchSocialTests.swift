@@ -3,7 +3,7 @@ import XCTest
 @testable import FlyTrackCore
 
 // P3 (docs/P3_CONTRACTS.md) on iOS, search / social / watch area: A1 (no count upsell, anti-abuse cap), A3 calendar
-// import (the Swift port of HeyTurbulence's calendar parser on the SAME fixtures as Android:
+// import (the Swift port of the shared calendar parser on the SAME fixtures as Android:
 // Fixtures/calendar_events.json is a byte-for-byte copy of android/app/src/test/resources/fixtures/calendar_events.json),
 // B5 route search, B6 past flights, B10 friend Passport compare, B12 crew mode, B13 family, B9 watch payload.
 

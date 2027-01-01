@@ -20,7 +20,7 @@ Serve this folder alongside `web/f/` and `web/assets/icon.svg`.
 | `index.html` | Markup and the Content-Security-Policy |
 | `config.js` | `SUPABASE_URL` (required), optional `SUPABASE_ANON_KEY`, `REFRESH_SECONDS` |
 | `share.js` | Fetch, render and the globe (ES module; its pure helpers are tested in `supabase/functions/tests/share.test.ts`) |
-| `share.css` | HeyTurbulence palette (ivory page, forest land, vermilion route), DM Sans + Instrument Serif from Google Fonts, dark mode |
+| `share.css` | FlightNudge palette (ivory page, forest land, vermilion route), DM Sans + Instrument Serif from Google Fonts, dark mode |
 | `vendor/` | Pinned third-party code, vendored so the page needs no JS CDN (licences in `vendor/LICENSES.txt`) |
 
 ## Setup
@@ -48,7 +48,7 @@ sets no cookies and loads no analytics.
 
 ## Globe
 
-`drawGlobe` in `share.js` is adapted from HeyTurbulence `src/globe.js`: same orthographic projection, sea, graticule,
+`drawGlobe` in `share.js` uses an orthographic projection, sea, graticule,
 land and rim colours, airport dots and label chips. Changes: it zooms so a domestic hop fills the card, draws the
 flown part of the route, and adds the plane.
 

@@ -1,6 +1,6 @@
 // FlightNudge public share page. Reads the token from location.hash (never sent to the page's host),
 // fetches {SUPABASE_URL}/functions/v1/shared-flight?t=<token> every REFRESH_SECONDS and draws the
-// route on HeyTurbulence's globe. No build step: d3-geo, d3-array and topojson-client are vendored
+// route on the shared globe. No build step: d3-geo, d3-array and topojson-client are vendored
 // UMD builds (globals `d3`, `topojson`), loaded before this module.
 
 const MIN = 60_000;
@@ -83,7 +83,7 @@ export function planePosition(f, now = Date.now()) {
   return { frac, estimated: true };
 }
 
-// ---------- globe (adapted from HeyTurbulence src/globe.js) ----------
+// ---------- globe (orthographic projection) ----------
 
 function palette(dark) {
   return dark
@@ -121,7 +121,7 @@ export function drawGlobe(canvas, f, now = Date.now()) {
   const mid = interp ? interp(0.5) : [0, 20]; // Global view when route coordinates are unavailable
   const dist = haveRoute ? d3.geoDistance(a, b) : 0.6;
   // Zoom so the route spans about 55% of the narrow side (a domestic hop fills the card); long routes
-  // zoom out until the whole globe shows, as on HeyTurbulence.
+  // zoom out until the whole globe shows.
   const side = Math.min(w, h);
   const fit = (0.55 * side) / (2 * Math.max(Math.sin(dist / 2), 0.01));
   const r = Math.max(side * 0.44, Math.min(fit, side * 8));

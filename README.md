@@ -7,7 +7,7 @@ Monorepo:
 | `supabase/` | Postgres schema + Edge Functions (Deno/TypeScript): the only thing that ever calls the flight API |
 | `android/` | Kotlin + Compose app: flights, add-flight, push, settings, ticket import |
 | `ios/` | SwiftUI app (FlightNudge). Pure logic is in `ios/FlyTrackCore`, which builds on Linux |
-| `docs/design-brief.md` | UI tokens matched to HeyTurbulence |
+| `docs/design-brief.md` | FlightNudge UI tokens |
 | `scripts/` | airport import, SQL test runner |
 
 ## How it works (Step 2)

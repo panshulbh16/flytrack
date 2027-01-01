@@ -2,7 +2,7 @@ import Foundation
 
 // The bundled airport catalog (P3 A3 calendar import, B5 route pickers). The app ships the same file as Android
 // (`android/app/src/main/assets/airports.json`, copied to `ios/FlyTrack/airports.json`): the airports with scheduled
-// service from OurAirports (public domain), with HeyTurbulence's display cities and time zones. The calendar parser
+// service from OurAirports (public domain), with display cities and time zones. The calendar parser
 // resolves names against it and the route pickers list it, so both work offline and agree with Android.
 
 /// One airport of the bundled catalog.
