@@ -46,7 +46,8 @@ enum FlightLiveActivities {
             flightId: flight.id, carrier: flight.carrierIata, number: flight.flightNumber,
             dep: flight.depIata, arr: flight.arrIata, depTz: flight.depAirport?.tz, arrTz: flight.arrAirport?.tz
         )
-        let content = ActivityContent(state: FlightActivityAttributes.ContentState(flight), staleDate: nil)
+        let state = FlightActivityAttributes.ContentState(flight)
+        let content = ActivityContent(state: state, staleDate: state.nextDeadline)
         let remote = try? FlightActivity.request(attributes: attributes, content: content, pushType: .token)
         guard let activity = remote ?? (try? FlightActivity.request(attributes: attributes, content: content, pushType: nil)) else {
             return false
@@ -57,6 +58,22 @@ enum FlightLiveActivities {
         UserDefaults.standard.set(started, forKey: startedKey)
         follow(activity, client: client, push: push, fresh: true)
         return true
+    }
+
+    static var visibleFlightIDs: Set<String> {
+        Set(FlightActivity.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+            .map { $0.attributes.flightId })
+    }
+
+    /// Reposition the marker without a network call or changing the provider timestamp.
+    static func advanceMarkers() async {
+        let now = Date()
+        for activity in FlightActivity.activities where activity.activityState == .active || activity.activityState == .stale {
+            var state = activity.content.state
+            guard state.journeyRange?.contains(now) == true else { continue }
+            state.markerMinute = Int(now.timeIntervalSince1970 / 60)
+            await activity.update(ActivityContent(state: state, staleDate: state.nextDeadline))
+        }
     }
 
     static func stop(_ flightId: String) async {
@@ -80,10 +97,11 @@ enum FlightLiveActivities {
     static func endFinished(flights: FlightRepository) async {
         for activity in FlightActivity.activities where activity.activityState == .active || activity.activityState == .stale {
             guard let flight = await flights.flight(id: activity.attributes.flightId) else { continue }
-            let state = FlightActivityAttributes.ContentState(flight)
+            var state = FlightActivityAttributes.ContentState(flight)
+            state.markerMinute = activity.content.state.markerMinute
             if let stamp = flight.updatedAt, stamp < activity.content.state.updatedAt { continue }
             if flight.updatedAt == nil && !state.isDone { continue }
-            let content = ActivityContent(state: state, staleDate: nil)
+            let content = ActivityContent(state: state, staleDate: state.nextDeadline)
             if state.isDone {
                 await activity.end(content, dismissalPolicy: .after(.now + 3600))
             } else if state != activity.content.state {
@@ -94,7 +112,7 @@ enum FlightLiveActivities {
 
     /// nonisolated: Activity is not Sendable, and one fetched on the main actor could not be handed to end().
     private nonisolated static func activity(_ flightId: String) -> FlightActivity? {
-        FlightActivity.activities.first { $0.attributes.flightId == flightId && $0.activityState == .active }
+        FlightActivity.activities.first { $0.attributes.flightId == flightId && ($0.activityState == .active || $0.activityState == .stale) }
     }
 
     /// Handle a legacy server refusing a fresh registration during rollout.

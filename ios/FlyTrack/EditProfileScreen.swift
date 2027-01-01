@@ -40,10 +40,13 @@ struct EditProfileScreen: View {
         .navigationTitle(String(localized: "Edit profile"))
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: savedTicks)
+        .onChange(of: shell.suggestedName) { _, name in
+            if let name, let store, store.state.text.isEmpty, !focused { store.setText(name) }
+        }
         .task {
             if store == nil {
                 // The field is filled from the cached profile at once.
-                store = EditProfileStore(model: EditProfileModel(stored: shell.displayName, saver: shell.displayNames))
+                store = EditProfileStore(model: EditProfileModel(stored: shell.storedName, suggestion: shell.suggestedName, saver: shell.displayNames))
             }
         }
     }
@@ -70,12 +73,16 @@ struct EditProfileScreen: View {
                     .frame(minHeight: 44)
                     .background(FlyColor.paperRaised, in: .rect(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(state.isTooLong ? FlyColor.cancelledLine : FlyColor.outline, lineWidth: 1))
-                if state.isTooLong {
+                if state.cleaned.isEmpty {
+                    Text("A name is required for Family flights.")
+                        .font(FlyFont.text(.footnote))
+                        .foregroundStyle(FlyColor.cancelled)
+                } else if state.isTooLong {
                     Text(String(localized: "Use 40 characters or fewer"))
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.cancelled)
                 } else {
-                    Text(String(localized: "People you connect with see this name."))
+                    Text(String(localized: "People you connect with see this name on shared flights."))
                         .font(FlyFont.text(.footnote))
                         .foregroundStyle(FlyColor.muted)
                 }
@@ -113,7 +120,7 @@ struct EditProfileScreen: View {
         Task {
             guard await store.save() else { return }
             // The avatar on every tab updates at once.
-            shell.displayName = store.state.stored
+            shell.didSaveName(store.state.stored)
             savedTicks += 1
             UIAccessibility.post(notification: .announcement, argument: String(localized: "Saved"))
             try? await Task.sleep(for: .milliseconds(600))

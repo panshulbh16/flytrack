@@ -871,9 +871,9 @@ struct AirportCabRow: View {
         }
         let request = MKDirections.Request()
         request.transportType = .automobile
-        request.source = MKMapItem(location: CLLocation(latitude: fix.lat, longitude: fix.lon), address: nil)
+        request.source = MKMapItem.routePoint(latitude: fix.lat, longitude: fix.lon)
         let dropoff = await AirportCab.terminalDropoff(flight) ?? GeoPoint(lat: airport.lat, lon: airport.lon)
-        request.destination = MKMapItem(location: CLLocation(latitude: dropoff.lat, longitude: dropoff.lon), address: nil)
+        request.destination = MKMapItem.routePoint(latitude: dropoff.lat, longitude: dropoff.lon)
         if let departure = flight.bestDeparture, departure.timeIntervalSinceNow > 3 * 3600 {
             request.arrivalDate = departure.addingTimeInterval(-3 * 3600)
         }
