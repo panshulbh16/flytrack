@@ -1,4 +1,12 @@
-# Automatic Flight Import · release hold · 22 December 2026
+# FlightNudge 1.1.1 integration handoff, 1 January 2027
+
+The India App Store listed 1.1.1 at the audit. The integration combines main a8af0e7, release source 602947b (including #97) and travel monitor 04b03b9 (#90). The older release notes below are historical. The release defaults for Gmail and Google Calendar imports remain off. Debug overrides remain available. Apple Calendar background import without opening the app still needs a physical device check.
+
+Production migration history already listed 20261221000064 and 20261222000064 through 20261222000066. Compare the stored SQL before any future deployment. Do not replay migrations based on this Git sync. The combined SQL test script includes the waitlist and both migration sequences. The release integration passed 943 Swift core tests. See the integration PR for final CI results.
+
+Keep #102 and #106 separate. Before rollout, decide how to handle existing sharing preferences, test old clients against new grants, verify expiry-aware responses and both domain association files, and reconcile the two publishing guards. No store upload or backend rollout is part of this sync.
+
+## Historical notes from 22 December 2026
 
 Draft #93 integrates main 2932924, #91 f27f065 and #92 fc55880. Verify the current head with gh pr checks 93 before promotion. Do not merge or ship until the gates below pass. The public app remains on hold. Only the website and Calendar relay have been released. App Store Connect showed 1.0 ready for sale and 1.1 in preparation. The existing 1.1 TestFlight build 261222.1118 includes independent offline work 7c6f92c. The 1.1 integration branch preserves it and adds the Calendar changes. Recheck submission status and choose a fresh build number at release.
 
