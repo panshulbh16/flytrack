@@ -18,3 +18,7 @@ Project flytrack-f2f29. The owner chose to retain both read-only permissions. Au
 ## Staging and failure checks
 
 Apply 20261222000064_calendar_watch.sql and deploy only calendar-change to staging with its config.toml entry. Check the HTTPS callback is reachable from Google. Use an existing registered iOS FCM device and enable automatic import. Confirm the watch ID matches on phone and in the private table without logging credentials. Confirm a real edit triggers a priority-5 APNs wake and one scan. Test message replay, muted notifications, token rotation, renewals and loss of connectivity during disconnect. A disabled or stale local channel must never trigger a lookup. The hourly expired-row cleanup requires pg_cron. Registration also prunes expired records. Stop by disabling auto tracking, disconnecting Google and removing the relay deployment. Existing manual scans work without a relay.
+
+## 23 December 2026 checkpoint
+
+The review record at f0fd360 shows branding approved and published. The data access submission stopped before confirmation for both calendar.events.owned.readonly and gmail.readonly. Confirm current status in Google Auth Platform before enabling either integration. Check demo coverage for both Android signing clients, the web client, the iPhone clients including the legacy client, and the unverified app screen. Use synthetic data. Seek clarification for sign-in-only clients if needed.

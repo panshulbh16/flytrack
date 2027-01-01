@@ -40,5 +40,5 @@ insert into public.travel_sources(id,kind,subject,url,monitor_url,countries) val
 ${rows.map(row=>'('+row.map(quote).join(',')+')').join(',\n')}
 on conflict (id) do update set url=excluded.url, monitor_url=excluded.monitor_url, countries=excluded.countries,
   digest=null, reviewed_digest=null, lease=null, next_check=now(), checked_at=null, last_success=null,
-  failures=0, problem=null, hints='{}'
+  failures=travel_sources.failures, problem=coalesce(travel_sources.problem,'pending_recheck'), hints='{}'
 where (travel_sources.url,travel_sources.monitor_url,travel_sources.countries) is distinct from (excluded.url,excluded.monitor_url,excluded.countries);`)
