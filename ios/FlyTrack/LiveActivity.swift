@@ -21,7 +21,7 @@ enum FlightLiveActivities {
     // Remember successful starts so a dismissal on the Lock Screen is respected on the next sync.
     private static let startedKey = "flightLiveActivityStarts"
 
-    static func startNext(_ flights: [TrackedFlightDetails], client: SupabaseClient?, push: LivePush) {
+    static func startNext(_ flights: [TrackedFlightDetails], client: SupabaseClient?, push: LivePush, rules: CheckinRuleSource) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled,
               !FlightActivity.activities.contains(where: { $0.activityState == .active || $0.activityState == .stale }) else { return }
         let now = Date()
@@ -35,12 +35,12 @@ enum FlightLiveActivities {
             return departure >= now && [.upcoming, .checkIn, .boarding].contains(f.phase)
         }
         if let first = candidates.min(by: { ($0.flight.bestDeparture ?? .distantFuture) < ($1.flight.bestDeparture ?? .distantFuture) }) {
-            _ = start(first.flight, client: client, push: push)
+            _ = start(first.flight, client: client, push: push, rules: rules)
         }
     }
 
     /// Returns whether an activity is now running for the flight.
-    static func start(_ flight: Flight, client: SupabaseClient?, push: LivePush) -> Bool {
+    static func start(_ flight: Flight, client: SupabaseClient?, push: LivePush, rules: CheckinRuleSource) -> Bool {
         if activity(flight.id) != nil { return true }
         let attributes = FlightActivityAttributes(
             flightId: flight.id, carrier: flight.carrierIata, number: flight.flightNumber,
@@ -57,6 +57,20 @@ enum FlightLiveActivities {
         started[flight.id] = max(flight.bestArrival ?? .now, .now).addingTimeInterval(86400)
         UserDefaults.standard.set(started, forKey: startedKey)
         follow(activity, client: client, push: push, fresh: true)
+        // The activity normally starts after the opening alert. Fill its deadline without delaying
+        // registration or overwriting fresher state from APNs. No local notification is scheduled.
+        if flight.phase == .upcoming || flight.phase == .checkIn {
+            let id = activity.id
+            Task { @MainActor in
+                let rule = await rules.rule(carrier: flight.carrierIata)
+                guard let close = liveCheckinDeadline(rule: rule, flight: flight, now: .now),
+                      let current = Self.activity(flight.id), current.id == id,
+                      current.content.state == content.state else { return }
+                var state = current.content.state
+                state.checkinCloses = close
+                await current.update(ActivityContent(state: state, staleDate: state.nextDeadline))
+            }
+        }
         return true
     }
 
@@ -98,9 +112,15 @@ enum FlightLiveActivities {
         for activity in FlightActivity.activities where activity.activityState == .active || activity.activityState == .stale {
             guard let flight = await flights.flight(id: activity.attributes.flightId) else { continue }
             var state = FlightActivityAttributes.ContentState(flight)
-            state.markerMinute = activity.content.state.markerMinute
-            if let stamp = flight.updatedAt, stamp < activity.content.state.updatedAt { continue }
+            let previous = activity.content.state
+            if let stamp = flight.updatedAt, stamp < previous.updatedAt { continue }
             if flight.updatedAt == nil && !state.isDone { continue }
+            state.markerMinute = previous.markerMinute
+            if (flight.phase == .upcoming || flight.phase == .checkIn),
+               (state.estDep ?? state.schedDep) == (previous.estDep ?? previous.schedDep),
+               let close = previous.checkinCloses, close > .now {
+                state.checkinCloses = close
+            }
             let content = ActivityContent(state: state, staleDate: state.nextDeadline)
             if state.isDone {
                 await activity.end(content, dismissalPolicy: .after(.now + 3600))
@@ -112,7 +132,9 @@ enum FlightLiveActivities {
 
     /// nonisolated: Activity is not Sendable, and one fetched on the main actor could not be handed to end().
     private nonisolated static func activity(_ flightId: String) -> FlightActivity? {
-        FlightActivity.activities.first { $0.attributes.flightId == flightId && ($0.activityState == .active || $0.activityState == .stale) }
+        FlightActivity.activities.first {
+            $0.attributes.flightId == flightId && ($0.activityState == .active || $0.activityState == .stale)
+        }
     }
 
     /// Handle a legacy server refusing a fresh registration during rollout.

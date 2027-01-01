@@ -86,7 +86,6 @@ struct FlyTrackApp: App {
             // Calendar import v2 section 6: a quiet calendar re-scan when due (only with access).
             shell.calendarImport.calendarChanged(active: true)
             Task { await shell.refreshFamilyPickupsIfNeeded() }
-            Task { await shell.checkCabPrompt() }
         }
     }
 }
@@ -100,6 +99,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // without Firebase, and AppShell.bootstrap() does not run on a background launch.
         UNUserNotificationCenter.current().delegate = PushBridge.shared
         GmailNotifications.registerCategory()
+        Task { await AirportCab.clear() } // Retire reminders created before the upgrade.
         if let shell { ImportRefresh.register(shell) }
         return true
     }
@@ -182,7 +182,6 @@ final class AppShell: ObservableObject {
     let accountDeletion: AccountDeletionService
     let calendarFeed: LiveCalendarFeed
     let forecast: LiveForecast
-    let travelTimes: DeviceTravelTimes
     let leaveReminders: LocalLeaveReminders
     // P3 flight intelligence and widgets (docs/P3_CONTRACTS.md A2, A4, A5, B1–B4, B7).
     let intel: LiveFlightIntel
@@ -206,6 +205,7 @@ final class AppShell: ObservableObject {
     /// The selected tab (docs/AIR_TIME_SPEC.md 1.2). Each tab has its own navigation stack.
     @Published var tab: AppTab = .flights
     @Published var flightsPath = NavigationPath()
+    @Published var sharedFlightLink: SharedFlightLink?
     @Published var friendsPath = NavigationPath()
     @Published var airTimePath = NavigationPath()
     /// The stack of the Search button's Add flight screen.
@@ -261,44 +261,7 @@ final class AppShell: ObservableObject {
     @Published var gmailRevision = 0
     /// This launch came from a link or a notification tap: the first-run tour waits for a plain launch
     /// (docs/UI_FRIENDLY_PASS.md 7.3). Set before the Flights screen decides, never cleared while the app runs.
-    @Published var manualCabMessage: String?
-    /// "Book a cab?" in the app, once per cab reminder, until the leave time.
-    @Published var cabPrompt: CabPrompt?
     var openedFromLink = false
-
-    struct CabPrompt: Identifiable {
-        var flight: Flight
-        var leaveTime: String
-        var id: String { flight.id }
-    }
-
-    /// Reminders already asked about this run (flight + leave time), so the banner and its tap ask only once.
-    // ponytail: in memory; a relaunch inside the window can ask once more.
-    private var cabAsked = Set<String>()
-
-    /// Asks in a pop-up when the cab reminder for this flight has come and the leave time is still ahead.
-    func promptCab(flightId: String, leave: Date) async {
-        guard leave > Date(), let flight = await flights.trackedFlight(flightId: flightId)?.flight, AirportCab.eligible(flight),
-              cabAsked.insert("\(flightId)|\(leave.timeIntervalSince1970)").inserted else { return }
-        cabPrompt = CabPrompt(flight: flight, leaveTime: FlightTimeFormat.time(leave, tz: flight.depTz))
-    }
-
-    /// On every return to the app: a cab reminder that came while the app was away.
-    func checkCabPrompt() async {
-        if let due = await AirportCab.takeDue() { await promptCab(flightId: due.flightId, leave: due.leave) }
-    }
-
-    func openCab(for flight: Flight) async {
-        if let airport = flight.depAirport, let terminal = cabTerminalCode(flight.depTerminal),
-           let point = await AirportCab.terminalDropoff(flight),
-           let url = terminalUberURL(airport: airport, terminal: terminal, point: point) {
-            await UIApplication.shared.open(url)
-        } else if let terminal = cabTerminalCode(flight.depTerminal) {
-            manualCabMessage = "Choose \(flight.depIata) Terminal \(terminal) Departures in Uber. FlightNudge couldn’t verify the drop-off pin."
-        } else {
-            manualCabMessage = "Check your boarding pass for the departure terminal at \(flight.depIata), then select it in Uber."
-        }
-    }
 
     init(context: ModelContext) {
         let stack = SupabaseStack(context: context)
@@ -354,8 +317,7 @@ final class AppShell: ObservableObject {
             model: SaveAccountModel(auth: auth, merges: LiveAccountMerge(stack: stack), store: pendingMergeStore, clock: clock),
             auth: auth
         )
-        travelTimes = DeviceTravelTimes()
-        leaveReminders = LocalLeaveReminders()
+        leaveReminders = LocalLeaveReminders { [weak p3] in p3?.crewMode ?? true }
         let receipts = PushReceipts(sender: LivePushAck(stack: stack))
         self.receipts = receipts
         push.receipts = receipts
@@ -374,11 +336,15 @@ final class AppShell: ObservableObject {
                 for await (_, session) in client.auth.authStateChanges {
                     self?.pickupReminders.retain(owner: self?.pickupOwner)
                     guard let user = session?.user.id else {
+                        if client.auth.currentSession == nil {
+                            self?.session = .signedOut
+                            await self?.clearLeavePlans()
+                        }
                         lastUser = nil
-                        if client.auth.currentSession == nil { self?.session = .signedOut }
                         continue
                     }
                     guard user != lastUser else { continue }
+                    if lastUser != nil { await self?.clearLeavePlans() }
                     lastUser = user
                     if let token = await push.currentToken() {
                         await DeviceRegistrar.register(token: token, client: client)
@@ -405,31 +371,25 @@ final class AppShell: ObservableObject {
         PushBridge.shared.onData = { data in
             Task { @MainActor in await self.handlePush(data) }
         }
-        PushBridge.shared.onCab = { [weak self] id in
-            guard let self, case .signedIn(_, false, _) = await auth.session(),
-                  let flight = await flights.trackedFlight(flightId: id)?.flight, AirportCab.eligible(flight) else { return }
-            await self.openCab(for: flight)
-        }
+        PushBridge.shared.onFamilyFlights = { [weak self] in self?.showFriends() }
         PushBridge.shared.onFlight = { [weak self] id in
             self?.openedFromLink = true
             self?.openFlight(id)
-        }
-        PushBridge.shared.onCabDue = { [weak self] id, leave in
-            Task { await self?.promptCab(flightId: id, leave: leave) }
         }
         PushBridge.shared.onCheckin = { [weak self] url, flightId in
             guard let self else { return }
             self.openedFromLink = true
             guard let flightId else { UIApplication.shared.open(url); return }
             self.openFlight(flightId)
-            // A check-in alert tapped after web check-in closed opens only the flight (its card says "closed").
+            // Tapping an old reminder after closing or a retime opens only the flight.
             let flights = self.flights, rules = self.checkinRules
             Task { @MainActor in
                 if let flight = await flights.trackedFlight(flightId: flightId)?.flight {
                     if flight.hasDeparted || flight.status == .cancelled || flight.status == .diverted { return }
+                    if flight.phase == .boarding { return }
                     if let departure = flight.checkinBaseDeparture, Date() >= departure { return }
                     let rule = await rules.rule(carrier: flight.carrierIata)
-                    if checkinWindow(rule: rule, flight: flight, now: Date())?.isClosed == true { return }
+                    if let window = checkinWindow(rule: rule, flight: flight, now: Date()), !window.isOpen { return }
                 }
                 await UIApplication.shared.open(url)
             }
@@ -448,6 +408,7 @@ final class AppShell: ObservableObject {
                 + (calendarImport.googleEmail != nil ? [googleCalendarScope] : [])
         }
         auth.onUserDataWiped = { [weak self] in
+            await self?.clearLeavePlans()
             self?.pickupReminders.retain(owner: nil)
             await AirportCab.clear()
             await self?.clearGmail()
@@ -479,8 +440,8 @@ final class AppShell: ObservableObject {
         // The widget reads the App Group snapshot the app rewrites after every sync (P3 A4).
         flights.onCacheChanged = { [weak self] in
             guard let self else { return }
+            await resyncLeaveReminders()
             await publishWidgets()
-            await AirportCab.reconcile(flights)
             await refreshFlightActivities()
         }
     }
@@ -547,8 +508,6 @@ final class AppShell: ObservableObject {
         await saveAccount.refreshAccount()
         guard hasAccount else { return }
         Task { await refreshFamilyPickupsIfNeeded() }
-        // Cold launch: the scene became active before the session was known, so its checks returned early.
-        Task { await checkCabPrompt() }
         // The avatar shows the cached name at once; the refresh below corrects it.
         await reloadDisplayName()
         push.start()
@@ -568,6 +527,7 @@ final class AppShell: ObservableObject {
             await p3.refresh()
         }
         await pro.identifyAndReload()
+        await resyncLeaveReminders()
         await FlightLiveActivities.resume(client: stack.client, push: push, flights: flights)
         await refreshFlightActivities()
         if let shared = ShareInbox.consume() {
@@ -604,7 +564,7 @@ final class AppShell: ObservableObject {
         await FlightLiveActivities.endFinished(flights: flights)
         let tracked = await flights.trackedFlights()
         guard case .signedIn(let userID, false, _) = session, UIApplication.shared.applicationState == .active else { return }
-        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, client: stack.client, push: push)
+        FlightLiveActivities.startNext(tracked.filter { $0.tracking.userId == userID }, client: stack.client, push: push, rules: checkinRules)
     }
 
     // MARK: tabs
@@ -708,6 +668,10 @@ final class AppShell: ObservableObject {
 
     func open(_ url: URL) {
         openedFromLink = true
+        if let link = SharedFlightLink(url) {
+            sharedFlightLink = link
+            return
+        }
         // A TripIt answer for the Imports page that is on screen (on whichever tab) is read there: stay on it.
         if parseTripItCallback(url) != nil && p4.settingsVisible {
             p4.pendingTripItCallback = url
@@ -749,10 +713,6 @@ final class AppShell: ObservableObject {
         }
         if let request = resolveLaunch(url: url, flightId: nil, shared: nil), case .openFlight(let id) = request {
             openFlight(id)
-            if url.host?.lowercased() == "flight",
-               URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "action", value: "open-uber")) == true {
-                Task { await PushBridge.shared.onCab?(id) }
-            }
         }
     }
 
@@ -786,6 +746,10 @@ final class AppShell: ObservableObject {
     }
 
     func handlePush(_ data: [String: String]) async {
+        if isFriendAlert(data) {
+            await refreshFamilyPickupsIfNeeded()
+            return
+        }
         await push.handle(data: data)
         await FlightLiveActivities.endFinished(flights: flights)
         session = await auth.session()
@@ -803,14 +767,14 @@ final class AppShell: ObservableObject {
         p4.prefetchTerminalMaps(tracked, isPro: pro.state.isPro, now: clock.now())
     }
 
-    /// Re-plans pending "time to leave" reminders from the cache (P2 wave 2 section 5).
+    private func clearLeavePlans() async {
+        leaveReminders.drives.clear()
+        await cancelAllLeaveReminders()
+    }
+
+    /// Reconcile saved drive estimates even while crew mode mutes reminders.
     func resyncLeaveReminders() async {
-        // P3 B12: crew mode mutes when-to-leave.
-        if p3.crewMode {
-            await cancelAllLeaveReminders()
-            return
-        }
-        await leaveReminders.resync(flights: flights, travel: travelTimes, pro: await pro.service.proState())
+        await leaveReminders.resync(flights: flights)
     }
 
     /// After a purchase or restore the profile changed; screens read the new state from `pro`.
@@ -892,25 +856,8 @@ struct RootView: View {
             NavigationStack { EditProfileScreen(shell: shell) }
                 .interactiveDismissDisabled()
         }
-        .alert("Select departure terminal", isPresented: Binding(
-            get: { shell.manualCabMessage != nil }, set: { if !$0 { shell.manualCabMessage = nil } }
-        )) {
-            Button("Open Uber") {
-                if let url = URL(string: "https://m.uber.com/ul/?action=setPickup&pickup=my_location") {
-                    UIApplication.shared.open(url)
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text(shell.manualCabMessage ?? "") }
-        .alert(
-            "Book a cab to \(shell.cabPrompt?.flight.depIata ?? "the airport")?",
-            isPresented: Binding(get: { shell.cabPrompt != nil }, set: { if !$0 { shell.cabPrompt = nil } }),
-            presenting: shell.cabPrompt
-        ) { prompt in
-            Button("Open Uber") { Task { await shell.openCab(for: prompt.flight) } }
-            Button("Not now", role: .cancel) {}
-        } message: { prompt in
-            Text("Leave by \(prompt.leaveTime) for \(prompt.flight.designator). Book now so the cab is at your door on time.")
+        .sheet(item: $shell.sharedFlightLink) { link in
+            SharedFlightScreen(link: link).id(link.id)
         }
         .preferredColorScheme(appearance.colorScheme)
         .task { await shell.bootstrap() }

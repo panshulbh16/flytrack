@@ -29,7 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.feature.flights.ui.FlightCard
@@ -55,12 +55,24 @@ class FriendsFlightsHandle internal constructor(
 fun rememberFriendsFlights(): FriendsFlightsHandle {
     val viewModel = hiltViewModel<FriendsFlightsViewModel>()
     val state = viewModel.uiState.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewModel) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                while (true) {
+                    viewModel.refresh()
+                    kotlinx.coroutines.delay(30_000)
+                }
+            } finally {
+                viewModel.clear()
+            }
+        }
+    }
     return FriendsFlightsHandle(state, viewModel)
 }
 
 /** One card per friend's flight, each under "Asha's flight"; nothing when there are none. */
-fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight: (String) -> Unit, onRemove: (FriendFlightUiModel) -> Unit) {
+fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight: (FriendFlightUiModel) -> Unit, onRemove: (FriendFlightUiModel) -> Unit) {
     if (state.flights.isEmpty()) return
     items(state.flights, key = { "friend:${it.friendId}:${it.card.flightId}" }, contentType = { "friend-flight" }) { item ->
         Column(Modifier.padding(bottom = 16.dp)) {
@@ -75,7 +87,7 @@ fun LazyListScope.friendsFlightsItems(state: FriendsFlightsUiState, onOpenFlight
                     Text(stringResource(R.string.shared_flight_remove_flight))
                 }
             }
-            FlightCard(model = item.card, onClick = { onOpenFlight(item.card.flightId) })
+            FlightCard(model = item.card, onClick = { onOpenFlight(item) })
         }
     }
 }

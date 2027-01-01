@@ -104,3 +104,19 @@ Deno.test("offline ETA uses Unix seconds and never ends an unconfirmed flight", 
   assertEquals(message({ ...row, status: "cancelled" })["stale-date"], undefined);
   assertEquals(message({ ...row, sched_arr: null, est_arr: null })["stale-date"], undefined);
 });
+
+Deno.test("live activity expires check-in first and resumes offline departure and ETA deadlines", async () => {
+  const dep = "2026-11-25T14:00:00Z";
+  const eta = "2026-11-25T15:30:00Z";
+  const { row } = await flight({ status: "scheduled", est_dep: dep, est_arr: eta });
+  const close = "2026-11-25T13:00:00Z";
+  const open = { ...row, checkin_opens_at: NOW.toISOString(), checkin_closes_at: close };
+  const message = (r: FlightRow, time: string) => aps(buildLiveActivityMessage("f", "a", r, new Date(time), false));
+  const during = message(open, NOW.toISOString());
+  assertEquals(during["stale-date"], Date.parse(close) / 1000);
+  const expired = message(open, close);
+  assertEquals(expired["stale-date"], Date.parse(dep) / 1000);
+  assertEquals((expired["content-state"] as Record<string, unknown>).checkinCloses, undefined);
+  assertEquals(message({ ...open, status: "boarding" }, NOW.toISOString())["stale-date"], Date.parse(dep) / 1000);
+  assertEquals(message({ ...open, status: "en_route" }, dep)["stale-date"], Date.parse(eta) / 1000);
+});

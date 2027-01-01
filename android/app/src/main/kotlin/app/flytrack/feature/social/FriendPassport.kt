@@ -54,7 +54,7 @@ fun Passport.toSide(): PassportSide = PassportSide(
 const val TOP_AIRLINES = 3
 
 /** One compared number. */
-enum class CompareKind { FLIGHTS, DISTANCE_KM, AIRPORTS, COUNTRIES, LONGEST_KM }
+enum class CompareKind { FLIGHTS, DISTANCE_KM, AIRPORTS, COUNTRIES }
 
 /** Who has more of one number; null on a tie. */
 enum class CompareLeader { ME, FRIEND }
@@ -82,7 +82,6 @@ fun comparePassports(mine: PassportSide, friend: PassportSide): List<CompareRow>
     CompareRow(CompareKind.DISTANCE_KM, mine.distanceKm, friend.distanceKm),
     CompareRow(CompareKind.AIRPORTS, mine.airports, friend.airports),
     CompareRow(CompareKind.COUNTRIES, mine.countries, friend.countries),
-    CompareRow(CompareKind.LONGEST_KM, mine.longest?.distanceKm ?: 0, friend.longest?.distanceKm ?: 0),
 )
 
 /** Countries both have flown to (ISO codes, sorted). */
@@ -109,31 +108,14 @@ private data class FriendPassportDto(
     val countries: Int = 0,
     @SerialName("country_codes") val countryCodes: List<String>? = null,
     val airlines: List<AirlineDto>? = null,
-    val longest: LongestDto? = null,
 )
 
 @Serializable private data class AirlineDto(val carrier: String? = null, val name: String? = null, val count: Int = 0)
-
-@Serializable
-private data class LongestDto(
-    val carrier: String? = null,
-    val number: String? = null,
-    val dep: String? = null,
-    val arr: String? = null,
-    @SerialName("distance_km") val distanceKm: Int? = null,
-)
 
 /** Reads a `friend_passport` answer. Throws SerializationException on a wrong shape or a null answer. */
 fun parseFriendPassport(json: JsonElement, fallbackYear: Int): FriendPassport {
     if (json is JsonNull) throw kotlinx.serialization.SerializationException("friend_passport returned null")
     val dto = FriendPassportJson.decodeFromJsonElement(FriendPassportDto.serializer(), json)
-    val longest = dto.longest?.let { l ->
-        if (l.carrier == null || l.number == null || l.dep == null || l.arr == null || l.distanceKm == null) {
-            null
-        } else {
-            LongestFlight(null, l.carrier, l.number, l.dep, l.arr, l.distanceKm)
-        }
-    }
     return FriendPassport(
         friendId = dto.friendId,
         displayName = dto.displayName?.trim()?.ifEmpty { null },
@@ -148,7 +130,7 @@ fun parseFriendPassport(json: JsonElement, fallbackYear: Int): FriendPassport {
             airlines = dto.airlines.orEmpty().mapNotNull { a ->
                 a.carrier?.takeIf { it.isNotBlank() }?.let { CountedAirline(it, a.name?.takeIf { n -> n.isNotBlank() }, a.count) }
             }.take(TOP_AIRLINES),
-            longest = longest,
+            longest = null, // Ignore historical flight details from older servers.
         ),
         countryCodes = dto.countryCodes.orEmpty().filter { it.isNotBlank() },
     )

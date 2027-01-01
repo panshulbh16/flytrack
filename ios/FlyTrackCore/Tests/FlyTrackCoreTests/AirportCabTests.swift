@@ -7,19 +7,19 @@ final class AirportCabTests: XCTestCase {
     private let peak = ISO8601DateFormatter().date(from: "2030-12-12T02:00:00Z")!
 
     func testLeaveTimeIsBufferPlusDriveBeforeDeparture() {
-        // Domestic 120 min at the airport + 30 min drive.
+        // 100 min at the airport + 30 min drive.
         XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60, international: false, depTz: "Asia/Kolkata"),
-                       offPeak.addingTimeInterval(-150 * 60))
+                       offPeak.addingTimeInterval(-130 * 60))
         // A part minute of driving counts as a whole one.
         XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60 + 1, international: false, depTz: "Asia/Kolkata"),
-                       offPeak.addingTimeInterval(-151 * 60))
+                       offPeak.addingTimeInterval(-131 * 60))
     }
 
-    func testInternationalAndPeakNeedMoreTime() {
+    func testInternationalAndPeakUseSameAllowance() {
         XCTAssertEqual(airportCabLeaveTime(departure: offPeak, driveSeconds: 30 * 60, international: true, depTz: "Asia/Kolkata"),
-                       offPeak.addingTimeInterval(-210 * 60))
+                       offPeak.addingTimeInterval(-130 * 60))
         XCTAssertEqual(airportCabLeaveTime(departure: peak, driveSeconds: 30 * 60, international: false, depTz: "Asia/Kolkata"),
-                       peak.addingTimeInterval(-170 * 60))
+                       peak.addingTimeInterval(-130 * 60))
     }
 
     func testDelayMovesTheLeaveTimeByTheSameAmount() {

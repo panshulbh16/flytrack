@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -23,6 +24,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Enable the staged share pages only after rollout approval
+        if: vars.FLIGHT_SHARE_V2_READY == 'true'
+        run: |
+          node scripts/check-share-backend.mjs
+          cp -R staging/share-v2/. web/
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Configure public challenge key
@@ -31,10 +37,22 @@ jobs:
         run: |
           [[ "$SITE_KEY" =~ ^[a-zA-Z0-9_-]*$ ]] || exit 1
           sed -i "s/data-sitekey=\"\"/data-sitekey=\"$SITE_KEY\"/" web/index.html
+      - name: Build verified flight links
+        if: vars.FLIGHT_SHARE_V2_READY == 'true'
+        env:
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID }}
+          ANDROID_PLAY_SHA256: ${{ vars.ANDROID_PLAY_SHA256 }}
+        run: |
+          node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs
+          node scripts/build-app-links.mjs
+          test -s web/.well-known/apple-app-site-association
+          test -s web/.well-known/assetlinks.json
       - name: Upload web/ as the Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: web
+          include-hidden-files: true
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

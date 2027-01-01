@@ -2,14 +2,45 @@ package app.flytrack.feature.flights.presentation
 
 import app.flytrack.core.model.Cabin
 import app.flytrack.core.model.Flight
+import app.flytrack.core.model.FlightPhase
 import app.flytrack.core.model.FlightStatus
 import app.flytrack.core.model.InboundPrediction
 import app.flytrack.core.model.TrackedFlight
 import app.flytrack.core.model.distanceKm
 import app.flytrack.core.model.hasDeparted
 import app.flytrack.core.time.FlightTimeFormat
+import app.flytrack.core.time.MilestoneTime
+import app.flytrack.feature.intel.TimelineKey
+import app.flytrack.feature.intel.TimelineState
+import app.flytrack.feature.intel.TimelineUiModel
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
+
+/** A report time is when boarding was observed, not a scheduled start time. */
+sealed interface BoardingInfo {
+    data class Scheduled(val time: MilestoneTime) : BoardingInfo
+    data class Reported(val time: MilestoneTime) : BoardingInfo
+    data object Now : BoardingInfo
+    data object GateClosed : BoardingInfo
+    data object Unannounced : BoardingInfo
+}
+
+fun FlightCardUiModel.boardingInfo(timeline: TimelineUiModel?): BoardingInfo? {
+    if (phase != FlightPhase.UPCOMING && phase != FlightPhase.CHECK_IN && phase != FlightPhase.BOARDING) return null
+    val rows = timeline?.rows.orEmpty()
+    if (statusWord == FlightStatusWord.GATE_CLOSED || rows.any { it.key == TimelineKey.GATE_CLOSED && it.state == TimelineState.CURRENT }) {
+        return BoardingInfo.GateClosed
+    }
+    val boarding = rows.firstOrNull { it.key == TimelineKey.BOARDING }
+    // The header uses the latest departure date. A delay can move it past midnight.
+    val time = boarding?.time?.relativeTo(departureDate)
+    return when {
+        time != null && boarding?.state != TimelineState.NEXT -> BoardingInfo.Reported(time)
+        statusWord == FlightStatusWord.BOARDING || boarding?.state == TimelineState.CURRENT -> BoardingInfo.Now
+        time != null -> BoardingInfo.Scheduled(time)
+        else -> BoardingInfo.Unannounced
+    }
+}
 
 /** Whether, and how, the user follows the flight. */
 enum class TrackingState { TRACKED, ARCHIVED, NOT_TRACKED }

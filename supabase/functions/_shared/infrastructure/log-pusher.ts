@@ -4,10 +4,11 @@ import type { PushMessage as FcmMessage, Pusher, PushResult } from "../domain/no
 export class LogPusher implements Pusher {
   sent: FcmMessage[] = [];
   constructor(private readonly verbose = false) {}
-  send(message: FcmMessage): Promise<PushResult> {
+  async send(message: FcmMessage, canDeliver?: () => Promise<boolean>): Promise<PushResult> {
+    if (canDeliver && !await canDeliver()) return { ok: false, retryable: false, error: "access_ended" };
     this.sent.push(message);
     if (this.verbose) console.log("[push:dry-run] notification suppressed");
-    return Promise.resolve({ ok: true, dryRun: true, messageId: `dry-${this.sent.length}` });
+    return { ok: true, dryRun: true, messageId: `dry-${this.sent.length}` };
   }
 }
 

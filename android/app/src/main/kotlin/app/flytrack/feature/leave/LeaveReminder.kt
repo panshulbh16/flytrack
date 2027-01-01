@@ -17,9 +17,8 @@ import app.flytrack.core.time.FlightTimeFormat
 import app.flytrack.data.repo.AuthRepository
 import app.flytrack.data.repo.FlightRepository
 import app.flytrack.data.repo.SessionState
-import app.flytrack.feature.airporthealth.AirportHealthRepository
-import app.flytrack.feature.airporthealth.AirportHealthResult
 import app.flytrack.feature.social.ProfileFlagsRepository
+import app.flytrack.push.isNotificationPermissionGranted
 import app.flytrack.push.notificationIdFor
 import app.flytrack.ui.nav.openFlightIntent
 import dagger.assisted.Assisted
@@ -54,8 +53,7 @@ sealed interface ReminderDecision {
 fun reminderDecision(plan: LeavePlan?, eligible: Boolean, now: Instant, scheduledAt: Instant? = null): ReminderDecision = when {
     !eligible || plan == null -> ReminderDecision.Skip
     plan.reminderAt - now > EARLY_SLACK -> ReminderDecision.Reschedule(plan.reminderAt)
-    // Late counts from the later of the new leave time and the time the job was set for: fog found at fire time moves
-    // leaveBy 30 min earlier, and the reminder must still come.
+    // A departure moved earlier can still be worth a reminder at the scheduled time.
     now - maxOf(plan.leaveBy, scheduledAt ?: plan.leaveBy) > LATE_LIMIT -> ReminderDecision.Skip
     else -> ReminderDecision.Notify(plan)
 }
@@ -78,7 +76,7 @@ private val LATE_LIMIT = 30.minutes
 
 /** Schedules the local "time to leave" notification at `leaveBy` (contract section 5). */
 interface LeaveReminderScheduler {
-    fun schedule(flightId: String, at: Instant)
+    fun schedule(flightId: String, at: Instant, userId: String)
     fun cancel(flightId: String)
 }
 
@@ -89,22 +87,22 @@ class WorkManagerLeaveReminderScheduler @Inject constructor(
     private val clock: Clock,
 ) : LeaveReminderScheduler {
 
-    private val scheduled = HashMap<String, Instant>()
+    private val scheduled = HashMap<String, Pair<Instant, String>>()
 
     @Synchronized
-    override fun schedule(flightId: String, at: Instant) {
-        if (scheduled[flightId] == at) return
+    override fun schedule(flightId: String, at: Instant, userId: String) {
+        if (scheduled[flightId] == (at to userId)) return
         val delay = (at - clock.now()).coerceAtLeast(kotlin.time.Duration.ZERO)
         WorkManager.getInstance(context).enqueueUniqueWork(
             workName(flightId),
             ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<LeaveReminderWorker>()
                 .setInitialDelay(delay.toJavaDuration())
-                .setInputData(workDataOf(KEY_FLIGHT_ID to flightId, KEY_AT to at.toEpochMilliseconds()))
+                .setInputData(workDataOf(KEY_FLIGHT_ID to flightId, KEY_USER_ID to userId, KEY_AT to at.toEpochMilliseconds()))
                 .addTag(WORK_TAG)
                 .build(),
         )
-        scheduled[flightId] = at
+        scheduled[flightId] = at to userId
     }
 
     @Synchronized
@@ -115,6 +113,7 @@ class WorkManagerLeaveReminderScheduler @Inject constructor(
 
     internal companion object {
         const val KEY_FLIGHT_ID = "flight_id"
+        const val KEY_USER_ID = "user_id"
         const val KEY_AT = "at"
         const val WORK_TAG = "leave-reminder"
         fun workName(flightId: String) = "leave-reminder:$flightId"
@@ -127,7 +126,6 @@ class LeaveReminderWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val flights: FlightRepository,
     private val travel: TravelTimeStore,
-    private val health: AirportHealthRepository,
     private val auth: AuthRepository,
     private val scheduler: LeaveReminderScheduler,
     private val clock: Clock,
@@ -142,18 +140,21 @@ class LeaveReminderWorker @AssistedInject constructor(
             val flight = tracked.flight
             // Cold start: Pro comes from the signed-in user's cached profile, so the session must be read first.
             if (!awaitSessionKnown(auth.session)) return Result.retry()
+            // Never deliver the previous account's job if another person tracks the same flight.
+            val userId = tracked.tracking.userId
+            val owner = inputData.getString(WorkManagerLeaveReminderScheduler.KEY_USER_ID)
+            if (auth.currentUserId != userId || (owner != null && owner != userId)) return Result.success()
             // P3 B12: crew mode mutes when-to-leave reminders (crew report times are not passenger times).
             if (profileFlags.crewMode.first()) return Result.success()
-            val fog = (health.health(flight.depIata) as? AirportHealthResult.Loaded)?.health?.slowsDeparture() == true
-            val minutes = travel.travelMinutes(flight.depIata).first()
+            val minutes = travel.travelMinutes(userId, flightId, flight.depIata).first() ?: LeaveRules.DEFAULT_TRAVEL_MIN
             val now = clock.now()
             val scheduledAt = inputData.getLong(WorkManagerLeaveReminderScheduler.KEY_AT, 0L).takeIf { it > 0 }?.let { Instant.fromEpochMilliseconds(it) }
-            when (val decision = reminderDecision(leavePlan(flight, minutes, fog, now), true, now, scheduledAt)) {
+            when (val decision = reminderDecision(leavePlan(flight, minutes, fogAtDep = false, now = now), true, now, scheduledAt)) {
                 is ReminderDecision.Notify -> LeaveNotifier.show(applicationContext, flightId, flight.designator, flight.depAirport?.displayCity ?: flight.depIata, decision.plan)
                 is ReminderDecision.Reschedule -> {
                     // This job is the unique one: forget it so schedule() enqueues the replacement.
                     scheduler.cancel(flightId)
-                    scheduler.schedule(flightId, decision.at)
+                    scheduler.schedule(flightId, decision.at, userId)
                 }
                 ReminderDecision.Skip -> Unit
             }
@@ -173,6 +174,14 @@ class LeaveReminderWorker @AssistedInject constructor(
 /** Posts the reminder on its own channel; a tap opens the flight. */
 internal object LeaveNotifier {
     const val CHANNEL_ID = "leave_reminders"
+
+    fun notificationsEnabled(context: Context): Boolean {
+        if (!isNotificationPermissionGranted(context)) return false
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+        // The channel is created on first delivery. A missing channel is still eligible.
+        return manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
 
     fun show(context: Context, flightId: String, designator: String, depCity: String, plan: LeavePlan) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return

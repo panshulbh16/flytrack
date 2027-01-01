@@ -49,10 +49,10 @@ interface FriendsRepository {
     /** `friends_flights()`. */
     suspend fun friendsFlights(): RemoteResult<List<FriendFlight>>
 
-    /** `user_flights.share_with_friends` of the user's own flight; Ok(null) when the user does not track it. */
+    /** Reads the owner's active sharing grants with `flight_sharing_enabled`; Ok(null) when the user does not track it. */
     suspend fun shareWithFriends(flightId: String): RemoteResult<Boolean?>
 
-    /** Sets `share_with_friends`; Ok(null) when the user does not track the flight. */
+    /** Grants or revokes 24-hour access with `set_flight_sharing`; Ok(null) when the user does not track the flight. */
     suspend fun setShareWithFriends(flightId: String, share: Boolean): RemoteResult<Boolean?>
 }
 
@@ -106,7 +106,10 @@ class SupabaseFriendsRepository @Inject constructor(
     }
 
     override suspend fun friendsFlights(): RemoteResult<List<FriendFlight>> =
-        caller.call { api, _ -> parseFriendsFlights(api.rpc(RPC_FRIENDS_FLIGHTS)) }
+        caller.call { api, _ ->
+            val start = kotlin.time.TimeSource.Monotonic.markNow()
+            parseFriendsFlights(api.rpc(RPC_FRIENDS_FLIGHTS), start)
+        }
 
     override suspend fun shareWithFriends(flightId: String): RemoteResult<Boolean?> =
         caller.call { api, userId -> api.shareWithFriends(userId, flightId) }

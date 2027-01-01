@@ -7,7 +7,6 @@ public enum DetailSection: String, CaseIterable, Sendable {
     /// The big baggage-belt hero while the arrival moment lasts.
     case arrival
     case status
-    case checkin
     case timeline
     case map
     case legs
@@ -39,7 +38,7 @@ public func detailSectionOrder(phase: FlightPhase, arrivalActive: Bool, isCancel
     case .landed:
         return [.status, .timeline, .legs, .map, .yourTrip, .insights, .alerts]
     case .upcoming, .checkIn:
-        return [.status, .checkin, .timeline, .legs, .prepare, .airportHealth, .map, .airportLinks, .insights, .yourTrip, .alerts]
+        return [.status, .timeline, .legs, .prepare, .airportHealth, .map, .airportLinks, .insights, .yourTrip, .alerts]
     case .cancelled:
         return [.status, .timeline, .legs, .yourTrip, .alerts]
     }

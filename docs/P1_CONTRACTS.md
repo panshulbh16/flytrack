@@ -65,13 +65,13 @@ The free tracking limit stays **10 active flights** (Pro: 50).
 ## 2. Share a flight (WhatsApp first)
 
 **Table `flight_shares`**
-* Columns: `id`, `token` (unique, at least 22 chars URL-safe random), `user_id`, `flight_id`, `created_at`, `revoked_at`, `expires_at` (default: the flight's arrival + 2 days).
+* Columns: `id`, `token` (unique, at least 22 chars URL-safe random), `user_id`, `flight_id`, `created_at`, `revoked_at`, `expires_at` (24 hours after issuance).
 * RLS: owners can select their own rows.
 
 **RPCs**
 * `create_flight_share(p_flight_id uuid) returns text`
   * Auth required, and the caller must track that flight.
-  * Returns the caller's existing active token, or creates one.
+  * Returns the existing active token without extending it. New tokens require an active, unarchived flight.
 * `revoke_flight_share(p_token text) returns void`: owner only.
 
 **Edge Function `shared-flight`**
@@ -80,7 +80,7 @@ The free tracking limit stays **10 active flights** (Pro: 50).
 * Returns **public fields only**: no PNR, seat, user or device data.
 
 ```json
-{ "flight": { "carrier": "6E", "number": "2341", "date": "2026-11-25", "airline": "IndiGo",
+{ "server_time": "...", "expires_at": "...", "flight": { "carrier": "6E", "number": "2341", "date": "2026-11-25", "airline": "IndiGo",
   "status": "en_route", "sched_dep": "...", "est_dep": null, "act_dep": "...",
   "sched_arr": "...", "est_arr": "...", "act_arr": null,
   "dep": { "iata": "DEL", "name": "...", "city": "...", "lat": 0, "lon": 0, "tz": "Asia/Kolkata", "terminal": "1", "gate": "42B" },
@@ -93,7 +93,7 @@ The free tracking limit stays **10 active flights** (Pro: 50).
 **Public web page**
 * Lives in `web/share/`: static files, no build step, deployable to GitHub Pages / Cloudflare Pages.
 * It uses the shared globe, great-circle routes and map palette.
-* URL form: **`{SHARE_BASE_URL}#<token>`**, with `SHARE_BASE_URL` defaulting to `https://heygate.app/f/`.
+* URL form: **`{SHARE_BASE_URL}#<token>`**, with `SHARE_BASE_URL` defaulting to `https://flightnudge.com/f/`.
 * The page reads the token from `location.hash` and fetches `{SUPABASE_URL}/functions/v1/shared-flight?t=<token>`.
 
 **Apps**
@@ -134,18 +134,19 @@ Seed:
 * `checkin_open_notified`, `checkin_closing_notified` (bool default false).
 
 **Events**
-* `CHECKIN_OPEN`: when `now ≥ checkin_opens_at`.
-* `CHECKIN_CLOSING`: when `now ≥ checkin_closes_at − 30 min` and still before the close.
-* Both are severity `info` / critical respectively, `pro_only = false`.
-* The payload includes `checkin_url` and `closes_at`.
+* Send one free `CHECKIN_OPEN` event of severity `info` per tracked flight when `checkin_opens_at ≤ now < checkin_closes_at`. Flights already boarding, departed, diverted or cancelled are ineligible.
+* No generic availability or closing reminder is sent. Keep `CHECKIN_CLOSING` and its flag for compatibility with earlier clients and stored events.
+* The payload includes `checkin_url`, `opens_at` and `closes_at`.
 * Sent by the regular poll cycle, which runs a DB-only due-check every tick and makes no provider calls. `invoke_poll_flights()`'s pre-check must also fire when a reminder is due.
 
 **FCM data**
-* `kind="alert"`, `event_type="CHECKIN_OPEN"|"CHECKIN_CLOSING"`, `checkin_url=<url>`.
-* Tapping it opens the airline URL in the browser.
-* Users can mute it with the `notify_prefs` keys `CHECKIN_OPEN` / `CHECKIN_CLOSING`.
+* `kind="alert"`, `event_type="CHECKIN_OPEN"`, `checkin_url=<url>`.
+* Tapping opens the airline HTTPS page when available and still timely.
+* Users can mute opening alerts with the `CHECKIN_OPEN` key in `notify_prefs`.
 
-**Apps:** the detail screen shows "Web check-in opens in 6h" or "Check in now →" from `checkin_rules` plus the flight times.
+**Apps**
+
+Neither platform shows a standalone web check-in section. An active iPhone Live Activity can show the prompt on the Lock Screen and on supported devices in the Dynamic Island during the opening window.
 
 ## 4. History and coverage
 
@@ -228,5 +229,5 @@ Seed:
 * Live Activity is Pro-only on iOS (free on the trial flight).
 * Sandbox/TestFlight purchases currently grant real Pro.
 * The live notification is public on the lock screen.
-* Archiving a flight doesn't revoke its share link (only deleting does).
+* Archiving or deleting a flight revokes access. Unarchiving does not restore the grants.
 * Check-in rules for AI, IX, QP and SG are unverified.

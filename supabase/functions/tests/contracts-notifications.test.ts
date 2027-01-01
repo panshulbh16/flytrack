@@ -83,3 +83,19 @@ Deno.test("FCM permanent OAuth rejection fails without retries and exposes no up
   assertEquals(attempts, 1);
   assert(!result.error?.includes("sensitive-upstream-details"));
 });
+
+Deno.test("FCM rechecks private access after backoff and before retrying delivery", async () => {
+  let allowed = true;
+  let sends = 0;
+  const pusher = new FcmPusher(await account(), ((url) => {
+    if (String(url).includes("oauth2")) return Promise.resolve(Response.json({ access_token: "test" }));
+    sends++;
+    return Promise.resolve(new Response("busy", { status: 503 }));
+  }) as typeof fetch, () => {
+    allowed = false;
+    return Promise.resolve();
+  });
+  const result = await pusher.send({ token: "device" }, () => Promise.resolve(allowed));
+  assertEquals(sends, 1);
+  assertEquals(result, { ok: false, retryable: false, error: "access_ended" });
+});

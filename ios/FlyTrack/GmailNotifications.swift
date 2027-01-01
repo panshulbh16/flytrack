@@ -10,11 +10,7 @@ enum GmailNotifications {
         let track = UNNotificationAction(identifier: GmailNotice.actionTrack, title: String(localized: "Track"), options: [.foreground])
         let notNow = UNNotificationAction(identifier: GmailNotice.actionNotNow, title: String(localized: "Not now"), options: [])
         let category = UNNotificationCategory(identifier: GmailNotice.category, actions: [track, notNow], intentIdentifiers: [])
-        UNUserNotificationCenter.current().setNotificationCategories([category, UNNotificationCategory(
-            identifier: AirportCab.category,
-            actions: [UNNotificationAction(identifier: AirportCab.action, title: "Open Uber", options: [.foreground, .authenticationRequired])],
-            intentIdentifiers: []
-        )])
+        UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 
     /// One notification per new suggestion. Without notification permission `add` fails and only the card shows.

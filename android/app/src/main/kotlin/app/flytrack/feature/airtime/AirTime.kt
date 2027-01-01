@@ -99,6 +99,7 @@ data class AirTime(
     val lockedYears: List<Int>,
     /** ISO date the account was created, or null. */
     val memberSince: String?,
+    val completedOnly: Boolean = false,
 ) {
     val isEmpty: Boolean get() = core.isEmpty
     val scope: PassportScope get() = core.scope
@@ -134,6 +135,7 @@ fun parseAirTime(json: JsonObject, fallbackYear: Int): AirTime {
         years = json.array("years")?.mapNotNull { it.intValue() }?.distinct()?.sortedDescending() ?: listOf(core.year),
         lockedYears = json.array("locked_years")?.mapNotNull { it.intValue() }?.distinct().orEmpty(),
         memberSince = json.string("member_since"),
+        completedOnly = json.bool("completed_only") == true,
     )
 }
 
@@ -404,3 +406,23 @@ fun routeArc(from: GeoPoint, to: GeoPoint, segments: Int = ROUTE_ARC_SEGMENTS): 
 /** Equirectangular projection onto a [width] × [height] canvas: x from the longitude, y from the latitude. */
 fun projectEquirect(lat: Double, lon: Double, width: Double, height: Double): Pair<Double, Double> =
     (lon + 180.0) / 360.0 * width to (90.0 - lat) / 180.0 * height
+
+enum class ReviewFormat(val pixelHeight: Int) { STORY(1920), FEED(1350) }
+
+/** An overview may link to a year, but a recap must use that exact year's complete response. */
+fun AirTime.reviewYear(selectedYear: Int?, today: LocalDate): Int? {
+    if (!completedOnly || isEmpty) return null
+    val available = years.filter { it in 1950..today.year && it !in lockedYears }
+    if (selectedYear == null) return available.maxOrNull()
+    return selectedYear.takeIf { scope == PassportScope.YEAR && !core.proLimited && it == core.year && it in available }
+}
+
+/** Whitelisted highlights only. Never share raw booking details or the history row used to calculate delays. */
+val AirTime.reviewAirline: String?
+    get() = core.airlines.firstOrNull()?.takeIf { it.count > 0 }?.let { airlineDisplayName(it.name, it.carrier) }
+
+val AirTime.reviewRoute: String?
+    get() = core.topRoute?.takeIf { it.count > 0 && it.dep.length == 3 && it.arr.length == 3 }?.let { "${it.dep} → ${it.arr}" }
+
+val AirTime.reviewDelay: String?
+    get() = delayed.takeIf { it.known in 1..core.flights && it.count in 0..it.known }?.let { "${it.count} / ${it.known}" }

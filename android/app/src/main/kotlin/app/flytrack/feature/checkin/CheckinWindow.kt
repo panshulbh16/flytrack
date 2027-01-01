@@ -14,7 +14,7 @@ data class CheckinRule(
     val opensHoursBefore: Int,
     val closesMinutesBefore: Int,
     val closesMinutesBeforeIntl: Int,
-    /** Null or not https: the app shows the window but no button. */
+    /** Optional HTTPS destination for opening reminders. */
     val checkinUrl: String?,
     /** False: the times are the airline's usual ones, not confirmed for this carrier. */
     val verified: Boolean,
@@ -28,14 +28,14 @@ sealed interface CheckinWindow {
     /** "Web check-in opens in 6 h". */
     data class NotOpenYet(override val opensAt: Instant, override val closesAt: Instant) : CheckinWindow
 
-    /** "Check in now →". [closingSoon] once the close is less than [CLOSING_SOON] away (the CHECKIN_CLOSING alert). */
+    /** "Check in now →". [closingSoon] once the close is less than [CLOSING_SOON] away. */
     data class Open(override val opensAt: Instant, override val closesAt: Instant, val closingSoon: Boolean) : CheckinWindow
 
     /** Web check-in is over; the airport counter is the only way left. */
     data class Closed(override val opensAt: Instant, override val closesAt: Instant) : CheckinWindow
 
     companion object {
-        /** Same lead as the server's CHECKIN_CLOSING event: `closes_at − 30 min`. */
+        /** Legacy window detail, never a second notification. */
         val CLOSING_SOON: Duration = 30.minutes
     }
 }
@@ -88,23 +88,4 @@ fun safeCheckinUrl(url: String?): String? {
     val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return null
     if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
     return trimmed
-}
-
-/** The check-in card of the detail screen. Times are shown in [depTz], the departure airport's zone. */
-data class CheckinUiModel(
-    val window: CheckinWindow,
-    /** Safe https link, or null: then no button. */
-    val checkinUrl: String?,
-    val verified: Boolean,
-    val depTz: String?,
-    val now: Instant,
-) {
-    /** "Check in now →" is offered only while the window is open and a link is known. */
-    val canCheckInNow: Boolean get() = window is CheckinWindow.Open && checkinUrl != null
-}
-
-/** [checkinWindow] packed for the screen, or null when the card is hidden. */
-fun checkinUiModel(rule: CheckinRule?, flight: Flight, now: Instant): CheckinUiModel? {
-    val window = checkinWindow(rule, flight, now) ?: return null
-    return CheckinUiModel(window, rule?.checkinUrl, rule?.verified == true, flight.depAirport?.tz, now)
 }

@@ -204,6 +204,15 @@ fun AirTimeScreen(
                 if (airTime.isEmpty) {
                     AirTimeEmpty(state, onAddFlight)
                 } else {
+                    airTime.reviewYear(state.selectedYear, state.today)?.let { year ->
+                        if (state.selectedYear == null) {
+                            TextButton(onClick = { onSelect(year) }) {
+                                Text(stringResource(R.string.review_open, year))
+                            }
+                        } else {
+                            AirTimeReview(airTime, year, state.today)
+                        }
+                    }
                     StatsHeader(statsExpanded) { statsExpanded = !statsExpanded }
                     if (statsExpanded) {
                         SummaryCard(airTime, onShare = { onShare(airTime) }, onOpenRouteMap = onOpenRouteMap)

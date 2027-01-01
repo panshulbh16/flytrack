@@ -22,7 +22,7 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 * Each side can select their own rows.
 
 **Changes to existing tables**
-* `user_flights.share_with_friends` (bool, default true): when false, friends don't see that flight.
+* `user_flights.share_with_friends` defaults to false. A direct write never grants access. Only an explicit share creates a grant for each connection at that moment.
 * `profiles.display_name` is used for names, falling back to "Your friend" / "Aapka dost".
 
 **RPCs** (authenticated)
@@ -34,13 +34,16 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 | `remove_friend(p_friend uuid)` | |
 | `set_friend_alerts(p_friend uuid, p_enabled bool)` | Turns on or off the alerts I get for that friend |
 | `my_friends() returns jsonb` | `[{friend_id, display_name, alerts_enabled, since}]` |
-| `friends_flights() returns jsonb` | Friends' flights that are upcoming or departed within the last 24 h, with `share_with_friends = true`: `[{friend_id, display_name, flight: <same public fields as shared-flight JSON>}]` |
+| `set_flight_sharing(p_flight_id uuid, p_enabled boolean)` | Create a 24-hour grant for each current connection, or revoke all grants for that flight |
+| `flight_sharing_enabled(p_flight_id uuid)` | Read the effective sharing state |
+| `dismiss_family_flight(p_friend uuid, p_flight uuid)` | Remove this share only for the caller |
+| `friends_flights() returns jsonb` | Active grants only. Each row has `friend_id`, `display_name`, `flight_id`, public `flight`, `expires_at` and `server_time` |
 
-**`can_read_flight`** also returns true for flights tracked by an accepted friend, when that flight has `share_with_friends = true`.
+**`can_read_flight`** checks an active grant for that recipient. Expiry, dismissal, disconnection, revocation or archival ends access. Family billing membership alone grants no access.
 
 **Friend alerts**
 * Event types: DEPARTED, LANDED, CANCELLED, REINSTATED, DIVERTED, DIVERTED_DEST, and DELAY only when `delayMin ≥ 30`.
-* Sent to friends with alerts enabled who don't track the flight themselves.
+* Sent only to current grant holders with alerts enabled who do not track the flight themselves. Dispatch rechecks the grant.
 * Recipient role is `friend`, and the text names the friend:
   * en: "Asha's flight 6E 2341 has landed in Mumbai"
   * hi: "Asha की फ़्लाइट 6E 2341 मुंबई पहुँच गई"
@@ -116,25 +119,13 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 * Once departed: `act_dep + block time`, capped against the provider's `est_arr`.
 * If there is no history: `method = "schedule"`.
 
-## 5. When to leave (Pro; computed on the device)
+## 5. When to leave
 
-**`leaveBy(depTime, international, travelMinutes, fogAtDep, peak)`**
+Subtract the journey estimate and 100 minutes at the airport from the estimated departure, falling back to the scheduled departure. This is a planning allowance. Passengers should follow any earlier airline or airport guidance. Use the departure airport time zone for display. Fog, peak hours and international travel do not alter the fixed allowance.
 
-`leaveBy = depTime − buffer − travelMinutes`, where:
+The card can use foreground location with permission to estimate the journey. When there is no estimate, use 60 minutes and label the fallback. There is no manual travel-time stepper. For an 18:40 departure and 60 minutes of travel the plan is to leave at 16:00 and arrive at 17:00.
 
-* the base buffer is 120 min for domestic and 180 min for international
-* add 30 min when Airport Health for the departure airport shows `fog` or a level of `disrupted` or worse
-* add 20 min in peak hours (05:00–09:00 and 17:00–21:00, departure airport local time)
-
-**Travel time**
-* The user enters it once per airport and the apps remember it (default 60 min).
-* A "Get directions" button opens Google Maps / Apple Maps to the airport.
-
-**Display**
-* A card shows "Leave by 05:40".
-* A local notification fires at `leaveBy − 15 min`. It is scheduled on the device, so no server is involved.
-
-**Tests** use the same fixtures on Android and iOS.
+Schedule the local reminder at the leave time. Recheck the plan after a retime, cancellation or departure. Android and iOS share the same calculation fixtures.
 
 ## 6. Migration numbering
 
@@ -186,5 +177,5 @@ Migrations take numbers 17–20. Never edit migrations 01–16.
 * **Gmail automatic forwarding cannot be switched on yet.** Gmail first sends a confirmation email (from `forwarding-noreply@google.com`) to the forwarding address and waits for its code or link. `inbound-email` treats it as an email with no flights (`no_flights`) and never shows it to the user, so only manual forwarding (and providers without such a check) works. Fix later: recognise that email for a known token and push the confirmation code to the user's devices (new en + hi text), without storing it.
 * **Email forwarding addresses are open.** Anyone who knows a user's forwarding address can add flights to that account; the sender is not checked, and Flighty behaves the same way. Each user also has a daily parse limit. Consider requiring the sender to match the account's email, or a confirmation push.
 * **Friends can't open a friend's alert history.** The apps show a read-only friend view instead.
-* **Leave-by reminders are only scheduled** after a Pro user opens that flight's detail screen.
+* **Leave-by reminders** use the tracked flight’s local plan on both Free and Pro.
 * **No device testing yet.** Android has had no real-device or emulator run. iOS has not been compiled.

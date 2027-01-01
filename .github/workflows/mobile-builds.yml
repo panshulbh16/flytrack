@@ -42,6 +42,7 @@ jobs:
         run: |
           command -v xcodegen || brew install xcodegen
           xcodegen generate
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.associated-domains:0' FlyTrack/FlyTrack.entitlements)" = 'applinks:flightnudge.com'
           xcodebuild -quiet -project FlyTrack.xcodeproj -scheme FlyTrack -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
       - name: Test cold launch and background return on iPhone simulator
         working-directory: ios

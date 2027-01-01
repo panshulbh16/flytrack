@@ -43,8 +43,12 @@ export default {
       recordWebsiteEvent(request, 429);
       return secure(new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } }));
     }
-    const response = await fetch(request);
+    const response = secure(await fetch(request));
     recordWebsiteEvent(request, response.status);
-    return secure(response);
+    // Pages may serve the extensionless Apple association file as a binary download.
+    if (response.status === 200 && new URL(request.url).pathname === "/.well-known/apple-app-site-association") {
+      response.headers.set("Content-Type", "application/json");
+    }
+    return response;
   },
 };

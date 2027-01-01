@@ -1,5 +1,5 @@
 import type { AlertLanguage, EventType, FlightEvent, FlightRow } from "./types.ts";
-import { safeCheckinUrl } from "./checkin.ts";
+import { isCheckinOpen, safeCheckinUrl } from "./checkin.ts";
 import { renderAlert, type Tz } from "./alert-text.ts";
 import { friendNameForData, isFriendCritical, renderFriendAlert } from "./friend-alerts.ts";
 
@@ -89,7 +89,7 @@ function apnsCollapseId(value: string): string {
  * quiet (info alert in the recipient's quiet hours) → passive and without sound.
  */
 function apnsAlert(
-  title: string, body: string, tag: string, critical: boolean, extra: Record<string, string>, quiet = false,
+  title: string, body: string, tag: string, critical: boolean, extra: Record<string, string>, quiet = false, expiration?: number,
 ): Record<string, unknown> {
   const collapse = apnsCollapseId(tag);
   const silent = quiet && !critical;
@@ -98,6 +98,7 @@ function apnsAlert(
       "apns-push-type": "alert",
       "apns-priority": "10",
       "apns-collapse-id": collapse,
+      ...(expiration != null ? { "apns-expiration": String(expiration) } : {}),
     },
     payload: {
       aps: {
@@ -135,6 +136,8 @@ function apnsSync(collapse: string, extra: Record<string, string>): Record<strin
  * services itself → the user sees the gate change even if our app is dead.
  */
 export interface AlertOptions {
+  /** Poll clock, used to cap delivery at the check-in deadline. */
+  now?: Date;
   /** profiles.alert_language of the recipient. Ignored: alerts are always English. */
   lang?: AlertLanguage | string | null;
   /** The recipient is inside their quiet hours (see quiet-hours.ts). Only info alerts get quieter. */
@@ -163,6 +166,15 @@ export function buildAlertMessage(
   }
   // The app posts foreground alerts itself: tell it to use the quiet channel too.
   if (silent) data.quiet = "1";
+  // Shared access can be revoked at any moment. Never queue these alerts for offline devices.
+  let ttl = opts.friend ? 0 : TTL_SECONDS[e.type] ?? 6 * 3600;
+  let expiration = opts.friend ? 0 : undefined;
+  if (e.type === "CHECKIN_OPEN") {
+    const now = opts.now?.getTime() ?? Date.now();
+    const close = Date.parse(String(e.payload?.closes_at ?? ""));
+    ttl = Number.isFinite(close) ? Math.max(0, Math.min(ttl, Math.floor((close - now) / 1000))) : 0;
+    expiration = ttl === 0 ? 0 : Math.floor(now / 1000) + ttl;
+  }
   // Check-in reminders: a tap opens the airline's page (top-level data key, also top level of APNs userInfo).
   if (e.type === "CHECKIN_OPEN" || e.type === "CHECKIN_CLOSING") {
     const url = safeCheckinUrl((e.payload as Record<string, unknown>)?.checkin_url);
@@ -173,7 +185,7 @@ export function buildAlertMessage(
     data,
     android: {
       priority: "HIGH",
-      ttl: `${TTL_SECONDS[e.type] ?? 6 * 3600}s`,
+      ttl: `${ttl}s`,
       notification: {
         title,
         body,
@@ -184,7 +196,7 @@ export function buildAlertMessage(
         click_action: "OPEN_FLIGHT", // app's intent-filter action
       },
     },
-    apns: apnsAlert(title, body, tag, critical, data, silent),
+    apns: apnsAlert(title, body, tag, critical, data, silent, expiration),
   };
 }
 
@@ -272,8 +284,7 @@ export function liveActivityDone(r: FlightRow): boolean {
 export function liveActivityState(r: FlightRow, now: Date): Record<string, unknown> {
   return {
     status: r.status,
-    ...(r.checkin_opens_at && r.checkin_closes_at &&
-      Date.parse(r.checkin_opens_at) <= now.getTime() && now.getTime() < Date.parse(r.checkin_closes_at)
+    ...(isCheckinOpen(r, now)
       ? { checkinCloses: appleDate(r.checkin_closes_at) } : {}),
     schedDep: appleDate(r.sched_dep),
     estDep: appleDate(r.act_dep ?? r.est_dep), // best known time: the actual one once it happened
@@ -300,7 +311,9 @@ export function buildLiveActivityMessage(
   const eta = Date.parse(row.act_arr ?? row.est_arr ?? row.sched_arr ?? "");
   const departure = Date.parse(row.act_dep ?? row.est_dep ?? row.sched_dep ?? "");
   const scheduled = ["scheduled", "check_in", "boarding", "gate_closed"].includes(row.status);
-  const deadline = airborne ? eta : scheduled && departure < eta ? departure : NaN;
+  // The opening prompt expires first. Later updates use the offline departure / arrival transition.
+  const deadline = isCheckinOpen(row, now) ? Date.parse(row.checkin_closes_at!)
+    : airborne ? eta : scheduled && departure < eta ? departure : NaN;
   const timestamp = Math.floor(now.getTime() / 1000);
   return {
     token: fcmToken,

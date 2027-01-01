@@ -87,6 +87,7 @@ class SystemFlightNotifier @Inject constructor(
             context,
             alert.notificationId,
             openFlightIntent(context, alert.flightId).apply {
+                if (alert.isFriend) putExtra("role", "friend")
                 // Same extras as a tap on the notification Play services shows: MainActivity opens the airline page.
                 alert.checkinUrl?.let { url ->
                     putExtra(PushContract.KEY_EVENT_TYPE, CHECKIN_EVENT_OPEN) // only marks it as a check-in alert

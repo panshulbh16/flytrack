@@ -30,9 +30,15 @@ final class FamilyPickupReminders: ObservableObject {
         plans = UserDefaults.standard.data(forKey: storageKey).flatMap {
             try? JSONDecoder().decode([FamilyPickupKey: FamilyPickupPlan].self, from: $0)
         } ?? [:]
+        // Pre-upgrade reminders carry no lifetime. Never reschedule one from an old snapshot.
+        for (key, plan) in plans where (plan.accessUntil ?? .distantPast) <= Date() { remove(key) }
     }
 
     func schedule(_ plan: FamilyPickupPlan, for key: FamilyPickupKey, designator: String) {
+        guard let expires = plan.accessUntil, expires > max(plan.reminderAt, Date().addingTimeInterval(1)) else {
+            remove(key)
+            return
+        }
         let version = UUID()
         writes[key] = version
         failed.remove(key)
@@ -66,11 +72,15 @@ final class FamilyPickupReminders: ObservableObject {
     func reconcile(owner: String, flights: [FriendFlight]) {
         let now = Date()
         for (key, previous) in plans where key.owner == owner {
-            let flight = flights.first { $0.friendId.lowercased() == key.friend && $0.flight.id.lowercased() == key.flight }?.flight
-            guard let flight, let updated = previous.refreshed(with: flight, now: now) else {
+            let item = flights.first { $0.friendId.lowercased() == key.friend && $0.flight.id.lowercased() == key.flight }
+            guard let item, let until = previous.accessUntil, until > now,
+                  var updated = previous.refreshed(with: item.flight, now: now),
+                  updated.reminderAt < min(until, now.addingTimeInterval(item.access.remaining)) else {
                 remove(key)
                 continue
             }
+            updated.accessUntil = until
+            let flight = item.flight
             guard updated != previous else { continue }
             if updated.reminderAt != previous.reminderAt {
                 schedule(updated, for: key, designator: flight.designator)
@@ -116,7 +126,7 @@ struct FamilyPickupScreen: View {
 
     var body: some View {
         PaperScreen {
-            if let shared, shell.pickupOwner == key.owner {
+            if let shared, scenePhase == .active, shared.access.remaining > 0, shell.pickupOwner == key.owner {
                 List {
                     Section {
                         LabeledContent("Flight", value: "\(shared.flight.designator) · \(shared.flight.depIata) → \(shared.flight.arrIata)")
@@ -126,7 +136,7 @@ struct FamilyPickupScreen: View {
                         if let terminal = cabTerminalCode(shared.flight.arrTerminal) {
                             LabeledContent("Arrival terminal", value: terminal)
                         }
-                        Button("Flight details") { shell.openFlight(key.flight) }
+                        SharedFlightCard(flight: shared.flight)
                     } header: { Text(friendDisplayName(shared.friendName)) }
                     .listRowBackground(FlyColor.paperRaised)
                     pickupSection(shared.flight)
@@ -143,11 +153,19 @@ struct FamilyPickupScreen: View {
                 ProgressView("Loading family flight…")
             }
         }
-        .onDisappear { pickupAction?.cancel() }
+        .onDisappear { pickupAction?.cancel(); shared = nil }
+        .task(id: shared?.access.deadline) {
+            guard let deadline = shared?.access.deadline else { return }
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            guard shared?.access.deadline == deadline else { return }
+            shared = nil
+            unavailable = "This flight is no longer shared with you."
+            reminders.remove(key)
+        }
         .navigationTitle("Family flight")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase) {
-            guard scenePhase == .active else { return }
+            guard scenePhase == .active else { shared = nil; return }
             while !Task.isCancelled {
                 await load()
                 do { try await Task.sleep(for: .seconds(60)) } catch { break }
@@ -203,6 +221,7 @@ struct FamilyPickupScreen: View {
         let result = await shell.friends.friendsFlights()
         guard !Task.isCancelled, shell.pickupOwner == key.owner else { return }
         guard let list = result.value else {
+            shared = nil
             unavailable = "Couldn’t refresh this shared flight. Check your connection."
             return
         }
@@ -275,7 +294,13 @@ struct FamilyPickupScreen: View {
                 message = "The flight changed. Check the arrival details before setting a reminder."
                 return
             }
-            reminders.schedule(plan, for: key, designator: latest.designator)
+            guard let shared, shared.access.remaining > max(1, plan.reminderAt.timeIntervalSinceNow) else {
+                message = "The share expires before this reminder would go off."
+                return
+            }
+            var limited = plan
+            limited.accessUntil = Date().addingTimeInterval(shared.access.remaining)
+            reminders.schedule(limited, for: key, designator: latest.designator)
         } catch {
             message = "Couldn’t estimate the drive or set a reminder. Check your connection and try again."
         }

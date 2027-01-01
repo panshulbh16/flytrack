@@ -123,7 +123,7 @@ targets:
         # P3 A3: asked only when the user taps "Scan my calendar"; read-only.
         NSCalendarsFullAccessUsageDescription: FlightNudge reads events to suggest flights. If you turn on automatic import, it checks flight numbers and dates online and adds matching flights. It never edits events.
         # P4 section 1: "Planes near me" asks only on tap; approximate (reduced accuracy) location is enough.
-        NSLocationWhenInUseUsageDescription: FlightNudge uses your location to show nearby planes and estimate your drive for airport cab and family pickup reminders.
+        NSLocationWhenInUseUsageDescription: FlightNudge uses your location to show nearby planes and estimate your drive to the airport for departures and family pickups.
         NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes:
           - remote-notification
@@ -159,6 +159,8 @@ targets:
         # development in Debug, production in Release (Config/Shared.xcconfig). Unsigned simulator builds
         # (CODE_SIGNING_ALLOWED=NO, the PR CI) ignore entitlements, so none of these break them.
         aps-environment: $(APS_ENVIRONMENT)
+        com.apple.developer.associated-domains:
+          - applinks:flightnudge.com
         # "Save your account" (docs/ACCOUNTS_RELEASE_SPEC.md B.2). Needs a paid team; see docs/RELEASE_RUNBOOK.md (g).
         com.apple.developer.applesignin:
           - Default

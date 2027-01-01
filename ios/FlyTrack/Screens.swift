@@ -16,7 +16,6 @@ struct FlightsScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var screenWidth: CGFloat = 0
-    @State private var viewportHeight: CGFloat = 0
     /// "Not now" on the save card (seconds since 1970; 0 = never). On this phone only.
     /// docs/UI_FRIENDLY_PASS.md 7: the first-run tour, over this screen (the navigation stack is unchanged).
     @State private var showsTour = false
@@ -185,9 +184,7 @@ struct FlightsScreen: View {
                                           cards: store.state.upcoming.filter { !$0.isToday })
                             if hasBookingSuggestions { bookingSuggestions(store) }
                         }
-                        // Past flights is always the footer: at the bottom of the screen, just above the tab bar, while the
-                        // list is short (also with no current flights), and the last thing in the scroll when it is long.
-                        Spacer(minLength: 0)
+                        // Past flights follows the preceding content without stretching an empty gap.
                         flightSection(String(localized: "Past flights"), expanded: $pastExpanded,
                                       next: nil, cards: store.state.past, isPast: true) {
                             // At the end of a long list the rows open below the screen: bring them into view.
@@ -203,16 +200,12 @@ struct FlightsScreen: View {
                     .padding(.horizontal, horizontalGutter)
                     .padding(.top, 8)
                     .padding(.bottom, 24)
-                    .frame(minHeight: viewportHeight, alignment: .top)
                     // A new hero moves into place when the old one leaves (a cross-fade with Reduce Motion).
                     .animation(reduceMotion ? .easeInOut(duration: 0.2) : FlyMotion.emphasized, value: store.state.next?.card.flightId)
                     // The skeleton cross-fades into the real cards once (instant with Reduce Motion).
                     .motionAnimation(FlyMotion.standard, value: showsSkeleton(store.state))
                     .motionAnimation(FlyMotion.standard, value: shell.calendarImport.bannerEntries)
                 }
-                // The visible height between the bars, so the footer can sit at the bottom of a short list.
-                // The scroll view's own frame already leaves out the bars (its content insets would count them twice).
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
                 .pullToRefresh { await refreshFlights(store) }
             }
         }
@@ -393,7 +386,7 @@ struct FlightsScreen: View {
     }
 
     private func passButton(_ card: FlightCard) -> some View {
-        OfflinePassButton(session: shell.session, flightId: card.flightId, allowImport: false)
+        OfflinePassButton(session: shell.session, flightId: card.flightId, allowManage: false)
     }
 
     /// 16 pt, or 20 pt on wide phones (400 pt and up).
@@ -885,7 +878,6 @@ struct DetailScreen: View {
     /// docs/UI_FRIENDLY_PASS.md 5: Stop tracking asks first.
     @State private var confirmStop = false
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         PaperScreen {
@@ -916,13 +908,8 @@ struct DetailScreen: View {
                         }
                         header(detail, trial: store.state.proAccess == .trial)
                         if journey.count > 1 { journeyCard }
-                        if detail.trackingState == .tracked, [.upcoming, .checkIn, .boarding].contains(detail.card.phase),
-                           (detail.card.departureAt ?? .distantPast) > Date(),
-                           journey.isEmpty || journey.first?.id == flightId {
-                            AirportCabRow(shell: shell, id: flightId)
-                        }
                         if detail.trackingState == .tracked {
-                            OfflinePassButton(session: shell.session, flightId: flightId, allowImport: true)
+                            OfflinePassButton(session: shell.session, flightId: flightId, allowManage: true)
                         }
                         // docs/UI_LIVELY_SPEC.md 7.1: the order follows the phase; the belt hero leads after landing.
                         let card = detail.card
@@ -1026,7 +1013,7 @@ struct DetailScreen: View {
             if store == nil {
                 store = DetailStore(model: FlightDetailScreenModel(
                     flightId: flightId, flights: shell.flights, profiles: shell.profiles, clock: shell.clock,
-                    pro: shell.pro.service, checkinRules: shell.checkinRules, sharing: shell.sharing,
+                    pro: shell.pro.service, sharing: shell.sharing,
                     shareBaseURL: AppConfig.shareBaseURL, airportHealth: shell.airportHealth
                 ))
             }
@@ -1039,7 +1026,7 @@ struct DetailScreen: View {
                 let status = shell.providerStatus
                 Task { await status.checkIfDue() }
             }
-            // Keeps the check-in countdown, the trip-pass expiry, the plane on the map and the offline estimate
+            // Keeps the trip-pass expiry, the plane on the map and the offline estimate
             // current while the screen is open.
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -1147,15 +1134,10 @@ struct DetailScreen: View {
                     }
                 }
             }
-        case .checkin:
-            if let card = store.state.checkin {
-                CheckinCardView(card: card) { url in openURL(url) }
-            }
         case .timeline:
             FlightIntelView(
                 shell: shell, flightId: flightId, part: .timeline, store: intel, proAccess: proAccess,
-                // No airline link once web check-in has closed.
-                revision: detail.card.asOf, checkinURL: store.state.checkin.flatMap { $0.window.isClosed ? nil : $0.url }
+                revision: detail.card.asOf
             )
         case .map:
             if let map = store.state.map {
@@ -1223,6 +1205,10 @@ struct DetailScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(Text(verbatim: "\(card.designator), \(route)"))
                 .accessibilityAddTraits(.isHeader)
+            if let boarding = boardingSummary(card: card, timeline: intel?.state.timeline ?? []) {
+                boardingHeader(boarding, gate: info(detail.departure, .depGate))
+                    .padding(.vertical, 8)
+            }
             if let pnr = detail.booking?.pnr {
                 Text(String(localized: "PNR \(pnr)"))
                     .font(FlyFont.sans(15, relativeTo: .subheadline))
@@ -1241,6 +1227,46 @@ struct DetailScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func boardingHeader(_ boarding: BoardingSummary, gate: String?) -> some View {
+        let label: String
+        let value: String
+        switch boarding {
+        case .expected(let time):
+            label = String(localized: "Expected boarding")
+            value = time.label(locale: .current)
+        case .reported(let time):
+            label = String(localized: "Boarding reported")
+            value = time.label(locale: .current)
+        case .boarding:
+            label = String(localized: "Boarding")
+            value = String(localized: "Now")
+        case .gateClosed:
+            label = String(localized: "Boarding")
+            value = String(localized: "Gate closed")
+        case .unknown:
+            label = String(localized: "Boarding time")
+            value = String(localized: "Not announced")
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) {
+                boardingField(label, value: value)
+                boardingField(String(localized: "Gate"), value: gate ?? "—")
+            }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) {
+                boardingField(label, value: value)
+                boardingField(String(localized: "Gate"), value: gate ?? "—")
+            }
+        }
+    }
+
+    private func boardingField(_ label: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(FlyFont.text(.subheadline)).foregroundStyle(FlyColor.muted)
+            Text(value).font(FlyFont.text(.title2, weight: .bold)).foregroundStyle(FlyColor.ink)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func trackingNote(_ text: String) -> some View {
@@ -1461,7 +1487,7 @@ struct DetailScreen: View {
             await FlightLiveActivities.stop(flightId)
             live = false
         } else if let flight = await shell.flights.flight(id: flightId) {
-            live = FlightLiveActivities.start(flight, client: shell.stack.client, push: shell.push)
+            live = FlightLiveActivities.start(flight, client: shell.stack.client, push: shell.push, rules: shell.checkinRules)
         }
     }
 }
@@ -1481,63 +1507,6 @@ private struct TrialBadge: View {
         .padding(.vertical, 8)
         .overlay(Capsule().stroke(FlyColor.accentLine, lineWidth: 1))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// "Web check-in opens in 6 hr" or "Check in now →" (P1 contract section 3).
-private struct CheckinCardView: View {
-    var card: CheckinCard
-    var open: (URL) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FlyCaption(text: String(localized: "Web check-in"))
-            switch card.window {
-            case .notOpenYet:
-                Text(String(localized: "Web check-in opens \(card.countdown.map(relative) ?? "")"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                Text(String(localized: "Opens \(card.opensDay), \(card.opensTime) (airport time)"))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-            case .open(_, _, let closingSoon):
-                Text(String(localized: "Web check-in is open"))
-                    .font(FlyFont.text(.title3, weight: .semibold))
-                    .foregroundStyle(FlyColor.onTime)
-                if closingSoon {
-                    Text(String(localized: "Closing soon"))
-                        .font(FlyFont.sans(13, weight: .medium, relativeTo: .footnote))
-                        .foregroundStyle(FlyColor.delayed)
-                }
-                Text(String(localized: "Closes at \(card.closesTime) (airport time)"))
-                    .font(FlyFont.sans(14, relativeTo: .subheadline))
-            case .closed:
-                Text(String(localized: "Web check-in has closed. Check in at the airline counter."))
-                    .font(FlyFont.sans(15, relativeTo: .body))
-            }
-            if let url = card.url {
-                if card.canCheckInNow {
-                    Button(String(localized: "Check in now →")) { open(url) }
-                        .buttonStyle(.borderedProminent)
-                        .buttonBorderShape(.roundedRectangle(radius: 6))
-                        .foregroundStyle(FlyColor.paper)
-                        .font(FlyFont.sans(16, weight: .medium, relativeTo: .body))
-                        .hitTarget()
-                        .padding(.top, 4)
-                } else if case .notOpenYet = card.window {
-                    Button(String(localized: "Airline check-in page")) { open(url) }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.roundedRectangle(radius: 6))
-                        .foregroundStyle(FlyColor.primary)
-                        .hitTarget()
-                        .padding(.top, 4)
-                }
-            }
-            if !card.verified {
-                Text(String(localized: "Usual times for this airline. Confirm on the airline's site."))
-                    .font(FlyFont.sans(12, relativeTo: .caption))
-                    .foregroundStyle(FlyColor.muted)
-            }
-        }
-        .flyCard()
     }
 }
 
@@ -2036,7 +2005,7 @@ private enum PassPreview: Identifiable {
 private struct OfflinePassButton: View {
     let session: SessionState
     let flightId: String
-    let allowImport: Bool
+    let allowManage: Bool
     @State private var choosing = false
     @State private var preview: PassPreview?
     @State private var problem: String?
@@ -2047,13 +2016,13 @@ private struct OfflinePassButton: View {
 
     var body: some View {
         Group {
-            if let location, saved || allowImport {
+            if let location, saved {
                 HStack {
-                    Button(saved ? "Boarding pass" : "Save boarding pass", systemImage: "ticket") {
-                        if saved { open(location) } else { choosing = true }
+                    Button("Boarding pass", systemImage: "ticket") {
+                        open(location)
                     }
                     .frame(minHeight: 44)
-                    if saved && allowImport {
+                    if allowManage {
                         Spacer()
                         Menu {
                             Button("Replace pass") { choosing = true }

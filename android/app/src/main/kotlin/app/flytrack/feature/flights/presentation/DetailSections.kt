@@ -9,7 +9,6 @@ enum class DetailSection {
 
     /** Header: route, status, times. */
     STATUS,
-    CHECKIN,
     TIMELINE,
     MAP,
 
@@ -54,7 +53,7 @@ fun detailSectionOrder(phase: FlightPhase, arrivalActive: Boolean, isCancelled: 
             DetailSection.INSIGHTS, DetailSection.ALERTS,
         )
         else -> listOf(
-            DetailSection.STATUS, DetailSection.CHECKIN, DetailSection.TIMELINE, DetailSection.LEGS, DetailSection.PREPARE,
+            DetailSection.STATUS, DetailSection.TIMELINE, DetailSection.LEGS, DetailSection.PREPARE,
             DetailSection.AIRPORT_HEALTH, DetailSection.MAP, DetailSection.AIRPORT_LINKS, DetailSection.INSIGHTS,
             DetailSection.YOUR_TRIP, DetailSection.ALERTS,
         )

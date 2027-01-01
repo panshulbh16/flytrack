@@ -334,11 +334,12 @@ class FriendsTest {
 
     // ---- friends' flights ------------------------------------------------------------------------
 
-    @Test fun friendsFlightsDropLongLandedOnes() {
+    @Test fun friendsFlightsUseShareDeadlineEvenAfterLanding() {
         val now = Instant.parse("2026-11-25T20:00:00Z")
-        val landedLongAgo = FriendFlight("f1", "Asha", TestData.flight(status = FlightStatus.LANDED, actArr = now - 7.hours))
-        val landedJustNow = FriendFlight("f2", null, TestData.flight(id = TestData.OTHER_FLIGHT_ID, status = FlightStatus.LANDED, actArr = now - 1.hours))
-        val cards = friendFlightCards(listOf(landedLongAgo, landedJustNow), now)
+        val deadline = kotlin.time.TimeSource.Monotonic.markNow() + 1.hours
+        val expiredGrant = FriendFlight("f1", "Asha", TestData.flight(status = FlightStatus.LANDED, actArr = now - 7.hours), deadline - 2.hours)
+        val validGrant = FriendFlight("f2", null, TestData.flight(id = TestData.OTHER_FLIGHT_ID, status = FlightStatus.LANDED, actArr = now - 7.hours), deadline)
+        val cards = friendFlightCards(listOf(expiredGrant, validGrant), now)
         assertEquals(listOf("f2"), cards.map { it.friendId })
         assertEquals(TestData.OTHER_FLIGHT_ID, cards.single().card.flightId)
     }
@@ -360,15 +361,14 @@ class FriendsTest {
         assertTrue(vm.uiState.first { it.flights.isEmpty() }.flights.isEmpty())
     }
 
-    @Test fun friendsFlightsViewModelKeepsOldListWhenOffline() = runTest {
+    @Test fun friendsFlightsViewModelDropsListWhenOffline() = runTest {
         val api = FakeWave2Api().apply { answers["friends_flights"] = Json.parseToJsonElement(FRIENDS_FLIGHTS) }
         val vm = FriendsFlightsViewModel(SupabaseFriendsRepository(caller(api)), app.flytrack.testing.FakeClock(Instant.parse("2026-11-25T13:30:00Z")))
         vm.refresh()
         assertEquals(1, vm.uiState.first { it.flights.isNotEmpty() }.flights.size)
         api.answers["friends_flights"] = BackendException.Network(java.io.IOException())
         vm.refresh()
-        assertEquals(1, vm.uiState.value.flights.size)
-        assertEquals("a later failure keeps the list", FriendsFlightsLoad.LOADED, vm.uiState.first { !it.refreshing }.load)
+        assertTrue(vm.uiState.first { it.load == FriendsFlightsLoad.OFFLINE }.flights.isEmpty())
     }
 
     // The friends' flights section moved from the My flights list to the Friends tab: its states are the tab's.
@@ -420,7 +420,7 @@ class FriendsTest {
     private companion object {
         /** Shape of `friends_flights()` from migration 20261126000017 (flight_public_json). */
         val FRIENDS_FLIGHTS = """
-            [{"friend_id":"f1","display_name":"Asha","flight_id":"${TestData.FLIGHT_ID}",
+            [{"server_time":"2026-11-25T11:00:00Z","expires_at":"2026-11-25T19:00:00Z","friend_id":"f1","display_name":"Asha","flight_id":"${TestData.FLIGHT_ID}",
               "flight":{"carrier":"6E","number":"2341","date":"2026-11-25","airline":"IndiGo","status":"en_route",
                 "sched_dep":"2026-11-25T12:55:00+00:00","est_dep":"2026-11-25T13:00:00+00:00","act_dep":"2026-11-25T13:05:00+00:00",
                 "sched_arr":"2026-11-25T15:10:00+00:00","est_arr":"2026-11-25T15:15:00+00:00","act_arr":null,

@@ -21,6 +21,7 @@ public struct FamilyPickupPlan: Codable, Equatable, Sendable {
     public let drive: TimeInterval
     public private(set) var reminderAt: Date
     public let pickupAt: Date
+    public var accessUntil: Date?
     public var leaveAt: Date { pickupAt.addingTimeInterval(-drive) }
 
     public init?(flight: Flight, drive: TimeInterval, now: Date) {

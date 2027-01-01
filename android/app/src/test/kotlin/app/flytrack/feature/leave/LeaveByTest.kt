@@ -1,5 +1,6 @@
 package app.flytrack.feature.leave
 
+import app.flytrack.core.estimate.GeoPoint
 import app.flytrack.core.model.FlightStatus
 import app.flytrack.feature.airporthealth.AirportHealth
 import app.flytrack.feature.airporthealth.AirportWeather
@@ -64,13 +65,13 @@ class LeaveByTest {
     // ---- leavePlan --------------------------------------------------------------------------------
 
     /** 6E 2341 DEL-BOM departs 12:55Z = 18:25 IST (evening peak), domestic. */
-    @Test fun planUsesScheduledDepartureAndDomesticPeakBuffer() {
+    @Test fun planUsesScheduledDepartureAndFixedAllowanceAtPeak() {
         val plan = leavePlan(TestData.flight(), travelMinutes = 60, fogAtDep = false, now = TestData.NOW)!!
         assertEquals(Instant.parse("2026-11-25T12:55:00Z"), plan.departure)
         assertFalse(plan.international)
         assertTrue(plan.peak)
-        assertEquals(140, plan.bufferMinutes)
-        assertEquals(Instant.parse("2026-11-25T12:55:00Z") - 200.minutes, plan.leaveBy)
+        assertEquals(100, plan.bufferMinutes)
+        assertEquals(Instant.parse("2026-11-25T12:55:00Z") - 160.minutes, plan.leaveBy)
         assertEquals(plan.leaveBy, plan.reminderAt)
         assertEquals("Asia/Kolkata", plan.depTz)
     }
@@ -85,7 +86,29 @@ class LeaveByTest {
         val plan = leavePlan(TestData.flight(arrAirport = TestData.DXB), 60, fogAtDep = true, now = TestData.NOW)!!
         assertTrue(plan.international)
         assertTrue(plan.fog)
-        assertEquals(180 + 30 + 20, plan.bufferMinutes)
+        assertEquals(100, plan.bufferMinutes)
+    }
+
+    @Test fun estimatesDriveFromApproximateDistanceAndRoundsUp() {
+        val airport = TestData.DEL
+        assertEquals(5, estimatedDriveMinutes(GeoPoint(airport.lat, airport.lon), airport))
+        // 0.1 degree of latitude is about 11.1 km. With indirect roads at 30 km/h, round 28.9 min up to 30.
+        assertEquals(30, estimatedDriveMinutes(GeoPoint(airport.lat + 0.1, airport.lon), airport))
+    }
+
+    @Test fun noDriveEstimateForUnknownInvalidOrDistantPoints() {
+        val origin = GeoPoint(TestData.DEL.lat, TestData.DEL.lon)
+        assertNull(estimatedDriveMinutes(origin, null))
+        assertNull(estimatedDriveMinutes(GeoPoint(Double.NaN, 0.0), TestData.DEL))
+        assertNull(estimatedDriveMinutes(GeoPoint(28.0, 181.0), TestData.DEL))
+        assertNull(estimatedDriveMinutes(origin, TestData.DXB))
+    }
+
+    @Test fun nullIslandIsRejectedEvenNearAnOtherwiseValidCoordinate() {
+        val nearby = TestData.DEL.copy(lat = 0.0, lon = 0.1)
+        assertNull(estimatedDriveMinutes(GeoPoint(0.0, 0.0), nearby))
+        assertNull(estimatedDriveMinutes(GeoPoint(0.0, 0.1), nearby.copy(lon = 0.0)))
+        assertEquals(30, estimatedDriveMinutes(GeoPoint(0.0, 0.2), nearby))
     }
 
     @Test fun planClampsTravelMinutes() {

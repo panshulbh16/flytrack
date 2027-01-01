@@ -5,13 +5,9 @@ import Foundation
 
 /// The numbers of "When to leave". Identical in the Android app (`LeaveRules`).
 public enum LeaveRules {
-    public static let baseDomesticMin = 120
-    public static let baseInternationalMin = 180
-    /// Fog, or Airport Health `disrupted` or worse, at the departure airport.
-    public static let fogExtraMin = 30
-    /// Departure in a peak hour at the departure airport.
-    public static let peakExtraMin = 20
-    /// Travel time to an airport the user never set.
+    /// Target arrival 1 hour 40 minutes before departure for every flight.
+    public static let airportAllowanceMin = 100
+    /// Used when there is no current-location driving estimate.
     public static let defaultTravelMin = 60
     public static let minTravelMin = 0
     public static let maxTravelMin = 600
@@ -25,9 +21,7 @@ public enum LeaveRules {
 
 /// Minutes kept before departure for the airport itself (check-in, security, boarding).
 public func leaveBufferMinutes(international: Bool, fogAtDep: Bool, peak: Bool) -> Int {
-    (international ? LeaveRules.baseInternationalMin : LeaveRules.baseDomesticMin)
-        + (fogAtDep ? LeaveRules.fogExtraMin : 0)
-        + (peak ? LeaveRules.peakExtraMin : 0)
+    LeaveRules.airportAllowanceMin
 }
 
 /// `leaveBy = depTime − buffer − travelMinutes` (contract section 5). A negative travel time counts as 0.
@@ -58,6 +52,25 @@ extension AirportHealth {
     }
 }
 
+/// Only the route duration and destination are kept for a flight.
+/// A fix for one flight must never become the default for another trip.
+public struct AirportDrive: Hashable, Sendable, Codable {
+    public let minutes: Int
+    private let iata: String
+    private let terminal: String?
+
+    public init?(flight: Flight, seconds: TimeInterval) {
+        guard seconds.isFinite, seconds > 0, seconds <= Double(LeaveRules.maxTravelMin) * 60 else { return nil }
+        minutes = Int((seconds / 60).rounded(.up))
+        iata = flight.depIata
+        terminal = flight.depTerminal
+    }
+
+    public func matches(_ flight: Flight) -> Bool {
+        iata == flight.depIata && terminal == flight.depTerminal && (1...LeaveRules.maxTravelMin).contains(minutes)
+    }
+}
+
 /// What the card shows for one flight.
 public struct LeavePlan: Hashable, Sendable {
     public var leaveBy: Date
@@ -65,6 +78,7 @@ public struct LeavePlan: Hashable, Sendable {
     public var departure: Date
     public var depTz: String?
     public var travelMinutes: Int
+    public var drive: AirportDrive?
     public var bufferMinutes: Int
     public var international: Bool
     public var fog: Bool
@@ -84,20 +98,34 @@ public struct LeavePlan: Hashable, Sendable {
     /// When the "time to leave" notification fires.
     public var reminderAt: Date { leaveBy.addingTimeInterval(-TimeInterval(LeaveRules.reminderBeforeMin) * 60) }
 
-    /// "05:40" at the departure airport.
-    public var leaveByTime: String { FlightTimeFormat.time(leaveBy, tz: depTz) }
+    public var arriveBy: Date { departure.addingTimeInterval(-TimeInterval(bufferMinutes) * 60) }
+    public var arriveByTime: String { localLabel(arriveBy) }
+    public var leaveByTime: String { localLabel(leaveBy) }
+
+    /// Include the date when a night flight means leaving on the previous day.
+    private func localLabel(_ instant: Date) -> String {
+        let date = FlightTimeFormat.localDate(departure, tz: depTz)
+        return milestoneTime(instant, tz: depTz, reference: date).label()
+    }
+
     public var departureTime: String { FlightTimeFormat.time(departure, tz: depTz) }
+}
+
+private func upcomingDeparture(_ flight: Flight, now: Date) -> Date? {
+    guard flight.status != .cancelled, flight.status != .diverted, !flight.hasDeparted,
+          let departure = flight.estDep ?? flight.schedDep, departure > now else { return nil }
+    return departure
 }
 
 /// The plan for `flight`, or nil when there is nothing to plan: no departure time, the flight has left, was
 /// cancelled or diverted, or its departure is already past.
-public func leavePlan(flight: Flight, travelMinutes: Int, fogAtDep: Bool, now: Date) -> LeavePlan? {
-    if flight.status == .cancelled || flight.status == .diverted || flight.hasDeparted { return nil }
-    guard let departure = flight.estDep ?? flight.schedDep, departure > now else { return nil }
+public func leavePlan(flight: Flight, travelMinutes: Int, fogAtDep: Bool, now: Date, drive: AirportDrive? = nil) -> LeavePlan? {
+    guard let departure = upcomingDeparture(flight, now: now) else { return nil }
     let international = flight.isInternationalForCheckin
     let peak = isPeakHour(departure, depTz: flight.depTz)
-    let travel = clampTravelMinutes(travelMinutes)
-    return LeavePlan(
+    let applicableDrive = drive?.matches(flight) == true ? drive : nil
+    let travel = applicableDrive?.minutes ?? clampTravelMinutes(travelMinutes)
+    var plan = LeavePlan(
         leaveBy: leaveBy(depTime: departure, international: international, travelMinutes: travel, fogAtDep: fogAtDep, peak: peak),
         departure: departure,
         depTz: flight.depTz,
@@ -107,6 +135,8 @@ public func leavePlan(flight: Flight, travelMinutes: Int, fogAtDep: Bool, now: D
         fog: fogAtDep,
         peak: peak
     )
+    plan.drive = applicableDrive
+    return plan
 }
 
 /// Ask Airport Health for fog only within `LeaveRules.healthWindow` before departure.
@@ -182,9 +212,9 @@ public struct WhenToLeaveCard: Hashable, Sendable {
 }
 
 /// The card for `flight` (nil: not tracked) at `now`. `proAccess` nil: not known yet.
-public func whenToLeaveState(flight: Flight?, travelMinutes: Int, fogAtDep: Bool, proAccess: Bool?, now: Date) -> WhenToLeaveState {
+public func whenToLeaveState(flight: Flight?, travelMinutes: Int, fogAtDep: Bool, proAccess: Bool?, now: Date, drive: AirportDrive? = nil) -> WhenToLeaveState {
     guard let flight, proAccess != nil,
-          let plan = leavePlan(flight: flight, travelMinutes: travelMinutes, fogAtDep: fogAtDep, now: now) else { return .hidden }
+          let plan = leavePlan(flight: flight, travelMinutes: travelMinutes, fogAtDep: fogAtDep, now: now, drive: drive) else { return .hidden }
     return .ready(WhenToLeaveCard(
         plan: plan,
         depIata: flight.depIata,
@@ -199,14 +229,14 @@ public func whenToLeaveState(flight: Flight?, travelMinutes: Int, fogAtDep: Bool
 public enum ReminderAction: Hashable, Sendable {
     case schedule(at: Date)
     case cancel
-    /// The time has come (or the Pro state is not known): leave a pending reminder alone.
+    /// Access is unknown. Leave the pending reminder alone.
     case keep
 }
 
-/// Schedule while the reminder time is ahead; cancel when there is no card for a known Pro state; else keep.
+/// Cancel a stale pending notification if a new drive or earlier flight moves leave time into the past.
 public func reminderAction(_ state: WhenToLeaveState, proKnown: Bool) -> ReminderAction {
     switch state {
-    case .ready(let card): return card.reminderAhead ? .schedule(at: card.plan.reminderAt) : .keep
+    case .ready(let card): return card.reminderAhead ? .schedule(at: card.plan.reminderAt) : .cancel
     case .locked: return .cancel
     case .hidden: return proKnown ? .cancel : .keep
     }
@@ -235,18 +265,64 @@ public func replanReminder(flight: Flight?, travelMinutes: Int, fog: Bool, pro: 
     reminderAction(whenToLeaveState(flight: flight, travelMinutes: travelMinutes, fogAtDep: fog, proAccess: pro, now: now), proKnown: true)
 }
 
-/// How long the user takes to reach each airport, entered once per airport (device-local).
+/// A drive can outlive its alert, including when the leave time has passed or
+/// notifications are off. Only the duration, airport and terminal are saved by flight ID.
+/// The current tracked departure determines expiry, so delays extend the same plan.
 @MainActor
-public protocol TravelTimeStore: AnyObject {
-    /// Minutes to `iata`; `LeaveRules.defaultTravelMin` until the user sets it.
-    func travelMinutes(iata: String) -> Int
-    /// Remembers `minutes` for `iata`, clamped to the allowed range.
-    func setTravelMinutes(iata: String, minutes: Int)
+public final class AirportDriveStore {
+    private static let key = "flight_departure_drives_v1"
+    private let defaults: UserDefaults?
+    private var estimates: [String: AirportDrive]
+
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        if let data = defaults?.data(forKey: Self.key),
+           let saved = try? JSONDecoder().decode([String: AirportDrive].self, from: data) {
+            estimates = saved
+        } else {
+            estimates = [:]
+        }
+    }
+
+    public var flightIds: Set<String> { Set(estimates.keys) }
+
+    public func set(_ drive: AirportDrive?, for flight: Flight, now: Date) {
+        let current = drive?.matches(flight) == true && upcomingDeparture(flight, now: now) != nil ? drive : nil
+        replace(flight.id, with: current)
+    }
+
+    /// Called on every detail update and during reconciliation, including flights with no pending reminder.
+    public func estimate(flightId: String, flight: Flight?, now: Date) -> AirportDrive? {
+        guard let saved = estimates[flightId] else { return nil }
+        guard let flight, flight.id == flightId, saved.matches(flight),
+              upcomingDeparture(flight, now: now) != nil else {
+            replace(flightId, with: nil)
+            return nil
+        }
+        return saved
+    }
+
+    public func clear() {
+        estimates.removeAll()
+        defaults?.removeObject(forKey: Self.key)
+    }
+
+    private func replace(_ id: String, with drive: AirportDrive?) {
+        guard estimates[id] != drive else { return }
+        estimates[id] = drive
+        guard let defaults else { return }
+        if estimates.isEmpty {
+            defaults.removeObject(forKey: Self.key)
+        } else if let data = try? JSONEncoder().encode(estimates) {
+            defaults.set(data, forKey: Self.key)
+        }
+    }
 }
 
 /// Schedules the local "time to leave" notification at `leaveBy`. Nothing reaches a server.
 @MainActor
 public protocol LeaveReminderScheduling: AnyObject {
+    var drives: AirportDriveStore { get }
     func schedule(flightId: String, plan: LeavePlan, designator: String, depCity: String) async
     func cancel(flightId: String) async
 }
@@ -258,7 +334,7 @@ public final class WhenToLeaveModel {
     public private(set) var state: WhenToLeaveState = .hidden
     public var onChange: ((WhenToLeaveState) -> Void)?
     private let flightId: String
-    private let travel: TravelTimeStore
+    private var lastDrive: AirportDrive?
     private let scheduler: LeaveReminderScheduling
     private let health: AirportHealthSource?
     private let clock: FlyClock
@@ -268,9 +344,8 @@ public final class WhenToLeaveModel {
     private var fogAskedFor: String?
     private var lastAction: ReminderAction?
 
-    public init(flightId: String, travel: TravelTimeStore, scheduler: LeaveReminderScheduling, health: AirportHealthSource?, clock: FlyClock) {
+    public init(flightId: String, scheduler: LeaveReminderScheduling, health: AirportHealthSource?, clock: FlyClock) {
         self.flightId = flightId
-        self.travel = travel
         self.scheduler = scheduler
         self.health = health
         self.clock = clock
@@ -284,15 +359,11 @@ public final class WhenToLeaveModel {
         await render()
     }
 
-    /// "Change" on the card: the travel time to this flight's departure airport, remembered for next time.
-    public func setTravelMinutes(_ minutes: Int) async {
-        guard case .ready(let card) = state else { return }
-        travel.setTravelMinutes(iata: card.depIata, minutes: minutes)
+    /// An unavailable estimate restores the default travel allowance.
+    public func setDrive(_ estimate: AirportDrive?) async {
+        guard case .ready = state, let flight, flight.id == flightId, estimate?.matches(flight) != false else { return }
+        scheduler.drives.set(estimate, for: flight, now: clock.now())
         await render()
-    }
-
-    public var travelMinutes: Int {
-        flight.map { travel.travelMinutes(iata: $0.depIata) } ?? LeaveRules.defaultTravelMin
     }
 
     private func askHealthIfNeeded(_ flight: Flight) async {
@@ -314,14 +385,16 @@ public final class WhenToLeaveModel {
 
     private func render() async {
         let now = clock.now()
-        let next = whenToLeaveState(flight: flight, travelMinutes: travelMinutes, fogAtDep: fog, proAccess: pro, now: now)
+        let drive = scheduler.drives.estimate(flightId: flightId, flight: flight, now: now)
+        let next = whenToLeaveState(flight: flight, travelMinutes: LeaveRules.defaultTravelMin, fogAtDep: fog, proAccess: pro, now: now, drive: drive)
         if next != state {
             state = next
             onChange?(state)
         }
         let action = reminderAction(next, proKnown: pro != nil)
-        guard action != lastAction else { return }
+        guard action != lastAction || drive != lastDrive else { return }
         lastAction = action
+        lastDrive = drive
         switch action {
         case .schedule:
             if case .ready(let card) = next, let flight {

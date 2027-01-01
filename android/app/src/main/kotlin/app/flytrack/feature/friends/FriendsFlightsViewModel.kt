@@ -2,7 +2,6 @@ package app.flytrack.feature.friends
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.flytrack.core.model.hasLanded
 import app.flytrack.feature.flights.presentation.FlightCardUiModel
 import app.flytrack.feature.flights.presentation.toCardUiModel
 import dagger.assisted.Assisted
@@ -18,10 +17,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -33,7 +33,7 @@ data class FriendFlightUiModel(
     val card: FlightCardUiModel,
 )
 
-/** How far the first load of the Friends tab got. A later failed refresh keeps the list and stays [LOADED]. */
+/** How far the first load of the Friends tab got. A failed refresh clears private cards. */
 enum class FriendsFlightsLoad { LOADING, LOADED, OFFLINE, NOT_CONFIGURED, FAILED }
 
 /** The Friends tab's list: friends' flights, earliest departure first. */
@@ -54,7 +54,29 @@ class FriendsFlightsViewModel @Inject constructor(
     private val loaded = MutableStateFlow<List<FriendFlight>>(emptyList())
     private val load = MutableStateFlow(FriendsFlightsLoad.LOADING)
     private val pulling = MutableStateFlow(false)
-    private var refreshing = false
+    private var request: Job? = null
+    private var expiry: Job? = null
+
+    fun clear() {
+        request?.cancel()
+        expiry?.cancel()
+        loaded.value = emptyList()
+        load.value = FriendsFlightsLoad.LOADING
+        pulling.value = false
+    }
+
+    private fun replace(flights: List<FriendFlight>) {
+        expiry?.cancel()
+        loaded.value = flights.filterNot { it.deadline.hasPassedNow() }
+        expiry = viewModelScope.launch {
+            while (true) {
+                val next = loaded.value.minOfOrNull { it.deadline } ?: break
+                delay((-next.elapsedNow()).coerceAtLeast(1.milliseconds))
+                loaded.update { rows -> rows.filterNot { it.deadline <= next || it.deadline.hasPassedNow() } }
+            }
+        }
+    }
+
     private var revision = 0
 
     fun dismiss(item: FriendFlightUiModel, onFailure: () -> Unit) {
@@ -75,20 +97,19 @@ class FriendsFlightsViewModel @Inject constructor(
 
     /** @param pull true for a pull-to-refresh or "Try again": the indicator shows while it runs */
     fun refresh(pull: Boolean = false) {
-        if (refreshing) return
-        refreshing = true
+        if (request?.isActive == true) return
         val started = revision
         // "Try again" after a failed first load shows the loading state again.
         if (pull && load.value != FriendsFlightsLoad.LOADED) load.value = FriendsFlightsLoad.LOADING
         pulling.value = pull && load.value == FriendsFlightsLoad.LOADED
-        viewModelScope.launch {
+        request = viewModelScope.launch {
             when (val result = repository.friendsFlights()) {
                 is RemoteResult.Ok -> {
-                    if (started == revision) loaded.value = result.value
+                    if (started == revision) replace(result.value)
                     load.value = FriendsFlightsLoad.LOADED
                 }
-                // Offline or failing after a first answer: keep what is on screen.
-                else -> if (load.value != FriendsFlightsLoad.LOADED) {
+                else -> {
+                    replace(emptyList())
                     load.value = when (result) {
                         RemoteResult.Offline -> FriendsFlightsLoad.OFFLINE
                         RemoteResult.NotConfigured -> FriendsFlightsLoad.NOT_CONFIGURED
@@ -97,7 +118,6 @@ class FriendsFlightsViewModel @Inject constructor(
                 }
             }
             pulling.value = false
-            refreshing = false
         }
     }
 
@@ -109,18 +129,10 @@ class FriendsFlightsViewModel @Inject constructor(
     }
 }
 
-/**
- * Cards in the server's order (earliest departure first). Flights that landed more than [LANDED_SHOWN_FOR]
- * ago are dropped; the server keeps a departed flight for 24 h, which is long after it matters to friends.
- */
+/** Preserve server order. The grant deadline applies even after landing. */
 fun friendFlightCards(flights: List<FriendFlight>, now: Instant): List<FriendFlightUiModel> =
-    flights.filter { ff ->
-        val f = ff.flight
-        val landedAt = f.actArr ?: f.estArr ?: f.schedArr
-        !(f.hasLanded && landedAt != null && now - landedAt > LANDED_SHOWN_FOR)
-    }.map { FriendFlightUiModel(it.friendId, it.friendName, it.flight.toCardUiModel(now)) }
-
-private val LANDED_SHOWN_FOR = 6.hours
+    flights.filterNot { it.deadline.hasPassedNow() }
+        .map { FriendFlightUiModel(it.friendId, it.friendName, it.flight.toCardUiModel(now)) }
 
 /** The "share with friends" switch of one flight on the detail screen. */
 data class ShareWithFriendsUiState(

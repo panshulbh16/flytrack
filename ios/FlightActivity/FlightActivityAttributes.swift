@@ -1,8 +1,7 @@
 import ActivityKit
 import Foundation
 
-/// A tracked flight on the lock screen and in the Dynamic Island. This file is compiled into the app,
-/// which starts the activity, and into the FlightActivity extension, which draws it.
+/// Retained to end activities from earlier versions on the first launch after an upgrade.
 struct CabReminderAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var airport: String
@@ -16,6 +15,8 @@ struct CabReminderAttributes: ActivityAttributes {
     var flightId: String
 }
 
+/// A tracked flight on the lock screen and in the Dynamic Island. This file is compiled into the app,
+/// which starts the activity, and into the FlightActivity extension, which draws it.
 struct FlightActivityAttributes: ActivityAttributes {
     /// What changes during the flight. The backend sends it as `aps.content-state` (liveActivityState in
     /// supabase/functions/_shared/notify.ts), so keep the names in step. ActivityKit decodes it with
@@ -39,12 +40,14 @@ struct FlightActivityAttributes: ActivityAttributes {
         // If the phone goes offline at the gate, switch to a schedule-only view at departure.
         var nextDeadline: Date? {
             if isAirborne { return estArr ?? schedArr }
+            if let close = checkinCloses, close > .now { return close }
             return journeyRange?.lowerBound
         }
 
-        func scheduleOnly(stale: Bool, now: Date = .now) -> Bool {
+        // A check-in deadline also makes ActivityKit stale, often hours before departure.
+        func scheduleOnly(now: Date = .now) -> Bool {
             guard !isAirborne, let range = journeyRange else { return false }
-            return stale || now >= range.lowerBound
+            return now >= range.lowerBound
         }
 
         func pastETA(stale: Bool, now: Date = .now) -> Bool {

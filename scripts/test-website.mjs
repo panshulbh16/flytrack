@@ -13,6 +13,22 @@ test("rate binding refuses requests before origin", async () => {
     {PUBLIC_LIMIT:{limit: async ({key}) => ({success:key !== "192.0.2.1"})}});
   assert.equal(r.status, 429);
 });
+test("Apple association file has a JSON content type, preserving origin errors and unrelated pages", async t => {
+  const url = "https://flightnudge.com/.well-known/apple-app-site-association";
+  let status = 200;
+  t.mock.method(globalThis, "fetch", async () => new Response("{}", {
+    status, headers: { "Content-Type": "application/octet-stream" }
+  }));
+  const ok = await worker.fetch(new Request(url), {});
+  assert.equal(ok.headers.get("Content-Type"), "application/json");
+  assert.deepEqual(await ok.json(), {});
+  const other = await worker.fetch(new Request(url + ".txt"), {});
+  assert.equal(other.headers.get("Content-Type"), "application/octet-stream");
+  status = 404;
+  const missing = await worker.fetch(new Request(url), {});
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("Content-Type"), "application/octet-stream");
+});
 
 test("logs sensitive hits and rejections once without path, query, identifiers or headers", async (t) => {
   const events = [];
@@ -50,4 +66,22 @@ test("launch copy links directly to the live iPhone listing", async () => {
       assert.ok(links.length >= 4, "navigation, hero, FAQ and closing download links");
     }
   }
+});
+
+test("share, privacy and support pages give the same 24-hour limit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const page of ["index", "privacy/index", "support/index", "share/index"]) {
+    const html = await readFile(new URL(`../staging/share-v2/${page}.html`, import.meta.url), "utf8");
+    assert.match(html, /24 hours after (?:creation|it was created)/i, page);
+    assert.doesNotMatch(html, /two days after the flight lands/i, page);
+  }
+});
+
+test("the flight guide describes departure planning and opening alerts", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const page = await readFile(new URL("../staging/share-v2/index.html", import.meta.url), "utf8");
+  assert.match(page, /1 hour and 40 minutes before departure/);
+  assert.match(page, /60 minutes for the drive/);
+  assert.match(page, /web check-in opens/i);
+  assert.doesNotMatch(page, /airport cab|\bUber\b|check-in closes|before it closes/i);
 });

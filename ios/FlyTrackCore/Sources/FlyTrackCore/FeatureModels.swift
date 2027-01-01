@@ -191,8 +191,6 @@ public struct FlightDetailState: Equatable, Sendable {
     public var isClosed: Bool
     /// Pro, the free trial flight ("Pro free for this flight"), or locked.
     public var proAccess: FlightProAccess
-    /// Web check-in card; nil hides it.
-    public var checkin: CheckinCard?
     public var isSharing: Bool
     /// Set when a share link is ready; the screen opens WhatsApp or the share sheet, then calls `shareHandled()`.
     public var shareReady: FlightShareReady?
@@ -204,7 +202,7 @@ public struct FlightDetailState: Equatable, Sendable {
     public init(
         isLoading: Bool = true, detail: FlightDetailModel? = nil, isRefreshing: Bool = false,
         isWorking: Bool = false, editor: BookingEditor? = nil, message: FlightDetailMessage? = nil, isClosed: Bool = false,
-        proAccess: FlightProAccess = .locked, checkin: CheckinCard? = nil, isSharing: Bool = false, shareReady: FlightShareReady? = nil,
+        proAccess: FlightProAccess = .locked, isSharing: Bool = false, shareReady: FlightShareReady? = nil,
         map: FlightMapModel? = nil, airportHealth: [AirportHealthRow] = []
     ) {
         self.map = map
@@ -217,7 +215,6 @@ public struct FlightDetailState: Equatable, Sendable {
         self.message = message
         self.isClosed = isClosed
         self.proAccess = proAccess
-        self.checkin = checkin
         self.isSharing = isSharing
         self.shareReady = shareReady
     }
@@ -235,7 +232,6 @@ public final class FlightDetailScreenModel {
     private let clock: FlyClock
     private let changes: FlightChangeTracker
     private let pro: ProStateProviding?
-    private let checkinRules: CheckinRuleSource?
     private let sharing: FlightSharing?
     private let shareBaseURL: String?
     private let airportHealthSource: AirportHealthSource?
@@ -244,12 +240,10 @@ public final class FlightDetailScreenModel {
     /// Airport Health is refreshed at most this often by `reload()` (the server refreshes METARs every 15 min).
     public static let airportHealthMaxAge: TimeInterval = 15 * 60
 
-    /// `pro` nil: Pro comes from the profile alone. `checkinRules` / `sharing` / `airportHealth` nil: no check-in
-    /// card / no sharing / no Airport Health card.
     public init(
         flightId: String, flights: FlightRepository, profiles: ProfileRepository, clock: FlyClock,
         changes: FlightChangeTracker = FlightChangeTracker(), pro: ProStateProviding? = nil,
-        checkinRules: CheckinRuleSource? = nil, sharing: FlightSharing? = nil, shareBaseURL: String? = nil,
+        sharing: FlightSharing? = nil, shareBaseURL: String? = nil,
         airportHealth: AirportHealthSource? = nil
     ) {
         self.airportHealthSource = airportHealth
@@ -259,7 +253,6 @@ public final class FlightDetailScreenModel {
         self.clock = clock
         self.changes = changes
         self.pro = pro
-        self.checkinRules = checkinRules
         self.sharing = sharing
         self.shareBaseURL = shareBaseURL
     }
@@ -465,12 +458,6 @@ public final class FlightDetailScreenModel {
         }
         state.proAccess = access
         state.map = shown?.mapModel(now: now)
-        if let shown, let checkinRules {
-            let rule = await checkinRules.rule(carrier: shown.carrierIata)
-            state.checkin = checkinCard(rule: rule, flight: shown, now: now)
-        } else {
-            state.checkin = nil
-        }
         state.isLoading = false
         publish()
     }

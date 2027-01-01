@@ -27,6 +27,25 @@ final class FlightNudgeLaunchTests: XCTestCase {
         checkAccountOrFlights(in: app)
     }
 
+    // Direct delivery exercises the router and the sheet without a live backend or a real token.
+    // The OS association itself must also be checked with signed builds on a device.
+    func testInvalidSharedFlightOnColdAndWarmLaunch() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.terminate()
+        for path in ["f", "share"] {
+            let url = try XCTUnwrap(URL(string: "https://flightnudge.com/\(path)/#invalid"))
+            app.open(url)
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+            let screen = app.navigationBars["Shared flight"].firstMatch
+            XCTAssertTrue(screen.waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts["Flight unavailable"].firstMatch.waitForExistence(timeout: 5))
+            screen.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(screen.waitForNonExistence(timeout: 5))
+        }
+    }
+
     private func checkAccountOrFlights(in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), file: file, line: line)
         // The login screen's mark is the Apple button: the phone button shows only while phone sign-in is on.

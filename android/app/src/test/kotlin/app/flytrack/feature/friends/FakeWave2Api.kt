@@ -15,7 +15,7 @@ class FakeWave2Api : Wave2Api {
     val answers = mutableMapOf<String, Any>()
     val calls = mutableListOf<Pair<String, JsonObject>>()
 
-    /** user_flights.share_with_friends by flight id; missing = not tracked. */
+    /** Active sharing grants by flight id; missing = not tracked. */
     val shares = mutableMapOf<String, Boolean>()
     var shareError: BackendException? = null
 

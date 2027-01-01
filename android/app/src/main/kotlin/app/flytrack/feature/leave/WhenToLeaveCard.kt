@@ -1,41 +1,35 @@
 package app.flytrack.feature.leave
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.flytrack.R
 import app.flytrack.core.time.FlightTimeFormat
@@ -51,8 +45,7 @@ import kotlin.time.Instant
 
 /**
  * "When to leave" on the flight detail screen (P2 wave 2, section 5): "Leave by 05:40", what it is made of,
- * the remembered travel time to this airport, directions, and a local reminder at the leave time. Pro (the trial
- * flight included); the teaser for free users. Draws its own hairline; nothing for flights that left.
+ * a location-based drive estimate on request, directions and a local reminder at the leave time.
  */
 @Composable
 fun WhenToLeaveCard(flightId: String, modifier: Modifier = Modifier) {
@@ -60,11 +53,16 @@ fun WhenToLeaveCard(flightId: String, modifier: Modifier = Modifier) {
     val pro = LocalProState.current.accessFor(flightId) != FlightProAccess.LOCKED
     LaunchedEffect(pro) { viewModel.setProAccess(pro) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    WhenToLeaveContent(state, onTravelMinutes = viewModel::setTravelMinutes, modifier = modifier)
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), viewModel::useLocation)
+    WhenToLeaveContent(
+        state = state,
+        onUseLocation = { request.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+        modifier = modifier,
+    )
 }
 
 @Composable
-fun WhenToLeaveContent(state: WhenToLeaveUiState, onTravelMinutes: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun WhenToLeaveContent(state: WhenToLeaveUiState, onUseLocation: () -> Unit, modifier: Modifier = Modifier) {
     if (state == WhenToLeaveUiState.Hidden) return
     Column(modifier) {
         Spacer(Modifier.height(20.dp))
@@ -78,17 +76,15 @@ fun WhenToLeaveContent(state: WhenToLeaveUiState, onTravelMinutes: (Int) -> Unit
                 title = stringResource(R.string.leave_teaser_title),
                 body = stringResource(R.string.leave_teaser_body),
             )
-            is WhenToLeaveUiState.Ready -> ReadyContent(state, onTravelMinutes)
+            is WhenToLeaveUiState.Ready -> ReadyContent(state, onUseLocation)
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadyContent(state: WhenToLeaveUiState.Ready, onTravelMinutes: (Int) -> Unit) {
+private fun ReadyContent(state: WhenToLeaveUiState.Ready, onUseLocation: () -> Unit) {
     val plan = state.plan
     val context = LocalContext.current
-    var editing by rememberSaveable { mutableStateOf(false) }
     val leaveAt = FlightTimeFormat.time(plan.leaveBy, plan.depTz)
     val leaveDay = FlightTimeFormat.weekdayDayMonth(plan.leaveBy, plan.depTz)
 
@@ -100,31 +96,31 @@ private fun ReadyContent(state: WhenToLeaveUiState.Ready, onTravelMinutes: (Int)
         stringResource(
             R.string.leave_breakdown,
             FlightTimeFormat.time(plan.departure, plan.depTz),
-            pluralStringResource(R.plurals.leave_minutes, plan.bufferMinutes, plan.bufferMinutes),
             pluralStringResource(R.plurals.leave_minutes, plan.travelMinutes, plan.travelMinutes),
         ),
         style = MaterialTheme.typography.bodyMedium,
     )
-    if (plan.international || plan.fog || plan.peak) {
-        Spacer(Modifier.height(4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (plan.international) Reason(stringResource(R.string.leave_reason_international))
-            if (plan.fog) Reason(stringResource(R.string.leave_reason_fog, LeaveRules.FOG_EXTRA_MIN, state.depCity))
-            if (plan.peak) Reason(stringResource(R.string.leave_reason_peak, LeaveRules.PEAK_EXTRA_MIN))
-        }
+    Spacer(Modifier.height(4.dp))
+    val driveHint = when (state.driveStatus) {
+        DriveStatus.DEFAULT -> R.string.leave_drive_default
+        DriveStatus.ESTIMATED -> R.string.leave_drive_estimated
+        DriveStatus.LOCATING -> R.string.leave_drive_locating
+        DriveStatus.UNAVAILABLE -> R.string.leave_drive_unavailable
+        DriveStatus.SAVE_FAILED -> R.string.leave_drive_save_failed
     }
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.leave_travel_time, state.depCity, pluralStringResource(R.plurals.leave_minutes, plan.travelMinutes, plan.travelMinutes)),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(onClick = { editing = true }) { Text(stringResource(R.string.leave_action_change)) }
+    Text(stringResource(driveHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(R.string.leave_guidance), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    TextButton(onClick = onUseLocation, enabled = state.driveStatus != DriveStatus.LOCATING) {
+        Text(stringResource(R.string.leave_action_location))
     }
     if (state.reminderAhead) {
+        var enabled by remember(context) { mutableStateOf(LeaveNotifier.notificationsEnabled(context)) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { enabled = LeaveNotifier.notificationsEnabled(context) }
         Text(
-            stringResource(R.string.leave_reminder, FlightTimeFormat.time(plan.reminderAt, plan.depTz)),
+            stringResource(
+                if (enabled) R.string.leave_reminder else R.string.leave_reminder_disabled,
+                FlightTimeFormat.time(plan.reminderAt, plan.depTz),
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -141,70 +137,7 @@ private fun ReadyContent(state: WhenToLeaveUiState.Ready, onTravelMinutes: (Int)
         },
         icon = painterResource(R.drawable.ic_map_route),
     )
-    if (editing) {
-        TravelTimeDialog(
-            airport = state.depCity,
-            current = plan.travelMinutes,
-            onSave = {
-                editing = false
-                onTravelMinutes(it)
-            },
-            onDismiss = { editing = false },
-        )
-    }
 }
-
-@Composable
-private fun Reason(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = FlyTrackTheme.accentText)
-}
-
-/** Travel time to the airport in minutes: quick choices plus a free field. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TravelTimeDialog(airport: String, current: Int, onSave: (Int) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(current.toString()) }
-    val value = text.trim().toIntOrNull()
-    val valid = value != null && value in LeaveRules.MIN_TRAVEL_MIN..LeaveRules.MAX_TRAVEL_MIN
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.leave_dialog_title, airport)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.leave_dialog_message), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QUICK_CHOICES.forEach { minutes ->
-                        FilterChip(
-                            selected = value == minutes,
-                            onClick = { text = minutes.toString() },
-                            label = { Text(pluralStringResource(R.plurals.leave_minutes, minutes, minutes)) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { new -> text = new.filter { it.isDigit() }.take(3) },
-                    label = { Text(stringResource(R.string.leave_dialog_field)) },
-                    singleLine = true,
-                    isError = !valid,
-                    supportingText = if (valid) null else {
-                        { Text(stringResource(R.string.leave_dialog_error, LeaveRules.MAX_TRAVEL_MIN)) }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { value?.let(onSave) }, enabled = valid) { Text(stringResource(R.string.action_save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-private val QUICK_CHOICES = listOf(30, 45, 60, 90, 120)
 
 @Preview(showBackground = true)
 @Composable
@@ -213,24 +146,25 @@ private fun WhenToLeavePreview() {
         Column(Modifier.padding(16.dp)) {
             WhenToLeaveContent(
                 WhenToLeaveUiState.Ready(
+                    userId = "preview",
                     plan = LeavePlan(
-                        leaveBy = Instant.parse("2026-11-25T00:10:00Z"),
+                        leaveBy = Instant.parse("2026-11-25T00:40:00Z"),
                         departure = Instant.parse("2026-11-25T03:20:00Z"),
                         depTz = "Europe/London",
                         travelMinutes = 60,
-                        bufferMinutes = 170,
+                        bufferMinutes = LeaveRules.AIRPORT_MIN,
                         international = false,
-                        fog = true,
-                        peak = true,
+                        fog = false,
+                        peak = false,
                     ),
                     depIata = "LHR",
                     depCity = "London",
                     directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=LHR",
                     reminderAhead = true,
                 ),
-                onTravelMinutes = {},
+                onUseLocation = {},
             )
-            WhenToLeaveContent(WhenToLeaveUiState.Locked, onTravelMinutes = {})
+            WhenToLeaveContent(WhenToLeaveUiState.Locked, onUseLocation = {})
         }
     }
 }

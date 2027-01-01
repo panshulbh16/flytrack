@@ -12,14 +12,12 @@ struct TimelineTreeCard: View {
     var showsProHint: Bool
     var now: Date
     var openTerminalMap: (TerminalMapRequest) -> Void
-    var checkinURL: URL?
     /// Opens the paywall from the Pro hint. Nil in crew mode or when the hint is hidden.
     var openPaywall: (() -> Void)? = nil
     /// Groups the user opened or closed. The detail screen is per flight, so this is per flight id too.
     @State private var overrides: [TimelineGroupKind: Bool] = [:]
     @State private var toggles = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -173,7 +171,7 @@ struct TimelineTreeCard: View {
         }
     }
 
-    /// Only where a destination already exists: gates and the belt open the terminal map, check-in the airline's page.
+    /// Only gate and belt milestones open a destination. Check-in is informational here.
     private func destination(_ row: TimelineRow) -> (() -> Void)? {
         switch row.key {
         case .gateAssigned, .boarding, .gateClosed:
@@ -182,9 +180,6 @@ struct TimelineTreeCard: View {
         case .belt:
             guard flight.value(of: .baggageBelt) != nil else { return nil }
             return { openTerminalMap(.arrival(flight)) }
-        case .checkinOpen:
-            guard let checkinURL else { return nil }
-            return { openURL(checkinURL) }
         default:
             return nil
         }

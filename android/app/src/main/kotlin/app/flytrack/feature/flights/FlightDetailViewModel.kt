@@ -13,10 +13,6 @@ import app.flytrack.data.repo.FlightRepository
 import app.flytrack.data.repo.ProfileRepository
 import app.flytrack.feature.airports.AirportCatalog
 import app.flytrack.feature.airports.AirportList
-import app.flytrack.feature.checkin.CheckinRule
-import app.flytrack.feature.checkin.CheckinRulesRepository
-import app.flytrack.feature.checkin.CheckinUiModel
-import app.flytrack.feature.checkin.checkinUiModel
 import app.flytrack.feature.share.ShareFlight
 import app.flytrack.feature.share.ShareRepository
 import app.flytrack.feature.share.ShareRequest
@@ -38,10 +34,7 @@ import app.flytrack.core.model.UserProfile
 import app.flytrack.feature.social.NoSocialStore
 import app.flytrack.feature.social.SocialStore
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -77,10 +70,8 @@ data class FlightDetailUiState(
     val message: FlightDetailMessage? = null,
     /** The flight is no longer tracked from here: leave the screen. */
     val isClosed: Boolean = false,
-    /** Web check-in card; null hides it (no rule for the airline, flight gone, cancelled). */
     val arrivalEntries: Map<String, ArrivalEntry> = emptyMap(),
     val arrivalCountry: String? = null,
-    val checkin: CheckinUiModel? = null,
     /** `create_flight_share` is running. */
     val isSharing: Boolean = false,
     /** A link to hand to the share target; the screen calls [FlightDetailViewModel.shareHandled] after. */
@@ -98,7 +89,6 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val clock: Clock,
     private val changes: FlightChangeTracker,
     private val shares: ShareRepository,
-    private val checkinRules: CheckinRulesRepository,
     /** P3 B13: a family member is Pro on the server (is_pro) while their own `plan` stays free. */
     social: SocialStore = NoSocialStore,
     airports: AirportCatalog = AirportCatalog.Empty,
@@ -123,7 +113,6 @@ class FlightDetailViewModel @AssistedInject constructor(
         val isClosed: Boolean = false,
         val entries: Map<String, ArrivalEntry> = emptyMap(),
         val airports: AirportList? = null,
-        val checkinRule: CheckinRule? = null,
         val isSharing: Boolean = false,
         val share: ShareRequest? = null,
     )
@@ -171,7 +160,6 @@ class FlightDetailViewModel @AssistedInject constructor(
                     !from.isNullOrBlank() && to.isNotBlank() && from != to
                 }
             },
-            checkin = flight?.let { checkinUiModel(local.checkinRule, it, now) },
             isSharing = local.isSharing,
             share = local.share,
         )
@@ -189,15 +177,6 @@ class FlightDetailViewModel @AssistedInject constructor(
         viewModelScope.launch {
             flights.applyServerSync(flightId)
             local.update { it.copy(isFirstSyncRunning = false) }
-        }
-        // The airline's check-in rule, once the carrier is known (a flight never changes carrier).
-        viewModelScope.launch {
-            val carrier = merge(flights.observeTrackedFlight(flightId).map { it?.flight }, flights.observeFlight(flightId))
-                .filterNotNull()
-                .first()
-                .carrierIata
-            val rule = checkinRules.ruleFor(carrier)
-            local.update { it.copy(checkinRule = rule) }
         }
     }
 

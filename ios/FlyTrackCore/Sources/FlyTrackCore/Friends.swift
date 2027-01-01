@@ -106,7 +106,10 @@ public struct FriendFlight: Hashable, Sendable {
     public var friendName: String?
     public var flight: Flight
 
-    public init(friendId: String, friendName: String?, flight: Flight) {
+    public let access: SharedFlightAccess
+
+    public init(friendId: String, friendName: String?, flight: Flight, access: SharedFlightAccess) {
+        self.access = access
         self.friendId = friendId
         self.friendName = friendName
         self.flight = flight
@@ -149,16 +152,17 @@ public func parseFriends(_ data: Data) -> [Friend]? {
 
 /// `friends_flights()`. Nil when the answer is not a list. Rows without a usable flight (no id, carrier, number,
 /// date or airports) are skipped.
-public func parseFriendsFlights(_ data: Data) -> [FriendFlight]? {
+public func parseFriendsFlights(_ data: Data, requestedAt: ContinuousClock.Instant = .now) -> [FriendFlight]? {
     if rpcIsNull(data) { return [] }
     guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return nil }
     return rows.compactMap { value in
         guard let row = value as? [String: Any],
               let friendId = JSON.string(row["friend_id"]),
+              let access = SharedFlightAccess(row: row, requestedAt: requestedAt),
               let flightId = JSON.string(row["flight_id"]),
               let object = JSON.object(row["flight"]),
               let flight = publicFlight(object, id: flightId) else { return nil }
-        return FriendFlight(friendId: friendId, friendName: cleanName(JSON.string(row["display_name"])), flight: flight)
+        return FriendFlight(friendId: friendId, friendName: cleanName(JSON.string(row["display_name"])), flight: flight, access: access)
     }
 }
 
@@ -274,9 +278,9 @@ public protocol FriendsRepository: AnyObject {
     /// `friends_flights()`.
     func dismissSharedFlight(friendId: String, flightId: String) async -> RemoteResult<Bool>
     func friendsFlights() async -> RemoteResult<[FriendFlight]>
-    /// `user_flights.share_with_friends` of the user's own flight; `.ok(nil)` when the user does not track it.
+    /// Reads the owner's active sharing grants with `flight_sharing_enabled`; `.ok(nil)` when the user does not track it.
     func shareWithFriends(flightId: String) async -> RemoteResult<Bool?>
-    /// Sets `share_with_friends`; `.ok(nil)` when the user does not track the flight.
+    /// Grants or revokes 24-hour access with `set_flight_sharing`; `.ok(nil)` when the user does not track the flight.
     func setShareWithFriends(flightId: String, share: Bool) async -> RemoteResult<Bool?>
 }
 
@@ -567,7 +571,16 @@ public final class FriendsFlightsModel {
     private let repository: FriendsRepository
     private let clock: FlyClock
     private var flights: [FriendFlight] = []
+    private var expiration: Task<Void, Never>?
     private var latestRequest = 0
+
+    public func clear() {
+        latestRequest += 1
+        expiration?.cancel()
+        flights = []
+        state = FriendsFlightsState()
+        publish()
+    }
 
     public init(repository: FriendsRepository, clock: FlyClock) {
         self.repository = repository
@@ -582,14 +595,15 @@ public final class FriendsFlightsModel {
         let result = await repository.friendsFlights()
         guard request == latestRequest else { return }
         state.isRefreshing = false
-        guard !Task.isCancelled else { render(); return }
+        if Task.isCancelled { render(); return }
+        flights = []
         switch result {
         case .ok(let list):
             flights = list
             state.load = .loaded
-        case .offline: if state.load != .loaded { state.load = .offline }
+        case .offline: state.load = .offline
         case .notConfigured: state.load = .notConfigured
-        case .refused, .failed: if state.load != .loaded { state.load = .failed }
+        case .refused, .failed: state.load = .failed
         }
         render()
     }
@@ -608,6 +622,14 @@ public final class FriendsFlightsModel {
 
     private func render() {
         let now = clock.now()
+        expiration?.cancel()
+        flights.removeAll { $0.access.remaining <= 0 }
+        if let deadline = flights.map({ $0.access.deadline }).min() {
+            expiration = Task { [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                self?.render()
+            }
+        }
         state.rows = flights.map { FriendFlightRow(friendId: $0.friendId, friendName: $0.friendName, card: $0.flight.card(now: now)) }
         publish()
     }
@@ -626,7 +648,7 @@ public struct ShareWithFriendsState: Equatable, Sendable {
     public init() {}
 }
 
-/// The "Friends can see this flight" switch on the detail screen (`user_flights.share_with_friends`).
+/// The flight detail switch controls an explicit 24-hour share with current connections.
 @MainActor
 public final class ShareWithFriendsModel {
     public private(set) var state = ShareWithFriendsState()

@@ -17,6 +17,8 @@ import java.net.URISyntaxException
 import java.net.URLDecoder
 import java.util.Locale
 import kotlin.time.Instant
+import kotlin.time.TimeSource
+import kotlin.time.Duration.Companion.hours
 
 // ---- invite codes (P2 wave 2, section 1) -----------------------------------------------------------
 
@@ -111,6 +113,7 @@ data class FriendFlight(
     val friendId: String,
     val friendName: String?,
     val flight: Flight,
+    val deadline: TimeSource.Monotonic.ValueTimeMark,
 )
 
 /** `accept_friend_invite` succeeded. */
@@ -144,6 +147,8 @@ private data class FriendFlightDto(
     @SerialName("display_name") val displayName: String? = null,
     @SerialName("flight_id") val flightId: String? = null,
     val flight: PublicFlightDto? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("server_time") val serverTime: String? = null,
 )
 
 /** `flight_public_json`: the shared-flight shape (migration 20261126000017). */
@@ -202,11 +207,15 @@ fun parseFriends(json: JsonElement): List<Friend> {
 }
 
 /** `friends_flights()`. Rows without a usable flight (no id, carrier, number or date) are skipped. */
-fun parseFriendsFlights(json: JsonElement): List<FriendFlight> {
+fun parseFriendsFlights(
+    json: JsonElement,
+    start: TimeSource.Monotonic.ValueTimeMark = TimeSource.Monotonic.markNow(),
+): List<FriendFlight> {
     if (json is JsonNull) return emptyList()
     return FriendsJson.decodeFromJsonElement(ListSerializer(FriendFlightDto.serializer()), json).mapNotNull { row ->
         val flight = row.flight?.toFlight(row.flightId ?: return@mapNotNull null) ?: return@mapNotNull null
-        FriendFlight(row.friendId, cleanName(row.displayName), flight)
+        val deadline = sharedDeadline(row.serverTime, row.expiresAt, start) ?: return@mapNotNull null
+        FriendFlight(row.friendId, cleanName(row.displayName), flight, deadline)
     }
 }
 
@@ -250,4 +259,26 @@ private fun PublicFlightDto.toFlight(id: String): Flight? {
         depAirport = dep.toAirport(), arrAirport = arr.toAirport(),
         inboundFlightId = null, prediction = null, hasProInsight = false,
     )
+}
+
+/** Server-relative and conservative: in-flight requests use up access time too. */
+private fun sharedDeadline(server: String?, expiry: String?, start: TimeSource.Monotonic.ValueTimeMark): TimeSource.Monotonic.ValueTimeMark? {
+    val ttl = (expiry.toInstantOrNull() ?: return null) - (server.toInstantOrNull() ?: return null)
+    if (!ttl.isPositive() || ttl > 24.hours) return null
+    return (start + ttl).takeUnless { it.hasPassedNow() }
+}
+
+@Serializable
+private data class SharedEnvelope(
+    @SerialName("server_time") val server: String,
+    @SerialName("expires_at") val expiry: String,
+    val flight: PublicFlightDto,
+)
+
+internal data class LinkedFlight(val flight: Flight, val deadline: TimeSource.Monotonic.ValueTimeMark)
+
+internal fun parseLinkedFlight(body: String, start: TimeSource.Monotonic.ValueTimeMark): LinkedFlight? {
+    val data = FriendsJson.decodeFromString(SharedEnvelope.serializer(), body)
+    val deadline = sharedDeadline(data.server, data.expiry, start) ?: return null
+    return LinkedFlight(data.flight.toFlight("shared") ?: return null, deadline)
 }

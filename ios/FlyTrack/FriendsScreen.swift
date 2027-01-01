@@ -94,7 +94,9 @@ struct FriendsScreen: View {
             store?.inviteHandled(request)
             handle(request)
         }
+        .onDisappear { flights?.model.clear() }
         .task(id: scenePhase) {
+            flights?.model.clear()
             guard scenePhase == .active else { return }
             if store == nil { store = FriendsStore(model: FriendsModel(repository: shell.friends)) }
             if flights == nil { flights = FriendsFlightsStore(model: FriendsFlightsModel(repository: shell.friends, clock: shell.clock)) }
@@ -210,7 +212,7 @@ struct FriendsScreen: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(store.state.friends.isEmpty
                          ? "Connect with the person flying to see when they take off and land."
-                         : "The next flight a connection tracks will appear here if sharing is on.")
+                         : "Flights appear here for 24 hours after someone shares them with you.")
                         .font(FlyFont.text(.subheadline))
                         .foregroundStyle(FlyColor.muted)
                 }
@@ -223,7 +225,7 @@ struct FriendsScreen: View {
     @ViewBuilder
     private func inviteSection(_ store: FriendsStore) -> some View {
         Section {
-            Text("When someone accepts, you both see each other’s tracked flights by default. Turn off Share with family on any flight to hide it from all connections.")
+            Text("Connecting keeps your flights private. Turn on Share with family for a flight to share it with your current connections for 24 hours.")
                 .font(FlyFont.text(.subheadline))
             Button {
                 Task { await store.invite(.shareSheet) }
@@ -411,7 +413,7 @@ struct AcceptInviteScreen: View {
                                 .foregroundStyle(FlyColor.paper)
                                 .hitTarget()
                         } else {
-                            Text("Enter the invite code to connect. You’ll both see each other’s tracked flights by default. Use Share with family on a flight to hide it.")
+                            Text("Enter the invite code to connect. Each flight stays private until you choose to share it for 24 hours.")
                                 .font(FlyFont.sans(16, relativeTo: .body))
                             InviteCodeBoxes(
                                 code: store.state.input,

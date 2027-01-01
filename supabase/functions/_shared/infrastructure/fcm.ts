@@ -79,21 +79,23 @@ export class FcmPusher implements Pusher {
   }
 
   /** Up to 3 attempts for transient errors (network, 429, 5xx); 401 → refresh token once. */
-  async send(message: FcmMessage): Promise<PushResult> {
+  async send(message: FcmMessage, canDeliver?: () => Promise<boolean>): Promise<PushResult> {
     let last: PushResult = { ok: false, error: "not sent" };
     for (let attempt = 0; attempt < 3; attempt++) {
       if (attempt > 0) await this.wait(400 * 2 ** (attempt - 1));
-      last = await this.sendOnce(message);
+      last = await this.sendOnce(message, canDeliver);
       if (last.ok || !last.retryable) return last;
     }
     return last;
   }
 
-  private async sendOnce(message: FcmMessage): Promise<PushResult> {
+  private async sendOnce(message: FcmMessage, canDeliver?: () => Promise<boolean>): Promise<PushResult> {
     try {
+      const accessToken = await this.accessToken();
+      if (canDeliver && !await canDeliver()) return { ok: false, retryable: false, error: "access_ended" };
       const res = await this.fetchImpl(`https://fcm.googleapis.com/v1/projects/${this.sa.project_id}/messages:send`, {
         method: "POST",
-        headers: { authorization: `Bearer ${await this.accessToken()}`, "content-type": "application/json" },
+        headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
         body: JSON.stringify({ message }),
         signal: AbortSignal.timeout(8_000),
       });
