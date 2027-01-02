@@ -205,6 +205,7 @@ public struct FlightDetailState: Equatable, Sendable {
     public var shareReady: FlightShareReady?
     /// The flight map (P2 contract section 5); nil while an airport's coordinates are unknown.
     public var map: FlightMapModel?
+    public fileprivate(set) var mapFlight: Flight?
     /// Airport Health rows for the airports that still matter (P2 contract section 1); empty hides the card.
     public var airportHealth: [AirportHealthRow]
 
@@ -466,6 +467,7 @@ public final class FlightDetailScreenModel {
             state.detail = nil
         }
         state.proAccess = access
+        state.mapFlight = shown
         state.map = shown?.mapModel(now: now)
         state.isLoading = false
         publish()

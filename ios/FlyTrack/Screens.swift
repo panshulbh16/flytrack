@@ -1303,8 +1303,8 @@ struct DetailScreen: View {
                 revision: detail.card.asOf
             )
         case .map:
-            if let map = store.state.map {
-                FlightMapCard(model: map).flyCard(padding: 12)
+            if let flight = store.state.mapFlight, flight.routeEnds != nil {
+                FlightMapCard(flight: flight).id(flight.id).flyCard(padding: 12)
             }
         case .legs:
             VStack(alignment: .leading, spacing: 16) {
@@ -1453,8 +1453,7 @@ struct DetailScreen: View {
             if let progress = card.progress {
                 FlightProgressLine(
                     progress: progress, source: card.progressSource,
-                    remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) },
-                    livePulse: false
+                    remaining: card.progressArrival.map { max(0, $0.timeIntervalSince(card.asOf)) }
                 )
             }
             if let updatedAt = card.updatedAt {

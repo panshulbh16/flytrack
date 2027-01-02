@@ -1,3 +1,4 @@
+import type { Route } from "./aircraft-motion.ts";
 import type { FlightEvent, FlightRow, Recipient, TrackedField } from "./types.ts";
 import type { FcmMessage } from "./notify.ts";
 import type { PushResult } from "./domain/notifications.ts";
@@ -66,6 +67,7 @@ export interface Repo {
   /** Previously accepted, invalid-token, dry-run or permanent-rejection alerts; never replay these recipients. */
   getSettledAlertRecipients(eventIds: string[]): Promise<SettledAlertRecipient[]>;
   deleteDeviceByToken(token: string): Promise<void>;
+  activityRoute(dep: string, arr: string): Promise<Route | null>;
   getLiveActivities(flightId: string): Promise<LiveActivityTarget[]>;
   deleteLiveActivities(ids: string[]): Promise<void>;
   airportTz(iata: string): Promise<string | null>;
@@ -348,6 +350,10 @@ export class MemoryRepo implements Repo {
       for (const f of list) f.devices = f.devices.filter((d) => d.token !== token);
     }
     return Promise.resolve();
+  }
+
+  activityRoute(_dep: string, _arr: string): Promise<Route | null> {
+    return Promise.resolve(null);
   }
 
   getLiveActivities(flightId: string): Promise<LiveActivityTarget[]> {

@@ -1,3 +1,4 @@
+import { freshMotion, type Motion, motionTime, observationTime } from "./aircraft-motion.ts";
 import type { AlertLanguage, EventType, FlightEvent, FlightRow } from "./types.ts";
 import { isCheckinOpen, safeCheckinUrl } from "./checkin.ts";
 import { renderAlert, type Tz } from "./alert-text.ts";
@@ -281,9 +282,14 @@ export function liveActivityDone(r: FlightRow): boolean {
 }
 
 /** Keys and types match FlightActivityAttributes.ContentState (ios/FlightActivity/FlightActivityAttributes.swift). */
-export function liveActivityState(r: FlightRow, now: Date): Record<string, unknown> {
+export function liveActivityState(r: FlightRow, now: Date, motion?: Motion | null): Record<string, unknown> {
   return {
     status: r.status,
+    ...(motion && freshMotion(motion, now) && observationTime(r.live_updated_at) === motionTime(motion) &&
+      now.getTime() < Date.parse(r.est_arr ?? r.sched_arr ?? "") &&
+      ["departed", "en_route", "approaching"].includes(r.status) &&
+      !r.act_arr && !r.arr_runway_at && !r.arr_onblock_at
+      ? { routeProgress: motion.routeProgress, positionAt: motion.positionAt } : {}),
     ...(isCheckinOpen(r, now)
       ? { checkinCloses: appleDate(r.checkin_closes_at) } : {}),
     schedDep: appleDate(r.sched_dep),
@@ -303,7 +309,7 @@ export function liveActivityState(r: FlightRow, now: Date): Record<string, unkno
  * changes that also raised an alert, and for the end; everything else goes at 5.
  */
 export function buildLiveActivityMessage(
-  fcmToken: string, activityToken: string, row: FlightRow, now: Date, urgent: boolean,
+  fcmToken: string, activityToken: string, row: FlightRow, now: Date, urgent: boolean, motion?: Motion | null,
 ): FcmMessage {
   const end = liveActivityDone(row);
   // ActivityKit stale-date is Unix seconds, unlike the dates in content-state.
@@ -311,7 +317,9 @@ export function buildLiveActivityMessage(
   const eta = Date.parse(row.act_arr ?? row.est_arr ?? row.sched_arr ?? "");
   const departure = Date.parse(row.act_dep ?? row.est_dep ?? row.sched_dep ?? "");
   const scheduled = ["scheduled", "check_in", "boarding", "gate_closed"].includes(row.status);
-  // The opening prompt expires first. Later updates use the offline departure / arrival transition.
+  // Build 767 treats any airborne stale-date as "ETA passed". Keep the arrival
+  // deadline for all remote updates until clients explicitly advertise support.
+  // The optional positionAt dates the observation independently of this deadline.
   const deadline = isCheckinOpen(row, now) ? Date.parse(row.checkin_closes_at!)
     : airborne ? eta : scheduled && departure < eta ? departure : NaN;
   const timestamp = Math.floor(now.getTime() / 1000);
@@ -328,7 +336,7 @@ export function buildLiveActivityMessage(
         aps: {
           timestamp,
           event: end ? "end" : "update",
-          "content-state": liveActivityState(row, now),
+          "content-state": liveActivityState(row, now, motion),
           ...(Number.isFinite(deadline) ? { "stale-date": Math.floor(deadline / 1000) } : {}),
           ...(end ? { "dismissal-date": timestamp + LIVE_ACTIVITY_LINGER_S } : {}),
         },

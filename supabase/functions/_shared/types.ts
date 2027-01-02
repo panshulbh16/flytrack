@@ -141,6 +141,8 @@ export interface FlightEvent {
 /** "What users were last told" — alerts are computed against this, not the raw previous poll.
  *  This avoids alert spam when a provider flaps (gate -> null -> same gate). */
 export interface AlertState {
+  // Per-flight throttle for optional ActivityKit progress, independent of alert dedupe.
+  lastMotion?: { at: number; sent: number; progress: number };
   depGate?: string | null;
   depTerminal?: string | null;
   baggageBelt?: string | null;

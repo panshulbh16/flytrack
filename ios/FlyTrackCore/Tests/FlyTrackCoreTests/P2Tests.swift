@@ -929,3 +929,71 @@ final class PassportShareCardTests: XCTestCase {
         XCTAssertNil(empty.shareCard(today: today))
     }
 }
+
+final class AircraftMotionTests: XCTestCase {
+    private let now = schedDep + hour
+
+    func testFlightClockMovesOfflineWithoutClaimingLanding() throws {
+        let flight = testFlight(status: .enRoute)
+        let a = try XCTUnwrap(flight.mapModel(now: now, moving: true))
+        let b = try XCTUnwrap(flight.mapModel(now: now + 60, moving: true))
+        XCTAssertEqual(a.source, .estimated)
+        XCTAssertNotEqual(a.plane?.point, b.plane?.point)
+        XCTAssertNil(a.liveObservedAt)
+        XCTAssertNil(flight.mapObservation(now: now))
+        XCTAssertEqual(flight.mapModel(now: schedArr, moving: true)?.state, .positionUnknown)
+        XCTAssertNil(testFlight(status: .enRoute, schedArr: nil).mapModel(now: now, moving: true)?.plane)
+    }
+
+    func testCorrectedEstimateKeepsOriginalReportTimeAndDropsExpiredAnchor() throws {
+        let flight = testFlight(status: .enRoute, live: liveFix(at: now))
+        let observed = try XCTUnwrap(flight.mapModel(now: now, moving: true))
+        let projected = try XCTUnwrap(flight.mapModel(now: now + 60, moving: true))
+        XCTAssertEqual(observed.source, .live)
+        XCTAssertEqual(projected.source, .estimated)
+        XCTAssertEqual(projected.liveObservedAt, now)
+        XCTAssertGreaterThan(try XCTUnwrap(projected.progress), try XCTUnwrap(observed.progress))
+        XCTAssertLessThanOrEqual(GreatCircle.distanceKm(try XCTUnwrap(observed.plane).point, try XCTUnwrap(projected.plane).point), 20.001)
+        XCTAssertNil(flight.mapModel(now: now + 1201, moving: true)?.liveObservedAt)
+        XCTAssertEqual(flight.mapObservation(now: now + 1200)?.at, now)
+        XCTAssertNil(flight.mapObservation(now: now + 1201))
+    }
+
+    func testMotionRespectsReduceMotionAndLargeCorrection() throws {
+        let a = try XCTUnwrap(testFlight(status: .enRoute, live: liveFix(at: now)).mapModel(now: now, moving: true))
+        let b = try XCTUnwrap(testFlight(status: .enRoute, live: liveFix(at: now, lat: 23.1)).mapModel(now: now, moving: true))
+        let half = b.correcting(from: a, fraction: 0.5, reduceMotion: false)
+        XCTAssertEqual(try XCTUnwrap(half.plane).point.lat, 23.05, accuracy: 0.0001)
+        XCTAssertEqual(half.flownEnds.last, half.remainingEnds.first)
+        XCTAssertEqual(half.source, .estimated)
+        XCTAssertEqual(b.correcting(from: a, fraction: 0.5, reduceMotion: true), b)
+        let far = try XCTUnwrap(testFlight(status: .enRoute, live: liveFix(at: now, lat: 25)).mapModel(now: now, moving: true))
+        XCTAssertEqual(far.correcting(from: a, fraction: 0.5, reduceMotion: false), far)
+    }
+
+    func testTerminalDiversionAndGate() throws {
+        for status: FlightStatus in [.cancelled, .landed, .arrived, .boarding] {
+            let flight = testFlight(status: status, live: liveFix(at: now), lastPolledAt: now)
+            XCTAssertNil(flight.mapModel(now: now, moving: true)?.plane)
+            XCTAssertNil(flight.mapObservation(now: now))
+        }
+        var flight = testFlight(status: .diverted, live: liveFix(at: now))
+        let diverted = try XCTUnwrap(flight.mapModel(now: now + 30, moving: true))
+        XCTAssertNil(diverted.progress)
+        XCTAssertTrue(diverted.remainingEnds.isEmpty)
+        XCTAssertEqual(diverted.source, .live)
+        XCTAssertNil(flight.mapModel(now: now + 1201, moving: true)?.plane)
+        XCTAssertNotNil(flight.mapObservation(now: now))
+        flight.status = .enRoute
+        flight.arrRunwayAt = now
+        XCTAssertNil(flight.mapObservation(now: now))
+        XCTAssertNil(flight.mapModel(now: now, moving: true)?.plane)
+    }
+
+    func testInvalidFixesNeverAnchorMap() {
+        for fix in [liveFix(at: nil), liveFix(at: now + 1), liveFix(at: now, lat: 0, lon: 0),
+                    liveFix(at: now, lat: 88), liveFix(at: now, lat: .nan)] {
+            XCTAssertNil(testFlight(status: .enRoute, live: fix).mapObservation(now: now))
+        }
+    }
+}

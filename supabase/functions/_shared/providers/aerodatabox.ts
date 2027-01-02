@@ -1,3 +1,4 @@
+import { observationTime, validPoint } from "../aircraft-motion.ts";
 import type { BudgetDecision, ProviderCallContext } from "../budget-policy.ts";
 import type { FlightKey, FlightSnapshot, FlightStatus } from "../types.ts";
 import {
@@ -111,6 +112,7 @@ export function mapAdbFlight(f: AdbFlight): FlightSnapshot | null {
   if (arrRunway && status !== "arrived" && status !== "diverted") finalStatus = "landed";
 
   const loc = f.location;
+  const observed = observationTime(loc?.reportedAtUtc);
   return {
     carrier, number: `${Number(m[1])}${m[2]}`, date: localDate, depIata, arrIata,
     carrierIcao: f.airline?.icao ?? null, airlineName: f.airline?.name ?? null,
@@ -131,13 +133,13 @@ export function mapAdbFlight(f: AdbFlight): FlightSnapshot | null {
     arrRunwayAt: arrRunway,
     arrOnblockAt: arrived ? arrRevised : null,
     delayReason: null, // AeroDataBox doesn't provide reasons; we derive (inbound late) ourselves
-    live: loc?.lat != null && loc?.lon != null
+    live: loc?.lat != null && loc?.lon != null && observed !== null && validPoint({lat: loc.lat, lon: loc.lon})
       ? {
         lat: loc.lat, lon: loc.lon,
         altFt: loc.altitude?.feet ?? loc.pressureAltitude?.feet ?? null,
         headingDeg: loc.trueTrack?.deg ?? null,
         speedKts: loc.groundSpeed?.kt ?? null,
-        at: adbUtc({ utc: loc.reportedAtUtc }) ?? new Date().toISOString(),
+        at: adbUtc({ utc: loc.reportedAtUtc })!,
       }
       : null,
     providerRef: f.callSign ?? null,
