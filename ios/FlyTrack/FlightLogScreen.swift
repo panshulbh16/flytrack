@@ -28,6 +28,8 @@ final class FlightLogStore {
 struct FlightLogScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightLogStore?
+    @State private var choosingStory = false
+    @State private var storyFlight: PastFlight?
     @State private var query = ""
     @State private var screenWidth: CGFloat = 0
     @State private var sortTicks = 0
@@ -61,6 +63,10 @@ struct FlightLogScreen: View {
                         Task { await store?.select(selection) }
                     }
                     sortChips
+                    if choosingStory {
+                        Text("Choose a flight you took to create a story.")
+                            .font(.subheadline).padding(8)
+                    }
                 }
                 .background(FlyColor.paper)
             }
@@ -68,7 +74,14 @@ struct FlightLogScreen: View {
         }
         .navigationTitle(String(localized: "Flight log"))
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $storyFlight) { flight in
+            TravelStoryEditor(flight: flight)
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(choosingStory ? "Cancel" : "Create story") { choosingStory.toggle() }
+                    .disabled(!choosingStory && store?.state.rows.isEmpty != false)
+            }
             // The compact layout is not offered at accessibility text sizes. The label names the action.
             if !typeSize.isAccessibilitySize {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -228,6 +241,12 @@ struct FlightLogScreen: View {
     }
 
     private func openAction(_ row: PastFlight) -> (() -> Void)? {
+        if choosingStory {
+            return {
+                storyFlight = row
+                choosingStory = false
+            }
+        }
         guard let flightId = row.flightId else { return nil }
         return { shell.openFlight(flightId) }
     }
