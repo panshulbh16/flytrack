@@ -843,6 +843,30 @@ final class AirTimeLeftoversTests: XCTestCase {
     }
 
     // D4: the most visited airport, else 20° / 0°.
+    func testCollapsedStatsFollowSelectedPassport() throws {
+        var answer = try fixture()
+        XCTAssertEqual(answer.previewCounts.map(\.count), [2, answer.base.countries.count, 2])
+        XCTAssertEqual(answer.repeatedRoute?.count, 6)
+        answer.base.scope = .year
+        answer.base.countries = []
+        answer.base.airlines = []
+        answer.base.topRoute?.count = 1
+        XCTAssertEqual(answer.previewCounts.map(\.metric), [.airports])
+        XCTAssertNil(answer.repeatedRoute)
+        answer.base.flights = 0
+        XCTAssertTrue(answer.previewCounts.isEmpty)
+    }
+
+    func testRegionalInlineGlobe() throws {
+        var answer = try fixture()
+        answer.routes = [AirTimeRoute(dep: "AAA", arr: "BBB", depPoint: GeoPoint(lat: 10, lon: 70),
+                                      arrPoint: GeoPoint(lat: 30, lon: 100), n: 1)]
+        XCTAssertEqual(inlineGlobeCentre(answer), GeoPoint(lat: 20, lon: 85))
+        answer.routes[0].arrPoint = GeoPoint(lat: 30, lon: -175)
+        XCTAssertEqual(inlineGlobeCentre(answer), globeCentre(answer))
+        XCTAssertEqual(inlineGlobeCentre(nil), globeDefaultCentre)
+    }
+
     func testGlobeCentre() throws {
         var airTime = try fixture()
         XCTAssertEqual(globeCentre(airTime), GeoPoint(lat: 13.1979, lon: 77.7063), "BLR, the most visited airport")

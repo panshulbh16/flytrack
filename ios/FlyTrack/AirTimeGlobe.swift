@@ -105,13 +105,13 @@ struct AirTimeGlobeMap: View {
         loads = !inline
         // Reduce Motion: no opening move, so the camera starts where it stays.
         let start = UIAccessibility.isReduceMotionEnabled ? distance : distance * 1.5
-        _position = State(initialValue: globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: start))
+        _position = State(initialValue: globeCamera((inline ? inlineGlobeCentre : globeCentre)(shell.airTimeStore.state.airTime), distance: start))
     }
 
     var body: some View {
         let state = shell.airTimeStore.state
         let routes = state.airTime?.routes ?? []
-        let next = globeRecentre(state.airTime, shown: shownCentre)
+        let next = recentre(state.airTime, shown: shownCentre)
         map(routesTotal: max(state.airTime?.routesTotal ?? 0, routes.count))
             .onChange(of: routes, initial: true) {
                 layers = GlobeLayers(routes: routes)
@@ -132,16 +132,23 @@ struct AirTimeGlobeMap: View {
                 if loads { await shell.airTimeStore.load() }
                 guard !opened else { return }
                 opened = true
-                shownCentre = globeRecentre(shell.airTimeStore.state.airTime, shown: nil)
+                shownCentre = recentre(shell.airTimeStore.state.airTime, shown: nil)
                 // The one opening move: from 1.5 times further out to the resting distance. Not with Reduce Motion.
                 if !reduceMotion {
                     withAnimation(.easeInOut(duration: 1.2)) {
-                        position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: distance)
+                        position = globeCamera(shownCentre ?? globeDefaultCentre, distance: distance)
                     }
                 } else {
-                    position = globeCamera(globeCentre(shell.airTimeStore.state.airTime), distance: distance)
+                    position = globeCamera(shownCentre ?? globeDefaultCentre, distance: distance)
                 }
             }
+    }
+
+    private func recentre(_ answer: AirTime?, shown: GeoPoint?) -> GeoPoint? {
+        guard !loads else { return globeRecentre(answer, shown: shown) }
+        guard let answer, !answer.base.airports.isEmpty || !answer.routes.isEmpty else { return nil }
+        let centre = inlineGlobeCentre(answer)
+        return centre == shown ? nil : centre
     }
 
     /// Imagery on a globe, or the flat muted map at the same centre. Pan, zoom and rotate; one VoiceOver element.
