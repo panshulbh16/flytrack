@@ -27,7 +27,7 @@ final class StoryMovie: Identifiable {
         writer.startSession(atSourceTime: .zero)
         defer { if writer.status == .writing { writer.cancelWriting() } }
         guard let pool = adapter.pixelBufferPool else { throw failure }
-        for index in 0..<120 {
+        for index in 0..<card.story.frames {
             try Task.checkCancellation()
             let deadline = ContinuousClock.now.advanced(by: .seconds(15))
             while !input.isReadyForMoreMediaData {
@@ -38,7 +38,7 @@ final class StoryMovie: Identifiable {
                 var result: CVPixelBuffer?
                 guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &result) == kCVReturnSuccess,
                       let buffer = result else { throw failure }
-                let renderer = ImageRenderer(content: card.frameAt(Double(index) / 119))
+                let renderer = ImageRenderer(content: card.frameAt(Double(index) / Double(card.story.frames - 1)))
                 renderer.scale = 3
                 guard let image = renderer.cgImage, CVPixelBufferLockBaseAddress(buffer, []) == 0 else { throw failure }
                 do {

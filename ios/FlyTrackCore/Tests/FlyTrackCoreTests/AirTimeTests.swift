@@ -1144,3 +1144,52 @@ final class AnnualReviewTests: XCTestCase {
         XCTAssertNil(result.reviewAirline)
     }
 }
+
+final class TravelSequenceTests: XCTestCase {
+    private let a = PastFlight(id: "a", src: .tracked, dep: "BLR", arr: "SIN", distanceKm: 3100)
+    private let b = PastFlight(id: "b", src: .calendar, dep: "SIN", arr: "BLR", distanceKm: 3100)
+
+    func testOrderedStoryAndMilestones() throws {
+        let story = try XCTUnwrap(TravelSequence(flights: [b, a], routes: []))
+        XCTAssertEqual(story.legs.map(\.dep), ["SIN", "BLR"])
+        XCTAssertEqual(story.airports, 2)
+        XCTAssertEqual(story.distance, 6200)
+        XCTAssertTrue(story.hasCalendar)
+        XCTAssertEqual(story.milestones.count, 2)
+        XCTAssertEqual(story.frames, 168)
+        XCTAssertEqual(story.scene(0)?.index, 0)
+        XCTAssertEqual(story.scene(0.4)?.index, 1)
+        XCTAssertNil(story.scene(1))
+    }
+
+    func testRejectInvalidSelectionsAndOmitPartialDistance() throws {
+        XCTAssertNil(TravelSequence(flights: [], routes: []))
+        XCTAssertNil(TravelSequence(flights: [a, a], routes: []))
+        let rows = (0...6).map { n in var row = a; row.id = String(n); return row }
+        XCTAssertNil(TravelSequence(flights: rows, routes: []))
+        var missing = b
+        missing.distanceKm = nil
+        let story = try XCTUnwrap(TravelSequence(flights: [a, missing], routes: []))
+        XCTAssertNil(story.distance)
+        XCTAssertEqual(story.milestones, ["2 flights reached"])
+        XCTAssertEqual(TravelSequence(flights: [a], routes: [])?.frames, 120)
+    }
+
+    func testAnnualUsesServerTotalsAndRejectsPartialYears() throws {
+        var data = try airTimeFixtureObject("air_time")
+        data["scope"] = "year"
+        data["year"] = 2025
+        data["completed_only"] = true
+        var result = parseAirTime(data, fallbackYear: 2026)
+        let today = LocalDate(year: 2025, month: 9, day: 1)
+        result.base.flights = 56
+        let story = try XCTUnwrap(TravelSequence(annual: result, selection: .year(2025), today: today))
+        XCTAssertTrue(story.yearToDate)
+        XCTAssertEqual(story.flights, 56)
+        XCTAssertEqual(story.airports, 0, "Fixture only includes a partial list of airports")
+        XCTAssertTrue(story.milestones.contains("50 flights reached"))
+        XCTAssertNil(TravelSequence(annual: result, selection: .overview, today: today))
+        result.base.proLimited = true
+        XCTAssertNil(TravelSequence(annual: result, selection: .year(2025), today: today))
+    }
+}

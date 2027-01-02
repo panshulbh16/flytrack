@@ -6,8 +6,8 @@ import UIKit
 
 /// A transient composition. Only the rendered pixels go to the share sheet.
 struct TravelStoryEditor: View {
-    let flight: PastFlight
-    let route: StoryRoute?
+    let story: TravelSequence
+    @State private var milestoneIndex = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var globe = true
     @State private var replay = 0
@@ -26,8 +26,11 @@ struct TravelStoryEditor: View {
 
     var body: some View {
         let photoLabel = photo == nil ? "Add photo" : "Change photo"
-        let fields = TravelStoryFields(flight: flight, caption: caption, showDate: showDate)
-        let card = TravelStoryCard(flight: fields, format: format, photo: photo, route: globe ? route : nil)
+        let awards = story.milestones
+        let card = TravelStoryCard(story: story, format: format, photo: photo,
+                                   caption: caption.split(whereSeparator: { $0.isWhitespace }).joined(separator: " "),
+                                   globe: globe, showDate: showDate,
+                                   milestone: awards.indices.contains(milestoneIndex) ? awards[milestoneIndex] : nil)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
@@ -42,20 +45,32 @@ struct TravelStoryEditor: View {
                     .aspectRatio(360 / card.height, contentMode: .fit)
                     .frame(maxWidth: 300)
                     .clipShape(.rect(cornerRadius: 18))
-                    if route != nil {
-                        Toggle("Route globe", isOn: $globe)
-                        if globe {
-                            HStack {
-                                Text("Illustrated route · 5 seconds").font(.footnote)
-                                Spacer()
-                                if !reduceMotion {
-                                    Button("Replay", systemImage: "play.fill") { replay += 1 }
+                    if story.recap {
+                        Text(story.year == nil ? "Totals cover your selection." : "Air Time totals include all logged flights for this year. Up to six routes are featured.")
+                            .font(.footnote)
+                        if !awards.isEmpty {
+                            Picker("Milestone", selection: $milestoneIndex) {
+                                ForEach(awards.indices, id: \.self) { index in
+                                    Text(verbatim: awards[index]).tag(index)
                                 }
+                                Text("None").tag(-1)
                             }
                         }
-                    } else {
-                        Text("Airport coordinates unavailable for this route. You can still share a photo story.")
-                            .font(.footnote)
+                    }
+                    if story.legs.contains(where: { $0.route != nil }) {
+                        Toggle("Route globe", isOn: $globe)
+                    }
+                    if story.legs.contains(where: { $0.route == nil }) {
+                        Text("Flights without coordinates appear without a globe.").font(.footnote)
+                    }
+                    if card.animates {
+                        HStack {
+                            Text("Illustrated routes · \(story.seconds) seconds").font(.footnote)
+                            Spacer()
+                            if !reduceMotion {
+                                Button("Replay", systemImage: "play.fill") { replay += 1 }
+                            }
+                        }
                     }
                     HStack {
                         PhotosPicker(selection: $selection, matching: .images) {
@@ -70,12 +85,12 @@ struct TravelStoryEditor: View {
                     TextField("Add a caption", text: $caption, axis: .vertical)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: caption) { _, value in caption = String(value.prefix(TravelStoryFields.captionLimit)) }
-                    if flight.date != nil { Toggle("Show flight date", isOn: $showDate) }
-                    if flight.src == .calendar {
-                        Text("From your calendar. Check the route before sharing.")
+                    if story.legs.first?.date != nil { Toggle("Show flight date", isOn: $showDate) }
+                    if story.hasCalendar {
+                        Text("Includes calendar entries. Check the routes before sharing.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                    if globe && route != nil {
+                    if card.animates {
                         Button {
                             errorMessage = nil
                             progress = 0
@@ -115,7 +130,7 @@ struct TravelStoryEditor: View {
             .overlay {
                 if exporting {
                     VStack {
-                        ProgressView("Creating video", value: Double(progress), total: 120)
+                        ProgressView("Creating video", value: Double(progress), total: Double(story.frames))
                         Button("Cancel") { exportTask?.cancel() }
                     }
                     .padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).padding()
@@ -162,12 +177,12 @@ private struct StoryPlayback: View {
 
     var body: some View {
         card.frameAt(reduceMotion ? 1 : time)
-            .task(id: card.route == nil || reduceMotion ? -1 : replay) {
-                guard card.route != nil, !reduceMotion else { return }
+            .task(id: !card.animates || reduceMotion ? -1 : replay) {
+                guard card.animates, !reduceMotion else { return }
                 let start = ContinuousClock.now
                 while !Task.isCancelled {
                     let elapsed = start.duration(to: .now).components
-                    time = min(1, (Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18) / 5)
+                    time = min(1, (Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18) / Double(card.story.seconds))
                     if time >= 1 { break }
                     try? await Task.sleep(for: .milliseconds(33))
                 }
@@ -176,10 +191,13 @@ private struct StoryPlayback: View {
 }
 
 struct TravelStoryCard: View {
-    let flight: TravelStoryFields
+    let story: TravelSequence
     let format: ReviewFormat
     let photo: UIImage?
-    let route: StoryRoute?
+    let caption: String
+    let globe: Bool
+    let showDate: Bool
+    let milestone: String?
     var time = 1.0
 
     func frameAt(_ time: Double) -> Self {
@@ -189,41 +207,94 @@ struct TravelStoryCard: View {
     }
 
     var height: CGFloat { CGFloat(format.pixelHeight) / 3 }
+    var animates: Bool { story.recap ? !story.legs.isEmpty : globe && story.legs.first?.route != nil }
+
+    private var title: String {
+        if let year = story.year { return String(year) + (story.yearToDate ? " so far" : " in the air") }
+        return "My journey"
+    }
+
+    private var captionText: some View {
+        Text(verbatim: caption)
+            .font(.system(size: story.recap ? 20 : 26, weight: .medium))
+            .lineLimit(story.recap ? 2 : 4).minimumScaleFactor(0.6)
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(verbatim: title).font(.system(size: 34, weight: .bold))
+            Text(verbatim: "\(story.flights) " + (story.flights == 1 ? "flight" : "flights"))
+                .font(.system(size: 45, weight: .semibold))
+            HStack {
+                if story.airports > 0 { Text(verbatim: "\(story.airports) airports") }
+                if let km = story.distance { Text(verbatim: "≈ \(km.formatted()) km") }
+            }
+            .font(.system(size: 17, weight: .medium))
+            if let milestone {
+                Label(milestone, systemImage: "medal.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color(rgb: 0xFFE2AB))
+            }
+            if !story.legs.isEmpty {
+                Divider().overlay(.white.opacity(0.45))
+                Text(story.year == nil ? "FLIGHTS IN ORDER" : "FEATURED ROUTES")
+                    .font(.system(size: 11, weight: .semibold)).tracking(1.4)
+                let columns = [GridItem(.flexible()), GridItem(.flexible())]
+                LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
+                    ForEach(story.legs.indices, id: \.self) { i in
+                        let leg = story.legs[i]
+                        Text(verbatim: leg.label + (leg.frequency.map { "  ×\($0)" } ?? ""))
+                            .font(.system(size: 15, weight: .medium))
+                    }
+                }
+            }
+        }
+        .lineLimit(1).minimumScaleFactor(0.65)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("FLIGHTNUDGE", systemImage: "airplane")
-                .font(.system(size: 12, weight: .bold)).tracking(2)
-            if let route {
-                GeometryReader { proxy in
-                    let d = min(proxy.size.width, proxy.size.height)
-                    StoryGlobe(route: route, time: time)
-                        .frame(width: d, height: d)
-                        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            HStack {
+                Label("FLIGHTNUDGE", systemImage: "airplane")
+                    .font(.system(size: 12, weight: .bold)).tracking(2)
+                Spacer()
+                if story.recap, let scene = story.scene(time) {
+                    Text(verbatim: (story.year.map { "\($0)  ·  " } ?? "") + "\(scene.index + 1) / \(story.legs.count)")
+                        .font(.system(size: 14, weight: .semibold))
                 }
+            }
+            if let scene = story.scene(time) {
+                let leg = story.legs[scene.index]
+                if globe, let route = leg.route {
+                    GeometryReader { proxy in
+                        let d = min(proxy.size.width, proxy.size.height)
+                        StoryGlobe(route: route, time: scene.progress)
+                            .frame(width: d, height: d)
+                            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                    }
+                } else {
+                    Spacer()
+                }
+                if !caption.isEmpty { captionText }
+                HStack {
+                    Text(verbatim: leg.dep)
+                    Image(systemName: "airplane").font(.system(size: 24))
+                    Text(verbatim: leg.arr)
+                }
+                .font(.system(size: 54, weight: .semibold))
+                .lineLimit(1).minimumScaleFactor(0.6)
+                HStack {
+                    if showDate, let date = leg.date { Text(verbatim: airTimeDate(date)) }
+                    if let count = leg.frequency { Text(verbatim: count == 1 ? "1 flight" : "\(count) flights") }
+                    Spacer()
+                    if let km = leg.km { Text(verbatim: "≈ \(km.formatted()) km") }
+                }
+                .font(.system(size: 15, weight: .medium).monospacedDigit())
             } else {
                 Spacer()
+                if !caption.isEmpty { captionText }
+                summary
             }
-            if !flight.caption.isEmpty {
-                Text(verbatim: flight.caption)
-                    .font(.system(size: 26, weight: .medium))
-                    .lineLimit(4).minimumScaleFactor(0.6)
-            }
-            HStack {
-                Text(verbatim: flight.dep)
-                Image(systemName: "airplane").font(.system(size: 24))
-                Text(verbatim: flight.arr)
-            }
-            .font(.system(size: 54, weight: .semibold))
-            .lineLimit(1).minimumScaleFactor(0.6)
-            HStack {
-                if let date = flight.date { Text(verbatim: airTimeDate(date)) }
-                Spacer()
-                if let km = flight.distanceKm {
-                    Text(verbatim: "≈ \(km.formatted()) km")
-                }
-            }
-            .font(.system(size: 15, weight: .medium).monospacedDigit())
         }
         .foregroundStyle(.white)
         .padding(24)
@@ -238,7 +309,7 @@ struct TravelStoryCard: View {
                 }
                 .clipped()
                 .overlay {
-                    LinearGradient(colors: [.black.opacity(0.58), .clear, .black.opacity(0.85)],
+                    LinearGradient(colors: [.black.opacity(0.58), .black.opacity(story.recap ? 0.48 : 0), .black.opacity(0.85)],
                                    startPoint: .top, endPoint: .bottom)
                 }
         }

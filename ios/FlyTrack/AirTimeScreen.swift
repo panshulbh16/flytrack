@@ -106,6 +106,7 @@ struct AirTimeScreen: View {
     @State private var chipsHeight: CGFloat = 52
     @State private var shareItem: ShareImageItem?
     @State private var shareFailed = false
+    @State private var annualStory: TravelSequence?
     @State private var reviewFormat: ReviewFormat = .story
     /// The full-screen globe (section 6), a cover over the tab.
     @State private var showsGlobe = false
@@ -160,6 +161,7 @@ struct AirTimeScreen: View {
                 }
             }
         }
+        .sheet(item: $annualStory) { TravelStoryEditor(story: $0) }
         .sheet(item: $shareItem) { item in
             ImageActivitySheet(image: item.image, text: item.text).ignoresSafeArea()
         }
@@ -357,6 +359,10 @@ struct AirTimeScreen: View {
             Text(String(localized: "Year in review"))
                 .font(FlyFont.text(.title2, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
+            if let recap = TravelSequence(annual: airTime, selection: store.state.selection, today: store.state.today) {
+                Button("Create annual story", systemImage: "film") { annualStory = recap }
+                    .hitTarget()
+            }
             Picker(String(localized: "Image format"), selection: $reviewFormat) {
                 Text(String(localized: "Story · 9:16")).tag(ReviewFormat.story)
                 Text(String(localized: "Post · 4:5")).tag(ReviewFormat.feed)

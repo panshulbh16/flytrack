@@ -29,7 +29,8 @@ struct FlightLogScreen: View {
     @ObservedObject var shell: AppShell
     @State private var store: FlightLogStore?
     @State private var choosingStory = false
-    @State private var storyFlight: PastFlight?
+    @State private var selectedFlights: [PastFlight] = []
+    @State private var sequence: TravelSequence?
     @State private var query = ""
     @State private var screenWidth: CGFloat = 0
     @State private var sortTicks = 0
@@ -60,12 +61,21 @@ struct FlightLogScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 VStack(spacing: 0) {
                     AirTimePinnedChips(shell: shell, gutter: gutter) { selection in
+                        selectedFlights.removeAll()
                         Task { await store?.select(selection) }
                     }
                     sortChips
                     if choosingStory {
-                        Text("Choose a flight you took to create a story.")
-                            .font(.subheadline).padding(8)
+                        HStack {
+                            Text("Pick up to 6 flights you took, in story order.")
+                                .font(.subheadline)
+                            Spacer()
+                            Button("Next (\(selectedFlights.count))") {
+                                sequence = TravelSequence(flights: selectedFlights, routes: shell.airTimeStore.state.airTime?.routes ?? [])
+                            }
+                            .disabled(selectedFlights.isEmpty)
+                        }
+                        .padding(8)
                     }
                 }
                 .background(FlyColor.paper)
@@ -74,12 +84,15 @@ struct FlightLogScreen: View {
         }
         .navigationTitle(String(localized: "Flight log"))
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $storyFlight) { flight in
-            TravelStoryEditor(flight: flight, route: StoryRoute(flight: flight, routes: shell.airTimeStore.state.airTime?.routes ?? []))
+        .sheet(item: $sequence) { story in
+            TravelStoryEditor(story: story)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(choosingStory ? "Cancel" : "Create story") { choosingStory.toggle() }
+                Button(choosingStory ? "Cancel" : "Create story") {
+                    selectedFlights.removeAll()
+                    choosingStory.toggle()
+                }
                     .disabled(!choosingStory && store?.state.rows.isEmpty != false)
             }
             // The compact layout is not offered at accessibility text sizes. The label names the action.
@@ -231,7 +244,16 @@ struct FlightLogScreen: View {
             bottomTrailingRadius: isLast ? 14 : 0, topTrailingRadius: isFirst ? 14 : 0
         )
         let rowDensity = density
-        return FlightLogRowView(row: row, sort: sort, density: rowDensity, open: openAction(row))
+        let rank = selectedFlights.firstIndex { $0.id == row.id }
+        return HStack(spacing: 0) {
+            if choosingStory {
+                Image(systemName: rank.map { "\($0 + 1).circle.fill" } ?? "circle")
+                    .foregroundStyle(FlyColor.accent).padding(.leading, 8).accessibilityHidden(true)
+            }
+            FlightLogRowView(row: row, sort: sort, density: rowDensity, open: openAction(row))
+                .accessibilityValue(rank.map { "Selected, position \($0 + 1)" } ?? "")
+        }
+        .disabled(choosingStory && rank == nil && selectedFlights.count >= TravelSequence.limit)
             .background(FlyColor.paperRaised)
             .overlay(alignment: .bottom) {
                 // The rule starts under the text: after the 40 pt tile, or the compact row's 28 pt one.
@@ -243,8 +265,11 @@ struct FlightLogScreen: View {
     private func openAction(_ row: PastFlight) -> (() -> Void)? {
         if choosingStory {
             return {
-                storyFlight = row
-                choosingStory = false
+                if let index = selectedFlights.firstIndex(where: { $0.id == row.id }) {
+                    selectedFlights.remove(at: index)
+                } else if selectedFlights.count < TravelSequence.limit {
+                    selectedFlights.append(row)
+                }
             }
         }
         guard let flightId = row.flightId else { return nil }

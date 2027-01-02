@@ -7,6 +7,10 @@ public struct StoryRoute: Sendable {
     public let center: GeoPoint
 
     public init?(flight: PastFlight, routes: [AirTimeRoute]) {
+        self.init(dep: flight.dep, arr: flight.arr, routes: routes)
+    }
+
+    public init?(dep: String, arr: String, routes: [AirTimeRoute]) {
         func point(_ code: String) -> GeoPoint? {
             for route in routes {
                 let p: GeoPoint
@@ -17,8 +21,8 @@ public struct StoryRoute: Sendable {
             }
             return nil
         }
-        guard !flight.dep.isEmpty, !flight.arr.isEmpty, flight.dep != flight.arr,
-              let a = point(flight.dep), let b = point(flight.arr),
+        guard !dep.isEmpty, !arr.isEmpty, dep != arr,
+              let a = point(dep), let b = point(arr),
               (0.00001...(.pi - 0.00001)).contains(GreatCircle.angle(a, b)) else { return nil }
         start = a
         end = b
