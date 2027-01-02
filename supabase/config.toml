@@ -121,3 +121,7 @@ verify_jwt = false
 # Google authenticates via a random per-channel bearer secret, not a Supabase session.
 [functions.calendar-change]
 verify_jwt = false
+
+# Website-only anonymous increments. No read endpoint or user sessions.
+[functions.homepage-count]
+verify_jwt = false

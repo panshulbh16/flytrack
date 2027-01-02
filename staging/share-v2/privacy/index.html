@@ -54,11 +54,12 @@
         <p class="eyebrow">Privacy policy</p>
         <h1>Your flights, kept to the minimum.</h1>
         <p class="lede">What FlightNudge collects, why, who helps us run it, and how to get it deleted. Written to be read, not skimmed past.</p>
-        <p class="muted"><strong class="ink">Last updated 30 Dec 2026.</strong> Version 7 explains single-flight sharing, expiry and optional location estimates. Version 6 explains required display names and how Google names appear in Family flights. Version 5 explains optional automatic calendar tracking and background checks. Version 4: explains Gmail import, which reads booking emails on your phone only. Version 3 (11 Dec 2026): on iPhone you sign in with Apple or Google, so we receive your email address; on Android you can still start as a guest.</p>
+        <p class="muted"><strong class="ink">Last updated 2 Jan 2027.</strong> Version 8 covers optional homepage measurement. Version 7 explains single-flight sharing, expiry and optional location estimates. Version 6 explains required display names and how Google names appear in Family flights. Version 5 explains optional automatic calendar tracking and background checks. Version 4: explains Gmail import, which reads booking emails on your phone only. Version 3 (11 Dec 2026): on iPhone you sign in with Apple or Google, so we receive your email address; on Android you can still start as a guest.</p>
         <ul class="toc" aria-label="On this page">
           <li><a href="#who">Who we are</a></li>
           <li><a href="#collect">What we collect</a></li>
           <li><a href="#not">What we don't</a></li>
+          <li><a href="#website">Optional homepage measurement</a></li>
           <li><a href="#gmail">Gmail import</a></li>
           <li><a href="#processors">Who processes it</a></li>
           <li><a href="#retention">How long we keep it</a></li>
@@ -99,8 +100,13 @@
           <li>When you choose a location estimate in When to leave, your phone uses your current position to estimate travel time to the airport. On iPhone, Apple Maps calculates a driving estimate. Android estimates the journey on your device. FlightNudge saves the estimated number of minutes on your device for that flight. It does not save your coordinates for this feature. You can use the 60-minute estimate without sharing your location.</li>
           <li>No background location. If you tap "Use my location" on the planes-near-me screen, your approximate position is rounded to about 5 km before it is sent, used for that request only, and not stored.</li>
           <li>No advertising IDs, no third-party analytics or tracking SDKs in the app.</li>
-          <li>No cookies, analytics or trackers on this website. Fonts are loaded from Google Fonts, which receives your IP address as part of loading them.</li>
+          <li>We use no tracking cookies or advertising pixels on this website. Fonts are loaded from Google Fonts, which receives your IP address as part of loading them.</li>
         </ul>
+
+        <h2 id="website">Optional homepage measurement</h2>
+        <p>We use daily totals to see how often visitors who opt in follow a download link. Counting starts off on every new page load. Choose Allow on the homepage to count that page view and the first App Store link you activate while opted in. We ignore earlier clicks. Choose Decline at any time to stop future counting. Either way, every download link works. We skip counting when your browser sends Global Privacy Control or Do Not Track.</p>
+        <p>Your choice stays in page memory only. We send Supabase just the event type, without cookies, a referring URL or tracking IDs. Our counter stores daily totals by India Standard Time for 90 days. We cannot identify and remove an individual contribution from a total. Reloads can count again with fresh consent. Counts do not tell us who visited, installed the app or saved a flight. We do not link them to accounts or flights.</p>
+        <p>Hosting and network providers, including Cloudflare and Supabase, process technical information such as IP addresses and browser headers to deliver and secure requests. Their operational logs are separate from these totals and subject to their own retention policies. Opening an App Store link takes you to Apple, which processes that visit under its own privacy policy.</p>
 
         <h2 id="calendar">Optional calendar import</h2>
         <p>Where available, you can connect Apple Calendar or grant read-only access to events on Google calendars you own. FlightNudge reads your primary Google calendar directly on your phone. It uses event titles, descriptions, locations and times to identify flights. It cannot edit Google events. Calendar import does not require Gmail access.</p>
@@ -131,7 +137,7 @@
             <thead><tr><th scope="col">Provider</th><th scope="col">What for</th><th scope="col">Data involved</th></tr></thead>
             <tbody>
               <tr><td data-label="Provider">Cloudflare (Email Routing and Workers)</td><td data-label="What for">Receiving emails forwarded to your FlightNudge address and passing them to our server</td><td data-label="Data involved">The forwarded email, while it is passed on. It is not stored. Mail to any other address on that domain is refused.</td></tr>
-              <tr><td data-label="Provider">Supabase (Singapore region)</td><td data-label="What for">Database, accounts and sign-in, and server functions</td><td data-label="Data involved">Everything listed above that we store</td></tr>
+              <tr><td data-label="Provider">Supabase (Singapore region)</td><td data-label="What for">Database, accounts, sign-in, server functions and optional homepage counts</td><td data-label="Data involved">Everything listed above that we store</td></tr>
               <tr><td data-label="Provider">AeroDataBox, via RapidAPI</td><td data-label="What for">Live flight status</td><td data-label="Data involved">Flight number and date only, never who is tracking it</td></tr>
               <tr><td data-label="Provider">Firebase Cloud Messaging (Google)</td><td data-label="What for">Delivering notifications</td><td data-label="Data involved">Push token and the notification text</td></tr>
               <tr><td data-label="Provider">Apple Push Notification service</td><td data-label="What for">Notifications and Live Activities on iPhone</td><td data-label="Data involved">Push token and the notification text</td></tr>
@@ -147,6 +153,7 @@
 
         <h2 id="retention">How long we keep it</h2>
         <ul>
+          <li><strong>Optional homepage totals</strong> are deleted daily after 90 days.</li>
           <li><strong>Your account and tracked flights</strong>: until you delete your account. Past flights stay so Air Time can show your history.</li>
           <li><strong>Notification logs</strong>: 30 days.</li>
           <li><strong>Raw flight status history</strong> for flights nobody tracks any more: 90 days.</li>
