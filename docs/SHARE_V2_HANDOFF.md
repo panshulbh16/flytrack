@@ -88,3 +88,14 @@ then add `https://cdn.jsdelivr.net` to `script-src` and `connect-src`.
 3. Run `node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs scripts/test-website.mjs`. Publish the generated files under `web/.well-known` and apply the matching Cloudflare Worker if the origin sends the wrong MIME type.
 4. Verify HTTPS 200 responses with no redirect and JSON content type at `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`. Match both identities against the signed apps.
 5. Use a test flight to check cold and warm links in both installed apps, browser fallback after uninstall, and invalid, revoked, expired and offline access. Never paste a real token into CI logs.
+
+## Device preflight, 1 January 2027
+
+Apple confirmed the Associated Domains capability on the shipping identifier in [the setup run](https://github.com/panshulbh16/flytrack/actions/runs/53110320238). This does not update already installed provisioning profiles. Use a fresh development profile with the signed entitlement and confirm the bundle ID and Google import flags before installing. Verify the local config and Firebase plist against the shipping identifier. Never ship an old development bundle. Keep the one-off preflight branch separate from main.
+
+Play Console's Digital Asset Links declaration for com.flightnudge.app supplied the repository ANDROID_PLAY_SHA256 variable. Confirm the identity again after signing key rotation. Keep the Play upload key separate.
+
+1. Run scripts/share-rollout-preflight.sql through a read-only connection before rollout. Stop if grants already exist. Compare the actual recipients and both sets of preferences in the migration transaction. The counts are time-sensitive. Run scripts/test-sql.sh only against a disposable test database.
+2. To test domain association independently, set FLIGHT_LINKS_READY=true and dispatch Pages on main once approved for device testing. Leave FLIGHT_SHARE_V2_READY disabled. With the three signing variables exported, run node scripts/check-verified-links.mjs to check HTTPS status, MIME and exact identities. Verify the Cloudflare MIME handling for Apple's extensionless file. If necessary disable FLIGHT_LINKS_READY and republish the original site. This does not invalidate previously cached system associations.
+3. Use signed devices and isolated users with synthetic data. Check both paths on cold and warm launch, uninstalled browser fallback, revocation, expiry, dismissal, new contacts, notification delivery and lock-screen privacy. Check the old app against the staged backend. Never test on existing family bookings. Only promote after these checks and the backend readiness probe.
+4. Android opens a Google Maps driving route only on a tap. The URL has the airport destination and no origin. The external estimate does not change the local reminder. No paid routing API was enabled.

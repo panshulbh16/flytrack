@@ -17,3 +17,20 @@ test("absent identities preserve web fallback and invalid fingerprints fail", ()
   assert.throws(() => associations({ ANDROID_PLAY_SHA256: "ab".repeat(20) }));
   assert.throws(() => associations({ DEVELOPMENT_TEAM: "TEAMID" }));
 });
+
+test("both live associations must match identity, paths and MIME without redirects", async () => {
+  const { verifyLinks } = await import("./check-verified-links.mjs");
+  const env = { DEVELOPMENT_TEAM: "P88G9WA3XB", ANDROID_PLAY_SHA256: "ab".repeat(32) };
+  const files = associations(env);
+  const request = async (url, init) => {
+    assert.equal(init.redirect, "error");
+    return Response.json(files[url.split("/").at(-1)]);
+  };
+  await verifyLinks(env, request);
+  await assert.rejects(verifyLinks({ ...env, FLYTRACK_BUNDLE_ID: "other.app" }, request));
+  await assert.rejects(verifyLinks({ ...env, ANDROID_PLAY_SHA256: "" }, request));
+  for (const response of [new Response("{}", { status: 404 }), new Response("{}"), Response.json([])]) {
+    await assert.rejects(verifyLinks(env, async () => response.clone()));
+  }
+  await assert.rejects(verifyLinks({ ...env, ANDROID_PLAY_SHA256: "cd".repeat(32) }, request));
+});

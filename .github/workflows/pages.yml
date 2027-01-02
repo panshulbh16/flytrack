@@ -37,14 +37,17 @@ jobs:
         run: |
           [[ "$SITE_KEY" =~ ^[a-zA-Z0-9_-]*$ ]] || exit 1
           sed -i "s/data-sitekey=\"\"/data-sitekey=\"$SITE_KEY\"/" web/index.html
+      # Domain validation is a prerequisite for device tests, independent of the new share page.
       - name: Build verified flight links
-        if: vars.FLIGHT_SHARE_V2_READY == 'true'
+        if: vars.FLIGHT_LINKS_READY == 'true' || vars.FLIGHT_SHARE_V2_READY == 'true'
         env:
           DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
           FLYTRACK_BUNDLE_ID: ${{ vars.FLYTRACK_BUNDLE_ID }}
           ANDROID_PLAY_SHA256: ${{ vars.ANDROID_PLAY_SHA256 }}
         run: |
           node --test scripts/build-app-links.test.mjs scripts/share-page.test.mjs
+          test -n "$DEVELOPMENT_TEAM"
+          test -n "$ANDROID_PLAY_SHA256"
           node scripts/build-app-links.mjs
           test -s web/.well-known/apple-app-site-association
           test -s web/.well-known/assetlinks.json

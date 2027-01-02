@@ -131,6 +131,8 @@ private fun ReadyContent(state: WhenToLeaveUiState.Ready, onUseLocation: () -> U
         onClick = {
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(state.directionsUrl)))
+            } catch (_: SecurityException) {
+                Toast.makeText(context, R.string.leave_no_maps, Toast.LENGTH_LONG).show()
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, R.string.leave_no_maps, Toast.LENGTH_LONG).show()
             }
@@ -159,7 +161,7 @@ private fun WhenToLeavePreview() {
                     ),
                     depIata = "LHR",
                     depCity = "London",
-                    directionsUrl = "https://www.google.com/maps/dir/?api=1&destination=LHR",
+                    directionsUrl = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=LHR",
                     reminderAhead = true,
                 ),
                 onUseLocation = {},

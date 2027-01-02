@@ -5,6 +5,7 @@ on:
       - 'web/share/**'
       - 'staging/share-v2/**'
       - 'scripts/check-share-backend.mjs'
+      - 'scripts/check-verified-links.mjs'
       - '.github/workflows/pages.yml'
       - 'scripts/render-share-previews.cjs'
       - 'scripts/build-app-links*.mjs'

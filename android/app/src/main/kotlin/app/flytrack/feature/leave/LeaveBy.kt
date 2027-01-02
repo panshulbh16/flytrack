@@ -126,5 +126,5 @@ fun directionsUrl(airport: Airport?, iata: String, terminal: String?): String {
         airport != null -> "${airport.lat},${airport.lon}"
         else -> "$iata airport"
     }
-    return "https://www.google.com/maps/dir/?api=1&destination=" + URLEncoder.encode(destination, StandardCharsets.UTF_8)
+    return "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + URLEncoder.encode(destination, StandardCharsets.UTF_8)
 }
