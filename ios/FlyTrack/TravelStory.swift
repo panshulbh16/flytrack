@@ -7,6 +7,14 @@ import UIKit
 /// A transient composition. Only the rendered pixels go to the share sheet.
 struct TravelStoryEditor: View {
     let flight: PastFlight
+    let route: StoryRoute?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var globe = true
+    @State private var replay = 0
+    @State private var movie: StoryMovie?
+    @State private var exporting = false
+    @State private var progress = 0
+    @State private var exportTask: Task<Void, Never>?
     @Environment(\.dismiss) private var dismiss
     @State private var format = ReviewFormat.story
     @State private var caption = ""
@@ -19,7 +27,7 @@ struct TravelStoryEditor: View {
     var body: some View {
         let photoLabel = photo == nil ? "Add photo" : "Change photo"
         let fields = TravelStoryFields(flight: flight, caption: caption, showDate: showDate)
-        let card = TravelStoryCard(flight: fields, format: format, photo: photo)
+        let card = TravelStoryCard(flight: fields, format: format, photo: photo, route: globe ? route : nil)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
@@ -29,11 +37,26 @@ struct TravelStoryEditor: View {
                     }
                     .pickerStyle(.segmented)
                     GeometryReader { proxy in
-                        card.scaleEffect(proxy.size.width / 360, anchor: .topLeading)
+                        StoryPlayback(card: card, replay: replay, reduceMotion: reduceMotion).scaleEffect(proxy.size.width / 360, anchor: .topLeading)
                     }
                     .aspectRatio(360 / card.height, contentMode: .fit)
                     .frame(maxWidth: 300)
                     .clipShape(.rect(cornerRadius: 18))
+                    if route != nil {
+                        Toggle("Route globe", isOn: $globe)
+                        if globe {
+                            HStack {
+                                Text("Illustrated route · 5 seconds").font(.footnote)
+                                Spacer()
+                                if !reduceMotion {
+                                    Button("Replay", systemImage: "play.fill") { replay += 1 }
+                                }
+                            }
+                        }
+                    } else {
+                        Text("Airport coordinates unavailable for this route. You can still share a photo story.")
+                            .font(.footnote)
+                    }
                     HStack {
                         PhotosPicker(selection: $selection, matching: .images) {
                             Label(photoLabel, systemImage: "photo")
@@ -52,6 +75,25 @@ struct TravelStoryEditor: View {
                         Text("From your calendar. Check the route before sharing.")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
+                    if globe && route != nil {
+                        Button {
+                            errorMessage = nil
+                            progress = 0
+                            exporting = true
+                            exportTask = Task {
+                                defer { exporting = false }
+                                do {
+                                    movie = try await StoryMovie.make(card) { progress = $0 }
+                                } catch {
+                                    if !Task.isCancelled { errorMessage = "Couldn’t export video. Try sharing an image." }
+                                }
+                            }
+                        } label: {
+                            Label("Share video", systemImage: "film").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(selection != nil && photo == nil)
+                    }
                     if let errorMessage { Text(verbatim: errorMessage).foregroundStyle(.red) }
                     Button {
                         let renderer = ImageRenderer(content: card)
@@ -62,13 +104,25 @@ struct TravelStoryEditor: View {
                         }
                         share = ShareImageItem(image: image, text: "FlightNudge")
                     } label: {
-                        Label("Share story", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
+                        Label("Share image", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(selection != nil && photo == nil)
                 }
                 .padding()
             }
+            .disabled(exporting)
+            .overlay {
+                if exporting {
+                    VStack {
+                        ProgressView("Creating video", value: Double(progress), total: 120)
+                        Button("Cancel") { exportTask?.cancel() }
+                    }
+                    .padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).padding()
+                }
+            }
+            .onDisappear { exportTask?.cancel() }
+            .sheet(item: $movie) { item in StoryMovieSheet(movie: item) }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Travel story")
             .navigationBarTitleDisplayMode(.inline)
@@ -100,17 +154,56 @@ struct TravelStoryEditor: View {
     }
 }
 
-private struct TravelStoryCard: View {
+private struct StoryPlayback: View {
+    let card: TravelStoryCard
+    let replay: Int
+    let reduceMotion: Bool
+    @State private var time = 1.0
+
+    var body: some View {
+        card.frameAt(reduceMotion ? 1 : time)
+            .task(id: card.route == nil || reduceMotion ? -1 : replay) {
+                guard card.route != nil, !reduceMotion else { return }
+                let start = ContinuousClock.now
+                while !Task.isCancelled {
+                    let elapsed = start.duration(to: .now).components
+                    time = min(1, (Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18) / 5)
+                    if time >= 1 { break }
+                    try? await Task.sleep(for: .milliseconds(33))
+                }
+            }
+    }
+}
+
+struct TravelStoryCard: View {
     let flight: TravelStoryFields
     let format: ReviewFormat
     let photo: UIImage?
+    let route: StoryRoute?
+    var time = 1.0
+
+    func frameAt(_ time: Double) -> Self {
+        var copy = self
+        copy.time = time
+        return copy
+    }
+
     var height: CGFloat { CGFloat(format.pixelHeight) / 3 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("FLIGHTNUDGE", systemImage: "airplane")
                 .font(.system(size: 12, weight: .bold)).tracking(2)
-            Spacer()
+            if let route {
+                GeometryReader { proxy in
+                    let d = min(proxy.size.width, proxy.size.height)
+                    StoryGlobe(route: route, time: time)
+                        .frame(width: d, height: d)
+                        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                }
+            } else {
+                Spacer()
+            }
             if !flight.caption.isEmpty {
                 Text(verbatim: flight.caption)
                     .font(.system(size: 26, weight: .medium))

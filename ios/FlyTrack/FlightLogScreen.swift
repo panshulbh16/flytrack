@@ -75,7 +75,7 @@ struct FlightLogScreen: View {
         .navigationTitle(String(localized: "Flight log"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $storyFlight) { flight in
-            TravelStoryEditor(flight: flight)
+            TravelStoryEditor(flight: flight, route: StoryRoute(flight: flight, routes: shell.airTimeStore.state.airTime?.routes ?? []))
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
