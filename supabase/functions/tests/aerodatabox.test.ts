@@ -1,3 +1,5 @@
+import { handleWebhook } from "../_shared/engine.ts";
+import { makeDeps } from "./helpers.ts";
 import { assertEquals, assertRejects } from "@std/assert";
 import { adbUtc, AeroDataBoxProvider, mapAdbFlight } from "../_shared/providers/aerodatabox.ts";
 import { ProviderError } from "../_shared/providers/provider.ts";
@@ -99,4 +101,46 @@ Deno.test("webhook payload {flights, subscription, balance} parses to snapshots"
   assertEquals(snaps.length, 1);
   assertEquals(snaps[0].depGate, "42B");
   assertEquals(p.parseWebhook({}), []);
+});
+
+Deno.test("webhook numeric status codes preserve the meaning of REST status names", () => {
+  const p = new AeroDataBoxProvider(cfg, fakeFetch(200, []));
+  const names = [
+    "Unknown", "Expected", "EnRoute", "CheckIn", "Boarding", "GateClosed", "Departed",
+    "Delayed", "Approaching", "Arrived", "Canceled", "Diverted", "CanceledUncertain",
+  ];
+  const input = { ...ENROUTE, departure: { ...ENROUTE.departure, runwayTime: undefined } };
+  for (const [code, name] of names.entries()) {
+    for (const status of [code, String(code), name]) {
+      assertEquals(p.parseWebhook({ flights: [{ ...input, status }] }), [mapAdbFlight({ ...input, status: name })]);
+    }
+  }
+  assertEquals(p.parseWebhook({ flights: [{ ...input, status: 99 }] })[0].status, "unknown");
+});
+
+Deno.test("webhook numeric codeshares do not duplicate the operator flight", () => {
+  const p = new AeroDataBoxProvider(cfg, fakeFetch(200, []));
+  const operator = { ...ENROUTE, codeshareStatus: 1 };
+  const alias = { ...ENROUTE, number: "AI 9876", airline: { iata: "AI" }, codeshareStatus: 2 };
+  assertEquals(p.parseWebhook({ flights: [alias, operator] }), [mapAdbFlight(ENROUTE)]);
+});
+
+Deno.test("EK502 numeric alert only updates the matching local departure date", async () => {
+  const h = makeDeps("2026-12-20T10:35:00Z");
+  h.deps.provider = new AeroDataBoxProvider(cfg, fakeFetch(200, []));
+  const leg = { carrier_iata: "EK", flight_number: "502", dep_iata: "DXB", arr_iata: "BOM" };
+  const previous = await h.repo.insertFlight({ ...leg, flight_date: "2026-12-20" });
+  const alert = { flights: [{
+    number: "EK 502", airline: { iata: "EK" }, status: 1, codeshareStatus: 1,
+    departure: {
+      airport: { iata: "DXB", timeZone: "Asia/Dubai" },
+      scheduledTime: { utc: "2026-12-20 23:30Z", local: "2026-12-21 03:30+04:00" },
+    },
+    arrival: { airport: { iata: "BOM" } },
+  }] };
+  assertEquals((await handleWebhook(h.deps, alert)).matched, 0);
+  const next = await h.repo.insertFlight({ ...leg, flight_date: "2026-12-21" });
+  assertEquals((await handleWebhook(h.deps, alert)).matched, 1);
+  assertEquals((await h.repo.getFlight(next.id))?.status, "scheduled");
+  assertEquals(await h.repo.getFlight(previous.id), previous);
 });

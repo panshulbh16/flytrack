@@ -53,6 +53,7 @@ import app.flytrack.ui.components.SectionCaption
 import app.flytrack.ui.components.StatusWord
 import app.flytrack.ui.components.durationText
 import app.flytrack.ui.theme.FlyTrackTheme
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** Everything below the form's hairline: what the last search led to. */
@@ -265,6 +266,7 @@ private fun LegRow(
     onShowMyFlights: () -> Unit,
     past: Boolean = false,
 ) {
+    val resultStatus = flight.legStatusAt(Clock.System.now())
     val depCity = flight.depAirport?.displayCity ?: flight.depIata
     val arrCity = flight.arrAirport?.displayCity ?: flight.arrIata
 
@@ -312,8 +314,8 @@ private fun LegRow(
                 )
                 Spacer(Modifier.height(2.dp))
                 StatusWord(
-                    text = legStatusText(flight.legStatus),
-                    tone = flight.statusTone,
+                    text = legStatusText(resultStatus),
+                    tone = if (resultStatus == LegStatus.ArrivalUnconfirmed) FlightStatusTone.ESTIMATED else flight.statusTone,
                     style = FlyTrackTheme.type.statusWordSmall,
                 )
             }
@@ -540,6 +542,7 @@ internal fun legStatusText(status: LegStatus): String = when (status) {
             stringResource(R.string.addflight_status_late_hours_minutes, status.minutes / 60, status.minutes % 60)
         }
     LegStatus.Boarding -> stringResource(R.string.addflight_status_boarding)
+    LegStatus.ArrivalUnconfirmed -> stringResource(R.string.flights_word_arrival_unconfirmed)
     LegStatus.InAir -> stringResource(R.string.addflight_status_in_air)
     LegStatus.Landed -> stringResource(R.string.addflight_status_landed)
     LegStatus.Cancelled -> stringResource(R.string.addflight_status_cancelled)

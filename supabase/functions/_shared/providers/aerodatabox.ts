@@ -27,7 +27,7 @@ import {
  * with searchBy = number | reg | callsign | icao24 | id; movement fields scheduledTime / revisedTime /
  * predictedTime / runwayTime ({utc, local}); there is NO actualTime; status "Canceled" (one L);
  * webhook body = { flights[], subscription, balance }.
- * UNVERIFIED: exact webhook subject enum ("FlightByNumber"), units per call — measure on the free tier.
+ * FlightByNumber confirmed for alerts. Measure unit costs separately.
  */
 
 type AdbTime = { utc?: string; local?: string } | undefined;
@@ -69,6 +69,21 @@ export function adbUtc(t: AdbTime): string | null {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString().replace(".000Z", "Z");
 }
 
+// The Flight Alert API can send numeric enum codes instead of the names returned by REST.
+// Source: https://doc.aerodatabox.com/docs/openapi-rapidapi-v1.json (FlightStatus, CodeshareStatus).
+const WEBHOOK_STATUS: Record<string, string> = {
+  0: "Unknown", 1: "Expected", 2: "EnRoute", 3: "CheckIn", 4: "Boarding", 5: "GateClosed",
+  6: "Departed", 7: "Delayed", 8: "Approaching", 9: "Arrived", 10: "Canceled",
+  11: "Diverted", 12: "CanceledUncertain",
+};
+const WEBHOOK_CODESHARE: Record<string, string> = { 0: "Unknown", 1: "IsOperator", 2: "IsCodeshared" };
+
+function webhookEnum(value: unknown, codes: Record<string, string>): string | undefined {
+  if (typeof value !== "number" && typeof value !== "string") return undefined;
+  const key = String(value);
+  return Object.hasOwn(codes, key) ? codes[key] : key;
+}
+
 const STATUS: Record<string, FlightStatus> = {
   Unknown: "unknown", Expected: "scheduled", Delayed: "scheduled", CheckIn: "check_in",
   Boarding: "boarding", GateClosed: "gate_closed", Departed: "departed", EnRoute: "en_route",
@@ -95,7 +110,7 @@ export function mapAdbFlight(f: AdbFlight): FlightSnapshot | null {
   const m = /^0*(\d{1,4})([A-Z]?)$/.exec(numberPart.toUpperCase());
   if (!m) return null;
 
-  const status: FlightStatus = STATUS[f.status ?? "Unknown"] ?? "unknown";
+  const status: FlightStatus = f.status && Object.hasOwn(STATUS, f.status) ? STATUS[f.status] : "unknown";
   const departed = DEPARTED_STATES.has(f.status ?? "");
   const depRevised = adbUtc(dep.revisedTime);
   const depRunway = adbUtc(dep.runwayTime);
@@ -413,7 +428,6 @@ export class AeroDataBoxProvider implements FlightDataProvider {
   }
 
   async subscribe(key: FlightKey, callbackUrl: string): Promise<WebhookSubscription> {
-    // UNVERIFIED subject type name; confirm in AeroDataBox "Flight Alert API" docs before enabling.
     const body = await this.request(
       "webhook_subscribe",
       `/subscriptions/webhook/FlightByNumber/${encodeURIComponent(key.carrier + key.number)}`,
@@ -429,6 +443,11 @@ export class AeroDataBoxProvider implements FlightDataProvider {
 
   parseWebhook(body: unknown): FlightSnapshot[] {
     const flights = (body as { flights?: AdbFlight[] })?.flights;
-    return this.toSnapshots(flights ?? []);
+    if (!Array.isArray(flights)) return [];
+    return this.toSnapshots(flights.map((f) => ({
+      ...f,
+      status: webhookEnum(f?.status, WEBHOOK_STATUS),
+      codeshareStatus: webhookEnum(f?.codeshareStatus, WEBHOOK_CODESHARE),
+    })));
   }
 }

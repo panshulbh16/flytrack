@@ -265,6 +265,15 @@ extension Flight {
         return RouteEnds(dep: GeoPoint(lat: a.lat, lon: a.lon), arr: GeoPoint(lat: b.lat, lon: b.lon))
     }
 
+    // A late takeoff can invalidate an unchanged ETA. Never infer a landing from the clock.
+    func arrivalUnconfirmed(now: Date) -> Bool {
+        guard phase == .inAir, freshLivePosition(now: now) == nil, var eta = estArr ?? schedArr else { return false }
+        if let dep = schedDep, let arr = schedArr, let actual = actDep, arr > dep {
+            eta = max(eta, actual.addingTimeInterval(arr.timeIntervalSince(dep)))
+        }
+        return now.timeIntervalSince(eta) >= 60 * 60
+    }
+
     /// The live fix when it is fresher than `EstimateRules.liveFreshFor` and has sane coordinates, else nil.
     public func freshLivePosition(now: Date) -> LivePosition? {
         guard let fix = live, let at = fix.at else { return nil }

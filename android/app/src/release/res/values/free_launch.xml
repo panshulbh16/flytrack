@@ -1,5 +1,0 @@
-<resources>
-    <string name="billing_settings_section">Account plan</string>
-    <string name="billing_settings_free_plan">Free plan: %1$d live flights per month and 5 fresh searches per day. Cached searches are free.</string>
-    <string name="calendarimport_status_needs_pro">Monthly flight limit reached. Try again next month.</string>
-</resources>

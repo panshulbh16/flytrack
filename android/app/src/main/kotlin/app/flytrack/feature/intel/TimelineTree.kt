@@ -1,5 +1,6 @@
 package app.flytrack.feature.intel
 
+import app.flytrack.core.estimate.arrivalUnconfirmed
 import app.flytrack.core.model.Flight
 import app.flytrack.core.model.FlightPhase
 import app.flytrack.core.model.FlightStatus
@@ -42,6 +43,7 @@ sealed interface TimelineSummary {
 
     data class Diverted(val to: String?) : TimelineSummary
     data class Flown(val takeoff: MilestoneTime?, val landing: MilestoneTime?) : TimelineSummary
+    data object ArrivalUnconfirmed : TimelineSummary
     data class InAir(val landsIn: RelativeTime?, val landing: MilestoneTime?) : TimelineSummary
 
     /** [arrivalDelayMin]: > 0 late, < 0 early; null when unknown. */
@@ -173,6 +175,7 @@ private fun summaryOf(kind: TimelineGroupKind, rows: List<TimelineRowUiModel>, f
         when {
             diverted != null -> TimelineSummary.Diverted(diverted.facts.filterIsInstance<TimelineFact.Diverted>().firstOrNull()?.to)
             landing != null && landing.reached() -> TimelineSummary.Flown(departs, landing.time)
+            flight.arrivalUnconfirmed(now) -> TimelineSummary.ArrivalUnconfirmed
             (takeoff?.reached() == true || pushback?.reached() == true) ->
                 TimelineSummary.InAir(landing?.time?.instant?.takeIf { it > now }?.let { relativeTime(it, now) }, landing?.time)
             else -> TimelineSummary.Planned(

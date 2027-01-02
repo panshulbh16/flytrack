@@ -1,5 +1,6 @@
 package app.flytrack.feature.flights.presentation
 
+import app.flytrack.core.estimate.arrivalUnconfirmed
 import app.flytrack.core.estimate.progressFix
 import app.flytrack.core.model.BestTime
 import app.flytrack.core.model.DELAY_THRESHOLD_MINUTES
@@ -34,7 +35,8 @@ fun Flight.toCardUiModel(now: Instant, newFields: Set<FlightField> = emptySet())
     val bestDep = bestDepartureTime
     val bestArr = bestArrivalTime
     val departureDate = bestDep?.let { FlightTimeFormat.localDate(it.instant, depTz) } ?: flightDate
-    val progressFix = progressFix(now)
+    val unconfirmed = arrivalUnconfirmed(now)
+    val progressFix = if (unconfirmed) null else progressFix(now)
 
     return FlightCardUiModel(
         flightId = id,
@@ -45,9 +47,9 @@ fun Flight.toCardUiModel(now: Instant, newFields: Set<FlightField> = emptySet())
         depCity = depAirport?.displayCity ?: depIata,
         arrCity = arrAirport?.displayCity ?: arrIata,
         phase = phase,
-        statusWord = statusWord(departure),
-        tone = cardTone(),
-        statusLine = statusLine(departure, arrival),
+        statusWord = if (unconfirmed) FlightStatusWord.ARRIVAL_UNCONFIRMED else statusWord(departure),
+        tone = if (unconfirmed) FlightStatusTone.ESTIMATED else cardTone(),
+        statusLine = if (unconfirmed) StatusLine.ArrivalUnconfirmed else statusLine(departure, arrival),
         departure = bestDep?.let { timeUiModel(it, schedDep, depTz, departure, dayOffset = 0) },
         arrival = bestArr?.let {
             val offset = bestDep?.let { dep -> FlightTimeFormat.arrivalDayOffset(dep.instant, depTz, it.instant, arrTz) } ?: 0
@@ -57,7 +59,7 @@ fun Flight.toCardUiModel(now: Instant, newFields: Set<FlightField> = emptySet())
         departureDay = relativeDay(departureDate, FlightTimeFormat.localDate(now, depTz)),
         duration = duration,
         info = cardInfo(newFields),
-        countdown = countdown(now),
+        countdown = if (unconfirmed) null else countdown(now),
         // core/estimate: a fresh live fix ("Live"), else the shared time estimate ("Estimated"),
         // which also covers a flight whose stale data still says "not departed" (airplane mode).
         progress = progressFix?.progress,
