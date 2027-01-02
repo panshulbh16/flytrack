@@ -63,12 +63,17 @@ struct FlightLiveActivity: Widget {
                         }
                     } else if overdue {
                         Text("Arrival unconfirmed").font(.caption)
-                    } else if let range = state.journeyRange, state.isAirborne || projected {
-                        HStack {
-                            FlightProgress(range: range)
-                            if projected { Text("Unconfirmed").font(.caption) }
-                            else { CountdownLabel(state: state).font(.caption) }
+                    } else if state.journeyRange != nil, state.isAirborne || projected {
+                        VStack(spacing: 2) {
+                            HStack {
+                                FlightProgress(state: state)
+                                if projected { Text("Unconfirmed").font(.caption) }
+                                else { CountdownLabel(state: state).font(.caption) }
+                            }
+                            ProgressCaption(state: state)
+                                .padding(.horizontal, 22)
                         }
+                        .padding(.bottom, 4)
                     } else {
                         HStack {
                             Details(state: state)
@@ -104,6 +109,10 @@ struct FlightLiveActivity: Widget {
 /// ActivityKit re-renders at the stale date even when no further flight message arrives.
 private func displayState(_ context: ActivityViewContext<FlightActivityAttributes>) -> FlightActivityAttributes.ContentState {
     var state = context.state
+    if context.isStale {
+        state.routeProgress = nil
+        state.positionAt = nil
+    }
     if context.isStale || (state.checkinCloses ?? .distantPast) <= .now ||
         !["scheduled", "check_in", "unknown"].contains(state.status) {
         state.checkinCloses = nil
@@ -115,29 +124,56 @@ private func deepLink(_ flight: FlightActivityAttributes) -> URL? {
     URL(string: "flightnudge://flight/\(flight.flightId)")
 }
 
-/// System timer progress continues between renders. Plane position is an estimate at render time.
-private struct FlightProgress: View {
-    let range: ClosedRange<Date>
+/// A timestamp remains accurate even when iOS holds a snapshot on screen.
+private struct ProgressCaption: View {
+    let state: FlightActivityAttributes.ContentState
 
     var body: some View {
-        let duration = range.upperBound.timeIntervalSince(range.lowerBound)
-        let fraction = min(1, max(0, Date.now.timeIntervalSince(range.lowerBound) / duration))
-        ProgressView(timerInterval: range, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            .progressViewStyle(.linear)
-            .tint(ActivityColor.mint)
-            .padding(.horizontal, 9)
-            .overlay {
-                GeometryReader { proxy in
-                    Image(systemName: "airplane")
-                        .font(.caption)
-                        .foregroundStyle(ActivityColor.mint)
-                        .background(Circle().fill(ActivityColor.midnight))
-                        .position(x: 9 + max(0, proxy.size.width - 18) * fraction, y: proxy.size.height / 2)
+        Group {
+            if let fix = state.reportedPosition() {
+                let percent = Int((fix.progress * 100).rounded(.down))
+                Text("\(percent)% · Reported \(fix.at, style: .time)")
+            } else {
+                Text("Estimated progress")
+            }
+        }
+        .font(.caption2)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .foregroundStyle(ActivityColor.pearl)
+    }
+}
+
+/// Keep the marker and fill on the same route fraction, including during corrections.
+/// The separate countdown still advances between ActivityKit renders.
+private struct FlightProgress: View {
+    let state: FlightActivityAttributes.ContentState
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        if let fraction = state.markerFraction() {
+            GeometryReader { proxy in
+                let width = max(0, proxy.size.width - 18)
+                let x = 9 + width * fraction
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.15)).frame(width: width, height: 4)
+                    Capsule().fill(ActivityColor.mint).frame(width: width * fraction, height: 4)
                 }
+                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                .animation(reduced ? nil : .easeInOut(duration: 0.65), value: fraction)
+                Image(systemName: "airplane")
+                    .font(.caption)
+                    .foregroundStyle(ActivityColor.mint)
+                    .background(Circle().fill(ActivityColor.midnight))
+                    .position(x: x, y: proxy.size.height / 2)
+                    .animation(reduced ? nil : .easeInOut(duration: 0.65), value: fraction)
             }
             .frame(height: 18)
             .environment(\.layoutDirection, .leftToRight)
-            .accessibilityLabel("Estimated flight progress")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Flight progress")
+            .accessibilityValue(Text("\(Int((fraction * 100).rounded(.down)))%"))
+        }
     }
 }
 
@@ -184,8 +220,8 @@ private struct LockScreenView: View {
             HStack(alignment: .firstTextBaseline) {
                 Endpoint(code: flight.dep, time: state.estDep ?? state.schedDep, tz: flight.depTz, alignment: .leading)
                 Spacer()
-                if let range = state.journeyRange, state.isAirborne || projected {
-                    FlightProgress(range: range)
+                if state.journeyRange != nil, !overdue, state.isAirborne || projected {
+                    FlightProgress(state: state)
                 } else {
                     Image(systemName: "airplane").foregroundStyle(.secondary).accessibilityHidden(true)
                 }
@@ -200,9 +236,13 @@ private struct LockScreenView: View {
                 else { CountdownLabel(state: state) }
             }
             .font(.footnote)
-            Text("Updated \(state.updatedAt, style: .time)")
-                .font(.caption2)
-                .foregroundStyle(ActivityColor.pearl)
+            if !overdue, state.isAirborne, state.journeyRange != nil {
+                ProgressCaption(state: state)
+            } else {
+                Text("Updated \(state.updatedAt, style: .time)")
+                    .font(.caption2)
+                    .foregroundStyle(ActivityColor.pearl)
+            }
         }
     }
 }

@@ -40,8 +40,15 @@ struct FlightMapView: View {
         .background(FlyColor.mapOcean)
         .overlay(alignment: .topLeading) {
             if let source = model.source {
-                // The detail card stays still: the timeline has the screen's one live pulse.
-                SourceChip(source: source, pulses: !compact).padding(10)
+                VStack(alignment: .leading, spacing: 3) {
+                    SourceChip(source: source)
+                    if let at = model.liveObservedAt {
+                        Text("Reported at \(at, style: .time)")
+                            .font(.caption2.monospacedDigit())
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(FlyColor.paper, in: Capsule())
+                    }
+                }.padding(10)
             }
         }
         .onAppear { camera = initialCamera() }
@@ -107,34 +114,18 @@ struct PlaneIcon: View {
     }
 }
 
-/// "Live" (a fix younger than 20 min) or "Estimated" (contract section 5). Estimated uses the outline style.
+/// A report is a snapshot. Never imply a continuous GPS feed.
 struct SourceChip: View {
     var source: PositionSource
-    /// False where another view on the screen already has the one live pulse (the detail screen's timeline).
-    var pulses = true
 
     var body: some View {
-        Group {
-            switch source {
-            case .live:
-                // The dot ripples while the position is live (static with Reduce Motion).
-                HStack(spacing: 6) {
-                    PulsingDot(color: FlyColor.activeLine, size: 6, isActive: pulses)
-                    Text(String(localized: "Live"))
-                }
-                .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
-                .foregroundStyle(FlyColor.active)
-            case .estimated:
-                Text(String(localized: "Estimated"))
-                    .font(FlyFont.text(.headline, weight: .semibold))
-                    .foregroundStyle(FlyColor.muted)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(FlyColor.paper.opacity(0.92), in: Capsule())
-        .overlay(Capsule().stroke(source == .live ? FlyColor.activeLine : FlyColor.outline, lineWidth: 1))
-        .accessibilityLabel(source == .live ? String(localized: "Live position") : String(localized: "Estimated position"))
+        Text(source == .live ? String(localized: "Reported") : String(localized: "Estimated"))
+            .font(FlyFont.sans(12, weight: .medium, relativeTo: .caption))
+            .foregroundStyle(source == .live ? FlyColor.active : FlyColor.muted)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(FlyColor.paper.opacity(0.92), in: Capsule())
+            .overlay(Capsule().stroke(source == .live ? FlyColor.activeLine : FlyColor.outline, lineWidth: 1))
     }
 }
 
@@ -143,8 +134,6 @@ struct FlightProgressLine: View {
     var progress: Double
     var source: PositionSource?
     var remaining: TimeInterval?
-    /// False where another view on the screen has the one live pulse.
-    var livePulse = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -164,7 +153,7 @@ struct FlightProgressLine: View {
                         .rollingDigits(value: text)
                 }
                 Spacer(minLength: 0)
-                if let source { SourceChip(source: source, pulses: livePulse) }
+                if let source { SourceChip(source: source) }
             }
         }
     }
@@ -182,26 +171,78 @@ func remainingText(_ interval: TimeInterval) -> String {
 
 /// The map card on the detail screen; a tap opens the full map.
 struct FlightMapCard: View {
-    let model: FlightMapModel
+    let flight: Flight
     @State private var fullScreen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button {
-                fullScreen = true
-            } label: {
-                FlightMapView(model: model, compact: true)
-                    .allowsHitTesting(false) // the whole card is the button
-                    .frame(height: 200)
-                    .clipShape(.rect(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(FlyColor.outlineVariant, lineWidth: 1))
+        MovingMap(flight: flight, visible: !fullScreen) { model in
+            VStack(alignment: .leading, spacing: 10) {
+                Button { fullScreen = true } label: {
+                    FlightMapView(model: model, compact: true)
+                        .allowsHitTesting(false)
+                        .frame(height: 200)
+                        .clipShape(.rect(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(FlyColor.outlineVariant, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(localized: "Opens the full map"))
+                FlightMapPanel(model: model)
             }
-            .buttonStyle(.plain)
-            .accessibilityHint(String(localized: "Opens the full map"))
-            FlightMapPanel(model: model, livePulse: false)
         }
         .fullScreenCover(isPresented: $fullScreen) {
-            FullFlightMap(model: model) { fullScreen = false }
+            MovingMap(flight: flight, visible: true) { model in
+                FullFlightMap(model: model) { fullScreen = false }
+            }
+        }
+    }
+}
+
+/// Redraw from the existing snapshot only. No network or background timer.
+private struct MovingMap<Content: View>: View {
+    let flight: Flight
+    let visible: Bool
+    @ViewBuilder let content: (FlightMapModel) -> Content
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var frame: FlightMapModel?
+
+    private struct Input: Equatable {
+        let flight: Flight
+        let active: Bool
+        let reduced: Bool
+    }
+
+    var body: some View {
+        let active = visible && phase == .active
+        Group {
+            if let model = frame ?? flight.mapModel(now: .now, moving: true) {
+                content(model)
+            }
+        }
+        .task(id: Input(flight: flight, active: active, reduced: reduced)) {
+            guard active else { return }
+            while !Task.isCancelled, let target = flight.mapModel(now: .now, segments: 8, moving: true) {
+                if !reduced, let old = frame, old.plane != nil, target.plane != nil,
+                   old.liveObservedAt != target.liveObservedAt, !target.diverted,
+                   target.asOf.timeIntervalSince(old.asOf) < 10 {
+                    for step in 1..<20 {
+                        let intermediate = target.correcting(from: old, fraction: Double(step) / 20, reduceMotion: reduced)
+                        if intermediate == target { break }
+                        frame = intermediate
+                        do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
+                    }
+                }
+                if !reduced, let previous = frame, previous.source == .estimated, target.source == .estimated,
+                   previous.liveObservedAt == target.liveObservedAt, target.asOf.timeIntervalSince(previous.asOf) < 3,
+                   let a = previous.plane, let b = target.plane, GreatCircle.distanceKm(a.point, b.point) < 1 {
+                    withAnimation(.linear(duration: 1.9)) { frame = target }
+                } else {
+                    frame = target
+                }
+                if flight.hasLanded || flight.phase == .cancelled { return }
+                let interval = reduced || target.plane == nil ? 30 : 2
+                do { try await Task.sleep(for: .seconds(interval)) } catch { return }
+            }
         }
     }
 }
@@ -209,12 +250,15 @@ struct FlightMapCard: View {
 /// What the plane is doing, under the map.
 struct FlightMapPanel: View {
     let model: FlightMapModel
-    var livePulse = true
 
     var body: some View {
         switch model.state {
         case .airborne:
-            FlightProgressLine(progress: model.progress ?? 0, source: model.source, remaining: model.remaining, livePulse: livePulse)
+            if model.diverted {
+                mapNote(String(localized: "Diverted · Last reported position"))
+            } else {
+                FlightProgressLine(progress: model.progress ?? 0, source: nil, remaining: model.remaining)
+            }
         case .notDeparted:
             mapNote(String(localized: "Not departed yet. The plane appears once it takes off."))
         case .arrived:

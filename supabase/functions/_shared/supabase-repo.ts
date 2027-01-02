@@ -104,7 +104,12 @@ export class SupabaseRepo implements Repo {
   }
 
   async getRecipients(flightId: string): Promise<Recipient[]> {
-    return must(await this.db.rpc("get_flight_recipients", { p_flight_id: flightId }), "recipients") ?? [];
+    // Production keeps the legacy RPC tracker-only. Migration 64 installs the grant-aware
+    // implementation under its original name. Never downgrade on an empty result or auth error.
+    const args = { p_flight_id: flightId };
+    const checked = await this.db.rpc("get_flight_recipients_checked", args);
+    return must(checked.error?.code === "PGRST202" ? await this.db.rpc("get_flight_recipients", args) : checked,
+      "recipients") ?? [];
   }
 
   async canSendFriendAlert(grantId: string, deviceId: string, token: string, eventId: string): Promise<boolean> {
@@ -162,6 +167,13 @@ export class SupabaseRepo implements Repo {
 
   async deleteDeviceByToken(token: string) {
     must(await this.db.from("devices").delete().eq("fcm_token", token), "deleteDevice");
+  }
+
+  async activityRoute(dep: string, arr: string) {
+    const airports = must(await this.db.from("airports").select("iata,lat,lon").in("iata", [dep, arr]), "route");
+    const from = airports?.find(a => a.iata === dep);
+    const to = airports?.find(a => a.iata === arr);
+    return from && to ? { dep: from, arr: to } : null;
   }
 
   async getLiveActivities(flightId: string): Promise<LiveActivityTarget[]> {

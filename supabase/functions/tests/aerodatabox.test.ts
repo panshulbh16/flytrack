@@ -100,3 +100,14 @@ Deno.test("webhook payload {flights, subscription, balance} parses to snapshots"
   assertEquals(snaps[0].depGate, "42B");
   assertEquals(p.parseWebhook({}), []);
 });
+
+Deno.test("missing, invalid or ambiguous position times and impossible coordinates never become live", () => {
+  for (const bad of [
+    { reportedAtUtc: undefined }, { reportedAtUtc: "2026-02-30 14:10Z" }, { reportedAtUtc: "2026-11-25 14:10" },
+    { lat: 91 }, { lon: -181 }, { lat: 0, lon: 0 }, { lat: NaN },
+  ]) {
+    const flight = mapAdbFlight({ ...ENROUTE, location: { ...ENROUTE.location, ...bad } })!;
+    assertEquals(flight.live, null);
+    assertEquals(flight.status, "en_route");
+  }
+});

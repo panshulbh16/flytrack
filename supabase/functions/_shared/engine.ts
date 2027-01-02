@@ -1,3 +1,4 @@
+import { acceptedFix, eligibleFix, type Motion, motionFor, motionTime, shouldUpdate } from "./aircraft-motion.ts";
 import { changedFields, evaluateAlerts, evaluateInbound, snapshotState } from "./diff.ts";
 import {
   buildAlertMessage,
@@ -169,7 +170,7 @@ export async function ingest(
   const now = deps.now();
   const nowIso = now.toISOString();
   const prev = existing ? rowToSnapshot(existing) : null;
-  const snap = mergeSticky(prev, rawSnap);
+  const snap = mergeSticky(prev, { ...rawSnap, live: acceptedFix(rawSnap.live, existing, now) });
   const changed = changedFields(prev, snap);
 
   if (!existing) {
@@ -217,6 +218,21 @@ export async function ingest(
     if (id) inserted.push({ ...e, id });
   }
 
+  // Only a fresh observation from this poll can produce motion. Never trust legacy
+  // cached coordinates, which could have been stamped with the old retrieval time.
+  let motion: Motion | null = null;
+  const fix = source === "poll" && existing.tracker_count > 0 ? eligibleFix(snap, now) : null;
+  if (fix && !existing.act_arr && !["arrived", "landed", "diverted", "cancelled"].includes(existing.status)) {
+    try {
+      const route = await deps.repo.activityRoute(snap.depIata, snap.arrIata);
+      const candidate = motionFor(fix, route);
+      if (candidate && shouldUpdate(existing, candidate, now)) {
+        motion = candidate;
+        state.lastMotion = { at: motionTime(candidate), sent: now.getTime(), progress: candidate.routeProgress };
+      }
+    } catch { /* Optional airport geometry must not block alerts. */ }
+  }
+
   const row = await deps.repo.updateFlight(existing.id, {
     ...snapshotToPatch(snap, deps.provider.name),
     alert_state: state,
@@ -230,7 +246,14 @@ export async function ingest(
   if (changed.length) await deps.repo.insertHistory(row.id, source, changed, snap);
   await finalizeIfStopped(deps, existing, row);
 
-  if (inserted.length || changed.length) await fanOut(deps, row, inserted, changed.length > 0);
+  if (inserted.length || changed.length) {
+    await fanOut(deps, row, inserted, changed.length > 0, { motion });
+  } else if (motion) {
+    // No sync, user notification, extra provider request or accelerated next poll.
+    try {
+      await fanOut(deps, row, [], false, { motion });
+    } catch { /* Best effort. A failed animation must not cause a provider retry. */ }
+  }
   return { row, events: inserted, changed };
 }
 
@@ -242,20 +265,24 @@ export async function fanOut(
   row: FlightRow,
   events: (FlightEvent & { id: string })[],
   sendSync: boolean,
-  target: { onlyUsers?: ReadonlySet<string> } = {},
+  target: { onlyUsers?: ReadonlySet<string>; motion?: Motion | null } = {},
 ) {
   const recipients = await deps.repo.getRecipients(row.id);
   const settled = await deps.repo.getSettledAlertRecipients(events.map((event) => event.id));
   const recipientKey = (eventId: string, deviceId: string, userId: string) => JSON.stringify([eventId, deviceId, userId]);
   const completed = new Set(settled.map((recipient) => recipientKey(recipient.eventId, recipient.deviceId, recipient.userId)));
   // A Live Activity the user started keeps updating even if they muted notifications on that phone.
-  const updateActivity = sendSync || events.some(e => e.type === "CHECKIN_OPEN");
+  const regularActivity = sendSync || events.some(e => e.type === "CHECKIN_OPEN");
+  const updateActivity = regularActivity || !!target.motion;
   const activities = updateActivity ? await deps.repo.getLiveActivities(row.id) : [];
+  if (!regularActivity && target.motion && !activities.length && !events.length) return;
   if (!recipients.length && !activities.length) {
     if (events.length) await deps.repo.markEventsPushed(events.map((e) => e.id));
     return;
   }
-  const tz: Tz = { dep: await deps.repo.airportTz(row.dep_iata), arr: await deps.repo.airportTz(row.arr_iata) };
+  const tz: Tz = events.length
+    ? { dep: await deps.repo.airportTz(row.dep_iata), arr: await deps.repo.airportTz(row.arr_iata) }
+    : { dep: null, arr: null };
   const jobs: {
     kind: PushLogRow["kind"];
     eventId: string | null;
@@ -304,7 +331,12 @@ export async function fanOut(
   }
   if (updateActivity) {
     for (const a of activities) {
-      const msg = buildLiveActivityMessage(a.fcm_token, a.activity_token, row, deps.now(), events.length > 0);
+      // A Family grant, stale device registration or account switch cannot authorize position updates.
+      const own = target.motion && recipients.some(r => r.role === "tracker" && r.user_id === a.user_id &&
+        r.device_id === a.device_id && r.fcm_token === a.fcm_token);
+      if (!regularActivity && !own) continue;
+      const msg = buildLiveActivityMessage(a.fcm_token, a.activity_token, row, deps.now(), events.length > 0,
+        own ? target.motion : null);
       jobs.push({ kind: "live_activity", eventId: null, r: a, liveActivityId: a.id, msg });
     }
   }

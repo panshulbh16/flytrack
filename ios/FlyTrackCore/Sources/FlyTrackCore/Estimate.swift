@@ -296,7 +296,7 @@ extension Flight {
         let times = estimateTimes
         let remaining = times.map { max(0, $0.arrival.timeIntervalSince(now)) }
 
-        if !hasLanded, let fix = freshLivePosition(now: now) {
+        if !hasLanded, (phase == .inAir || phase == .diverted), let fix = freshLivePosition(now: now) {
             let point = GeoPoint(lat: fix.lat, lon: fix.lon)
             let heading = fix.headingDeg.flatMap { $0.isFinite ? GreatCircle.normalizeDegrees($0) : nil }
             return FlightPosition(

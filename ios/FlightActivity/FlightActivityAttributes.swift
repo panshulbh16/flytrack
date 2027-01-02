@@ -34,13 +34,38 @@ struct FlightActivityAttributes: ActivityAttributes {
         var checkinCloses: Date?
         // Local render hint only. Remote pushes omit it and supply a new flight snapshot.
         var markerMinute: Int?
+        // Optional pair. A route observation is historical, never a projection of the aircraft.
+        var routeProgress: Double?
+        var positionAt: Date?
+
+        func reportedPosition(now: Date = .now) -> (progress: Double, at: Date)? {
+            guard isAirborne, let fraction = routeProgress, (0...1).contains(fraction),
+                  let at = positionAt, (0...300).contains(now.timeIntervalSince(at)),
+                  let range = journeyRange, range.contains(at),
+                  !pastETA(stale: false, now: now) else { return nil }
+            return (fraction, at)
+        }
+
+        /// Both fill and plane use the same observation or elapsed-time estimate.
+        func markerFraction(now: Date = .now) -> Double? {
+            guard let range = journeyRange, now < range.upperBound,
+                  isAirborne || scheduleOnly(now: now) else { return nil }
+            if let fix = reportedPosition(now: now) { return fix.progress }
+            let duration = range.upperBound.timeIntervalSince(range.lowerBound)
+            return max(0, min(1, now.timeIntervalSince(range.lowerBound) / duration))
+        }
 
         var isLanded: Bool { status == "landed" || status == "arrived" }
         var isAirborne: Bool { status == "departed" || status == "en_route" || status == "approaching" }
         // If the phone goes offline at the gate, switch to a schedule-only view at departure.
-        var nextDeadline: Date? {
+        var nextDeadline: Date? { deadline(now: .now) }
+
+        func deadline(now: Date) -> Date? {
+            if let fix = reportedPosition(now: now), let eta = journeyRange?.upperBound {
+                return min(fix.at.addingTimeInterval(300), eta)
+            }
             if isAirborne { return estArr ?? schedArr }
-            if let close = checkinCloses, close > .now { return close }
+            if let close = checkinCloses, close > now { return close }
             return journeyRange?.lowerBound
         }
 
@@ -52,7 +77,8 @@ struct FlightActivityAttributes: ActivityAttributes {
 
         func pastETA(stale: Bool, now: Date = .now) -> Bool {
             guard let eta = estArr ?? schedArr, isAirborne || journeyRange != nil else { return false }
-            return (isAirborne && stale) || now >= eta
+            // An earlier stale-date can expire the observation while the flight is still on time.
+            return now >= eta
         }
 
         var journeyRange: ClosedRange<Date>? {

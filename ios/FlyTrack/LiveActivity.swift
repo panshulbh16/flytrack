@@ -115,6 +115,12 @@ enum FlightLiveActivities {
             let previous = activity.content.state
             if let stamp = flight.updatedAt, stamp < previous.updatedAt { continue }
             if flight.updatedAt == nil && !state.isDone { continue }
+            // A lagging cache refresh must not erase a newer ActivityKit observation.
+            if state.isAirborne, flight.arrRunwayAt == nil, flight.arrOnblockAt == nil, !flight.hasLanded,
+               let prior = previous.reportedPosition(), state.journeyRange?.contains(prior.at) == true {
+                state.routeProgress = prior.progress
+                state.positionAt = prior.at
+            }
             state.markerMinute = previous.markerMinute
             if (flight.phase == .upcoming || flight.phase == .checkIn),
                (state.estDep ?? state.schedDep) == (previous.estDep ?? previous.schedDep),
@@ -203,5 +209,7 @@ extension FlightActivityAttributes.ContentState {
             belt: flight.baggageBelt,
             updatedAt: flight.updatedAt ?? .now
         )
+        // Only APNs supplies the verified observation pair. Legacy cache rows could carry
+        // a retrieval timestamp rather than the aircraft's actual reporting time.
     }
 }
