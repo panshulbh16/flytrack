@@ -592,6 +592,37 @@ final class AirTimeModelTests: XCTestCase {
         return (overview, y2025)
     }
 
+    @MainActor
+    func testStatsPreviewUsesOnlyReturnedScope() async throws {
+        let (_, year) = try answers()
+        var restricted = year
+        restricted.base.scope = .last12
+        restricted.base.proLimited = true
+        restricted.base.flights = 1
+        restricted.base.airports = Array(year.base.airports.prefix(2))
+        restricted.base.airlines = Array(year.base.airlines.prefix(1))
+        restricted.base.countries = ["IN"]
+        restricted.base.topRoute = nil
+        let overview = restricted
+        let source = FakeAirTimeSource()
+        source.answer = { requested in .airTime(requested == nil ? overview : year) }
+        let past = FakePastFlights()
+        past.answer = { query in .page(logPage(total: 1, query: query)) }
+        let model = AirTimeModel(source: source, pastFlights: past, clock: ManualClock(parseInstant("2026-12-02T10:00:00Z")!))
+        await model.load()
+        XCTAssertEqual(model.state.airTime?.previewCounts.map(\.count), [2, 1, 1])
+        XCTAssertNil(model.state.airTime?.repeatedRoute)
+        await model.select(.year(2025))
+        XCTAssertEqual(model.state.airTime?.base.year, 2025)
+        XCTAssertEqual(model.state.airTime?.previewCounts.map(\.count), [2, 6, 2])
+        XCTAssertEqual(model.state.airTime?.repeatedRoute?.count, 6)
+        await model.select(.overview)
+        XCTAssertEqual(model.state.airTime?.base.scope, .last12)
+        XCTAssertEqual(model.state.airTime?.previewCounts.map(\.count), [2, 1, 1])
+        XCTAssertNil(model.state.airTime?.repeatedRoute)
+        XCTAssertEqual(source.years, [nil, 2025, nil])
+    }
+
     // W5: a chip change shows the kept answer at once, then refreshes it.
     @MainActor
     func testAChipChangeUsesTheKeptAnswerThenRefreshes() async throws {

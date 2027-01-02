@@ -284,3 +284,31 @@ public extension AirTime {
         return "\(delayed.count) / \(delayed.known)"
     }
 }
+
+extension AirTime {
+    /// Use only the selected passport. Missing collections don't imply a measured zero.
+    public enum PreviewMetric: Sendable { case airports, countries, airlines }
+
+    public var previewCounts: [(metric: PreviewMetric, count: Int)] {
+        guard !isEmpty else { return [] }
+        let counts: [(PreviewMetric, Int)] = [
+            (.airports, base.airports.count), (.countries, base.countries.count), (.airlines, base.airlines.count)
+        ]
+        return counts.filter { $0.1 > 0 }
+    }
+
+    public var repeatedRoute: TopRoute? {
+        guard !isEmpty, let route = base.topRoute, route.count > 1,
+              route.dep.count == 3, route.arr.count == 3, route.dep != route.arr else { return nil }
+        return route
+    }
+}
+
+/// Frame a regional cluster on the inline map. Keep the hub for global and antimeridian routes.
+public func inlineGlobeCentre(_ airTime: AirTime?) -> GeoPoint {
+    let points = airTime?.routes.flatMap { [$0.depPoint, $0.arrPoint] } ?? []
+    let lat = points.map(\.lat), lon = points.map(\.lon)
+    guard let south = lat.min(), let north = lat.max(), let west = lon.min(), let east = lon.max(),
+          north - south <= 45, east - west <= 60 else { return globeCentre(airTime) }
+    return GeoPoint(lat: (south + north) / 2, lon: (west + east) / 2)
+}

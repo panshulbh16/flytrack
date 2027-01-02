@@ -204,7 +204,12 @@ struct AirTimeScreen: View {
                         review(airTime)
                     }
                 }
-                statsToggle
+                VStack(alignment: .leading, spacing: 8) {
+                    statsToggle
+                    if !statsExpanded {
+                        AirTimeStatsPreview(answer: airTime)
+                    }
+                }
                 if statsExpanded {
                     AirTimeSummaryCard(
                         airTime: airTime, crewMode: shell.p3.crewMode, share: { share(airTime) },
@@ -393,5 +398,66 @@ struct AirTimeScreen: View {
         shareItem = ShareImageItem(
             image: image, text: airTimeShareText(flights: airTime.base.flights, distanceKm: airTime.base.distanceKm)
         )
+    }
+}
+
+private struct AirTimeStatsPreview: View {
+    let answer: AirTime
+    @Environment(\.dynamicTypeSize) private var size
+
+    private func label(_ metric: AirTime.PreviewMetric) -> String {
+        switch metric {
+        case .airports: String(localized: "Airports")
+        case .countries: String(localized: "Countries")
+        case .airlines: String(localized: "Airlines")
+        }
+    }
+
+    var body: some View {
+        let counts = answer.previewCounts
+        let layout = size >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        if !counts.isEmpty || answer.repeatedRoute != nil {
+            VStack(alignment: .leading, spacing: 14) {
+                if !counts.isEmpty {
+                    layout {
+                        ForEach(counts, id: \.metric) { item in
+                            VStack(spacing: 3) {
+                                Text(item.count.formatted())
+                                    .font(FlyFont.text(.title, weight: .semibold))
+                                    .foregroundStyle(FlyColor.primary)
+                                    .monospacedDigit()
+                                Text(label(item.metric))
+                                    .font(FlyFont.text(.footnote))
+                                    .foregroundStyle(FlyColor.muted)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(label(item.metric))
+                            .accessibilityValue(item.count.formatted())
+                        }
+                    }
+                }
+                if let route = answer.repeatedRoute {
+                    if !counts.isEmpty { Divider() }
+                    let value = String(localized: "\(route.dep) → \(route.arr), \(route.count) times")
+                    layout {
+                        Text(String(localized: "Most flown route"))
+                            .foregroundStyle(FlyColor.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(verbatim: value)
+                            .foregroundStyle(FlyColor.primary)
+                            .fontWeight(.semibold)
+                    }
+                    .font(FlyFont.text(.subheadline))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(String(localized: "Most flown route"))
+                    .accessibilityValue(value)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
+            .background(FlyColor.paperRaised, in: RoundedRectangle(cornerRadius: 20))
+        }
     }
 }
